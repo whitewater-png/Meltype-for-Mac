@@ -95,6 +95,43 @@ class AnswerTests(unittest.TestCase):
         self.assertNotIn("変換結果", generate)
         self.assertIn("前の文: 前", generate)
 
+    def test_default_prompt_v1_is_unchanged(self):
+        # 既定 (v1) は、聞き方を足す前と同じ: システム文 1 つ + 問い 1 つ、例は無い
+        r = row("1", "よみ", "読み", ["読み"], context="前")
+        for mode in ("correct", "generate"):
+            messages = lc.build_messages(mode, r)
+            self.assertEqual(messages, lc.build_messages(mode, r, "v1"))
+            self.assertEqual([m["role"] for m in messages], ["system", "user"])
+            self.assertEqual(messages[0]["content"], lc.SYSTEM[mode])
+        self.assertEqual(lc.build_messages("correct", r)[-1]["content"],
+                         "前の文: 前\n読み: よみ\n変換結果: 読み\n"
+                         "変換結果の表記 (漢字・カタカナ・ひらがな) の誤りだけを直した文を、1 行で答えてください。誤りが無ければ、そのまま答えてください。")
+
+    def test_fewshot_shows_examples_as_pairs_and_keeps_question_last(self):
+        r = row("1", "よみ", "読み", ["読み"], context="前")
+        messages = lc.build_messages("correct", r, "fewshot")
+        roles = [m["role"] for m in messages]
+        self.assertEqual(roles, ["system"] + ["user", "assistant"] * len(lc.CORRECT_EXAMPLES) + ["user"])
+        self.assertEqual(messages[-1]["content"], lc.build_messages("correct", r)[-1]["content"])
+        # 「そのまま返す例」が半分以上
+        same = sum(1 for example, answer in lc.CORRECT_EXAMPLES if example["top"] == answer)
+        self.assertGreaterEqual(same * 2, len(lc.CORRECT_EXAMPLES))
+        generate = lc.build_messages("generate", r, "fewshot")
+        self.assertEqual(len(generate), 1 + 2 * len(lc.GENERATE_EXAMPLES) + 1)
+        self.assertTrue(all("変換結果" not in m["content"] for m in generate if m["role"] == "user"))
+
+    def test_fewshot_noreading_hides_reading_everywhere_and_is_correct_only(self):
+        r = row("1", "よみ", "読み", ["読み"], context="前")
+        messages = lc.build_messages("correct", r, "fewshot-noreading")
+        self.assertEqual(messages[0]["content"], lc.SYSTEM_NOREADING)
+        self.assertTrue(all("読み:" not in m["content"] for m in messages))
+        self.assertIn("変換結果: 読み", messages[-1]["content"])
+        self.assertIn("前の文: 前", messages[-1]["content"])
+        with self.assertRaises(ValueError):
+            lc.build_messages("generate", r, "fewshot-noreading")
+        with self.assertRaises(ValueError):
+            lc.build_messages("correct", r, "other")
+
 
 class RunTests(unittest.TestCase):
     def test_counts_fixed_and_broken_and_status(self):

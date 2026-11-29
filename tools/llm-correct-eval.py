@@ -8,6 +8,9 @@
     # 直接変換: 読みと前の文だけから、漢字かな交じり文を書かせる (Zenzai の答えは見せない)
     python3 tools/llm-correct-eval.py --mode generate --results <results.json> --model <GGUF> --out <dir>
 
+    # 聞き方 (--prompt): v1 = 例なし (既定) / fewshot = 自作の例を見せる / fewshot-noreading = 例つきで読みを見せない (correct だけ)
+    python3 tools/llm-correct-eval.py --mode correct --prompt fewshot --results <results.json> --model <GGUF> --out <dir> --gpu
+
     # 今の Zenzai ON との突き合わせ (McNemar) は ajimee-eval.py の --compare をそのまま使う
     python3 tools/ajimee-eval.py --compare <ajimee の rows.tsv> <この道具の rows.tsv> --labels ZenzaiON,Correct --out <dir>
 
@@ -60,19 +63,61 @@ PREFIXES = ("答え:", "答え：", "変換結果:", "変換結果：", "変換�
 QUOTES = "「」『』\"'“”‘’`"
 
 
-def build_messages(mode: str, row: dict) -> list:
+PROMPTS = ("v1", "fewshot", "fewshot-noreading")
+SYSTEM_NOREADING = ("あなたは日本語のかな漢字変換の校正係です。前の文と変換結果を見て、漢字・カタカナ・ひらがなの表記の誤りだけを直します。"
+                    "言い換え・語の追加・削除・句読点の変更はしません。直すところが無ければ、変換結果をそのまま返します。答えは変換後の文 1 行だけです。")
+
+# 聞き方 fewshot の例 (要件 059 の再計測)。例文はこの道具のために作ったもので、AJIMEE やほかのプロジェクトの文ではない。
+# correct は「直すところが無いのでそのまま返す例」を半分以上にし、同音異義語・カタカナ語・固有名詞を混ぜる。
+CORRECT_EXAMPLES = [
+    ({"context": "朝から雨が降っていた。", "reading": "かさをもってでかけた", "top": "傘を持って出かけた"}, "傘を持って出かけた"),
+    ({"context": "来月の学会で", "reading": "けんきゅうのせいかをはっぴょうする", "top": "研究の青果を発表する"}, "研究の成果を発表する"),
+    ({"context": "", "reading": "あたらしいぱそこんをかった", "top": "新しいパソコンを買った"}, "新しいパソコンを買った"),
+    ({"context": "工場では毎朝", "reading": "きかいをてんけんする", "top": "機会を点検する"}, "機械を点検する"),
+    ({"context": "", "reading": "きょうとえきでともだちとあった", "top": "京都駅で友達と会った"}, "京都駅で友達と会った"),
+    ({"context": "休みの日は", "reading": "こーひーをのみながらしんぶんをよむ", "top": "こーひーを飲みながら新聞を読む"}, "コーヒーを飲みながら新聞を読む"),
+    ({"context": "会議は十時からです。", "reading": "しりょうはまえもってくばります", "top": "資料は前もって配ります"}, "資料は前もって配ります"),
+]
+GENERATE_EXAMPLES = [
+    ({"context": "朝から雨が降っていた。", "reading": "かさをもってでかけた"}, "傘を持って出かけた"),
+    ({"context": "来月の学会で", "reading": "けんきゅうのせいかをはっぴょうする"}, "研究の成果を発表する"),
+    ({"context": "", "reading": "あたらしいぱそこんをかった"}, "新しいパソコンを買った"),
+    ({"context": "", "reading": "きょうとえきでともだちとあった"}, "京都駅で友達と会った"),
+    ({"context": "休みの日は", "reading": "こーひーをのみながらしんぶんをよむ"}, "コーヒーを飲みながら新聞を読む"),
+]
+
+
+def user_content(mode: str, row: dict, show_reading: bool = True) -> str:
     lines = []
     if row.get("context"):
         lines.append(f"前の文: {row['context']}")
     if row.get("right_context"):
         lines.append(f"後ろの文: {row['right_context']}")
-    lines.append(f"読み: {row['reading']}")
+    if show_reading:
+        lines.append(f"読み: {row['reading']}")
     if mode == "correct":
         lines.append(f"変換結果: {row['top']}")
         lines.append("変換結果の表記 (漢字・カタカナ・ひらがな) の誤りだけを直した文を、1 行で答えてください。誤りが無ければ、そのまま答えてください。")
     else:
         lines.append("この読みを漢字かな交じり文に変換して、1 行で答えてください。")
-    return [{"role": "system", "content": SYSTEM[mode]}, {"role": "user", "content": "\n".join(lines)}]
+    return "\n".join(lines)
+
+
+def build_messages(mode: str, row: dict, prompt: str = "v1") -> list:
+    """聞き方: v1 = 例なし (前回と同じ) / fewshot = 例を user / assistant の対で見せる / fewshot-noreading = 例つきで、読みを見せない (correct だけ)。"""
+    if prompt not in PROMPTS:
+        raise ValueError(f"聞き方が違います: {prompt}")
+    if prompt == "fewshot-noreading" and mode != "correct":
+        raise ValueError("fewshot-noreading は --mode correct だけで使えます")
+    show_reading = prompt != "fewshot-noreading"
+    system = SYSTEM_NOREADING if not show_reading else SYSTEM[mode]
+    messages = [{"role": "system", "content": system}]
+    if prompt != "v1":
+        for example, answer in (CORRECT_EXAMPLES if mode == "correct" else GENERATE_EXAMPLES):
+            messages.append({"role": "user", "content": user_content(mode, example, show_reading)})
+            messages.append({"role": "assistant", "content": answer})
+    messages.append({"role": "user", "content": user_content(mode, row, show_reading)})
+    return messages
 
 
 def clean_answer(text: str) -> str:
@@ -143,7 +188,7 @@ def complete(server, messages: list, max_tokens: int) -> tuple:
         return "", ""
 
 
-def run(rows: list, mode: str, ask, reject_mismatch: bool, on_row=None, server_alive=None) -> list:
+def run(rows: list, mode: str, ask, reject_mismatch: bool, on_row=None, server_alive=None, prompt: str = "v1") -> list:
     """行ごとに LLM に聞き、ajimee-eval の rows と同じ形の結果を返す。
     ask(messages, max_tokens) -> 答えの文字列、または (答えの文字列, finish_reason)。
     要求の失敗 (時間切れ・HTTP のエラー)・長さ切れ・空の答えの行は、元の第一候補のままにして数える (1 行の失敗で全体を捨てない)。"""
@@ -153,7 +198,7 @@ def run(rows: list, mode: str, ask, reject_mismatch: bool, on_row=None, server_a
         start = time.monotonic()
         failed, finish = False, ""
         try:
-            raw = ask(build_messages(mode, row), max(48, len(row["reading"]) * 4))
+            raw = ask(build_messages(mode, row, prompt), max(48, len(row["reading"]) * 4))
             if isinstance(raw, tuple):
                 raw, finish = raw
         except (rerank.urllib.error.URLError, TimeoutError, OSError, ValueError):
@@ -211,11 +256,15 @@ def main(argv=None) -> int:
     parser.add_argument("--reject-mismatch", action="store_true", help="かなの骨組みが読みと合わない答えは、元の第一候補に戻す")
     parser.add_argument("--threads", type=int, default=0, help="llama-server のスレッド数 (0 = 既定)")
     parser.add_argument("--gpu", action="store_true", help="GPU (Metal) を使う (既定は CPU だけ)")
+    parser.add_argument("--prompt", default="v1", choices=PROMPTS,
+                        help="聞き方: v1 = 例なし (既定。前回と同じ) / fewshot = 自作の例を見せる / fewshot-noreading = 例つきで読みを見せない (correct だけ)")
     parser.add_argument("--ctx", type=int, default=2048, help="文脈の長さ")
     parser.add_argument("--limit", type=int, default=0, help="測る行数 (0 = 全部)")
     parser.add_argument("--label", default=None, help="結果のラベル")
     parser.add_argument("--out", required=True, help="結果の出力フォルダー (リポジトリの外を推奨)")
     args = parser.parse_args(argv)
+    if args.prompt == "fewshot-noreading" and args.mode != "correct":
+        parser.error("--prompt fewshot-noreading は --mode correct だけで使えます")
 
     with open(args.results, encoding="utf-8") as handle:
         data = json.load(handle)
@@ -234,12 +283,12 @@ def main(argv=None) -> int:
     with rerank.Server(binary, model, threads=args.threads, gpu=args.gpu, ctx=args.ctx, timeout=600) as server:
         server.sample_memory()
         results = run(rows, args.mode, lambda messages, max_tokens: complete(server, messages, max_tokens),
-                      args.reject_mismatch, on_row=server.sample_memory,
+                      args.reject_mismatch, on_row=server.sample_memory, prompt=args.prompt,
                       server_alive=lambda: server.process is not None and server.process.poll() is None)
         peak = server.peak_rss_kb
 
     summary = {"label": label, "mode": args.mode, "model": os.path.basename(model), "device": "GPU" if args.gpu else "CPU",
-               "reject_mismatch": args.reject_mismatch, "server_version": version,
+               "reject_mismatch": args.reject_mismatch, "prompt": args.prompt, "server_version": version,
                "server_peak_rss_mb": round(peak / 1024, 1) if peak else None,
                "requested_rows": len(rows), "complete": len(results) == len(rows), **summarize(results)}
     rerank.write_results(results, args.out, summary)
