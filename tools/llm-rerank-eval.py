@@ -64,7 +64,14 @@ FOREIGN_MODEL_DIRS = (
 DEFAULT_MODEL_DIR = os.path.expanduser("~/Library/Caches/meltype-eval/llm")
 # 127.0.0.1 の自分のサーバーとだけ話す。環境変数や macOS のシステム設定のプロキシを読まない opener を使う
 # (urllib の既定はプロキシを読むので、プロキシのある Mac では表の文が外へ出るか、ほかのサーバーに届きうる)
-_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """リダイレクトを追わない (自分のサーバー以外へ行かない)。"""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
 
 
 def load_ajimee():
@@ -107,16 +114,15 @@ def guard_model_path(path: str) -> str:
         raise SystemExit(f"モデルのファイルがありません: {path}")
     # macOS は既定で大文字小文字を区別しないので、小文字にそろえて比べる
     folded = (real + os.sep).lower()
-    foreign = [os.sep + part.lower() for part in FOREIGN_MODEL_DIRS]
-    # 置き場を環境変数で変えている場合 (LLAMA_CACHE・HF_HOME・OLLAMA_MODELS) も見る
+    in_foreign = any(os.sep + part.lower() in folded for part in FOREIGN_MODEL_DIRS)
+    # 置き場を環境変数で変えている場合 (LLAMA_CACHE・HF_HOME・OLLAMA_MODELS) も見る (こちらはその下にあるかで判定)
     for name in ("LLAMA_CACHE", "HF_HOME", "HF_HUB_CACHE", "OLLAMA_MODELS"):
         value = os.environ.get(name)
-        if value:
-            foreign.append(os.path.join(os.path.realpath(os.path.expanduser(value)), "").lower())
-    for part in foreign:
-        if part in folded:
-            raise SystemExit(f"ほかのアプリのモデルの置き場にあるファイルは使いません: {real}\n"
-                             f"  計測用のフォルダー (例 {DEFAULT_MODEL_DIR}) に置いてください")
+        if value and folded.startswith(os.path.join(os.path.realpath(os.path.expanduser(value)), "").lower()):
+            in_foreign = True
+    if in_foreign:
+        raise SystemExit(f"ほかのアプリのモデルの置き場にあるファイルは使いません: {real}\n"
+                         f"  計測用のフォルダー (例 {DEFAULT_MODEL_DIR}) に置いてください")
     return real
 
 
@@ -163,9 +169,11 @@ class Server:
         # SIGTERM・SIGHUP は Python の既定では finally を通らずに終わり、別のセッションの子 (サーバー) が残る。
         # 例外に変えて、必ず stop() を通す。抜けるときに元のハンドラーへ戻す
         self._previous_handlers = {}
+        # 既定 (SIG_DFL) のときだけ差し替える。nohup の SIG_IGN や呼び出し側のハンドラーは残す
         for signum in (signal.SIGTERM, signal.SIGHUP):
             with contextlib.suppress(ValueError, OSError):   # メインスレッド以外では登録できない
-                self._previous_handlers[signum] = signal.signal(signum, _raise_on_signal)
+                if signal.getsignal(signum) is signal.SIG_DFL:
+                    self._previous_handlers[signum] = signal.signal(signum, _raise_on_signal)
         self.port = free_port()
         command = [self.binary, "-m", self.model, "--host", "127.0.0.1", "--port", str(self.port),
                    "-c", str(self.ctx), "-np", "1"]
@@ -242,16 +250,17 @@ class Server:
 
     def stop(self):
         try:
-            # 止めている途中の 2 回目の Ctrl-C で待ちが切られて子が残らないよう、この間だけ SIGINT を無視する
-            previous = None
-            with contextlib.suppress(ValueError, OSError):
-                previous = signal.signal(signal.SIGINT, signal.SIG_IGN)
+            # 止めている途中の 2 回目の Ctrl-C・SIGTERM・SIGHUP で待ちが切られて子が残らないよう、この間だけ無視する
+            previous = {}
+            for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+                with contextlib.suppress(ValueError, OSError):
+                    previous[signum] = signal.signal(signum, signal.SIG_IGN)
             try:
                 self._terminate()
             finally:
-                if previous is not None:
+                for signum, handler in previous.items():
                     with contextlib.suppress(ValueError, OSError, TypeError):
-                        signal.signal(signal.SIGINT, previous)
+                        signal.signal(signum, handler)
         finally:
             self._restore_handlers()
             log = getattr(self, "log", None)
@@ -352,9 +361,11 @@ def rerank(rows: list, ask, n: int, margin: float, on_row=None) -> list:
             scores, top, status = None, row["top"], "top_mismatch"      # 候補の先頭が製品の第一候補と違う: 飛ばす
         else:
             scores = score_candidates(ask, row, candidates)
-            top = choose(candidates, scores, margin)
-            # 記号の確率の合計が小さい (答えが記号で始まらない) 行は、LLM が答えられなかったものとして数える
-            status = "low_mass" if sum(scores) < LOW_MASS else "scored"
+            # 記号の確率の合計が小さい (答えが記号で始まらない) 行は、LLM が答えられなかったものとして数え、元の第一候補のままにする
+            if sum(scores) < LOW_MASS:
+                top, status = row["top"], "low_mass"
+            else:
+                top, status = choose(candidates, scores, margin), "scored"
         rerank_ms = (time.monotonic() - start) * 1000
         accepted = row["accepted"]
         # ms は「元の変換 + 並べ替え」(ajimee-eval.py --compare が変換 1 行の時間として並べるため)。並べ替えだけの時間は rerank_ms

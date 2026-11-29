@@ -113,6 +113,9 @@ class ParseTests(unittest.TestCase):
         self.assertGreaterEqual(out["ms"], 40.0)                     # 元の変換の時間 + 並べ替え
         self.assertAlmostEqual(out["ms"] - out["rerank_ms"], 40.0, places=6)
         self.assertEqual((out["original_rank"], out["rank"]), (1, None))
+        weak = lr.rerank([row("4", "a", ["b"], ["a", "b"])], lambda m, c: {"choices": [{"logprobs": {"content": [{"top_logprobs": [
+            {"token": "B", "logprob": -2.3}]}]}}]}, 5, 0.0)[0]
+        self.assertEqual((weak["status"], weak["top"]), ("low_mass", "a"))   # 答えられなかった行は入れ替えない
         self.assertEqual(lr.rerank(rows, silent, 5, 0.0)[0]["status"], "low_mass")
         mismatch = [row("2", "a", ["a"], ["c", "a"])]
         self.assertEqual(lr.rerank(mismatch, confident, 5, 0.0)[0]["status"], "top_mismatch")
@@ -190,11 +193,15 @@ class GuardTests(unittest.TestCase):
             path = os.path.join(custom, "m.gguf")
             open(path, "w").close()
             self.assertEqual(lr.guard_model_path(path), os.path.realpath(path))
+            other = os.path.join(d, "x", "my-hf-cache", "m.gguf")   # 同じ名前の別の場所は受け付ける
+            os.makedirs(os.path.dirname(other))
+            open(other, "w").close()
             old = os.environ.get("HF_HOME")
             os.environ["HF_HOME"] = custom
             try:
                 with self.assertRaises(SystemExit):
                     lr.guard_model_path(path)
+                self.assertEqual(lr.guard_model_path(other), os.path.realpath(other))
             finally:
                 if old is None:
                     os.environ.pop("HF_HOME", None)
@@ -284,6 +291,32 @@ class ServerTests(unittest.TestCase):
         time.sleep(0.2)
         self.assertFalse(self.alive(pid))
         # 抜けたあとは元のハンドラーに戻っている
+        self.assertIs(signal.getsignal(signal.SIGTERM), signal.SIG_DFL)
+
+    def test_keeps_ignored_sighup_from_nohup(self):
+        import signal
+        previous = signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        try:
+            with lr.Server(self.fake, self.model, timeout=20):
+                self.assertIs(signal.getsignal(signal.SIGHUP), signal.SIG_IGN)
+            self.assertIs(signal.getsignal(signal.SIGHUP), signal.SIG_IGN)
+        finally:
+            signal.signal(signal.SIGHUP, previous)
+
+    def test_second_sigterm_while_stopping_does_not_leave_server(self):
+        import signal
+        server = lr.Server(self.fake, self.model, timeout=20)
+        server.__enter__()
+        pid = int(self.logged()[0])
+        original = server._terminate
+
+        def slow_terminate():
+            os.kill(os.getpid(), signal.SIGTERM)   # 止めている途中にもう 1 回届く
+            original()
+        server._terminate = slow_terminate
+        server.stop()
+        time.sleep(0.2)
+        self.assertFalse(self.alive(pid))
         self.assertIs(signal.getsignal(signal.SIGTERM), signal.SIG_DFL)
 
     def test_refuses_when_answering_server_has_another_model(self):
