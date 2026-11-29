@@ -6,7 +6,7 @@
     python3 tools/llm-rerank-eval.py --oracle --results <ajimee-eval の results.json>
 
     # 2) 並べ替えを測る (Homebrew の llama.cpp の llama-server を、この道具が自分で起動して、終わったら止める)
-    python3 tools/llm-rerank-eval.py --results <results.json> --model <GGUF> --out <dir> [--n 5] [--label qwen-1.5b]
+    python3 tools/llm-rerank-eval.py --results <results.json> --model <GGUF> --out <dir> [--n 5] [--label llm-1.5b]
 
     # 3) 今の Zenzai ON と突き合わせる (McNemar) は ajimee-eval.py の --compare をそのまま使う
     python3 tools/ajimee-eval.py --compare <ajimee の rows.tsv> <この道具の rows.tsv> --labels ZenzaiON,Rerank --out <dir>
@@ -39,13 +39,16 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 
 sys.dont_write_bytecode = True  # tools/__pycache__ を作らない
 HERE = os.path.dirname(os.path.abspath(__file__))
 
+LOW_MASS = 0.5           # 記号の確率の合計がこれ未満の行は「答えられなかった」として数える
 LABELS = "ABCDEFGHIJ"   # 候補の記号 (多くのトークナイザーで 1 文字 1 トークン)。最大 10 個
 # ほかのアプリのモデルの置き場 (読み書きしない)。パスにこれらを含むファイルは受け付けない
 FOREIGN_MODEL_DIRS = (
@@ -55,8 +58,13 @@ FOREIGN_MODEL_DIRS = (
     os.path.join(".cache", "huggingface", ""),
     os.path.join("Library", "Application Support", "LM Studio", ""),
     os.path.join("Library", "Application Support", "Ollama", ""),
+    os.path.join("Library", "Caches", "llama.cpp", ""),   # llama.cpp 自身の -hf のキャッシュ
+    os.path.join(".cache", "llama.cpp", ""),
 )
 DEFAULT_MODEL_DIR = os.path.expanduser("~/Library/Caches/meltype-eval/llm")
+# 127.0.0.1 の自分のサーバーとだけ話す。環境変数や macOS のシステム設定のプロキシを読まない opener を使う
+# (urllib の既定はプロキシを読むので、プロキシのある Mac では表の文が外へ出るか、ほかのサーバーに届きうる)
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 def load_ajimee():
@@ -97,15 +105,38 @@ def guard_model_path(path: str) -> str:
     real = os.path.realpath(path)
     if not os.path.isfile(real):
         raise SystemExit(f"モデルのファイルがありません: {path}")
-    home = os.path.expanduser("~")
-    for part in FOREIGN_MODEL_DIRS:
-        if os.path.join(home, part) in real + os.sep or os.sep + part in real + os.sep:
+    # macOS は既定で大文字小文字を区別しないので、小文字にそろえて比べる
+    folded = (real + os.sep).lower()
+    foreign = [os.sep + part.lower() for part in FOREIGN_MODEL_DIRS]
+    # 置き場を環境変数で変えている場合 (LLAMA_CACHE・HF_HOME・OLLAMA_MODELS) も見る
+    for name in ("LLAMA_CACHE", "HF_HOME", "HF_HUB_CACHE", "OLLAMA_MODELS"):
+        value = os.environ.get(name)
+        if value:
+            foreign.append(os.path.join(os.path.realpath(os.path.expanduser(value)), "").lower())
+    for part in foreign:
+        if part in folded:
             raise SystemExit(f"ほかのアプリのモデルの置き場にあるファイルは使いません: {real}\n"
                              f"  計測用のフォルダー (例 {DEFAULT_MODEL_DIR}) に置いてください")
     return real
 
 
 # ---- サーバー (自分で起動して、自分で止める) ----
+
+def _raise_on_signal(signum, frame):
+    """SIGTERM・SIGHUP を例外に変える (with の __exit__ でサーバーを止めるため)。"""
+    raise SystemExit(128 + signum)
+
+
+def server_version(binary: str) -> str:
+    """llama-server の版 (`--version` の出力の 1 行目)。API の形は版で変わるので、結果に残す。読めなければ空。"""
+    try:
+        done = subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    text = (done.stdout or "") + (done.stderr or "")
+    lines = [line.strip() for line in text.split("\n") if line.strip()]
+    return next((line for line in lines if "version" in line.lower()), lines[0] if lines else "")
+
 
 def free_port() -> int:
     """127.0.0.1 で OS に空きのポートを選ばせる。"""
@@ -129,19 +160,24 @@ class Server:
         return f"http://127.0.0.1:{self.port}"
 
     def __enter__(self):
+        # SIGTERM・SIGHUP は Python の既定では finally を通らずに終わり、別のセッションの子 (サーバー) が残る。
+        # 例外に変えて、必ず stop() を通す。抜けるときに元のハンドラーへ戻す
+        self._previous_handlers = {}
+        for signum in (signal.SIGTERM, signal.SIGHUP):
+            with contextlib.suppress(ValueError, OSError):   # メインスレッド以外では登録できない
+                self._previous_handlers[signum] = signal.signal(signum, _raise_on_signal)
         self.port = free_port()
         command = [self.binary, "-m", self.model, "--host", "127.0.0.1", "--port", str(self.port),
                    "-c", str(self.ctx), "-np", "1"]
-        if not self.gpu:
-            command += ["-ngl", "0"]   # 製品の Zenzai と同じく CPU だけで測る (既定)
+        # 製品の Zenzai と同じく CPU だけで測るのが既定。--gpu のときは全部の層を GPU に載せる (既定の層数は版で違うので明示する)
+        command += ["-ngl", "99" if self.gpu else "0"]
         if self.threads:
             command += ["-t", str(self.threads)]
         # ログは一時ファイルへ (パイプにすると、llama-server の多いログでバッファが詰まり、サーバーが止まる)
-        import tempfile
         self.log = tempfile.TemporaryFile()
-        self.process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=self.log,
-                                        start_new_session=True)
         try:
+            self.process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=self.log,
+                                            start_new_session=True)
             self._wait_ready()
         except BaseException:
             self.stop()
@@ -152,6 +188,12 @@ class Server:
         self.stop()
         return False
 
+    def _restore_handlers(self):
+        for signum, handler in getattr(self, "_previous_handlers", {}).items():
+            with contextlib.suppress(ValueError, OSError, TypeError):
+                signal.signal(signum, handler)
+        self._previous_handlers = {}
+
     def _wait_ready(self):
         deadline = time.monotonic() + self.timeout
         while time.monotonic() < deadline:
@@ -160,7 +202,7 @@ class Server:
                 err = self.log.read().decode("utf-8", "replace")[-2000:]
                 raise SystemExit(f"llama-server が起動中に終わりました (終了コード {self.process.returncode})。\n{err}")
             try:
-                with urllib.request.urlopen(self.base + "/health", timeout=2) as response:
+                with _OPENER.open(self.base + "/health", timeout=2) as response:
                     if response.status == 200:
                         self._check_identity()
                         return
@@ -171,16 +213,20 @@ class Server:
 
     def _check_identity(self):
         """答えているのが自分の起動したサーバーかを確かめる (ポートを別のプロセスに取られていないか)。
-        /props の model_path が --model と違えば止める。/props が無い版では、子プロセスが生きていることだけを見る。"""
+        /props の model_path が --model と違えば止める。/props か model_path が無い版では、子プロセスが生きていることだけを見て、警告を出す。"""
         if self.process.poll() is not None:
             raise SystemExit("起動した llama-server が終わっていて、ほかのプロセスが同じポートで答えています。止めます")
         try:
-            with urllib.request.urlopen(self.base + "/props", timeout=5) as response:
+            with _OPENER.open(self.base + "/props", timeout=5) as response:
                 props = json.loads(response.read().decode("utf-8"))
         except (urllib.error.URLError, ValueError, OSError):
+            props = {}
+        path = props.get("model_path") if isinstance(props, dict) else None
+        if not path:
+            print("警告: llama-server の /props に model_path が無いので、答えているのが自分のサーバーかは子プロセスが生きていることでしか確かめていません",
+                  file=sys.stderr)
             return
-        path = props.get("model_path")
-        if path and os.path.realpath(path) != os.path.realpath(self.model):
+        if os.path.realpath(path) != os.path.realpath(self.model):
             raise SystemExit(f"答えたサーバーのモデルが違います ({path})。ほかのサーバーには接続しないので止めます")
 
     def sample_memory(self):
@@ -196,8 +242,18 @@ class Server:
 
     def stop(self):
         try:
-            self._terminate()
+            # 止めている途中の 2 回目の Ctrl-C で待ちが切られて子が残らないよう、この間だけ SIGINT を無視する
+            previous = None
+            with contextlib.suppress(ValueError, OSError):
+                previous = signal.signal(signal.SIGINT, signal.SIG_IGN)
+            try:
+                self._terminate()
+            finally:
+                if previous is not None:
+                    with contextlib.suppress(ValueError, OSError, TypeError):
+                        signal.signal(signal.SIGINT, previous)
         finally:
+            self._restore_handlers()
             log = getattr(self, "log", None)
             if log:
                 log.close()
@@ -221,7 +277,7 @@ class Server:
                 "top_logprobs": top_logprobs, "chat_template_kwargs": {"enable_thinking": False}}
         request = urllib.request.Request(self.base + "/v1/chat/completions", data=json.dumps(body).encode("utf-8"),
                                          headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(request, timeout=120) as response:
+        with _OPENER.open(request, timeout=120) as response:
             return json.loads(response.read().decode("utf-8"))
 
 
@@ -254,7 +310,7 @@ def label_probs(response: dict, count: int) -> list:
     except (KeyError, IndexError, TypeError):
         return probs
     for entry in entries:
-        token = (entry.get("token") or "").strip().rstrip(".").upper()
+        token = unicodedata.normalize("NFKC", entry.get("token") or "").strip().rstrip(".").upper()   # 全角の Ａ も拾う
         if len(token) == 1 and token in LABELS[:count]:
             index = LABELS.index(token)
             logprob = entry.get("logprob")
@@ -290,15 +346,21 @@ def rerank(rows: list, ask, n: int, margin: float, on_row=None) -> list:
     for row in rows:
         candidates = list(dict.fromkeys(row.get("candidates") or []))[:n]   # 同じ表記の重複は除く (順は保つ)
         start = time.monotonic()
-        if len(candidates) >= 2 and candidates[0] == row["top"]:
+        if len(candidates) < 2:
+            scores, top, status = None, row["top"], "single"            # 候補が 1 個以下: 並べ替えようがない
+        elif candidates[0] != row["top"]:
+            scores, top, status = None, row["top"], "top_mismatch"      # 候補の先頭が製品の第一候補と違う: 飛ばす
+        else:
             scores = score_candidates(ask, row, candidates)
             top = choose(candidates, scores, margin)
-        else:
-            scores, top = None, row["top"]
-        ms = (time.monotonic() - start) * 1000
+            # 記号の確率の合計が小さい (答えが記号で始まらない) 行は、LLM が答えられなかったものとして数える
+            status = "low_mass" if sum(scores) < LOW_MASS else "scored"
+        rerank_ms = (time.monotonic() - start) * 1000
         accepted = row["accepted"]
+        # ms は「元の変換 + 並べ替え」(ajimee-eval.py --compare が変換 1 行の時間として並べるため)。並べ替えだけの時間は rerank_ms
         out.append({**row, "top": top, "hit": top in accepted, "cer": ajimee.min_cer(accepted, top),
-                    "ms": ms, "scores": scores, "original_top": row["top"]})
+                    "ms": row["ms"] + rerank_ms, "rerank_ms": rerank_ms, "scores": scores, "status": status,
+                    "original_top": row["top"], "original_rank": row.get("rank"), "rank": None})
         if on_row:
             on_row()
     return out
@@ -367,13 +429,16 @@ def main(argv=None) -> int:
     if not binary:
         raise SystemExit("llama-server が見つかりません (Homebrew なら brew install llama.cpp)。--server-bin でも指定できます")
 
+    version = server_version(binary)
     with Server(binary, model, threads=args.threads, gpu=args.gpu) as server:
         server.sample_memory()
         ask = lambda messages, count: server.chat(messages, top_logprobs=max(count * 2, 10))
         results = rerank(rows, ask, args.n, args.margin, on_row=server.sample_memory)
         peak = server.peak_rss_kb
 
-    timed = [row["ms"] for row in results if row["scores"] is not None]
+    timed = [row["rerank_ms"] for row in results if row["scores"] is not None]
+    status_counts = {name: sum(1 for row in results if row["status"] == name)
+                     for name in ("scored", "low_mass", "single", "top_mismatch")}
     hits = sum(1 for row in results if row["hit"])
     base_hits = sum(1 for row in rows if row["hit"])
     summary = {
@@ -381,6 +446,8 @@ def main(argv=None) -> int:
         "device": "GPU" if args.gpu else "CPU", "method": "選択式 (記号 1 文字の確率、元の順と逆の順の平均)",
         "total": len(results), "hits": hits, "base_hits": base_hits,
         "changed": sum(1 for row in results if row["top"] != row["original_top"]),
+        "rows_by_status": status_counts,   # scored: 採点した / low_mass: 記号の確率の合計が LOW_MASS 未満 / single: 候補 1 個 / top_mismatch: 先頭が違い飛ばした
+        "server_version": version,
         "rerank_ms_p50": quantile(timed, 0.5), "rerank_ms_p95": quantile(timed, 0.95),
         "server_peak_rss_mb": round(peak / 1024, 1) if peak else None,
     }
@@ -388,6 +455,8 @@ def main(argv=None) -> int:
     print(f"{args.label}: {hits}/{len(results)} (元 {base_hits})、入れ替え {summary['changed']} 行、"
           f"並べ替え 1 行 p50 {summary['rerank_ms_p50']:.0f} ms / p95 {summary['rerank_ms_p95']:.0f} ms、"
           f"llama-server の最大メモリ {summary['server_peak_rss_mb']} MB")
+    print(f"行の内訳: 採点 {status_counts['scored']} / 答えられず {status_counts['low_mass']} / 候補 1 個 {status_counts['single']} / "
+          f"先頭が違い飛ばした {status_counts['top_mismatch']}" + (f"。llama-server {version}" if version else ""))
     print(f"詳細: {os.path.join(args.out, 'rows.tsv')} (ajimee-eval.py --compare で McNemar)")
     return 0
 

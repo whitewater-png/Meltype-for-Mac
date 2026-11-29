@@ -29,6 +29,9 @@ FAKE_SERVER = textwrap.dedent(r'''
     import json, math, os, sys
     from http.server import BaseHTTPRequestHandler, HTTPServer
     args = sys.argv[1:]
+    if "--version" in args:
+        print("version: 0 (fake)")
+        sys.exit(0)
     def opt(name):
         return args[args.index(name) + 1]
     model, host, port = opt("-m"), opt("--host"), int(opt("--port"))
@@ -93,6 +96,28 @@ class ParseTests(unittest.TestCase):
         self.assertAlmostEqual(probs[0], 0.100259, places=5)
         self.assertEqual(probs[2], 0.0)
 
+    def test_label_probs_accepts_fullwidth_labels(self):
+        response = {"choices": [{"logprobs": {"content": [{"top_logprobs": [{"token": "Ｂ", "logprob": 0.0}]}]}}]}
+        self.assertEqual(lr.label_probs(response, 2), [0.0, 1.0])
+
+    def test_rerank_records_status_and_keeps_conversion_time_in_ms(self):
+        def confident(messages, count):
+            return {"choices": [{"logprobs": {"content": [{"top_logprobs": [{"token": "A", "logprob": 0.0}]}]}}]}
+
+        def silent(messages, count):
+            return {"choices": [{"logprobs": {"content": [{"top_logprobs": [{"token": "<think>", "logprob": 0.0}]}]}}]}
+        rows = [row("1", "a", ["a"], ["a", "b"], rank=1)]
+        rows[0]["ms"] = 40.0
+        out = lr.rerank(rows, confident, 5, 0.0)[0]
+        self.assertEqual(out["status"], "scored")
+        self.assertGreaterEqual(out["ms"], 40.0)                     # 元の変換の時間 + 並べ替え
+        self.assertAlmostEqual(out["ms"] - out["rerank_ms"], 40.0, places=6)
+        self.assertEqual((out["original_rank"], out["rank"]), (1, None))
+        self.assertEqual(lr.rerank(rows, silent, 5, 0.0)[0]["status"], "low_mass")
+        mismatch = [row("2", "a", ["a"], ["c", "a"])]
+        self.assertEqual(lr.rerank(mismatch, confident, 5, 0.0)[0]["status"], "top_mismatch")
+        self.assertEqual(lr.rerank([row("3", "a", ["a"], ["a"])], confident, 5, 0.0)[0]["status"], "single")
+
     def test_label_probs_returns_zeros_for_unexpected_shape(self):
         self.assertEqual(lr.label_probs({"content": "A"}, 2), [0.0, 0.0])
 
@@ -153,6 +178,29 @@ class GuardTests(unittest.TestCase):
             open(own, "w").close()
             self.assertEqual(lr.guard_model_path(own), os.path.realpath(own))
 
+    def test_rejects_other_apps_folders_regardless_of_case_and_env_overrides(self):
+        with tempfile.TemporaryDirectory() as d:
+            upper = os.path.join(d, ".Ollama", "m.gguf")
+            os.makedirs(os.path.dirname(upper))
+            open(upper, "w").close()
+            with self.assertRaises(SystemExit):
+                lr.guard_model_path(upper)
+            custom = os.path.join(d, "my-hf-cache")
+            os.makedirs(custom)
+            path = os.path.join(custom, "m.gguf")
+            open(path, "w").close()
+            self.assertEqual(lr.guard_model_path(path), os.path.realpath(path))
+            old = os.environ.get("HF_HOME")
+            os.environ["HF_HOME"] = custom
+            try:
+                with self.assertRaises(SystemExit):
+                    lr.guard_model_path(path)
+            finally:
+                if old is None:
+                    os.environ.pop("HF_HOME", None)
+                else:
+                    os.environ["HF_HOME"] = old
+
     def test_free_port_is_loopback_and_nonzero(self):
         self.assertGreater(lr.free_port(), 0)
 
@@ -209,6 +257,35 @@ class ServerTests(unittest.TestCase):
         time.sleep(0.2)
         self.assertFalse(self.alive(pid))
 
+    def test_ignores_proxy_settings_for_its_own_loopback_server(self):
+        saved = {k: os.environ.get(k) for k in ("http_proxy", "HTTP_PROXY", "no_proxy", "NO_PROXY")}
+        os.environ["http_proxy"] = os.environ["HTTP_PROXY"] = "http://127.0.0.1:9"   # 届かないプロキシ
+        os.environ.pop("no_proxy", None)
+        os.environ.pop("NO_PROXY", None)
+        try:
+            with lr.Server(self.fake, self.model, timeout=20) as server:
+                response = server.chat([{"role": "user", "content": "A. 正"}], top_logprobs=2)
+                self.assertIn("choices", response)
+        finally:
+            for key, value in saved.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+
+    def test_stops_server_when_the_tool_gets_sigterm(self):
+        import signal
+        with self.assertRaises(SystemExit) as caught:
+            with lr.Server(self.fake, self.model, timeout=20):
+                pid = int(self.logged()[0])
+                os.kill(os.getpid(), signal.SIGTERM)
+                time.sleep(5)   # ここまで来ないはず (ハンドラーが例外を出す)
+        self.assertEqual(caught.exception.code, 128 + signal.SIGTERM)
+        time.sleep(0.2)
+        self.assertFalse(self.alive(pid))
+        # 抜けたあとは元のハンドラーに戻っている
+        self.assertIs(signal.getsignal(signal.SIGTERM), signal.SIG_DFL)
+
     def test_refuses_when_answering_server_has_another_model(self):
         os.environ["FAKE_PROPS_MODEL"] = "/somewhere/else.gguf"
         with self.assertRaises(SystemExit):
@@ -235,6 +312,8 @@ class ServerTests(unittest.TestCase):
             data = json.load(handle)
         self.assertEqual([r["top"] for r in data["rows"]], ["正しい", "正解", "誤"])
         self.assertEqual((data["summary"]["hits"], data["summary"]["base_hits"], data["summary"]["changed"]), (2, 1, 1))
+        self.assertEqual(data["summary"]["rows_by_status"], {"scored": 2, "low_mass": 0, "single": 1, "top_mismatch": 0})
+        self.assertEqual(data["summary"]["server_version"], "version: 0 (fake)")
         with open(os.path.join(out, "rows.tsv"), encoding="utf-8") as handle:
             lines = handle.read().rstrip("\n").split("\n")
         self.assertEqual(lines[0].split("\t")[:7], ["id", "hit", "cer", "ms", "has_context", "top", "accepted"])
