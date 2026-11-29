@@ -1,6 +1,6 @@
 ---
 title: 強い汎用ローカル LLM に変換を直させる / 直接変換させると精度が上がるかを測る (製品は変えない)
-status: draft   # draft | approved | done。approved にするのは人
+status: approved   # draft | approved | done。approved にするのは人
 source: リョウさんの質問 (2026-11-29、「他の LLM、ちょっといいモデルを使ったら改善しますか。確認できる？ノートパソコンで使える前提」)
 scope: docs   # tools/ の計測の道具と文書だけ。製品のコード (Core・Swift) は変えない
 ---
@@ -62,3 +62,4 @@ scope: docs   # tools/ の計測の道具と文書だけ。製品のコード (C
 
 ## 記録 (ループが書く)
 - 2026-11-29: 下書き。
+- 2026-11-29: リョウさんが承認 (status: approved)。決定 1: **9B 級まで・2 本** (3〜4B 級と 7〜9B 級。ダウンロードは合計およそ 8 GB。12〜14B 級は測らない)。決定 2: 製品に入れる目安は案の数字のまま。
