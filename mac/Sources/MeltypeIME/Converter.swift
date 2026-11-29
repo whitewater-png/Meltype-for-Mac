@@ -7,7 +7,10 @@ import KanaKanjiConverterModuleWithDefaultDictionary
 /// azooKey の変換エンジン (AzooKeyKanaKanjiConverter) で、ひらがなを漢字かな混じりに変換する。
 /// azooKey の API が変わったときは、このファイルだけ直せばよいようにしてある。
 final class MeltypeConverter {
-    static let shared = MeltypeConverter()
+    static let shared = measurementShared ?? MeltypeConverter()
+    /// 計測だけ (要件 060 の `--product-eval`): `shared` を初めて使う前に入れると、そちらを `shared` にする (一時フォルダーの学習・Zenzai ON)。
+    /// 製品の経路 (IME) は入れない (nil のまま) ので、`shared` は今までどおり `MeltypeConverter()`。
+    static var measurementShared: MeltypeConverter?
 
     // 同梱の辞書 (KanaKanjiConverterModuleWithDefaultDictionary) を使う変換エンジン。
     // azooKey の withDefaultDictionary() は辞書を Bundle.module で探すが、Bundle.module は Meltype.app の直下か

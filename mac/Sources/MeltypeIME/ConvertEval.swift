@@ -62,7 +62,7 @@ enum ConvertEval {
     /// `--weights` で渡した GGUF を、製品の `ZenzaiModel` と同じ検査 (サイズ・SHA-256) を通して使えるようにする。
     /// 一時フォルダーの `models/` に置いて `poll(enabled: true)` を呼ぶので、通信もアプリのデータフォルダーへの書き込みも起きません。
     /// CLI は RunLoop を回さないので、検査の結果 (メインキューに戻るブロック) は自分で回して待ちます。
-    private static func makeZenzai(weights: String) -> ZenzaiModel? {
+    static func makeZenzai(weights: String) -> ZenzaiModel? {
         let source = ZenzaiModel.Source.production
         // 通信しないための前検査: `ZenzaiModel.poll` は、置かれたファイルが検査に落ちると本物のモデルを取得し直してしまう。
         // それを避けるため、コピーの前に、`ZenzaiModel` と同じ検査 (サイズ・SHA-256) を自分で行い、合わなければ何も置かずに止める。
