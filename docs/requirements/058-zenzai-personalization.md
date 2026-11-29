@@ -1,6 +1,6 @@
 ---
 title: Zenzai を使う人の書き癖に合わせる (個人化の学習) — まず測り、入れるかは人が決める
-status: draft   # draft | approved | done。approved にするのは人
+status: approved   # 段階 1 (測るだけ) だけが approved。段階 2 は別に人が決める。draft | approved | done
 source: 要件 057 の結果 (docs/AJIMEE_MISSES_2026-11-29.md)。2026-11-29 リョウさんが「下書きする」を選んだ
 scope: swift (実機必須)   # 学習データの形式・セキュリティ (SECURITY.md) にかかる。CLAUDE.md §5 の止める条件の範囲
 ---
@@ -68,4 +68,5 @@ scope: swift (実機必須)   # 学習データの形式・セキュリティ (S
 - 段階 2 の内容 (文を貯める・設定を足す・学習データの形式を変える) を実装したくなったとき
 
 ## 記録 (ループが書く)
+- 2026-11-29: リョウさんが段階 1 を承認 (「OK、進めて」)。段階 2 は未承認のまま。
 - 2026-11-29: 下書き。
