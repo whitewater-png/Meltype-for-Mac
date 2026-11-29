@@ -54,6 +54,8 @@ FAKE_SERVER = textwrap.dedent(r'''
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             fields = dict(line.split(": ", 1) for line in body["messages"][-1]["content"].split("\n") if ": " in line)
+            if os.environ.get("FAKE_DIE_ON") == fields["読み"]:
+                os._exit(1)   # 途中で落ちるサーバー
             answer = fields["変換結果"].replace("誤", "正") if "変換結果" in fields else fields["読み"]
             self.send({"choices": [{"message": {"content": "答え: 「" + answer + "」\n補足です"}, "finish_reason": "stop"}]})
     HTTPServer((host, port), H).serve_forever()
@@ -163,6 +165,25 @@ class ServerTests(unittest.TestCase):
             with open(f"/proc/{pid}/stat") as handle:
                 return handle.read().split()[2] != "Z"
         return True
+
+    def test_server_dying_midway_stops_early_and_exits_nonzero(self):
+        rows = [row("1", "せいかい", "誤解", ["正解"]), row("2", "おちる", "落ちる", ["落ちる"]), row("3", "のこり", "残り", ["残り"])]
+        results = os.path.join(self.dir.name, "results.json")
+        with open(results, "w", encoding="utf-8") as handle:
+            json.dump({"summary": {}, "rows": rows}, handle, ensure_ascii=False)
+        out = os.path.join(self.dir.name, "out-die")
+        os.environ["FAKE_DIE_ON"] = "おちる"
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+                code = lc.main(["--mode", "correct", "--results", results, "--model", self.model, "--server-bin", self.fake, "--out", out])
+        finally:
+            os.environ.pop("FAKE_DIE_ON", None)
+        self.assertEqual(code, 1)
+        self.assertIn("打ち切り", err.getvalue())
+        with open(os.path.join(out, "results.json"), encoding="utf-8") as handle:
+            data = json.load(handle)
+        self.assertEqual([r["status"] for r in data["rows"]], ["changed", "error"])   # 3 行目は測っていない
+        self.assertEqual((data["summary"]["complete"], data["summary"]["requested_rows"]), (False, 3))
 
     def run_main(self, mode, extra=()):
         rows = [row("1", "せいかい", "誤解", ["正解"]), row("2", "あたり", "当たり", ["当たり"])]

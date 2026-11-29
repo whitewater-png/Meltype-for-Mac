@@ -19,6 +19,9 @@
 - 答えの 1 行目だけを使い、かぎ括弧・引用符・「答え:」などの前置きを外す。空なら元のまま。
 - 「かなの骨組み」の検査 (目安): 答えのひらがな・カタカナが、読みの中にこの順で現れるか。現れなければ、言い換え・足し引きの疑いとして数える
   (`--reject-mismatch` を付けると、その行は元の第一候補に戻す)。漢字の読みは調べないので、漢字だけを取り違えた答えは通る。
+  清音と濁音は区別せず (「か」と「が」の取り違えは数えない)、ヵ・ヶ は か・こ・け のどれとでも合うとみなす (緩いほうに倒した検査)。
+- 長さの上限で切れた答え (truncated)・要求が失敗した行 (error) は、元の第一候補のままにして数える。
+  error か truncated が 1 行でもあれば警告を出して終了コード 1 にする (結果は書く)。サーバーが落ちていたら、その行で打ち切る。
 
 llama-server の起動と停止・127.0.0.1 と空きポート・プロキシを読まない・ほかのアプリのモデルの置き場を使わない、は
 tools/llm-rerank-eval.py の Server と guard_model_path をそのまま使う (要件 057 の決定 3)。
@@ -140,7 +143,7 @@ def complete(server, messages: list, max_tokens: int) -> tuple:
         return "", ""
 
 
-def run(rows: list, mode: str, ask, reject_mismatch: bool, on_row=None) -> list:
+def run(rows: list, mode: str, ask, reject_mismatch: bool, on_row=None, server_alive=None) -> list:
     """行ごとに LLM に聞き、ajimee-eval の rows と同じ形の結果を返す。
     ask(messages, max_tokens) -> 答えの文字列、または (答えの文字列, finish_reason)。
     要求の失敗 (時間切れ・HTTP のエラー)・長さ切れ・空の答えの行は、元の第一候補のままにして数える (1 行の失敗で全体を捨てない)。"""
@@ -179,6 +182,10 @@ def run(rows: list, mode: str, ask, reject_mismatch: bool, on_row=None) -> list:
                     "original_top": row["top"], "original_hit": row["hit"], "original_rank": row.get("rank"), "rank": None})
         if on_row:
             on_row()
+        # サーバーが落ちていたら、残りの行を「元のまま」で埋めずに打ち切る (効かなかったと読み違えないため)
+        if status == "error" and server_alive is not None and not server_alive():
+            print(f"llama-server が途中で終わりました。{len(out)} / {len(rows)} 行で打ち切ります", file=sys.stderr)
+            break
     return out
 
 
@@ -187,7 +194,7 @@ def summarize(results: list) -> dict:
     broken = [r["id"] for r in results if not r["hit"] and r["original_hit"]]
     statuses = {name: sum(1 for r in results if r["status"] == name)
                 for name in ("unchanged", "changed", "mismatch", "rejected", "empty", "truncated", "error")}
-    timed = [r["llm_ms"] for r in results]
+    timed = [r["llm_ms"] for r in results if r["status"] != "error"]   # 失敗した行の時間 (時間切れなど) は速さに入れない
     return {"total": len(results), "hits": sum(1 for r in results if r["hit"]),
             "base_hits": sum(1 for r in results if r["original_hit"]),
             "fixed": len(fixed), "broken": len(broken), "fixed_ids": fixed, "broken_ids": broken,
@@ -227,18 +234,25 @@ def main(argv=None) -> int:
     with rerank.Server(binary, model, threads=args.threads, gpu=args.gpu, ctx=args.ctx, timeout=600) as server:
         server.sample_memory()
         results = run(rows, args.mode, lambda messages, max_tokens: complete(server, messages, max_tokens),
-                      args.reject_mismatch, on_row=server.sample_memory)
+                      args.reject_mismatch, on_row=server.sample_memory,
+                      server_alive=lambda: server.process is not None and server.process.poll() is None)
         peak = server.peak_rss_kb
 
     summary = {"label": label, "mode": args.mode, "model": os.path.basename(model), "device": "GPU" if args.gpu else "CPU",
                "reject_mismatch": args.reject_mismatch, "server_version": version,
-               "server_peak_rss_mb": round(peak / 1024, 1) if peak else None, **summarize(results)}
+               "server_peak_rss_mb": round(peak / 1024, 1) if peak else None,
+               "requested_rows": len(rows), "complete": len(results) == len(rows), **summarize(results)}
     rerank.write_results(results, args.out, summary)
     print(f"{label}: {summary['hits']}/{summary['total']} (元 {summary['base_hits']})、直した {summary['fixed']} 行 / 壊した {summary['broken']} 行、"
           f"LLM 1 行 p50 {summary['llm_ms_p50']:.0f} ms / p95 {summary['llm_ms_p95']:.0f} ms、"
           f"llama-server の最大メモリ {summary['server_peak_rss_mb']} MB ({summary['device']})")
     print(f"行の内訳: {summary['rows_by_status']}" + (f"。llama-server {version}" if version else ""))
     print(f"詳細: {os.path.join(args.out, 'rows.tsv')} (ajimee-eval.py --compare で McNemar)")
+    bad = summary["rows_by_status"]["error"] + summary["rows_by_status"]["truncated"]
+    if bad or not summary["complete"]:
+        print(f"警告: 失敗 {summary['rows_by_status']['error']} 行・長さ切れ {summary['rows_by_status']['truncated']} 行、"
+              f"測れた行 {len(results)} / {len(rows)}。この結果をそのまま比較に使わないでください", file=sys.stderr)
+        return 1
     return 0
 
 
