@@ -177,9 +177,13 @@ final class MeltypeConverter {
     /// azooKey は右文脈が空ならプロンプトに何も足さないので、nil・空は今までと同じ要求になる。
     var measurementRightContext: String?
 
+    /// 計測だけで使う、Zenzai の `requestRichCandidates` (要件 057 の追加計測)。`--convert-eval --rich-candidates` が入れる。
+    /// 製品の経路 (IME) は入れない (false のまま) ので、製品の変換は今までどおり `requestRichCandidates: false`。
+    var measurementRichCandidates = false
+
     /// Zenzai の設定。personalizationMode は既定値が無いので明記する。profile も空 (個人の情報は渡さない)。
     private func zenzaiMode(weight: URL, context: String?) -> ConvertRequestOptions.ZenzaiMode {
-        .on(weight: weight, inferenceLimit: Self.zenzaiInferenceLimit, requestRichCandidates: false,
+        .on(weight: weight, inferenceLimit: Self.zenzaiInferenceLimit, requestRichCandidates: measurementRichCandidates,
             personalizationMode: nil, versionDependentMode: .v3(.init(profile: "", leftSideContext: context ?? "",
                                                                       rightSideContext: measurementRightContext ?? "")))
     }

@@ -117,6 +117,7 @@ enum ConvertEval {
         }
         let productCandidates = arguments.contains("--product-candidates")
         let ignoreRightContext = arguments.contains("--ignore-right-context")
+        let richCandidates = arguments.contains("--rich-candidates")   // 計測だけ (要件 057)。Zenzai ON のときだけ効く
         var topCount = 0
         if let topFlag = arguments.firstIndex(of: "--top"), arguments.indices.contains(topFlag + 1),
            let value = Int(arguments[topFlag + 1]), value > 0 {
@@ -157,6 +158,7 @@ enum ConvertEval {
         let converter = MeltypeConverter(dictionaryURL: MeltypeConverter.resource("Dictionary"), emojiDictionaryURL: MeltypeConverter.emojiDictionary(),
                                          memoryDirectory: memory, incremental: true,
                                          zenzai: zenzai, zenzaiEnabled: { zenzai != nil })
+        converter.measurementRichCandidates = richCandidates
         _ = converter.clauses(for: "きょうはいいてんき", context: nil)   // ウォームアップ (辞書・モデルの読み込み)
         converter.endComposition()
         // `--forget <読み>=<語>`: 変換中の Delete と同じ、学習から忘れる動作。読みを変換して候補を覚えさせてから忘れさせる
@@ -174,6 +176,9 @@ enum ConvertEval {
             print("# forget \(pair[0]) -> \(pair[1]): \(found ? "候補が見つかり、azooKey の学習から忘れさせた" : "その語の候補が見つからなかった (何もしていない)")")
         }
         print("# summary Zenzai \(zenzai == nil ? "なし (AzooKeyKanaKanjiConverter の変換だけ)" : "ON (\(ZenzaiModel.Source.production.fileName))")")
+        if richCandidates {
+            print("# summary --rich-candidates: Zenzai の requestRichCandidates を true にする (計測だけ。\(zenzai == nil ? "Zenzai なしなので効かない" : "効く"))")
+        }
 
         var hits = 0
         var withContext = (0, 0)

@@ -117,7 +117,8 @@ def build_table(items: list, tsv_path: str, limit: int) -> int:
     return len(rows)
 
 
-def run_engine(binary: str, tsv_path: str, limit: int, weights=None, top: int = 0, ignore_right_context: bool = False) -> list:
+def run_engine(binary: str, tsv_path: str, limit: int, weights=None, top: int = 0, ignore_right_context: bool = False,
+               product_candidates: bool = False, rich_candidates: bool = False) -> list:
     """IME のバイナリを `--convert-eval` で走らせ、行ごとの `id hit top ms` を取り出す。"""
     if not os.path.exists(binary):
         raise SystemExit(f"バイナリがありません: {binary}")
@@ -136,6 +137,10 @@ def run_engine(binary: str, tsv_path: str, limit: int, weights=None, top: int = 
         command += ["--weights", weights]
     if ignore_right_context:
         command += ["--ignore-right-context"]
+    if product_candidates:
+        command += ["--product-candidates"]
+    if rich_candidates:
+        command += ["--rich-candidates"]
     import subprocess
     done = subprocess.run(command, capture_output=True, text=True)
     if done.returncode != 0:
@@ -386,6 +391,10 @@ def main() -> int:
     parser.add_argument("--labels", default="A,B", help="--compare のラベル 2 つ (例: --labels OFF,ON)")
     parser.add_argument("--ignore-right-context", action="store_true",
                         help="表に右文脈 (right_context) があっても使わずに測る (要件 049 の「なし」の基準。表は同じものを書く)")
+    parser.add_argument("--product-candidates", action="store_true",
+                        help="--top の候補を、製品の候補ウィンドウと同じ経路 (左文脈・右文脈なし) で出す。第一候補は今までどおり")
+    parser.add_argument("--rich-candidates", action="store_true",
+                        help="Zenzai の requestRichCandidates を true にして測る (要件 057 の計測だけ。製品は false のまま)")
     args = parser.parse_args()
     if not 0 <= args.top <= 100:
         raise SystemExit("--top は 0〜100 で指定してください (0 = 候補を出さない)")
@@ -404,12 +413,17 @@ def main() -> int:
     tsv_path = os.path.join(args.out, "table.tsv")
     count = build_table(items, tsv_path, args.limit)
     print(f"正解表 {count} 件を作りました: {tsv_path}", file=sys.stderr)
-    results = run_engine(args.binary, tsv_path, args.limit, args.weights, args.top, args.ignore_right_context)
+    results = run_engine(args.binary, tsv_path, args.limit, args.weights, args.top, args.ignore_right_context,
+                         args.product_candidates, args.rich_candidates)
     if len(results) != count:
         print(f"警告: 返ってきた行が {len(results)} 件 / 正解表 {count} 件", file=sys.stderr)
     label = "Zenzai ON (--weights)" if args.weights else "Zenzai なし (製品の既定)"
     if any(item.get("right_context") for item in items):
         label += "。右文脈は" + ("使わない (--ignore-right-context)" if args.ignore_right_context else ("使う" if args.weights else "Zenzai なしなので効かない"))
+    if args.product_candidates:
+        label += "。候補の一覧は製品の候補ウィンドウの経路 (--product-candidates、文脈なし)"
+    if args.rich_candidates:
+        label += "。requestRichCandidates: true (--rich-candidates、計測だけ)"
     # 右文脈つきの表 (AJIMEE ではない) のときだけ、データの欄を表のパスにする。AJIMEE・Flash 40 件の表は今までどおり
     dataset = f"{items_path} (右文脈つき。tools/make-right-context-items.py が既存の文から作った表)" if any(item.get("right_context") for item in items) else None
     report(items, results, args.out, args.binary, label, dataset)
