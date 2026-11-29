@@ -26,6 +26,9 @@ import Foundation
 /// `--forget <読み>=<語>` (複数回指定できる) を付けると、測り始める前に、その読みを変換して候補を覚えさせてから
 /// `MeltypeConverter.forgetConversionMemory(reading:text:)` を呼びます (変換中の Delete が学習から忘れる動作の確認。要件 031)。
 /// 忘れた結果 (候補が見つかったか) は `# forget ...` の行で出します。
+/// `--user-word <読み>=<語>` (複数回指定できる。計測だけ。要件 058) は、その語を azooKey の動的ユーザー辞書に入れます (メモリの上だけ)。
+/// `--learn <読み>=<語>` (複数回指定できる。計測だけ。要件 058) は、読みを変換して語の候補を 1 回確定したのと同じく学習させます
+/// (一時の学習フォルダーだけ)。学習できたか (候補が見つかったか) は `# learn ...` の行で出します。
 ///
 /// `--weights <gguf>` を付けると Zenzai (ニューラル変換) を ON にして測ります。製品の `ZenzaiModel` と同じ検査
 /// (サイズ・SHA-256 をアプリに固定した値と比べる) を通したモデルだけ使い、検査が通らなければ測らずに終了します。
@@ -174,6 +177,33 @@ enum ConvertEval {
             _ = converter.candidates(for: pair[0])   // 製品の候補ウィンドウと同じ経路で、読みの候補を覚えさせる
             let found = converter.forgetConversionMemory(reading: pair[0], text: pair[1])
             print("# forget \(pair[0]) -> \(pair[1]): \(found ? "候補が見つかり、azooKey の学習から忘れさせた" : "その語の候補が見つからなかった (何もしていない)")")
+        }
+        // `--user-word <読み>=<語>` / `--learn <読み>=<語>`: 計測だけ (要件 058)。一時の学習フォルダーとメモリの上だけで効く
+        var userWords: [(reading: String, word: String)] = []
+        var learnPairs: [(reading: String, word: String)] = []
+        var argIndex = 0
+        while argIndex < arguments.count {
+            defer { argIndex += 1 }
+            let flag = arguments[argIndex]
+            guard flag == "--user-word" || flag == "--learn" else { continue }
+            guard arguments.indices.contains(argIndex + 1) else {
+                print("\(flag) の後ろに <読み>=<語> がありません")
+                return false
+            }
+            let pair = arguments[argIndex + 1].split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+            guard pair.count == 2, !pair[0].isEmpty, !pair[1].isEmpty else {
+                print("\(flag) は <読み>=<語> の形です: \(arguments[argIndex + 1])")
+                return false
+            }
+            if flag == "--user-word" { userWords.append((pair[0], pair[1])) } else { learnPairs.append((pair[0], pair[1])) }
+        }
+        if !userWords.isEmpty {
+            converter.measurementImportUserWords(userWords)
+            print("# summary --user-word: \(userWords.count) 語を azooKey の動的ユーザー辞書に入れた (計測だけ)")
+        }
+        for pair in learnPairs {
+            let found = converter.measurementLearnOnce(reading: pair.reading, word: pair.word)
+            print("# learn \(pair.reading) -> \(pair.word): \(found ? "候補が見つかり、1 回確定したのと同じく学習させた" : "その語の候補が見つからなかった (学習していない)")")
         }
         print("# summary Zenzai \(zenzai == nil ? "なし (AzooKeyKanaKanjiConverter の変換だけ)" : "ON (\(ZenzaiModel.Source.production.fileName))")")
         if richCandidates {

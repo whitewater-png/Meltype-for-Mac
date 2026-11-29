@@ -401,6 +401,37 @@ final class MeltypeConverter {
         return candidate != nil
     }
 
+    /// 計測だけ (要件 058): azooKey の動的ユーザー辞書に語を入れる (`--convert-eval --user-word`)。製品の経路は呼ばない。
+    /// 形は azooKey の AncoSession と同じ (固有名詞・一般・-10)。ファイルには書かない (メモリの上だけ)。
+    func measurementImportUserWords(_ pairs: [(reading: String, word: String)]) {
+        let elements = pairs.map {
+            DicdataElement(word: $0.word, ruby: $0.reading.applyingTransform(.hiraganaToKatakana, reverse: false) ?? $0.reading,
+                           cid: CIDData.固有名詞.cid, mid: MIDData.一般.mid, value: -10)
+        }
+        converter.importDynamicUserDictionary(elements)
+        resultCache.removeAll()
+        resultCacheOrder.removeAll()
+        endComposition()
+    }
+
+    /// 計測だけ (要件 058): 読みを変換して、語の候補を 1 回確定したときと同じく azooKey に学習させる (`--convert-eval --learn`)。
+    /// 候補は製品の候補ウィンドウと同じ経路 (`candidates(for:)`) から探す。製品の経路は呼ばない。見つからなければ false。
+    func measurementLearnOnce(reading: String, word: String) -> Bool {
+        _ = candidates(for: reading)
+        var candidate = recentCandidates[reading]?.first(where: { $0.text == word })
+        if candidate == nil {
+            candidate = rawMainResults(for: reading).first(where: { $0.text == word })
+        }
+        if let candidate {
+            converter.updateLearningData(candidate)
+            converter.commitUpdateLearningData()
+        }
+        resultCache.removeAll()
+        resultCacheOrder.removeAll()
+        endComposition()
+        return candidate != nil
+    }
+
     /// 読みに対する候補の一覧 (重複なし、30 個まで)。
     /// 読みの末尾が助詞 1 文字 (かいぎで・しりょうを) のときは、azooKey の辞書語の一覧 (同音異義語) が
     /// 語 + 助詞の形では出ないので、語幹でも引いて「語幹の候補 + 助詞」を後ろに足す (Q27)。
