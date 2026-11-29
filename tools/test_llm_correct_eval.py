@@ -55,7 +55,7 @@ FAKE_SERVER = textwrap.dedent(r'''
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             fields = dict(line.split(": ", 1) for line in body["messages"][-1]["content"].split("\n") if ": " in line)
             answer = fields["変換結果"].replace("誤", "正") if "変換結果" in fields else fields["読み"]
-            self.send({"choices": [{"message": {"content": "答え: 「" + answer + "」\n補足です"}}]})
+            self.send({"choices": [{"message": {"content": "答え: 「" + answer + "」\n補足です"}, "finish_reason": "stop"}]})
     HTTPServer((host, port), H).serve_forever()
 ''').lstrip()
 
@@ -71,6 +71,8 @@ class AnswerTests(unittest.TestCase):
         self.assertEqual(lc.clean_answer("答え: 「今日は晴れ」\n説明"), "今日は晴れ")
         self.assertEqual(lc.clean_answer("<think>考え中</think>\n\n今日は晴れ"), "今日は晴れ")
         self.assertEqual(lc.clean_answer("\n  \n"), "")
+        self.assertEqual(lc.clean_answer("<think>\n考えの途中で切れた"), "")       # 閉じていない思考は空
+        self.assertEqual(lc.clean_answer("**今日\tは晴れ**"), "今日 は晴れ")       # 強調の印を外し、タブは空白に
 
     def test_kana_skeleton_accepts_kanji_swaps_and_rejects_paraphrase(self):
         reading = "きょうははれです"
@@ -78,6 +80,10 @@ class AnswerTests(unittest.TestCase):
         self.assertTrue(lc.kana_skeleton_ok(reading, "京は張れです"))          # 漢字の取り違えは通る (目安の検査)
         self.assertFalse(lc.kana_skeleton_ok(reading, "今日は晴れでした"))      # 足された「した」
         self.assertTrue(lc.kana_skeleton_ok("こーひーをのむ", "コーヒーを飲む"))  # カタカナと長音
+        self.assertTrue(lc.kana_skeleton_ok("う\u309bぃっつにのる", "ヴィッツに乗る"))   # 読みの側が「う゛」の形
+        self.assertTrue(lc.kana_skeleton_ok("さんかげつ", "3ヶ月"))
+        self.assertTrue(lc.kana_skeleton_ok("いっかしょ", "一ヵ所"))
+        self.assertFalse(lc.kana_skeleton_ok("さんにん", "3ヶ月"))
 
     def test_messages_show_zenzai_answer_only_in_correct_mode(self):
         r = row("1", "よみ", "読み", ["読み"], context="前")
@@ -109,6 +115,22 @@ class RunTests(unittest.TestCase):
         self.assertGreaterEqual(out[0]["ms"], 10.0)   # 直しは元の変換の時間を含む
         rejected = lc.run(rows, "correct", ask, reject_mismatch=True)
         self.assertEqual((rejected[2]["status"], rejected[2]["top"], rejected[2]["hit"]), ("rejected", "壊す", True))
+
+    def test_failed_truncated_and_same_answer_rows_keep_original(self):
+        import urllib.error
+        base = row("1", "あたり", "当たり", ["当たり"])
+
+        def boom(messages, max_tokens):
+            raise urllib.error.URLError("時間切れ")
+        out = lc.run([base], "correct", boom, reject_mismatch=False)[0]
+        self.assertEqual((out["status"], out["top"], out["hit"]), ("error", "当たり", True))
+        cut = lc.run([base], "correct", lambda m, n: ("当た", "length"), reject_mismatch=False)[0]
+        self.assertEqual((cut["status"], cut["top"]), ("truncated", "当たり"))
+        # 元の第一候補が骨組みの検査を通らない形でも、同じ答えなら unchanged (rejected にしない)
+        odd = row("2", "よみ", "別の文", ["別の文"])
+        same = lc.run([odd], "correct", lambda m, n: ("別の文", "stop"), reject_mismatch=True)[0]
+        self.assertEqual(same["status"], "unchanged")
+        self.assertEqual(lc.summarize([out, cut, same])["rows_by_status"]["error"], 1)
 
     def test_generate_mode_time_excludes_original_conversion(self):
         out = lc.run([row("1", "よみ", "読み", ["読み"])], "generate", lambda m, n: "読み", reject_mismatch=False)[0]

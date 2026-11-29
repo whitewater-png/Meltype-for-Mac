@@ -48,7 +48,7 @@ def _load(name: str, filename: str):
 rerank = _load("llm_rerank_eval", "llm-rerank-eval.py")
 
 SYSTEM = {
-    "correct": "あなたは日本語のかな漢字変換の校正係です。読みと変換結果を見て、漢字の選び間違いだけを直します。"
+    "correct": "あなたは日本語のかな漢字変換の校正係です。読みと変換結果を見て、漢字・カタカナ・ひらがなの表記の誤りだけを直します。"
                "言い換え・語の追加・削除・句読点の変更はしません。直すところが無ければ、変換結果をそのまま返します。答えは変換後の文 1 行だけです。",
     "generate": "あなたは日本語のかな漢字変換エンジンです。読みを、自然な漢字かな交じり文に変換します。"
                 "言い換え・語の追加・削除はしません。答えは変換後の文 1 行だけです。",
@@ -66,80 +66,110 @@ def build_messages(mode: str, row: dict) -> list:
     lines.append(f"読み: {row['reading']}")
     if mode == "correct":
         lines.append(f"変換結果: {row['top']}")
-        lines.append("変換結果の漢字の選び間違いだけを直した文を、1 行で答えてください。間違いが無ければ、そのまま答えてください。")
+        lines.append("変換結果の表記 (漢字・カタカナ・ひらがな) の誤りだけを直した文を、1 行で答えてください。誤りが無ければ、そのまま答えてください。")
     else:
         lines.append("この読みを漢字かな交じり文に変換して、1 行で答えてください。")
     return [{"role": "system", "content": SYSTEM[mode]}, {"role": "user", "content": "\n".join(lines)}]
 
 
 def clean_answer(text: str) -> str:
-    """答えの 1 行目から、前置きと引用符を外す。思考の印 (<think>…</think>) が付いていれば、その後ろを使う。"""
+    """答えの 1 行目から、前置き・引用符・強調の印を外す。思考の印 (<think>…</think>) が付いていれば、その後ろを使う。
+    閉じていない <think> で始まる答え (考えの途中で切れた) は空として扱う。タブは空白にする (rows.tsv の列を守る)。"""
     if "</think>" in text:
         text = text.split("</think>", 1)[1]
-    for line in text.split("\n"):
+    elif text.lstrip().startswith("<think>"):
+        return ""
+    for line in text.replace("\t", " ").split("\n"):
         line = line.strip()
         if not line:
             continue
         for prefix in PREFIXES:
             if line.startswith(prefix):
                 line = line[len(prefix):].strip()
+        if len(line) >= 4 and line.startswith("**") and line.endswith("**"):
+            line = line[2:-2].strip()
         while len(line) >= 2 and line[0] in QUOTES and line[-1] in QUOTES:
             line = line[1:-1].strip()
         return line
     return ""
 
 
+VOICING = "\u3099\u309a\u309b\u309c"   # 濁点・半濁点 (結合用と単独)
+SMALL_KA_KE = "\u3095\u3096"            # ゕ・ゖ (ヵ・ヶ)。「3ヶ月」「一ヵ所」のように か・こ・け と読む
+
+
 def to_hiragana(text: str) -> str:
+    """比べるための形: 半角カナなどを寄せ (NFKC)、カタカナをひらがなにし、濁点・半濁点と空白を落とす (NFD)。
+    「ヴ」と、読みの側の「う゛」(AJIMEE の読みの形) を同じ「う」に寄せるため。清音と濁音は区別しない (目安の検査なので緩いほうに倒す)。"""
     out = []
-    for ch in unicodedata.normalize("NFKC", text):
+    for ch in unicodedata.normalize("NFD", unicodedata.normalize("NFKC", text)):
         code = ord(ch)
+        if ch in VOICING or ch.isspace():
+            continue
         out.append(chr(code - 0x60) if 0x30A1 <= code <= 0x30F6 else ch)
     return "".join(out)
 
 
 def kana_skeleton_ok(reading: str, answer: str) -> bool:
-    """答えのひらがな・カタカナ (長音「ー」を含む) が、読みの中にこの順で現れるか (部分列)。目安の検査で、漢字の読みは調べない。"""
+    """答えのひらがな・カタカナ (長音「ー」を含む) が、読みの中にこの順で現れるか (部分列)。目安の検査で、漢字の読みは調べない。
+    濁点・半濁点は無視し、ヵ・ヶ は か・こ・け のどれとでも合うとみなす。"""
     target = to_hiragana(reading)
-    kana = [ch for ch in to_hiragana(answer) if "ぁ" <= ch <= "ゖ" or ch == "ー"]
+    kana = [ch for ch in to_hiragana(answer) if "\u3041" <= ch <= "\u3096" or ch == "ー"]
     position = 0
     for ch in kana:
-        found = target.find(ch, position)
+        options = "かこけ" if ch in SMALL_KA_KE else ch
+        found = min((i for i in (target.find(o, position) for o in options) if i >= 0), default=-1)
         if found < 0:
             return False
         position = found + 1
     return True
 
 
-def complete(server, messages: list, max_tokens: int) -> str:
+def complete(server, messages: list, max_tokens: int) -> tuple:
+    """(答えの文字列, finish_reason) を返す。finish_reason が "length" なら、長さの上限で切れている。"""
     body = {"messages": messages, "max_tokens": max_tokens, "temperature": 0,
             "chat_template_kwargs": {"enable_thinking": False}}
     request = rerank.urllib.request.Request(server.base + "/v1/chat/completions", data=json.dumps(body).encode("utf-8"),
                                             headers={"Content-Type": "application/json"})
-    with rerank._OPENER.open(request, timeout=300) as response:
+    with rerank._OPENER.open(request, timeout=120) as response:
         data = json.loads(response.read().decode("utf-8"))
     try:
-        return data["choices"][0]["message"]["content"] or ""
-    except (KeyError, IndexError, TypeError):
-        return ""
+        choice = data["choices"][0]
+        return choice["message"]["content"] or "", choice.get("finish_reason") or ""
+    except (KeyError, IndexError, TypeError, AttributeError):
+        return "", ""
 
 
 def run(rows: list, mode: str, ask, reject_mismatch: bool, on_row=None) -> list:
-    """行ごとに LLM に聞き、ajimee-eval の rows と同じ形の結果を返す。ask(messages, max_tokens) -> 答えの文字列。"""
+    """行ごとに LLM に聞き、ajimee-eval の rows と同じ形の結果を返す。
+    ask(messages, max_tokens) -> 答えの文字列、または (答えの文字列, finish_reason)。
+    要求の失敗 (時間切れ・HTTP のエラー)・長さ切れ・空の答えの行は、元の第一候補のままにして数える (1 行の失敗で全体を捨てない)。"""
     ajimee = rerank.load_ajimee()
     out = []
     for row in rows:
         start = time.monotonic()
-        raw = ask(build_messages(mode, row), max(32, len(row["reading"]) * 3))
+        failed, finish = False, ""
+        try:
+            raw = ask(build_messages(mode, row), max(48, len(row["reading"]) * 4))
+            if isinstance(raw, tuple):
+                raw, finish = raw
+        except (rerank.urllib.error.URLError, TimeoutError, OSError, ValueError):
+            raw, failed = "", True
         llm_ms = (time.monotonic() - start) * 1000
         answer = clean_answer(raw)
         skeleton = kana_skeleton_ok(row["reading"], answer) if answer else False
-        if not answer:
+        if failed:
+            top, status = row["top"], "error"                    # 要求が失敗: 元のまま
+        elif finish == "length":
+            top, status = row["top"], "truncated"                # 長さの上限で切れた: 元のまま
+        elif not answer:
             top, status = row["top"], "empty"                    # 答えが空: 元のまま
+        elif answer == row["top"]:
+            top, status = answer, "unchanged"
         elif not skeleton and reject_mismatch:
             top, status = row["top"], "rejected"                 # かなの骨組みが合わない: 元に戻す
         else:
-            top = answer
-            status = "unchanged" if answer == row["top"] else ("mismatch" if not skeleton else "changed")
+            top, status = answer, ("mismatch" if not skeleton else "changed")
         accepted = row["accepted"]
         hit = top in accepted
         # 直しは「元の変換 + LLM」、直接変換は LLM だけの時間を ms に入れる (ajimee-eval.py --compare が並べる列)
@@ -156,7 +186,7 @@ def summarize(results: list) -> dict:
     fixed = [r["id"] for r in results if r["hit"] and not r["original_hit"]]
     broken = [r["id"] for r in results if not r["hit"] and r["original_hit"]]
     statuses = {name: sum(1 for r in results if r["status"] == name)
-                for name in ("unchanged", "changed", "mismatch", "rejected", "empty")}
+                for name in ("unchanged", "changed", "mismatch", "rejected", "empty", "truncated", "error")}
     timed = [r["llm_ms"] for r in results]
     return {"total": len(results), "hits": sum(1 for r in results if r["hit"]),
             "base_hits": sum(1 for r in results if r["original_hit"]),
