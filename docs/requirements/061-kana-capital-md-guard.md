@@ -24,9 +24,9 @@ scope: core
 - 正解表には、名前で始まる形 (`README.mdwo`・`README.mdtoLICENSE` など) はあるが、かなで始まり、すぐ後ろに `AGENTS.md`・`CLAUDE.md` が続く形が無い。後の変更 (本家への追従・要件 050・054 の規則の手直し・辞書への語の追加) で崩れても、回帰ゲートで気付けない (要件 019〜045 の守りと同じ考え)。
 
 ## 今の動き (既に分かっていること)
-- `eval/cases/*.tsv` と `src/Meltype.Core.Tests` を `imano`・`AGENTS.md` で探すと、`mac-terminal.tsv` の `AGENTS.md wo yomu` (空白で区切った形・名前で始まる) だけ (2026-11-30)。
+- `eval/cases/*.tsv` と `src/Meltype.Core.Tests` を `imano`・`AGENTS.md` で探すと (`grep -rn -i 'imano\|AGENTS\.md'`、2026-11-30)、`imano` は 0 件、`AGENTS.md` は 3 か所: `mac-terminal.tsv` の `AGENTS.md wo yomu`、`upstream-guards.tsv` の `AGENTS.mdwohiraku` (要件 019)、`FeedbackTests.cs` の `Req019` の `CLAUDE.mdwohiraku`・`AGENTS.mdwohiraku`。どれも名前で始まる形。
 - かなで始まり `README.md` が続く行は 1 つある: `english-particles-050.tsv` の `kyouhaREADME.mdnoMac.ainiku` (要件 050 の査読の作例。声の文書の「かな + 大文字の名前.md で始まる行は無い」は、この 1 行を見落としている)。`AGENTS`・`CLAUDE` の行と、小文字の名前・拡張子なしの形は無い。
-- 関係する場所: `src/Meltype.Core/Composition/CompositionDetector.cs` の `NameAfterDot` (英語の語の後ろの `.` に拡張子が続けば半角のまま。要件 050)。かなと名前の切れ目を作る場所は特定していない (記録欄の崩し方 A を参照)。
+- 関係する場所: `src/Meltype.Core/Composition/CompositionDetector.cs` の `NameAfterDot` (英語の語の後ろの `.` に拡張子が続けば半角のまま。要件 050)。かなと名前の切れ目には、`IsEnglishSpanCore` の「小文字で始まって途中に大文字がある区間は、固有名詞の書き方でなければ 1 語ではない」が関わる (記録欄の崩し方 F)。`CapitalizedWordEnd` は関わらない (崩し方 A)。
 - 本家 (yksr-melt/Meltype) の扱い: 本家では起きる (#2581、open かどうかは未確認)。クラウドからは本家に届かないので、本家の木では打っていない。
 
 ## minimum の要件 (これだけは満たす)
@@ -74,8 +74,14 @@ scope: core
   | B: `CompositionDetector.NameAfterDot` が常に false を返す | `.md` のある 7 行 (`imanoAGENTS.md` → `いまのAGENTS。md`、`konoAGENTS.mdni` → `このAGENTS。mdに`、`kyouhaAGENTS.mdwoyomu` → `きょうはAGENTS。mdをよむ` など)。`imanoAGENTS` は当たったまま |
   | C: `src/Meltype.Core/Detection/RomajiDetector.cs` の `("い", ["i", "yi"])` の `i` を `iq` に | `imano` で始まる 6 行 (`imanoAGENTS.md` → `iまのAGENTS.md`、`imanoAGENTS` → `iまのAGENTS` など) |
   | D: 同じファイルの `("こ", ["ko"])`・`("きょ", ["kyo"])` を `koq`・`kyoq` に | `konoAGENTS.mdni` → `kおのAGENTS.mdに`、`kyouhaAGENTS.mdwoyomu` → `kようはAGENTS.mdをよむ` |
-  - B・C・D のどれでもテストは赤 (例: `imanoAGENTS.md 期待値: いまのAGENTS.md / 実際: いまのAGENTS。md`)、戻した後は緑。8 行とも少なくとも 1 つの崩し方で外れた (B と C で 8 行)。
-  - 外れなかった崩し方 (行が守る範囲の注): A: `CompositionDetector.CapitalizedWordEnd` が常に -1 を返す (8 行とも当たったまま)。声の文書の完成条件の案 (「大文字の語の区切りを効かなくする改造で赤になる」) は、この関数では成り立たなかった。かなと大文字の名前の切れ目は、この関数とは別の場所で決まっている (どこかは調べていない)。
-  - 崩し方は「その行が実際に比べられていること」を確かめるためのもので、本家の原因 (未確認) を再現したものではない。本家と同じ形 (全部英字のまま) になる崩し方は作っていない。
+  | F: `CompositionDetector.IsEnglishSpanCore` の「小文字で始まって途中に大文字がある区間」の行の前に、その区間を英語とする 1 行 (`return true`) を足す (査読 1 周目の案。自分でも打ち直した) | 7 行 (`imanoAGENTS.md` → `imanoAGENTS.md` (本家 #2581 と同じ、全部英字のまま)、`imanoAGENTS` → `imanoAGENTS`、`konoAGENTS.mdni` → `konoAGENTS.mdに`、`kyouhaAGENTS.mdwoyomu` → `kyouhaAGENTS.mdをよむ` など)。`imanoagents.md` は当たったまま |
+  - B・C・D・F のどれでもテストは赤 (例: `imanoAGENTS.md 期待値: いまのAGENTS.md / 実際: いまのAGENTS。md`)、戻した後は緑。8 行とも少なくとも 1 つの崩し方で外れた (B と C で 8 行)。
+  - 外れなかった崩し方 (行が守る範囲の注): A: `CompositionDetector.CapitalizedWordEnd` が常に -1 を返す (8 行とも当たったまま)。声の文書の完成条件の案 (「大文字の語の区切りを効かなくする改造で赤になる」) は、この関数では成り立たなかった。かなと大文字の名前の切れ目は、この関数とは別の場所で決まっている (崩し方 F の場所)。
+  - 崩し方は「その行が実際に比べられていること」を確かめるためのもので、本家の原因 (未確認) を再現したものではない。崩し方 F は本家と同じ形 (全部英字のまま) になるが、本家の原因が同じ場所かは分からない。
 - 数字 (2026-11-30、クラウド Linux): Core 1394/1394 (スキップ 8 件。`grep -c 'スキップ'` で出力全体を数えた: 権限で失敗させるテスト 5・ファイルシステムの条件 1・環境変数が無いもの 2)、eval-compare (origin/main cd791a2 と比較) broken 0 / fixed 0 / added 0 / removed 0 (935/1036。新しい表は 8/8。両方の木を同じ表で回すので base でも当たる)。`src/Meltype.Core`・`dictionaries`・`mac/` の差分 0 行 (辞書は変えていないので `check-dictionaries.mjs`・`check-terms.mjs` は対象外)。
 - `docs/KNOWN_LIMITS.md` に `imano`・`AGENTS` の記載なし (確認のみ)。
+- 査読 1 周目 (実装を見ていない別のエージェント。Core 1394/1394・スキップ 8 件・eval-compare broken 0 / fixed 0 / added 0 / removed 0 (935/1036) を再実行して記録と一致、8 形を HEAD と origin/main の `--repro` で打ち直して一致、崩し方 A〜D を写しの木で再現して記録と一致、近い境界例 70 形で HEAD と origin/main の違い 0、`src/Meltype.Core`・`dictionaries`・`mac/` の差分 0 行): [止める] なし。
+  - [直す・対応] 「今の動き」の検索結果が誤り (`AGENTS.md` は `mac-terminal.tsv` だけと書いたが、`upstream-guards.tsv` と `Req019` にもある。語の一部だけで探していた) → 3 か所を並べて書き直した。`docs/LESSONS.md` に 1 行足した。
+  - [任意・対応] 正解表の頭の注で、名前で始まる形のある表の挙げ方が欠けていた → `upstream-guards.tsv`・`mac-device.tsv` を足した。
+  - [任意・対応] 本家と同じ形になる崩し方 F → 自分で打ち直して記録の表に足した。
+  - [任意・範囲外] 今の main で崩れている近い形 (自分でも `--repro` で打ち直した、origin/main cd791a2): `imanoSPEC.md` → `いまのSPEC。md`、`imanoHOGE.md` → `いまのHOGE。md`、`imanoSPEC.mdwoyomu` → `いまのSPEC。mdをよむ` (かなの後ろの、同梱の一覧に無い大文字の名前では、拡張子の前の `.` が句点になる。名前で始まる `SPEC.mdwoyomu` → `SPEC.mdをよむ`、一覧にある `imanoTODO.md` → `いまのTODO.md` は崩れない)。原因は未確認。判定ロジックの変更が要るので、この要件では直さず、別の要件の候補に残す。
