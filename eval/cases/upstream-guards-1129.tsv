@@ -1,6 +1,6 @@
 # 本家 (yksr-melt/Meltype) に 2026-11-29 に報告された誤判定の形のうち、この fork では起きないもの (かな + 大文字の名前.md が、かなと英字に分かれて確定する) を守る行。期待は今の Mac 版 Core の出力 (今も当たる行)。
 # 本家では、imanoAGENTS.md が全部英字のまま残る (期待 今のAGENTS.md) という形だった。漢字の形 (今の) はここでは測れない。
-# 名前で始まる形 (README.mdwo) は mac-protected-spans.tsv・english-particles-050.tsv にある。ここは、かなで始まり、すぐ後ろに名前が続く形を守る。
+# 名前で始まる形 (README.mdwo) は mac-protected-spans.tsv・english-particles-050.tsv・upstream-guards.tsv・mac-device.tsv にある。ここは、かなで始まり、すぐ後ろに名前が続く形を守る。
 # 確定 (Enter) だけを見る。打っている途中の表示は守らない。
 # 後の変更 (辞書への語の追加・判定ロジックの変更・本家への追従) で崩れたら、回帰ゲートで気付けるようにする。
 # 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打った結果を測る。実機の記録ではない。
