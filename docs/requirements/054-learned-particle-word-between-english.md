@@ -46,6 +46,9 @@ scope: core
 - 2026-11-27 要件を立てた (draft)。実装はまだ。
 - 2026-11-30 リョウさん「おすすめで修正できる？」で、この形だけ助詞を学習より先にする案に決まった (status: approved)。
 - 2026-11-30 実装。`CompositionDetector.FindSpans` で、要件 050 の規則 (`CapitalizedWordEnd`・`DotSuffixEnd`) が「助詞 1 つ + 大文字で始まる語」の前で区切ったとき、その助詞の区間だけは覚えた英語を使わない。覚えていない人の判定は変えない (回帰ゲートの正解表は学習なしで回るので差は 0 件)。テストは実装前に赤 (`JavaScripttoPythonnoAPIをかくにん`) を確認。Core のテスト 1395/1395、回帰ゲート broken 0。
-- 対象外のまま (学習どおり英字): 大文字の語が続かない助詞 (`API|wo|kakunin` の wo を英語と覚えた場合)、小文字で始まる語 + 助詞 + 大文字の語 (`iPhonetoAndroid`・`usbtoHDMI`。要件 050 の規則が通らない形。学習なしなら `iPhoneとAndroid`)。
+- 対象外のまま (学習どおり英字): 大文字の語が続かない助詞 (`API|wo|kakunin` の wo を英語と覚えた場合)。
+- 2026-11-30 リョウさんの依頼「iPhonetoAndroid を直す方法はありますか？」で範囲を広げた: 要件 050 の規則が区切ったときに限らず、英語の語のすぐ後ろ (空白なし) の助詞 1 つ + 大文字で始まる語なら、覚えた英語を使わない。`iPhonetoAndroid` → `iPhoneとAndroid`、`usbtoHDMI` → `usbとHDMI` (学習なしと同じ)。前の英語の区間が覚えた助詞の語そのもの (`no|de|Modules`) のときは使わない (2 回目の査読で見つけた `nodeModules` → `noでModules` の崩れを直した)。
+- 範囲を広げた代わりの不便 (人の判断): 小文字で始まる識別子 (`keytoValue`・`pushtoMain`・`idtoName`) は、to を覚えていても分かれる (学習なしと同じ。base では覚えていれば英字)。識別子ごと覚えても戻らないので、英字で打ちたいときは毎回 F10。英文 (`want to Go`・`Back to Top`) と 1 語の識別子 (`parseJSONtoObject`・`convertToString`) は英字のまま。
+- 2 回目の査読: 境界例 96 個 (それぞれ `kyouha` 付きも) で、学習なしの結果は base と差 0 件。Core 1396/1396、回帰ゲート broken 0。
 - 学習ありでも、学習なしと同じく分かれるようになった例 (査読で見つけた。要件 050 から学習なしでは同じ結果。英字で打ちたいときは F10): `mapStringtoInt` → `mapStringとInt`、`ProtoBuf` → `ProとBuf`、`getAPItoKen` → `げたPIとKen`。テストで今の結果を固定した。
 - 実機 (Mac の入力欄) は未確認。
