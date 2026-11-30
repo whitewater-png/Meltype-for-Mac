@@ -7,7 +7,10 @@ import KanaKanjiConverterModuleWithDefaultDictionary
 /// azooKey の変換エンジン (AzooKeyKanaKanjiConverter) で、ひらがなを漢字かな混じりに変換する。
 /// azooKey の API が変わったときは、このファイルだけ直せばよいようにしてある。
 final class MeltypeConverter {
-    static let shared = MeltypeConverter()
+    static let shared = measurementShared ?? MeltypeConverter()
+    /// 計測だけ (要件 060 の `--product-eval`): `shared` を初めて使う前に入れると、そちらを `shared` にする (一時フォルダーの学習・Zenzai ON)。
+    /// 製品の経路 (IME) は入れない (nil のまま) ので、`shared` は今までどおり `MeltypeConverter()`。
+    static var measurementShared: MeltypeConverter?
 
     // 同梱の辞書 (KanaKanjiConverterModuleWithDefaultDictionary) を使う変換エンジン。
     // azooKey の withDefaultDictionary() は辞書を Bundle.module で探すが、Bundle.module は Meltype.app の直下か
@@ -162,7 +165,14 @@ final class MeltypeConverter {
         var request = options
         if prediction { request.requireJapanesePrediction = .manualMix }
         lastRequestAt = Date()
-        guard zenzaiActive, let zenzai else {
+        // 要件 061: Zenzai を使う / 使わないが前の要求 (どのスロットでも) と違えば、要求の前に全部のスロットの組版を捨てる。
+        // azooKey は Zenzai の変換で作った lattice を session に残し、次の Zenzai なしの要求で入力が同じだと、
+        // 差分変換 (kana2lattice_no_change) がそれを読んで落ちる (docs/CONVERTER_CRASH_2026-11-30.md)。
+        // 遅さの安全弁・設定の OFF / ON・モデルの状態の変化のどれで変わっても効く。プロセスで初めての要求 (前が無い) では捨てない。
+        let useZenzai = zenzaiActive
+        if let previous = lastRequestUsedZenzai, previous != useZenzai { endComposition() }
+        lastRequestUsedZenzai = useZenzai
+        guard useZenzai, let zenzai else {
             return inSession(for: reading) { converter.requestCandidates(composing, options: request) }
         }
         request.zenzaiMode = zenzaiMode(weight: zenzai.weightURL, context: context)
@@ -177,12 +187,19 @@ final class MeltypeConverter {
     /// azooKey は右文脈が空ならプロンプトに何も足さないので、nil・空は今までと同じ要求になる。
     var measurementRightContext: String?
 
+    /// 計測だけで使う、Zenzai の `requestRichCandidates` (要件 057 の追加計測)。`--convert-eval --rich-candidates` が入れる。
+    /// 製品の経路 (IME) は入れない (false のまま) ので、製品の変換は今までどおり `requestRichCandidates: false`。
+    var measurementRichCandidates = false
+
     /// Zenzai の設定。personalizationMode は既定値が無いので明記する。profile も空 (個人の情報は渡さない)。
     private func zenzaiMode(weight: URL, context: String?) -> ConvertRequestOptions.ZenzaiMode {
-        .on(weight: weight, inferenceLimit: Self.zenzaiInferenceLimit, requestRichCandidates: false,
+        .on(weight: weight, inferenceLimit: Self.zenzaiInferenceLimit, requestRichCandidates: measurementRichCandidates,
             personalizationMode: nil, versionDependentMode: .v3(.init(profile: "", leftSideContext: context ?? "",
                                                                       rightSideContext: measurementRightContext ?? "")))
     }
+
+    /// 前の azooKey への要求で Zenzai を使ったか (要件 061)。まだ要求していなければ nil。
+    private var lastRequestUsedZenzai: Bool?
 
     /// 直近の変換要求の時刻 (Zenzai の先読みが、入力中を避けるのに使う)。
     private var lastRequestAt = Date.distantPast
@@ -320,9 +337,13 @@ final class MeltypeConverter {
         endComposition()
     }
 
+    /// 計測だけ (要件 061): 組版を捨てた回数 (`endComposition` を呼んだ回数)。数えるだけで、動きは変えない。`--product-eval` が出す。
+    private(set) var measurementEndCompositionCount = 0
+
     /// azooKey の組版の状態 (すべてのセッションの前回の入力と lattice) を捨てる。次の変換は全計算から始まる。
     /// 変換ボックスが閉じたとき・学習したとき・学習を消したときに呼ぶ (冪等)。1 キーごとには呼ばないこと: 差分変換が効かなくなる。
     func endComposition() {
+        measurementEndCompositionCount += 1
         converter.stopComposition()
         for index in slots.indices {
             _ = try? converter.withSession(slots[index].id) { converter.stopComposition() }
@@ -393,6 +414,37 @@ final class MeltypeConverter {
         resultCache.removeAll()
         resultCacheOrder.removeAll()
         // 忘れたので、覚えていた lattice も捨てる (次の変換は全計算から)。
+        endComposition()
+        return candidate != nil
+    }
+
+    /// 計測だけ (要件 058): azooKey の動的ユーザー辞書に語を入れる (`--convert-eval --user-word`)。製品の経路は呼ばない。
+    /// 形は azooKey の AncoSession と同じ (固有名詞・一般・-10)。ファイルには書かない (メモリの上だけ)。
+    func measurementImportUserWords(_ pairs: [(reading: String, word: String)]) {
+        let elements = pairs.map {
+            DicdataElement(word: $0.word, ruby: $0.reading.applyingTransform(.hiraganaToKatakana, reverse: false) ?? $0.reading,
+                           cid: CIDData.固有名詞.cid, mid: MIDData.一般.mid, value: -10)
+        }
+        converter.importDynamicUserDictionary(elements)
+        resultCache.removeAll()
+        resultCacheOrder.removeAll()
+        endComposition()
+    }
+
+    /// 計測だけ (要件 058): 読みを変換して、語の候補を 1 回確定したときと同じく azooKey に学習させる (`--convert-eval --learn`)。
+    /// 候補は製品の候補ウィンドウと同じ経路 (`candidates(for:)`) から探す。製品の経路は呼ばない。見つからなければ false。
+    func measurementLearnOnce(reading: String, word: String) -> Bool {
+        _ = candidates(for: reading)
+        var candidate = recentCandidates[reading]?.first(where: { $0.text == word })
+        if candidate == nil {
+            candidate = rawMainResults(for: reading).first(where: { $0.text == word })
+        }
+        if let candidate {
+            converter.updateLearningData(candidate)
+            converter.commitUpdateLearningData()
+        }
+        resultCache.removeAll()
+        resultCacheOrder.removeAll()
         endComposition()
         return candidate != nil
     }
