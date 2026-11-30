@@ -165,7 +165,14 @@ final class MeltypeConverter {
         var request = options
         if prediction { request.requireJapanesePrediction = .manualMix }
         lastRequestAt = Date()
-        guard zenzaiActive, let zenzai else {
+        // 要件 061: Zenzai を使う / 使わないが前の要求 (どのスロットでも) と違えば、要求の前に全部のスロットの組版を捨てる。
+        // azooKey は Zenzai の変換で作った lattice を session に残し、次の Zenzai なしの要求で入力が同じだと、
+        // 差分変換 (kana2lattice_no_change) がそれを読んで落ちる (docs/CONVERTER_CRASH_2026-11-30.md)。
+        // 遅さの安全弁・設定の OFF / ON・モデルの状態の変化のどれで変わっても効く。プロセスで初めての要求 (前が無い) では捨てない。
+        let useZenzai = zenzaiActive
+        if let previous = lastRequestUsedZenzai, previous != useZenzai { endComposition() }
+        lastRequestUsedZenzai = useZenzai
+        guard useZenzai, let zenzai else {
             return inSession(for: reading) { converter.requestCandidates(composing, options: request) }
         }
         request.zenzaiMode = zenzaiMode(weight: zenzai.weightURL, context: context)
@@ -190,6 +197,9 @@ final class MeltypeConverter {
             personalizationMode: nil, versionDependentMode: .v3(.init(profile: "", leftSideContext: context ?? "",
                                                                       rightSideContext: measurementRightContext ?? "")))
     }
+
+    /// 前の azooKey への要求で Zenzai を使ったか (要件 061)。まだ要求していなければ nil。
+    private var lastRequestUsedZenzai: Bool?
 
     /// 直近の変換要求の時刻 (Zenzai の先読みが、入力中を避けるのに使う)。
     private var lastRequestAt = Date.distantPast
