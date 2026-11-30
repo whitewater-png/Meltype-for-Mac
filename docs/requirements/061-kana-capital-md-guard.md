@@ -88,3 +88,4 @@ scope: core
 - 査読 2 周目 (1 周目とは別のエージェント。「今の動き」の検索結果・8 形と範囲外の候補の `--repro`・崩し方 A・B・F を打ち直して記録と一致、Core 1394/1394・スキップ 8 件・eval-compare broken 0 / fixed 0 / added 0 / removed 0 (935/1036) を再実行、`src/Meltype.Core`・`dictionaries`・`mac/` の差分 0 行、正解表の 8 行とテストの 8 組が同じ): [止める]・[直す] なし。
   - [任意・見送り] `docs/LESSONS.md` の 2026-11-30 の行が末尾でなく要件 016 の行の次にある → わざと。末尾は開いている PR #52 が行を足していて衝突する (`git merge-tree` で確かめた)。中身の近い 016 の行の隣に置いた。
   - [任意・見送り] 完成条件の正解表の 1 行目の出典が、表の出典 (本家での形の注つき) より短い → 判定に使う 3 列は同じで、要件 045 と同じ書き方なのでそのまま。
+- PR: https://github.com/whitewater-png/Meltype-for-Mac/pull/54
