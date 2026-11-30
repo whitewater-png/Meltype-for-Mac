@@ -128,6 +128,26 @@ enum ProductEval {
         _ = MeltypeConverter.shared.clauses(for: "きょうはいいてんき", context: nil)   // ウォームアップ
         MeltypeConverter.shared.endComposition()
         print("# summary 製品の経路 (Core + azooKey + Zenzai ON)。条件 \(condition)\(condition == "d" ? " (学習 \(learnTimes) 回)" : "")")
+        // 切り分け (計測だけ、2026-11-30 の落ちた件の調査): Zenzai がこのプロセスで止められたか (安全弁) を、操作のたびに出す
+        let traceZenzai = arguments.contains("--trace-zenzai")
+        func noteZenzai(_ label: String) {
+            if traceZenzai { print("# zenzai \(label) usable=\(zenzai.isUsable)"); fflush(stdout) }   // 落ちても残るよう、すぐ書き出す
+        }
+        // 切り分け: 同じ読みを Zenzai ありで変換したあと、Zenzai を止めて (安全弁と同じ suspend)、同じ読みをもう一度変換する。
+        // --repro-suspend suspend: 止めてすぐ / suspend-end: 止めたあと組版を終えてから / none: 止めない (対照)。
+        // suspend はプロセスが終わるまで戻らないので、--row で 1 行ずつ別のプロセスで流す (表全体を流すと、2 行目からは 1 回目も Zenzai なしになる)
+        if let mode = value(arguments, "--repro-suspend") {
+            for row in rows {
+                let first = MeltypeConverter.shared.clauses(for: row.reading, context: nil).map(\.text).joined()
+                print("# repro \(row.id) 1 回目 (Zenzai あり): \(first)")
+                if mode != "none" { zenzai.suspend(reason: "計測で止めた (切り分け)") }
+                if mode == "suspend-end" { MeltypeConverter.shared.endComposition() }
+                let second = MeltypeConverter.shared.rawMainResults(for: row.reading).first?.text ?? ""
+                print("# repro \(row.id) 2 回目 (\(mode)、usable=\(zenzai.isUsable)): \(second)")
+                MeltypeConverter.shared.endComposition()
+            }
+            return true
+        }
 
         for word in registerAll {
             let reason = core.addUserWord(session, reading: word.reading, word: word.word)
@@ -146,6 +166,7 @@ enum ProductEval {
                     for word in row.words {
                         let result = learn(core: core, session: session, reading: word.reading, word: word.word)
                         print("# learn \(row.id) \(time) \(word.reading)=\(word.word): \(result)")
+                        noteZenzai("学習のあと")
                         waitForLearning(seconds: learnWait)
                     }
                 }
@@ -158,6 +179,7 @@ enum ProductEval {
                 continue
             }
             let ms = Date().timeIntervalSince(start) * 1000
+            noteZenzai("変換のあと")
             let hit = row.accepted.contains(top)
             let wordsShown = !row.words.isEmpty && row.words.allSatisfy { top.contains($0.word) }
             print("\(row.id)\t\(hit ? 1 : 0)\t\(top.replacingOccurrences(of: "\t", with: " "))\t\(String(format: "%.1f", ms))\t\(wordsShown ? 1 : 0)")
