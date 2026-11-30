@@ -327,9 +327,13 @@ final class MeltypeConverter {
         endComposition()
     }
 
+    /// 計測だけ (要件 061): 組版を捨てた回数 (`endComposition` を呼んだ回数)。数えるだけで、動きは変えない。`--product-eval` が出す。
+    private(set) var measurementEndCompositionCount = 0
+
     /// azooKey の組版の状態 (すべてのセッションの前回の入力と lattice) を捨てる。次の変換は全計算から始まる。
     /// 変換ボックスが閉じたとき・学習したとき・学習を消したときに呼ぶ (冪等)。1 キーごとには呼ばないこと: 差分変換が効かなくなる。
     func endComposition() {
+        measurementEndCompositionCount += 1
         converter.stopComposition()
         for index in slots.indices {
             _ = try? converter.withSession(slots[index].id) { converter.stopComposition() }

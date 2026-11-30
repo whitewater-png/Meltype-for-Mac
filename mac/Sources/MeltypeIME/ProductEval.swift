@@ -19,6 +19,9 @@ import Foundation
 ///
 /// 出力: 行ごとに `id \t 当たり(1/0) \t 第一候補 \t ms \t 目当ての語がすべて出たか(1/0)`。`# learn`・`# register`・`# suggest`・`# untypable` の行は情報。
 enum ProductEval {
+    /// 計測の口の「Zenzai の設定」(既定は ON)。`--repro-suspend off` だけが途中で OFF にする (要件 061)。
+    static var zenzaiSetting = true
+
     struct Row {
         let id: String
         let reading: String
@@ -106,7 +109,7 @@ enum ProductEval {
         defer { try? FileManager.default.removeItem(at: zenzai.modelsDirectory.deletingLastPathComponent()) }
         MeltypeConverter.measurementShared = MeltypeConverter(
             dictionaryURL: MeltypeConverter.resource("Dictionary"), emojiDictionaryURL: MeltypeConverter.emojiDictionary(),
-            memoryDirectory: memoryDirectory, incremental: true, zenzai: zenzai, zenzaiEnabled: { true })
+            memoryDirectory: memoryDirectory, incremental: true, zenzai: zenzai, zenzaiEnabled: { ProductEval.zenzaiSetting })
 
         let core = NativeCore.shared
         // 保存場所は、初期化とセッションを作る前に確かめる (MELTYPE_DATA_DIR が効いていなければ、利用者のフォルダーを読む前に止める)
@@ -133,18 +136,38 @@ enum ProductEval {
         func noteZenzai(_ label: String) {
             if traceZenzai { print("# zenzai \(label) usable=\(zenzai.isUsable)"); fflush(stdout) }   // 落ちても残るよう、すぐ書き出す
         }
-        // 切り分け: 同じ読みを Zenzai ありで変換したあと、Zenzai を止めて (安全弁と同じ suspend)、同じ読みをもう一度変換する。
-        // --repro-suspend suspend: 止めてすぐ / suspend-end: 止めたあと組版を終えてから / none: 止めない (対照)。
+        // 切り分け: 同じ読みを Zenzai ありで変換したあと、Zenzai を使えなくして、2 回目の要求を出す。
+        // --repro-suspend suspend: 安全弁と同じ suspend で止めてすぐ / suspend-end: 止めたあと組版を終えてから /
+        //   off: 計測の口の Zenzai の設定を OFF にしてすぐ / off-end: OFF にしたあと組版を終えてから / none: 止めない (対照)。
+        // --repro-second (要件 061): 2 回目の要求。result = 結果の要求 (rawMainResults、既定) / predict = 予測の要求 (predictions) /
+        //   key = 製品の 1 キーと同じ順番 (予測 → ライブ変換 (clauses)) / append = 読みを 1 文字 (あ) 足した結果の要求。
         // suspend はプロセスが終わるまで戻らないので、--row で 1 行ずつ別のプロセスで流す (表全体を流すと、2 行目からは 1 回目も Zenzai なしになる)
         if let mode = value(arguments, "--repro-suspend") {
+            let second = value(arguments, "--repro-second") ?? "result"
+            guard ["none", "suspend", "suspend-end", "off", "off-end"].contains(mode), ["result", "predict", "key", "append"].contains(second) else {
+                print("--repro-suspend は none / suspend / suspend-end / off / off-end、--repro-second は result / predict / key / append です")
+                return false
+            }
+            let converter = MeltypeConverter.shared
             for row in rows {
-                let first = MeltypeConverter.shared.clauses(for: row.reading, context: nil).map(\.text).joined()
-                print("# repro \(row.id) 1 回目 (Zenzai あり): \(first)")
-                if mode != "none" { zenzai.suspend(reason: "計測で止めた (切り分け)") }
-                if mode == "suspend-end" { MeltypeConverter.shared.endComposition() }
-                let second = MeltypeConverter.shared.rawMainResults(for: row.reading).first?.text ?? ""
-                print("# repro \(row.id) 2 回目 (\(mode)、usable=\(zenzai.isUsable)): \(second)")
-                MeltypeConverter.shared.endComposition()
+                let first = converter.clauses(for: row.reading, context: nil).map(\.text).joined()
+                print("# repro \(row.id) 1 回目 (Zenzai あり、usable=\(zenzai.isUsable)): \(first)")
+                if mode.hasPrefix("suspend") { zenzai.suspend(reason: "計測で止めた (切り分け)") }
+                if mode.hasPrefix("off") { ProductEval.zenzaiSetting = false }
+                if mode.hasSuffix("-end") { converter.endComposition() }
+                let before = converter.measurementEndCompositionCount
+                fflush(stdout)
+                let answer: String
+                switch second {
+                case "predict": answer = converter.predictions(for: row.reading).first ?? ""
+                case "key":
+                    _ = converter.predictions(for: row.reading)
+                    answer = converter.clauses(for: row.reading, context: nil).map(\.text).joined()
+                case "append": answer = converter.rawMainResults(for: row.reading + "あ").first?.text ?? ""
+                default: answer = converter.rawMainResults(for: row.reading).first?.text ?? ""
+                }
+                print("# repro \(row.id) 2 回目 (\(mode)・\(second)、usable=\(zenzai.isUsable)、設定=\(ProductEval.zenzaiSetting ? "ON" : "OFF")、2 回目の間に組版を捨てた回数 \(converter.measurementEndCompositionCount - before)): \(answer)")
+                converter.endComposition()
             }
             return true
         }
@@ -184,6 +207,8 @@ enum ProductEval {
             let wordsShown = !row.words.isEmpty && row.words.allSatisfy { top.contains($0.word) }
             print("\(row.id)\t\(hit ? 1 : 0)\t\(top.replacingOccurrences(of: "\t", with: " "))\t\(String(format: "%.1f", ms))\t\(wordsShown ? 1 : 0)")
         }
+        // 要件 061: 組版を捨てた回数と、終わりに Zenzai が使える状態か (止めたら戻らないので、true なら全部の行で使えた)
+        print("# summary 組版を捨てた回数 \(MeltypeConverter.shared.measurementEndCompositionCount)、終わりに Zenzai が使える状態 \(zenzai.isUsable)")
         return true
     }
 
