@@ -6,8 +6,8 @@ using Meltype.Composition;
 namespace Meltype.Tests;
 
 /// <summary>
-/// 要件 054: 助詞と同じ綴りの短い語 (to) を英語とはっきり覚えていても、要件 050 の形 (略語・知っている語 + 助詞 + 大文字で始まる語、
-/// 拡張子 + 助詞 + 大文字で始まる名前) では助詞として区切る。英文の中 (I want to go) とコードの識別子 (parseJSONtoObject) は学習どおり英字。
+/// 要件 054: 助詞と同じ綴りの短い語 (to) を英語とはっきり覚えていても、英語の語のすぐ後ろ (空白なし) の助詞 1 つ + 大文字で始まる語
+/// (JavaScript|to|Python、iPhone|to|Android、dll|to|Cargo) では、覚えていないときと同じく助詞として区切る。英文の中 (I want to go) とコードの識別子 (parseJSONtoObject) は学習どおり英字。
 /// 文書: docs/requirements/054-learned-particle-word-between-english.md
 /// </summary>
 internal static class LearnedParticle054Tests
@@ -44,12 +44,29 @@ internal static class LearnedParticle054Tests
             ("JavaScripttoPythonnoAPIwokakunin", new[] { "to", "no" }, "JavaScriptとPythonのAPIをかくにん"),
             ("ChatGPTdeCSVwo3maitsukurimashita", new[] { "de" }, "ChatGPTでCSVを3まいつくりました"),
             ("NHKtoBSwomiru", new[] { "to" }, "NHKとBSをみる"),
+            // 小文字で始まる語 + 助詞 + 大文字で始まる語 (リョウさんの依頼で範囲を広げた)
+            ("iPhonetoAndroid", new[] { "to" }, "iPhoneとAndroid"),
+            ("usbtoHDMI", new[] { "to" }, "usbとHDMI"),
+            ("kyouhaiPhonetoAndroidwokau", new[] { "to" }, "きょうはiPhoneとAndroidをかう"),
+            ("pythontoRust", new[] { "to" }, "pythonとRust"),
+            ("usbtoHDMI", new[] { "to", "no", "de", "mo" }, "usbとHDMI"),
+            ("kyouhausbtoHDMI", new[] { "to", "no", "de", "mo" }, "きょうはusbとHDMI"),
             // 学習なしと同じく分かれる (要件 050 から。英字で打ちたいときは F10。査読で見つけた形を固定する)
             ("mapStringtoInt", new[] { "to" }, "mapStringとInt"),
             ("ProtoBuf", new[] { "to" }, "ProとBuf"),
         })
         {
             Assert.Equal(expected, Typed(typed + "\n", learned), $"learned={string.Join(",", learned)} {typed}");
+        }
+    }
+
+    [Test]
+    public static void Req054_LearnedParticleWords_DoNotBreakIdentifiers()
+    {
+        // 覚えた助詞の語 (no・mo・de) が識別子の頭にあるとき、その後ろの助詞で語の途中を区切らない (査読で見つけた形)
+        foreach (var typed in new[] { "nodeModules", "modeChange", "demoPage", "nodeJS", "modeSwitch", "nodeVersion" })
+        {
+            Assert.Equal(typed, Typed(typed + "\n", "to", "no", "de", "ga", "ni", "mo", "ha", "wo"), typed);
         }
     }
 

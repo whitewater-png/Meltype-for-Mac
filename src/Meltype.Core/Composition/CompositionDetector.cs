@@ -366,10 +366,6 @@ public sealed class CompositionDetector
             : segments.Count > 0 && segments[^1].IsEnglish && Enumerable.Range(japaneseStart, start - japaneseStart).All(k => IsAsciiSymbol(units[k]) || units[k].Raw.All(char.IsWhiteSpace));
         var i = 0;
         var bracketCloser = -1;
-        // 要件 050 の規則 (略語・知っている語 + 助詞 + 大文字で始まる語、拡張子 + 助詞 + 大文字で始まる名前) が助詞の前で区切った位置と、その助詞の終わり。
-        // 助詞と同じ綴りの語 (to) を英語と覚えていても、ここの助詞は英語にしない (要件 054。覚えた to で JavaScripttoPython が全部英字になっていた)
-        var particleSplit = -1;
-        var particleSplitEnd = -1;
         while (i < n)
         {
             var found = -1;
@@ -384,7 +380,6 @@ public sealed class CompositionDetector
             // ドメイン・拡張子の . の後ろは、ローマ字として読めても英字のままにする (tetr.io、Tetr.TV、MeltypeTip.dll)。
             // (本家 yksr-melt/Meltype の PR #267 / issue #260・#254 と同じ変更)
             if (found < 0 && !kanaInput && level != DetectionLevel.Manual && i > 0 && units[i - 1].Raw == "." && PrecededByEnglish(i) == true) found = DotSuffixEnd(units, i, pending, final);
-            if (found > i && found < n && !kanaInput && i > 0 && units[i - 1].Raw == "." && ParticleBeforeCapitalEnd(units, found) is var dotParticle and > 0) (particleSplit, particleSplitEnd) = (found, dotParticle);
             // 入力の先頭の .gitignore / .env / .exe などドットファイルは英字のままにする (本家 803719c、#34)。
             // 途中の 3.14desu や「です。」の . には使わない (i == 0 のときだけ)。
             if (found < 0 && !kanaInput && level != DetectionLevel.Manual && i == 0 && units[i].Raw == ".")
@@ -406,10 +401,7 @@ public sealed class CompositionDetector
             // 設定「英単語の後ろの英字の名前を英語にする」(本家 #1039): 前が英語の語 (Koki Ogawa の Ogawa) は、
             // 1 文字の大文字 + 助詞で始まる語 (O|gawa) に分けない。英語の文脈の続きなので、そのまま英語の区間として見る。
             if (!kanaInput && found < 0 && level != DetectionLevel.Manual && !(KeepEnglishNameAfterEnglish() && table.StartsWithUpper(i) && PrecededByEnglish(i) == true))
-            {
                 found = CapitalizedWordEnd(units, i, pending, final, PrecededByEnglish(i) == true);
-                if (found > i && found < n && ParticleBeforeCapitalEnd(units, found) is var capitalParticle and > 0) (particleSplit, particleSplitEnd) = (found, capitalParticle);
-            }
             if (!kanaInput && found < 0 && level != DetectionLevel.Manual) found = HyphenatedWordEnd(units, i, pending);
             // 英語の語 + 数字のすぐ後ろの英単語 (part1026|beta、win11|pro) は、ローマ字として読めても英語 (ベタ にしない)。
             // 助詞で始まるなら日本語 (PS5|wokaitai)。
@@ -436,9 +428,14 @@ public sealed class CompositionDetector
                 if (!kanaInput && !ReferenceMode && j < n && IsTableOnlyContinuation(table.Raw(i, j), table.Raw(j, n) + pending)) continue;
                 // english-readable.txt の語 (remote = れもて) が、日本語の語 + 助詞 + 日本語の語 (そ|れ|も|て… = それも + て…) の途中から始まっているなら、英語にしない (要件 039)。
                 if (!kanaInput && ReadableWordSplitsIntoJapanese(units, i, j, pending)) continue;
-                // 要件 050 の規則で区切った助詞 (JavaScript|to|Python の to) は、覚えた英語 (to を F10 で英字に直した) より助詞を先にする (要件 054)。
-                // 覚えていない人の判定は変えない (覚えた英語のときだけ飛ばす)
-                if (i == particleSplit && j == particleSplitEnd && Memory?.Get(table.Raw(i, j).ToLowerInvariant()) == true) continue;
+                // 英語の区間のすぐ後ろ (空白なし) の助詞 1 つ + 大文字で始まる語 (JavaScript|to|Python、iPhone|to|Android、usb|to|HDMI、dll|to|Cargo) の助詞は、
+                // 助詞と同じ綴りの語 (to) を英語と覚えていても (F10 で英字に直した)、覚えた英語を使わない (要件 054。覚えた to で全部英字になっていた)。
+                // 覚えていない人の判定は変えない (覚えた英語のときだけ飛ばす)。英文の中 (want to Go) は前が空白なので対象外。
+                // 小文字で始まる識別子 (keytoValue) も分かれる。英字にしたいときは F10 (リョウさんの依頼で範囲を広げた。2026-11-30)
+                if (!kanaInput && i > 0 && PrecededByEnglish(i) == true && units[i - 1].Raw is [.., var letterBefore] && char.IsAsciiLetter(letterBefore) &&
+                    ParticleBeforeCapitalEnd(units, i) == j && Memory?.Get(table.Raw(i, j).ToLowerInvariant()) == true &&
+                    // 前の英語の区間が覚えた助詞の語そのもの (no|de|Modules、mo|de|Change) なら、語の途中なので使わない (査読で見つけた nodeModules の崩れ)
+                    !IsParticle(segments[^1].Raw.ToLowerInvariant())) continue;
                 var english = kanaInput
                     ? IsEnglishSpanKana(table.Raw(i, j), table.Kana(i, j), atEnd: j == n, BeforeScore(i), after, level, final)
                     : IsEnglishSpan(table.Raw(i, j) + (j == n ? pending : ""), atEnd: j == n, BeforeScore(i), after, startOfInput: i == 0, level, final, endsWord: symbolsAfter,
