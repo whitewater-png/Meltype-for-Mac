@@ -1,6 +1,6 @@
 ---
 title: Zenzai が途中で使われなくなった直後に、同じ読みを変換すると変換エンジンが落ちるのを防ぐ
-status: draft   # draft | approved | done。approved にするのは人
+status: approved   # draft | approved | done。approved にするのは人
 source: docs/CONVERTER_CRASH_2026-11-30.md (要件 060 の計測で見つけ、2026-11-30 に Mac で原因を調べて再現した)
 scope: swift (実機必須)   # mac/Sources/MeltypeIME/Converter.swift (変換の経路) に触る。CLAUDE.md §5 の止める条件の範囲
 ---
@@ -81,3 +81,4 @@ scope: swift (実機必須)   # mac/Sources/MeltypeIME/Converter.swift (変換�
 
 ## 記録 (ループが書く)
 - 2026-11-30: 下書き。原因と再現は `docs/CONVERTER_CRASH_2026-11-30.md`。別エージェントの査読を 1 周受け、指摘を直した (速さと回帰の条件が差分変換を測れていなかった、予測の要求の経路が条件に無かった、今の道具で流せない条件、負荷の条件の固定、止める条件の抜け、組版を捨てる場所の書き漏れ、推測の印)。2 周目の指摘 (道具を先のコミットに分けて「直す前のビルド」にする、赤の基準、初めての要求、自己テストの置き場所) も直した。3 周目は指摘なし。
+- 2026-11-30: リョウさんが「承認して実装を進める」と選んだ (status: approved)。実装は Mac で行い、PR #53 (ブランチ claude/project-thread-gvubm9) に載せる。main へのマージはしない。
