@@ -65,11 +65,11 @@ scope: dictionary
 
    `efiva`・`efis`・`efib`・`efibo`・`efiboo`・`efiboot` と、日本語として打ちそうな `efiba`・`efibu`・`efisu`・`efisutabu`・`efibooru`・`maefiva`・`kyouhaefiboo` は、表示も確定も base と同じ。
 2. `efistub` のすぐ後ろに母音が続く形は、確定で `s` が残る: `efistubu` えふぃつぶ → えふぃsつぶ、`efistuba` えふぃつば → えふぃsつば、`efistubo` えふぃつぼ → えふぃsつぼ (前に `ma`・`kyouha`、後ろに `wo`・`desu`・`e` が付く形を含めて、査読の境界例の中で 21 件)。base の確定も日本語の語ではなく、どちらも望ましい形ではない (日本語の損失ではないという見方は査読員の推測)。
-3. 4 語を含む、ほかの打ち間違いの形も確定が変わる (査読の境界例で、base の確定がすべてかなだった 123 件。上の 21 件を含む)。例: `efivard` えふぃゔぁれ → えふぃゔぁrd、`efivarrs` えふぃゔぁっれ → efivarれ。日本語の語が壊れた例は無い。
+3. 4 語を含む、ほかの打ち間違いの形も確定が変わる (査読の境界例で、base の確定がすべてかなだった 123 件。上の 21 件を含む)。例: `efivard` えふぃゔぁれ → えふぃゔぁrd、`efivarrs` えふぃゔぁっれ → efivarれ (表示は efivarrs で、表示と確定がずれる。base も えふぃゔぁっrs / えふぃゔぁっれ でずれていた)。日本語の語が壊れた例は無い。
 4. `efivarfs` が えふぃvarfs → efivarfs になる (良くなる向き)。
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [ ] 正解表: `eval/cases/short-words-in-english.tsv` に次の行を足し、実装前は外れ、実装後は当たる
+- [x] 正解表: `eval/cases/short-words-in-english.tsv` に次の行を足し、実装前は外れ、実装後は当たる
   ```
   efibootmgr	efibootmgr	full
   efivar	efivar	full
@@ -83,16 +83,16 @@ scope: dictionary
   sudo efibootmgr -v	sudo efibootmgr -v	full
   ```
   守る行 (今も当たる): `efumi` → `えふみ`、`efiwo` → `えふぃを`、`fiewo` → `ふぃえを`、`efude` → `えふで`、`ebifurai` → `えびふらい`
-- [ ] テスト: `src/Meltype.Core.Tests/FeedbackTests.cs` に `Req064_EfiCommands_StayEnglish_AndKanaSpellingsDoNot` を足す。
-  - 要点: 上の行と `efi` → `えふぃ`・`uefi` → `うえふぃ` を `BuiltInWordChecker` で打ち、Enter の確定を完全一致で比べる。`efi` で始まる行は、Enter の直前の表示と確定が同じことも比べる。
+- [x] テスト: `src/Meltype.Core.Tests/FeedbackTests.cs` に `Req064_EfiCommands_StayEnglish_AndKanaSpellingsDoNot` を足す。
+  - 要点: 上の行と `efi` → `えふぃ`・`uefi` → `うえふぃ` を `BuiltInWordChecker` で打ち、Enter の確定を完全一致で比べる。すべての行で、Enter の直前の表示と確定が同じことも比べる。
   - 実装前は赤。
-- [ ] 回帰なし: 次をすべて満たす。
+- [x] 回帰なし: 次をすべて満たす。
   - `tools/eval-compare.sh` の broken 0
   - Core のテスト全件通過
   - `node tools/check-dictionaries.mjs`・`node tools/check-terms.mjs` がエラー 0
-- [ ] 境界例: 辞書を足した後の木の `tools/boundary-sweep.sh` (full) で、日本語の損失・英語の損失が 0 件 (LESSONS 2026-11-25)
-- [ ] 査読: 別エージェントが、4 語の各文字を隣のキーに戻した形・4 語に近い日本語の綴り (語頭と母音の後) を自分で作って base と比べ、4 語を含まない入力で日本語の損失が 0 件 (LESSONS 2026-11-25 の `alma` の型)
-- [ ] 文書: `docs/KNOWN_LIMITS.md` に該当の記載なし (確認のみ)
+- [x] 境界例: 辞書を足した後の木の `tools/boundary-sweep.sh` (full) で、日本語の損失・英語の損失が 0 件 (LESSONS 2026-11-25)
+- [x] 査読: 別エージェントが、4 語の各文字を隣のキーに戻した形・4 語に近い日本語の綴り (語頭と母音の後) を自分で作って base と比べ、4 語を含まない入力で日本語の損失が 0 件 (LESSONS 2026-11-25 の `alma` の型)
+- [x] 文書: `docs/KNOWN_LIMITS.md` に該当の記載なし (確認のみ)
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す。すべて未確認)
 - [ ] ターミナル (zsh): `sudo efibootmgr -v` + Enter → `sudo efibootmgr -v`
@@ -107,4 +107,13 @@ scope: dictionary
 - 境界例で、日本語の損失が見つかったとき (要件 007・012・042 の教訓)。日本語の損失とは、正しく打った日本語の形が崩れる、または 1 打鍵の打ち間違いの補正が効かなくなること。見つかった語は外し、入れない理由を正解表に固定する。
 
 ## 記録 (ループが書く)
--
+- 2026-12-01、クラウドの定期タスク。実装は 1 周 (辞書に 4 語)。実装は上位のモデル、査読は査読員の定義どおり。
+- 先に赤: 正解表の直す 10 行が外れ、`Req064_...` が落ちることを、辞書を足す前のコミットで確かめた (査読 1 周目の査読員も自分の worktree で確かめた)。
+- 数字 (クラウド Linux、偽の変換エンジン): Core のテスト 1397/1397 passed (出力に「スキップ」8 行)。`tools/eval-compare.sh` (base `origin/main` a54df42) broken 0 / fixed 10 / added 0 / removed 0、合計 932/1043 → 942/1043。`check-dictionaries`・`check-terms` エラー 0。
+- 境界例の一括比較 (`tools/boundary-sweep.sh` full、辞書を足した後の木から): 684,142 入力 (e の組 13,947)、日本語の損失 0・英語の損失 0・その他の変化 20 (どれも 4 語とその助詞つきの形が英字になった)。
+- 査読:
+  - 1 周目: 止める 0・直す 2 (`efivarfs` の記述の誤り、「受け入れる変化」の節が無い)・任意 1 (テストの `efiwo` の除外)。3 件とも入れた。査読員の自作の境界例 42,764 入力のうち、4 語を含まない 41,127 入力は確定の変化 0 件。
+  - 2 周目: 止める 0・直す 1 (完成条件のテストの要点の文が、直したテストと合わない)・任意 (`efivarrs` の表示の 1 句、記録の更新)。入れた。
+- 手戻りの原因: 要件書の `efivarfs` の挙動を、辞書を試しに足した木で測った値のまま base の値として書いた。
+- 測れていないこと: azooKey の漢字変換・実機の入力欄 (TextEdit・Safari・ターミナル)・macOS のスペルチェッカー。Windows・Linux は対象外。
+- PR: (作成後に書く)
