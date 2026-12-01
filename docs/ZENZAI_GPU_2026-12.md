@@ -99,3 +99,44 @@
 - **zenz-v2.5-medium は no-go。** 正解数は v3.2-small と区別できず (+2)、メモリは約 3 倍。製品で使うには azooKey 本体 (`backend.c`) の変更も要る。
 - **GPU 化そのものは使える材料がある。** 新しい azooKey の GPU 版は、v3.2-small で同じ正解数のまま 1 行あたり約 2 倍速い (段階 A)。製品化するなら別の要件 (Package.swift の更新・同梱物の差し替え・M1 級での確認・入力欄での確認)。
 - 計測中、ほかのアプリが CPU を使い続けていた。ms は文全体の変換時間で、1 キーの時間ではない。
+
+## 要件 065 の製品化の計測 (2026-12-01、同じ Mac。main `a54df42` と、このブランチのビルドを比べた)
+
+### 変えたもの
+- `mac/Package.swift`: azooKey を `6da8174` に上げ、trait を Apple シリコンでは `Zenzai` (GPU)、`#if arch(x86_64)` (Intel の Mac でビルドしたとき) は `ZenzaiCPU` のまま。`Package.resolved` も更新。`Converter.swift`・`InputController.swift` は無改変。
+- 同梱: `build.sh` は `otool -L` に出るフレームワークを入れる作りのままで `ZenzBackend.framework` が入る (説明の文だけ直した)。`tools/check-release.py` の第三者のビルド機のパスの例外を `ZenzBackend.framework` の `/Users/runner/` (24 件) に移した。
+- 最低 OS: `ZenzBackend` の minos は 13.0 (`otool -l`)。決定どおり 13.3 のまま、理由の文だけ直した。
+- 文書: `THIRD-PARTY-NOTICES.md`、`mac/README.md` (速さ・メモリ・ビルド)、Homebrew の cask のコメント。設定の説明 (`MacSettingsCatalog.cs`) と `README.md` は数字や CPU 版の話が無いので変えていない。
+
+### 完成条件との照合
+| 完成条件 | 結果 |
+|---|---|
+| 同梱: `ZenzBackend.framework` があり `llama.framework` が無い。arch 1 つ。`Resources/LLAMA-LICENSE`。同梱されていないライブラリ 0 | 満たす (arm64 だけ。`LLAMA-LICENSE` は `llama.cpp-LICENSE.txt` と同一。build.sh の検査も通った) |
+| 検査 3 つ | `check-release.py` PASS 24 / FAIL 0 / SKIP 1 (zip が無いので cask の sha256 だけ SKIP)、`check-mac-aot-settings.py` PASS、`check-install-stop-ime.py` OK |
+| 自己テスト | `--self-test` 57/57 PASS、`--zenzai-self-test` 全 PASS |
+| 精度 (ON): AJIMEE 166 以上 | 166/200 ×3 (main も 166 ×3)。違う行は 2 (下) |
+| 精度 (OFF): AJIMEE 88 以上 | 91/200 (main 88)。違う行は 7 (下) |
+| 自作の表 (`eval/kanji/kanji-cases.tsv` 212 文、製品の経路) | ON 194 → 194 (行ごとに同じ)。**OFF 147 → 142 (悪化 5、下)** |
+| 速さ: 交互に 3 回、新しい p95 の最大 < main の p95 の最小 | 新 63.2 ms < main 122.5 ms (満たす) |
+| 読み込みの時間 (ON − OFF の実時間、新しいプロセス、3 回) | main 0.082〜0.091 秒、新 0.161〜0.163 秒。新の最大 ≤ main の最大 + 1 秒 (満たす) |
+| メモリ (OFF 比): 最大 RSS +350 MB 以下、footprint +400 MB 以下 | 最大 RSS +244〜250 MB、phys_footprint_peak +320〜326 MB (満たす) |
+| 要件 061 の負荷テスト (load 20) | 落ちたのは 0/80 |
+| Core のテスト・eval-compare | 1396/1396、broken 0 / fixed 0 |
+
+### AJIMEE (200 文、交互に main → 新 を 3 回。ms は 1 文の変換)
+| ビルド | 正解数 | p50 / p95 / 最大 ms | 最大 RSS | phys_footprint_peak |
+|---|---|---|---|---|
+| main (CPU) ON ×3 | 166・166・166 | 34.1/128.8/236・33.0/122.5/271・32.6/123.8/233 | 321〜322 MB | 223 MB |
+| 新 (GPU) ON ×3 | 166・166・166 | 15.6/63.2/113・14.9/56.3/114・14.9/56.9/114 | 337〜343 MB | 368〜374 MB |
+| main OFF | 88 | 10.6/44.9/73 | 105 MB | 53 MB |
+| 新 OFF | 91 | 8.6/34.3/49 | 93 MB | 48 MB |
+
+### 違った行
+- AJIMEE ON (p = 1.0): 悪化 2002 (末尾の「初め」が「初」)、改善 2022 (損する → 存する)。062 と同じ。
+- AJIMEE OFF (p = 0.45): 悪化 1007 (兼用 → 犬用)、1966 (惹かれる → ひかれる)。改善 15 (天 → 点)、1272 (水場 → 水上)、1328 (郡 → 軍)、1824 (光明 → 巧妙)、2084 (なくなった → 亡くなった)。062 と同じ。
+- 自作の表 OFF (212 文): 悪化 5 = 31 (昨日の朝早く起きた → 昨日の朝は約沖田)、118 (貸してあげる → 化してあげる)、135 (帰れた → 変えれた)、176 (公開する → 後悔する)、194 (行って → いって)。ほかに両方外れの 111・202 で崩れ方が変わった。改善 0。azooKey の既定の辞書の更新 (`acd5d3a`) による差と思われる (推定)。ON では 5 行とも当たる。**受け入れるかはリョウさんが決める** (要件 065 の決定 2 は 062 の AJIMEE の 2 行を見てのもの)。
+
+### 測れていないこと
+- M1 (8 GB) 級・macOS 13・Intel の Mac。入力欄での打鍵、スリープ復帰・IME の再起動のときの Metal の後片付け、GPU をほかのアプリと取り合うとき。
+- 読み込みの時間は、この Mac で既に何度も GPU 版を動かした後の値 (Metal のシェーダーのキャッシュが効いている可能性がある。初めての Mac での初回は未計測)。
+- 計測中、ほかのアプリが CPU を使い続けていた。
