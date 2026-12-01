@@ -20,7 +20,7 @@ cask "meltype-for-mac" do
   end
 
   depends_on arch: :arm64
-  # 実際の最低 OS は 13.3 (llama.framework の minos)。cask は :ventura (13) 単位でしか書けないので、13.0〜13.2 は caveats で案内する。
+  # 実際の最低 OS は 13.3 (Info.plist の LSMinimumSystemVersion)。cask は :ventura (13) 単位でしか書けないので、13.0〜13.2 は caveats で案内する。
   depends_on macos: :ventura
 
   input_method "Meltype-mac/Meltype.app"
