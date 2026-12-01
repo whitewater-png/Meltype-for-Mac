@@ -106,7 +106,7 @@
 - `mac/Package.swift`: azooKey を `6da8174` に上げ、trait を Apple シリコンでは `Zenzai` (GPU)、`#if arch(x86_64)` (Intel の Mac でビルドしたとき) は `ZenzaiCPU` のまま。`Package.resolved` も更新。`Converter.swift`・`InputController.swift` は無改変。
 - 同梱: `build.sh` は `otool -L` に出るフレームワークを入れる作りのままで `ZenzBackend.framework` が入る (説明の文だけ直した)。`tools/check-release.py` の第三者のビルド機のパスの例外を `ZenzBackend.framework` の `/Users/runner/` (24 件) に移した。
 - 最低 OS: `ZenzBackend` の minos は 13.0 (`otool -l`)。決定どおり 13.3 のまま、理由の文だけ直した。
-- 文書: `THIRD-PARTY-NOTICES.md`、`mac/README.md` (速さ・メモリ・ビルド)、Homebrew の cask のコメント。設定の説明 (`MacSettingsCatalog.cs`) と `README.md` は数字や CPU 版の話が無いので変えていない。
+- 文書: `THIRD-PARTY-NOTICES.md`、`mac/README.md` (速さ・メモリ・ビルド)、Homebrew の cask のコメント。設定の説明 (`MacSettingsCatalog.cs`) と `README.md` は数字や CPU 版の話が無いので変えていない (メモリは footprint で +170 → +320 MB に増えたので、設定の説明に約 300 MB と書くかはリョウさんに聞く)。`mac/README.md` の先読みの「数百 ms〜数秒止まる」は、測った読み込み (0.16 秒前後) より長めの書き方のままで誤りではないので変えていない。
 
 ### 完成条件との照合
 | 完成条件 | 結果 |
@@ -118,7 +118,7 @@
 | 精度 (OFF): AJIMEE 88 以上 | 91/200 (main 88)。違う行は 7 (下) |
 | 自作の表 (`eval/kanji/kanji-cases.tsv` 212 文、製品の経路) | ON 194 → 194 (行ごとに同じ)。**OFF 147 → 142 (悪化 5、下)** |
 | 速さ: 交互に 3 回、新しい p95 の最大 < main の p95 の最小 | 新 63.2 ms < main 122.5 ms (満たす) |
-| 読み込みの時間 (ON − OFF の実時間、新しいプロセス、3 回) | main 0.082〜0.091 秒、新 0.161〜0.163 秒。新の最大 ≤ main の最大 + 1 秒 (満たす) |
+| 読み込みの時間 (ON − OFF の実時間、新しいプロセス、3 回) | main 0.082〜0.091 秒、新 0.161〜0.163 秒 (流し直し: main 0.08 前後、新 0.16 前後で同じ傾向。査読員の流し直しも main 0.077〜0.085、新 0.155〜0.159)。新の最大 ≤ main の最大 + 1 秒 (満たす) |
 | メモリ (OFF 比): 最大 RSS +350 MB 以下、footprint +400 MB 以下 | 最大 RSS +244〜250 MB、phys_footprint_peak +320〜326 MB (満たす) |
 | 要件 061 の負荷テスト (load 20) | 落ちたのは 0/80 |
 | Core のテスト・eval-compare | 1396/1396、broken 0 / fixed 0 |
