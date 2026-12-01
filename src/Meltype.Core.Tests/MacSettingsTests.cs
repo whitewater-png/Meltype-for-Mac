@@ -210,6 +210,27 @@ internal static class MacSettingsTests
         Assert.True(item.Example is { } e && e.Contains("→") && e.Contains("石"), "例がある");
     }
 
+    /// <summary>
+    /// 要件 066: F キーが画面の明るさ・音量になっているノート型 Mac の人が、設定の一覧を眺めて「自分向けだ」と分かる。
+    /// 要約に F10 / F6 と、代わりのキー (JIS は Ctrl+:) を書く。「詳しく」には 3 つの対処 (Fn・macOS の設定・この設定を ON) と、
+    /// ターミナルの Ctrl+J と重なる損、変換中はこの設定に関係なく使えることを書く。既定は OFF のまま (動きは変えない)。
+    /// </summary>
+    [Test]
+    public static void ToggleLastWordCtrlKeys_Guidance_MentionsFKeys_ThreeFixes_AndTheCost()
+    {
+        var item = MacSettingsCatalog.Items.Single(i => i.Key == nameof(Settings.ToggleLastWordCtrlKeys));
+        Assert.True(!new Settings().ToggleLastWordCtrlKeys, "既定は OFF のまま");
+        var summary = item.Summary!;
+        Assert.True(summary.Contains("F10 / F6"), "要約に F10 / F6 がある (F キーが効かない人が一覧で見つけられる): " + summary);
+        Assert.True(summary.Contains("Ctrl+'") && summary.Contains("Ctrl+:") && summary.Contains("Ctrl+J"), "要約に代わりのキー (JIS は Ctrl+:) がある: " + summary);
+        var detail = item.DisplayDescription;
+        Assert.True(detail.Contains("Fn を押しながら F10 / F6"), "詳しくに対処 1 (Fn を押しながら) がある: " + detail);
+        Assert.True(detail.Contains("システム設定") && detail.Contains("標準のファンクションキーとして使用"), "詳しくに対処 2 (macOS の設定) がある: " + detail);
+        Assert.True(detail.Contains("この設定を ON"), "詳しくに対処 3 (この設定を ON) がある: " + detail);
+        Assert.True(detail.Contains("ターミナルの Ctrl+J (改行)") && detail.Contains("既定は OFF"), "詳しくに損 (ターミナルの Ctrl+J と重なる・既定は OFF) がある: " + detail);
+        Assert.True(detail.Contains("この設定が OFF でも"), "詳しくに、変換中は設定に関係なく使えることがある: " + detail);
+    }
+
     [Test]
     public static void Zenzai_DefaultsOff_SavesAndReloads()
     {
