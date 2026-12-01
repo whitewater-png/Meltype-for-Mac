@@ -52,12 +52,13 @@ scope: swift (実機必須)
 - 打った文字をネットワークに送ること (変換は Mac の中だけ)
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [x] 計測: AJIMEE 200・Flash 40 件 (右文脈なし) で、変更前と第一候補が全行同じ
-- [x] 計測: 049 の表を Swift の口 (`--convert-eval`。`measurementRightContext` ではなく、製品で足す `clauses` の右文脈の引数を通す) で流し、右文脈ありが 287/306 以上。Core の経路 (区切り・左文脈の比べ合い) の差はこの道具では測れないので、「測れていないこと」に書く
+- [x] 計測: AJIMEE 200・Flash 40 件 (右文脈なし) で、変更前と第一候補が全行同じ (4cf22f2 で確認。main に載せ直した後は未確認)
+- [x] 計測: 049 の表を Swift の口 (`--convert-eval`。`measurementRightContext` ではなく、製品で足す `clauses` の右文脈の引数を通す) で流し、右文脈ありが 287/306 以上 (4cf22f2 で確認。2026-12-01 の「かなの時だけ」の後は下の追加の条件で測る)。Core の経路 (区切り・左文脈の比べ合い) の差はこの道具では測れないので、「測れていないこと」に書く
 - [x] Core のテスト: `src/Meltype.Core.Tests/CompositionTests.cs` に足す。要点: (1) `after` が最後の区切りの変換の要求に右文脈として渡る、(2) 空なら渡らない (要求が今と同じ)、(3) 左文脈あり / なしの両方の要求に同じ右文脈が付く、(4) 右文脈が違えばキャッシュに当たらない
-- [x] FFI: 別の入口 `meltype_set_right_clauses` を足し (`AbiVersion` は 13 のまま。minimum 3 の理由)、Mac で `mac/build.sh` と `tools/check-mac-aot-settings.py` が通る
+- [x] FFI: 別の入口 `meltype_set_right_clauses` を足し (`AbiVersion` は 13 のまま。minimum 3 の理由)、Mac で `mac/build.sh` と `tools/check-mac-aot-settings.py` が通る (4cf22f2 で確認。main に載せ直した後 (`Converter.swift` の衝突を手で解いた) は未確認。下の追加の条件)
 - [x] 回帰なし: Core のテスト全件通過、`tools/eval-compare.sh` の broken 0
-- [x] (2026-12-01 追加) Core のテスト: 右文脈なしの答えに漢字があれば、右文脈つきの要求をせずにその答えを使う。かなだけなら右文脈つきの答えを使う (`RightContextTests` の `RightContext_NotUsedWhenThePlainAnswerHasKanji`・`RightContext_UsedWhenThePlainAnswerIsKanaOnly`。実装前に赤を確認)
+- [x] (2026-12-01 追加) Core のテスト: 右文脈なしの答え (左文脈あり / なしの比べ合いが済んだもの) がかなだけのときだけ右文脈つきの答えを使い、漢字・記号・数字・英字を含めば右文脈つきの要求をせずにその答えを使う (`RightContextTests` の `RightContext_NotUsedWhenThePlainAnswerHasKanji`・`RightContext_UsedWhenThePlainAnswerIsKanaOnly`・`RightContext_GateLooksAtTheFinalPlainAnswer_WithLeftContext`・`RightContext_NotUsedWhenThePlainAnswerIsSymbolsOrDigits`。実装前に赤を確認)
+- [ ] (2026-12-01 追加) Mac: 載せ直した後のブランチで `mac/build.sh` と `tools/check-mac-aot-settings.py` が通る
 - [ ] (2026-12-01 追加) 計測 (Mac): 049 の表を右文脈なし (`--ignore-right-context`) とありで流し、`tools/ajimee-eval.py --kana-gate` で組み立てた結果が、なしと比べて悪くなった行 0・合計 278/306 以上 (049 の記録からの試算値。推定)
 - [ ] (2026-12-01 追加) 計測 (Mac): AJIMEE 200 (右文脈の列なし) が 166/200 から下がらない (右文脈の列が無い表は、この変更の経路を通らない)
 
@@ -74,7 +75,7 @@ scope: swift (実機必須)
 - トレースログ (`MeltypeTraceIMK`) が要りそうになったとき (取る前に同意を得る)
 
 ## 記録 (ループが書く)
-- 2026-12-01: 悪化の原因を調べた。azooKey (d59a28e) のプロンプトは、左文脈 `\uEE02`・右文脈 `\uEE07`・入力 `\uEE00` の順で、azooKey の文書 (`Docs/zenzai.md`。zenz-v3.2 は `\uEE07` の右文脈を考慮できる、右文脈は左文脈の後・入力の前) のとおり。渡し方の誤りではなく、小さいモデルの判断の誤りと見ている (推測)。リョウさんが「かなの時だけ右文脈を使う」を選び、Core の `EngineClauses` に入れた。049 の記録から試算すると 271 → 278/306、悪くなる行 0 (良くなった 23 行のうち、なしの答えがかなのままだった 7 行だけが残る。推定。Mac で未計測)。実機の 10 文 (2026-11-27) に当てはめると 3/10 (雨・講演・暑い。後ろに文字なし 2/10、変更前の右文脈あり 4/10。推定)。main (a54df42) に載せ直し、クラウドで Core 1409/1409、eval-compare broken 0。
+- 2026-12-01: 悪化の原因を調べた。azooKey (d59a28e) のプロンプトは、左文脈 `\uEE02`・右文脈 `\uEE07`・入力 `\uEE00` の順で、azooKey の文書 (`Docs/zenzai.md`。zenz-v3.2 は `\uEE07` の右文脈を考慮できる、右文脈は左文脈の後・入力の前) のとおり。渡し方の誤りではなく、小さいモデルの判断の誤りと見ている (推測)。リョウさんが「かなの時だけ右文脈を使う」を選び、Core の `ConvertWithEngineOnce` に入れた (最初は `EngineClauses` に入れたが、別エージェントの査読で、左文脈あり / なしの比べ合いのそれぞれで判定すると、右文脈なしの答えが漢字でも右文脈つきの答えに変わる形 (2 通り) が見つかり、比べ合いが済んだ答えで判定するように直した。記号・数字・英字だけの答えも右文脈を使わないようにした)。右文脈なしで失敗した (null) ときは右文脈つきで試す。答えがかなだけのときは、変換エンジンへの要求が増える (左文脈なし +1 回、あり +2 回。Zenzai の推論が増え、遅さの安全弁にかかりやすくなるかは未計測)。049 の記録から試算すると 271 → 278/306、悪くなる行 0 (良くなった 23 行のうち、なしの答えがかなのままだった 7 行だけが残る。推定。Mac で未計測)。実機の 10 文 (2026-11-27) に当てはめると 3/10 (雨・講演・暑い。後ろに文字なし 2/10、変更前の右文脈あり 4/10。推定)。main (a54df42) に載せ直し、クラウドで Core 1411/1411、eval-compare broken 0。
 - 2026-11-27: 実機確認 (リョウさんの依頼で Claude が画面操作。TextEdit、Zenzai ON、1 語だけ打つ形): 期待どおり 4/10 (後ろに文字が無いときは 2/10)。右文脈で 走→箸・アメ→雨・神→髪 にはなるが、同じ読みの言い分け (橋/箸・飴/雨・紙/髪) はできず、「夏の日が続く」の前の atsui は 暑い→熱い と悪くなった。Safari・ターミナルは未確認 (画面操作では打てない)。リョウさんの判断で**今はマージしない** (PR #42 は開けたまま)。
 - 2026-11-27: Mac で確認 (head 4cf22f2、base 91fef24)。Core 1387/1387、`mac/build.sh --no-install` と `tools/check-mac-aot-settings.py` 合格、`--zenzai-self-test` PASS 51・FAIL 0・SKIP 2。右文脈の列が無い表: AJIMEE 166/200・Flash 39/40 で、base と全行の第一候補が同じ。049 の表: 右文脈あり 287/306・なし 271/306 (p = 5.22e-3。良くなった 23 行・悪くなった 7 行の id は 049 と同じ)。未確認: 実機の入力欄。
 - 2026-11-26: 査読 1 周目の指摘で、登録語・英字の区間で割った途中の部分と再変換にも右文脈を渡さないようにした。クラウドで Core 1387/1387、eval-compare broken 0。
