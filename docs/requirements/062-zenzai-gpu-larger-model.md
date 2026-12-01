@@ -1,6 +1,6 @@
 ---
 title: GPU (Metal) で Zenzai を動かし、大きめの zenz が使えるかを測る (計測だけ)
-status: draft   # draft | approved | done。approved にするのは人
+status: approved   # draft | approved | done。approved にするのは人
 source: リョウさんの依頼 (2026-12-01「GPU を使えるようにして、大きめの zenz を使う」も進めてほしい)
 scope: swift (実機必須)
 ---
@@ -64,3 +64,4 @@ scope: swift (実機必須)
 
 ## 記録 (ループが書く)
 - 2026-12-01: 下書き。調査だけ (クラウドで azooKey の公開リポジトリと Hugging Face のページを読んだ。Mac では何も動かしていない)。
+- 2026-12-01: リョウさんが承認 (段階 1 から始める)。
