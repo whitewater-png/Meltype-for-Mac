@@ -10,7 +10,7 @@ import PackageDescription
 
 // Zenzai (ニューラル変換) の推論の場所。trait はビルド時に決まる (設定では切り替えない)。
 // Apple シリコンの Mac は GPU 版 (Zenzai。Metal)。Intel の Mac は GPU 版を確かめていないので CPU 版 (ZenzaiCPU) のまま (要件 065)。
-// この判定は Package.swift を読むマシン (ビルドするマシン) の CPU で決まる。
+// この判定は Package.swift を読むマシン (ビルドするマシン) の CPU で決まる (Apple シリコンで x86_64 向けに作っても GPU 版になる。build.sh はその場の CPU 向けにしか作らない)。
 #if arch(x86_64)
 let zenzaiTrait = "ZenzaiCPU"
 #else
@@ -20,7 +20,7 @@ let zenzaiTrait = "Zenzai"
 let package = Package(
     name: "MeltypeIME",
     // 最低 OS は 13.3 (前の版のまま)。azooKey の ZenzBackend.framework (Zenzai 用。起動時にリンクされる) の minos は 13.0 だが、
-    // 13.0〜13.2 の Mac では確かめていないので下げない (要件 065)。Info.plist (2 つ)・pkg の Distribution・README と揃えること。
+    // 13.0〜13.2 に下げて確かめる手段が無いので下げない (macOS 13 の Mac での動作そのものも未確認。要件 065)。Info.plist (2 つ)・pkg の Distribution・README と揃えること。
     platforms: [.macOS("13.3")],
     dependencies: [
         // main は API がよく変わるので、確かめたコミットに固定する (更新するときは Converter.swift も合わせて直す)。
