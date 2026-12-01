@@ -1,0 +1,24 @@
+# 名称: 仕事用語 (動画編集・IT)
+# 位置づけ: 取り込み用の語集 (要件 062)。アプリには同梱しない。「Meltype 辞書」の「ファイル」→「専門用語集を取り込む…」で入れる
+# 出典: このリポジトリのために作った語の一覧 (製品名と一般の用語)
+# ライセンス: GPL-3.0-or-later (このリポジトリと同じ)
+# 注意: tools/check-terms.mjs は同梱の決まりで表示するので、英字の語を「候補追加型」と出す。取り込むと、すべて強制型になる
+# 候補 (要件 062 の規則 4 を Mac で測る前)。辞書なしで当たった語は、測ったあとで外す
+だゔぃんちりぞるぶ	DaVinci Resolve
+だびんちりぞるぶ	DaVinci Resolve
+ぷれみあぷろ	Premiere Pro
+あふたーえふぇくつ	After Effects
+あふたーえふぇくと	After Effects
+ふぁいなるかっとぷろ	Final Cut Pro
+めでぃあえんこーだー	Media Encoder
+くりえいてぃぶくらうど	Creative Cloud
+きゃっぷかっと	CapCut
+じぇいかっと	Jカット
+えるかっと	Lカット
+えるゆーてぃー	LUT
+あくてぃぶでぃれくとり	Active Directory
+あくてぃぶでぃれくとりー	Active Directory
+えんとらあいでぃー	Entra ID
+えんとらあいでぃ	Entra ID
+いんちゅーん	Intune
+びっとろっかー	BitLocker
