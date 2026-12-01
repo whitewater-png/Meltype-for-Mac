@@ -19,8 +19,8 @@ let zenzaiTrait = "Zenzai"
 
 let package = Package(
     name: "MeltypeIME",
-    // 最低 OS は 13.3。azooKey の出来合いの llama.framework (Zenzai 用) の minos が 13.3 で、起動時にリンクされるので、
-    // Zenzai を OFF にしている人も 13.0〜13.2 では起動できない。Info.plist (2 つ)・pkg の Distribution・README と揃えること。
+    // 最低 OS は 13.3 (前の版のまま)。azooKey の ZenzBackend.framework (Zenzai 用。起動時にリンクされる) の minos は 13.0 だが、
+    // 13.0〜13.2 の Mac では確かめていないので下げない (要件 065)。Info.plist (2 つ)・pkg の Distribution・README と揃えること。
     platforms: [.macOS("13.3")],
     dependencies: [
         // main は API がよく変わるので、確かめたコミットに固定する (更新するときは Converter.swift も合わせて直す)。

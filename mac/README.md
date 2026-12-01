@@ -18,7 +18,7 @@ Mac の正式な IME の仕組み (Input Method Kit) で動く Meltype です。
 
 ## 必要なもの
 
-- macOS 13.3 以降 (azooKey の `llama.framework` が 13.3 以降を要求し、Zenzai を OFF にしていても起動時にリンクされるため。古い版の Mac には更新も出さない)。配布している zip は Apple シリコン (M1 以降) 用です。ソースからのビルドは、ビルドした Mac の CPU 用になります (Apple シリコンの Mac なら Apple シリコン用、Intel の Mac なら Intel 用。Intel 用のビルドは配布していません)
+- macOS 13.3 以降 (13.0〜13.2 の Mac では確かめていないため。古い版の Mac には更新も出さない)。配布している zip は Apple シリコン (M1 以降) 用です。ソースからのビルドは、ビルドした Mac の CPU 用になります (Apple シリコンの Mac なら Apple シリコン用、Intel の Mac なら Intel 用。Intel 用のビルドは配布していません)
 - Xcode、またはコマンドライン ツール (`xcode-select --install`)
 - .NET 10 SDK（10.0.401 以上。`global.json` の指定どおり。<https://dotnet.microsoft.com/download>。または `curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 10.0`）
 
