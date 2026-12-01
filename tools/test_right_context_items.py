@@ -116,5 +116,47 @@ class AjimeeEvalTests(unittest.TestCase):
                 self.assertEqual("--ignore-right-context" in err.getvalue(), ignore)
 
 
+class KanaGateTests(unittest.TestCase):
+    """--kana-gate: 右文脈なしの答えがかなだけの行だけ、右文脈ありの行を使う (要件 051 の追加。Core の規則と同じ)"""
+    HEADER = "id\thit\tcer\tms\thas_context\ttop\taccepted\treading\trank\thas_right_context\tsource\n"
+
+    def write(self, folder, name, rows):
+        path = os.path.join(folder, name)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write("# comment\n" + self.HEADER)
+            for key, hit, top in rows:
+                handle.write(f"{key}\t{hit}\t0.0\t1.0\t0\t{top}\t{top}\tよみ\t\t1\tsrc\n")
+        return path
+
+    def test_has_kanji(self):
+        self.assertTrue(aj.has_kanji("暑い"))
+        self.assertTrue(aj.has_kanji("ひと々"))
+        self.assertTrue(aj.has_kanji("\U00020BB7"))
+        self.assertFalse(aj.has_kanji("はしで"))
+        self.assertFalse(aj.has_kanji("アメ"))
+        self.assertFalse(aj.has_kanji(""))
+
+    def test_uses_right_only_when_plain_top_is_kana(self):
+        with tempfile.TemporaryDirectory() as folder:
+            plain = self.write(folder, "plain.tsv", [("K1", 1, "暑い"), ("K2", 0, "はしで"), ("K3", 0, "アメ"), ("K4", 1, "ありがとう")])
+            right = self.write(folder, "right.tsv", [("K1", 0, "熱い"), ("K2", 1, "箸で"), ("K3", 0, "飴"), ("K4", 0, "有難う")])
+            out = os.path.join(folder, "gate")
+            with contextlib.redirect_stdout(io.StringIO()):
+                summary = aj.kana_gate(plain, right, out)
+            self.assertEqual(summary, {"n": 4, "hits": 2, "used_right": 3})
+            with open(os.path.join(out, "rows.tsv"), encoding="utf-8") as handle:
+                lines = handle.read().splitlines()
+            self.assertEqual(lines[0], self.HEADER.rstrip("\n"))
+            self.assertEqual([line.split("\t")[5] for line in lines[1:]], ["暑い", "箸で", "飴", "有難う"])
+            self.assertTrue(all(len(line.split("\t")) == 11 for line in lines))   # --compare が読める形
+
+    def test_mismatched_ids_stop(self):
+        with tempfile.TemporaryDirectory() as folder:
+            plain = self.write(folder, "plain.tsv", [("K1", 1, "暑い")])
+            right = self.write(folder, "right.tsv", [("K2", 1, "熱い")])
+            with self.assertRaises(SystemExit):
+                aj.kana_gate(plain, right, os.path.join(folder, "gate"))
+
+
 if __name__ == "__main__":
     unittest.main()
