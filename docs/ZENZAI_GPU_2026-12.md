@@ -44,3 +44,27 @@
 - v3.2-small のままでも、GPU 版は同じ正解数で約 2 倍速い。製品化するかは別の要件 (Package.swift の更新・同梱物の差し替え・M1 級での確認が要る)。
 
 生データは作者の Mac の `/tmp/meltype-062/` (公開しない)。
+
+## 段階 B (2026-12-01、同じ Mac・同じ new (GPU) のビルド)
+
+### 条件
+- zenz-v2.5-medium (safetensors、SHA-256 `0c6168ed…2397`) を、azooKey が使う llama.cpp (`azooKey/llama.cpp` の `10131b23`、b4846) の変換スクリプトで GGUF にし、Q5_K_M と Q8_0 を作った。
+- 計測用の改変は worktree の中だけ (`ZenzaiModel.swift`・`Converter.swift` に、環境変数があるときだけ効く切り替え。プロンプトは `.v2`、左文脈つき)。変換・計測中の通信は 0 件。動いている IME は正常のまま。
+
+### 結果 (途中で止めた)
+| モデル (GPU) | 正解数 (3 回) | p50 / p95 / 最大 ms | 最大 RSS (OFF 比) | phys_footprint_peak |
+|---|---|---|---|---|
+| v2.5-medium Q5_K_M | 92, 92, 92 | 17.6 / 53 / 80 | 844〜849 MB (+750) | 714〜719 MB |
+| v2.5-medium Q8_0 | 92, 92, 92 | 16.6 / 51 / 75 | 1131〜1132 MB (+1035) | 907 MB |
+| (参考) Zenzai OFF | 91 | — | 98 MB | — |
+| (参考) v3.2-small `.v3` | 166 | 段階 A | 段階 A | 段階 A |
+| (参考) v3.2-small を `.v2` で | 153 | — | — | — |
+
+- **v2.5-medium は落ちないが、出力が壊れていて OFF とほぼ同じ (92/200)。** 時間とメモリは壊れた出力のまま測った参考値。
+- 原因 (llama-cli と llama-eval-callback で確認): b4846 では KV キャッシュの K が f16 のとき、層 1 の注意の点数 (Q×K) が f16 の範囲を超えて NaN になる (層 1 の Q は最大 423、K は最大 262。HF の fp32 で測定)。出力が `[UNK]` や文字化けになり、azooKey が捨てて辞書の候補だけが残る。
+- 同じ GGUF に `-ctk f32` (K を f32) を付けると正しく変換する。HF の safetensors (fp32) でも正しい。なので変換は合っていて、壊れるのは推論のとき。v3.2-small では起きない。
+- azooKey の推論 (`Sources/CZenzBackend/backend.c` の `create_context`) は K を既定の f16、`flash_attn = true` で動かす。CPU の flash attention は K が f32 だと使えない (assert で落ちる)。直すには azooKey 側の 2 行 (`type_k` を F32、`flash_attn` を false) を変える必要があり、計測用の改変の範囲の外なので止めた。
+
+### 段階 B の判断 (途中)
+- このままの azooKey では v2.5-medium は使えない。測り直すには、作業用フォルダーの中で azooKey の `backend.c` を差し替える必要がある (リョウさんの判断待ち)。
+- Q5_K_M でもメモリは OFF 比 +750 MB で、go の目安 (+700 MB) を少し超えている (壊れた出力での値)。
