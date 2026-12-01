@@ -115,7 +115,7 @@ for line in open(sys.argv[2], encoding='utf-8'):
   - 巻き込みの文 (10 行以上、category `巻き込み`): 辞書セットの語の読みを、別の意味で含む文・語の境目をまたいで含む文
 - [x] 測り方: (a) = `--product-eval <表> --weights <zenz> --condition a`、(b) = 同じに `--register-all <語集から作った表>` を足す。語集から表を作る手順 (例: 1 行の 6 列目に全語を `;` でつなぐ。2・3 列目が空の行は読み飛ばされるので、`x` など空でない値を入れる) を文書に書く。(b) の出力の `# register … 登録した` の行数が語集の語数と一致する — 登録の行数は 1 回目 17・2 回目 15 で一致
 - [x] 効き目: 使う文の当たりが、(a) より (b) のほうが多い (数を文書に書く) — 0 → 20 (15 語)
-- [ ] 巻き込み: 次の 4 つで、(a) で当たっていて (b) で外れた行 (broken) が 0 — **未達** (Premiere Pro・BitLocker は人の判断で緩めた。Final Cut Pro は判断待ち): proper-nouns 0・AJIMEE 0 (読みを含む行 0 で測れていない)・使う文 0。巻き込みの文は 2 回目で 6 行 (Premiere Pro 3・BitLocker 2・Final Cut Pro 1)。リョウさんが Premiere Pro と BitLocker を残すと決めた。Final Cut Pro の 1 行 (ファイナルカットプロセス) は決定のあとに見つかったもので、外すか残すかは人の判断待ち
+- [ ] 巻き込み: 次の 4 つで、(a) で当たっていて (b) で外れた行 (broken) が 0 — **未達** (Premiere Pro・BitLocker・Final Cut Pro は人の判断で緩めた): proper-nouns 0・AJIMEE 0 (読みを含む行 0 で測れていない)・使う文 0。巻き込みの文は 2 回目で 6 行 (Premiere Pro 3・BitLocker 2・Final Cut Pro 1)。リョウさんが Premiere Pro と BitLocker を残すと決めた。Final Cut Pro の 1 行 (ファイナルカットプロセス) は決定のあとに見つかり、リョウさんが残すと決めた
   - `eval/kanji/work-terms.tsv` の使う文 (語の後ろが崩れる N02 型を見るため)
   - `eval/kanji/work-terms.tsv` の巻き込みの文
   - `eval/kanji/proper-nouns.tsv` (39 行)
@@ -150,4 +150,5 @@ for line in open(sys.argv[2], encoding='utf-8'):
 - 2026-12-01: リョウさんが案 A (取り込み用の語集ファイル) を選んだ。置き場・規則 5 の 9 語・よく打つ語は、まだ人の判断待ち。それまでは、おすすめ (置き場はリポジトリの `dictionaries/sets/`、9 語は入れない) で語集ファイルの候補を作る。status は draft のまま (approved にするのは人)。
 - 2026-12-01: リョウさんが、残りの決定をおすすめのまま承認した (status: approved。Mac での計測を進める、語集ファイルはリポジトリの `dictionaries/sets/`、規則 5 の 9 語は入れない (ii)、よく打つ語の追加は無し)。
 - 2026-12-01: Mac で規則 4 を測り、辞書なしで当たった LUT を外した (17 語)。正解表 `eval/kanji/work-terms.tsv` (使う 22・巻き込み 12) を測る前に書いた。1 回目の計測: 使う 0 → 22、proper-nouns 28 → 33 (broken 0)、AJIMEE 196 行は (a)(b) 同じ (語集の読みを含む行は 0 なので巻き込みは測れていない)、巻き込みの文は 12 行すべて broken (原因の読み: えるかっと 6・ぷれみあぷろ 3・あふたーえふぇくと 1・びっとろっかー 2)。決まりどおりなら 4 つとも外すが、リョウさんが「Lカット と あふたーえふぇくと の読みだけ外す」を選んだ (15 語)。Premiere Pro と BitLocker は残すので、ぷれみあぷろ・びっとろっかー を含むまれな言い回し (プレミアプログラム・ちょびっとロッカー など) の broken は残ることを承知のうえの決定 (完成条件の broken 0 は、この 2 語の分だけ人の判断で緩めた)。巻き込み2 を 3 行足して測り直す。
-- 2026-12-01: 2 回目の計測 (15 語、巻き込み2 を足した): 使う 0 → 20、proper-nouns 28 → 33 (broken 0)、巻き込みの文 15 行のうち 6 行が broken (Premiere Pro 3・BitLocker 2・Final Cut Pro 1)。規則 5 の 9 語は 8 語が学習の前から当たり、Teams は文の中では学習しても外れた。結果は `docs/WORK_TERMS_2026-12-01.md`。完成条件の巻き込みの broken 0 は未達 (Premiere Pro・BitLocker は人の判断で残した。Final Cut Pro は人の判断待ち)。
+- 2026-12-01: 2 回目の計測 (15 語、巻き込み2 を足した): 使う 0 → 20、proper-nouns 28 → 33 (broken 0)、巻き込みの文 15 行のうち 6 行が broken (Premiere Pro 3・BitLocker 2・Final Cut Pro 1)。規則 5 の 9 語は 8 語が学習の前から当たり、Teams は文の中では学習しても外れた。結果は `docs/WORK_TERMS_2026-12-01.md`。完成条件の巻き込みの broken 0 は未達 (Premiere Pro・BitLocker・Final Cut Pro は人の判断で残した)。
+- 2026-12-01: リョウさんが Final Cut Pro を残すと選んだ (語集は 15 語のまま)。残りは Mac の実機チェックリスト。
