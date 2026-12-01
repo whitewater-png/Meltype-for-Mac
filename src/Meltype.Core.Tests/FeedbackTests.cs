@@ -1965,7 +1965,7 @@ internal static class RomajiTypoTests
                 k.Type("\n");
                 Assert.Equal(expected, k.Host.Document, typed);
                 // 打っている間に見えていたもの (確定済みの部分 + 変換中の部分) と、Enter で入るものが同じ
-                if (typed.StartsWith("efi") && !typed.StartsWith("efiwo")) Assert.Equal(shown, k.Host.Document, typed + " の表示");
+                Assert.Equal(shown, k.Host.Document, typed + " の表示");
             }
         }
         finally { CompositionTests.Detector.SpellChecker = savedChecker; }
