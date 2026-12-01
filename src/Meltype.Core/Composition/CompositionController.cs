@@ -2490,7 +2490,7 @@ public sealed class CompositionController
         // 実機でも 暑い → 熱い と悪くなった。かなだけでない答え (漢字・記号・数字・英字を含む) は変え直さず、右文脈つきの要求もしない。
         // 右文脈なしで失敗した (null) ときも右文脈つきで試す。かなだけのときは、変換エンジンへの要求が右文脈の分だけ増える (左文脈ありなら 2 回)
         var parts = Request(null);
-        if (right is not null && _converter is IRightContextConverter && (parts is null || parts.All(c => IsKanaOnly(c.Text)))) parts = Request(right) ?? parts;
+        if (right is not null && _converter is IRightContextConverter && (parts is null || parts.Count > 0 && parts.All(c => IsKanaOnly(c.Text)))) parts = Request(right) ?? parts;
         // 文節に区切れなかったときは、全体を 1 文節にする。この 1 文節は変換エンジンの区切りではない (failed で呼び出し元に知らせる)
         failed = parts is null;
         parts ??= [new ConversionClause(kana, _converter.Convert(kana) ?? kana)];
