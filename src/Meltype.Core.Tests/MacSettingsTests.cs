@@ -230,7 +230,7 @@ internal static class MacSettingsTests
         Assert.True(detail.Contains("システム設定 → キーボード → キーボードショートカット… → ファンクションキー の「F1、F2などのキーを標準のファンクションキーとして使用」を ON"), "詳しくに対処 2 (macOS の設定の場所と名前) がある: " + detail);
         Assert.True(detail.Contains("(3) この設定を ON"), "詳しくに対処 3 (この設定を ON) がある: " + detail);
         Assert.True(detail.Contains("確定から約 3 秒以内、次のキーを打つ前"), "詳しくに、効く時間の制限 (コードの LastWordTrustMs = 3 秒) がある: " + detail);
-        Assert.True(detail.Contains("F10 / Ctrl+' は日本語にした部分、F6 / Ctrl+J は英字にした部分がある") && detail.Contains("それ以外はアプリに渡ります"), "詳しくに、直せる語の条件がある: " + detail);
+        Assert.True(detail.Contains("F10 / Ctrl+' は日本語にした部分、F6 / Ctrl+J は英字にした部分がある") && detail.Contains("直せるときは Meltype が使い、それ以外はアプリに渡ります"), "詳しくに、直せる語の条件がある: " + detail);
         Assert.True(detail.Contains("ターミナルの Ctrl+J (改行)") && detail.Contains("既定は OFF"), "詳しくに損 (ターミナルの Ctrl+J と重なる・既定は OFF) がある: " + detail);
         Assert.True(detail.Contains("この設定が OFF でも使えます"), "詳しくに、変換中は設定に関係なく使えることがある: " + detail);
     }
