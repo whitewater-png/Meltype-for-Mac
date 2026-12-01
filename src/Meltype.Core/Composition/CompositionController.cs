@@ -2450,10 +2450,6 @@ public sealed class CompositionController
     {
         var rightConverter = _converter as IRightContextConverter;
         if (rightConverter is null) right = null;
-        // 右文脈は、右文脈なしの答えがかな (ひらがな・カタカナ) だけのときにだけ使う (要件 051 の追加。2026-12-01 リョウさんが選んだ)。
-        // 049 の表では、右文脈で悪くなった 7 行はどれも右文脈なしで漢字の答えが当たっていた行で、実機でも 暑い → 熱い と悪くなった。
-        // 漢字が出ているなら変え直さない (右文脈つきの要求もしないので、Zenzai の推論も増えない)
-        if (right is not null && EngineClauses(kana, context) is { } plain && plain.Any(c => HasKanji(c.Text))) return plain;
         var key = (kana, context, right);
         if (_clauseCache.TryGetValue(key, out var cached))
         {
@@ -2486,9 +2482,15 @@ public sealed class CompositionController
         // 「は」「で」なども助詞になりうるが、仮の文脈を付けると はしる → は知る のように崩れるので「に」だけ。
         var context = ConversionContext();
         var right = RightConversionContext();
-        var parts = context is not null
-            ? ConvertWithContext(kana, context, right)
-            : EngineClauses(kana, kana.Length >= 3 && kana[0] == 'に' ? "これ" : null, right);
+        IReadOnlyList<ConversionClause>? Request(string? r) => context is not null
+            ? ConvertWithContext(kana, context, r)
+            : EngineClauses(kana, kana.Length >= 3 && kana[0] == 'に' ? "これ" : null, r);
+        // 右文脈は、右文脈なしの (左文脈の比べ合いまで済んだ) 答えがかな (ひらがな・カタカナ・長音) だけのときにだけ使う
+        // (要件 051 の追加。2026-12-01 リョウさんが選んだ)。049 の表では、右文脈で悪くなった 7 行はどれも右文脈なしで漢字の答えが当たっていた行で、
+        // 実機でも 暑い → 熱い と悪くなった。かなだけでない答え (漢字・記号・数字・英字を含む) は変え直さず、右文脈つきの要求もしない。
+        // 右文脈なしで失敗した (null) ときも右文脈つきで試す。かなだけのときは、変換エンジンへの要求が右文脈の分だけ増える (左文脈ありなら 2 回)
+        var parts = Request(null);
+        if (right is not null && _converter is IRightContextConverter && (parts is null || parts.All(c => IsKanaOnly(c.Text)))) parts = Request(right) ?? parts;
         // 文節に区切れなかったときは、全体を 1 文節にする。この 1 文節は変換エンジンの区切りではない (failed で呼び出し元に知らせる)
         failed = parts is null;
         parts ??= [new ConversionClause(kana, _converter.Convert(kana) ?? kana)];
@@ -2697,22 +2699,9 @@ public sealed class CompositionController
         return text;
     }
 
-    /// <summary>漢字 (CJK 統合漢字・拡張 A・互換漢字・々) を 1 文字でも含むか。サロゲートペアの拡張 B 以降も漢字とみなす。</summary>
-    internal static bool HasKanji(string text)
-    {
-        for (var i = 0; i < text.Length; i++)
-        {
-            var c = text[i];
-            if (c is (>= '一' and <= '鿿') or (>= '㐀' and <= '䶿') or (>= '豈' and <= '﫿') or '々') return true;
-            if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
-            {
-                var code = char.ConvertToUtf32(c, text[i + 1]);
-                if (code is >= 0x20000 and <= 0x3FFFF) return true;
-                i++;
-            }
-        }
-        return false;
-    }
+    /// <summary>空でなく、ひらがな・カタカナ (半角を含む)・長音・濁点/半濁点だけでできているか (要件 051: 右文脈を使うかの判定)。</summary>
+    internal static bool IsKanaOnly(string text) =>
+        text.Length > 0 && text.All(c => c is (>= '\u3041' and <= '\u309F') or (>= '\u30A0' and <= '\u30FF') or (>= '\uFF66' and <= '\uFF9F'));
 
     /// <summary>広い文脈で改行とみなす文字。LF・CR に加えて、Unicode の行区切り (U+2028)・段落区切り (U+2029)・垂直タブ (U+000B。Word の行区切り)。OFF の文脈 (<see cref="SentenceEnds"/>) は今までどおり。</summary>
     private static readonly char[] NewLines = ['\n', '\r', '\u2028', '\u2029', '\v'];

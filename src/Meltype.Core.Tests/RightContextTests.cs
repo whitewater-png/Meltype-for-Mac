@@ -208,15 +208,87 @@ internal static class RightContextTests
     }
 
     [Test]
-    public static void HasKanji_Rules()
+    public static void IsKanaOnly_Rules()
     {
-        Assert.True(CompositionController.HasKanji("暑い"), "漢字");
-        Assert.True(CompositionController.HasKanji("ひと々"), "々 も漢字とみなす");
-        Assert.True(CompositionController.HasKanji("\U00020BB7"), "拡張 B (サロゲートペア) も漢字");
-        Assert.True(!CompositionController.HasKanji("はしで"), "ひらがなだけ");
-        Assert.True(!CompositionController.HasKanji("アメ"), "カタカナだけ");
-        Assert.True(!CompositionController.HasKanji("ｱﾒー、。"), "半角カナ・長音・句読点");
-        Assert.True(!CompositionController.HasKanji(""), "空");
+        Assert.True(CompositionController.IsKanaOnly("はしで"), "ひらがなだけ");
+        Assert.True(CompositionController.IsKanaOnly("アメー"), "カタカナ・長音");
+        Assert.True(CompositionController.IsKanaOnly("ｱﾒｰ"), "半角カナ");
+        Assert.True(!CompositionController.IsKanaOnly("暑い"), "漢字を含む");
+        Assert.True(!CompositionController.IsKanaOnly("ひと々"), "々 を含む");
+        Assert.True(!CompositionController.IsKanaOnly("\U00020BB7"), "拡張 B の漢字");
+        Assert.True(!CompositionController.IsKanaOnly("～"), "記号");
+        Assert.True(!CompositionController.IsKanaOnly("123"), "数字");
+        Assert.True(!CompositionController.IsKanaOnly("ABC"), "英字");
+        Assert.True(!CompositionController.IsKanaOnly("あめ。"), "句読点を含む");
+        Assert.True(!CompositionController.IsKanaOnly(""), "空");
+    }
+
+    /// <summary>左文脈の有無・右文脈の有無の 4 通りで、答え (文節は "|" で区切る) を決めておける変換エンジン。</summary>
+    private sealed class FourAnswerConverter(string kana, string plain, string withLeft, string withRight, string withBoth) : IKanjiConverter, IRightContextConverter
+    {
+        public List<(string? Context, string? Right)> Calls { get; } = [];
+
+        public string? Convert(string hiragana) => null;
+
+        public IReadOnlyList<ConversionClause>? ConvertClauses(string hiragana, string? context = null) => Answer(hiragana, context, null);
+
+        public IReadOnlyList<ConversionClause>? ConvertClauses(string hiragana, string? context, string rightContext) => Answer(hiragana, context, rightContext);
+
+        private IReadOnlyList<ConversionClause> Answer(string hiragana, string? context, string? right)
+        {
+            if (hiragana != kana) return [new(hiragana, hiragana)];
+            Calls.Add((context, right));
+            var text = (context is null, right is null) switch { (true, true) => plain, (false, true) => withLeft, (true, false) => withRight, _ => withBoth };
+            // 文節の読みは、答えの文節の文字数で読みを割る (テスト用。読みと答えの文字数が同じ前提)
+            var result = new List<ConversionClause>();
+            var at = 0;
+            foreach (var part in text.Split('|'))
+            {
+                result.Add(new(hiragana.Substring(at, part.Length), part));
+                at += part.Length;
+            }
+            return result;
+        }
+    }
+
+    private static (string Shown, FourAnswerConverter Converter) TypeFour(FourAnswerConverter converter, string before, string after)
+    {
+        var k = new CompositionTests.Keyboard(converter: converter) { WideContext = true };
+        k.Host.PrecedingText = before;
+        k.Host.FollowingText = after;
+        k.Type("nume ");
+        return (k.Showing ?? "", converter);
+    }
+
+    [Test]
+    public static void RightContext_GateLooksAtTheFinalPlainAnswer_WithLeftContext()
+    {
+        // 査読の指摘 (2026-12-01): 漢字の有無は、左文脈あり / なしの比べ合いが済んだ「右文脈なしの答え」で見る。
+        // A: 左文脈ありは 滑女、なしは ぬめ (区切りは同じ) → 右文脈なしの答えは 滑女。右文脈を使うと区切りが変わる (布|目) が、使わない
+        var (a, convA) = TypeFour(new("ぬめ", "ぬめ", "滑女", "布|目", "布|目"), "今年も", "夏の日が続く");
+        Assert.Equal("滑女", a, "A: 右文脈なしの答えに漢字があれば、右文脈を使わない");
+        Assert.True(convA.Calls.All(c => c.Right is null), "A: 右文脈つきの要求はしない");
+        // B: 左文脈ありは ぬめ、なしは 滑|女 (区切りが違う) → 右文脈なしの答えは 滑|女
+        var (b, convB) = TypeFour(new("ぬめ", "滑|女", "ぬめ", "布|目", "布|目"), "今年も", "夏の日が続く");
+        Assert.Equal("滑女", b, "B: 右文脈なしの答えに漢字があれば、右文脈を使わない");
+        Assert.True(convB.Calls.All(c => c.Right is null), "B: 右文脈つきの要求はしない");
+        // C: 両方かな → 右文脈を左文脈あり / なしの両方の要求に付ける
+        var (c, convC) = TypeFour(new("ぬめ", "ぬめ", "ぬめ", "布目", "布目"), "今年も", "を数える");
+        Assert.Equal("布目", c, "C: 右文脈なしの答えがかなだけなら、右文脈を使う");
+        Assert.True(convC.Calls.Any(x => x.Context is not null && x.Right == "を数える") && convC.Calls.Any(x => x.Context is null && x.Right == "を数える"),
+            "C: 左文脈あり / なしの両方に同じ右文脈を付ける");
+    }
+
+    [Test]
+    public static void RightContext_NotUsedWhenThePlainAnswerIsSymbolsOrDigits()
+    {
+        // 「かなの時だけ」(リョウさんの選択) なので、記号・数字・英字の答えも変え直さない
+        foreach (var plain in new[] { "～～", "12", "AB" })
+        {
+            var (shown, converter) = TypeFour(new("ぬめ", plain, plain, "布目", "布目"), "", "を数える");
+            Assert.True(shown != "布目", $"{plain}: 右文脈つきの答えを使わない ({shown})");
+            Assert.True(converter.Calls.All(x => x.Right is null), $"{plain}: 右文脈つきの要求はしない");
+        }
     }
 
     [Test]
