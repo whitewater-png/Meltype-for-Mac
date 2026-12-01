@@ -116,4 +116,5 @@ scope: dictionary
   - 2 周目: 止める 0・直す 1 (完成条件のテストの要点の文が、直したテストと合わない)・任意 (`efivarrs` の表示の 1 句、記録の更新)。入れた。
 - 手戻りの原因: 要件書の `efivarfs` の挙動を、辞書を試しに足した木で測った値のまま base の値として書いた。
 - 測れていないこと: azooKey の漢字変換・実機の入力欄 (TextEdit・Safari・ターミナル)・macOS のスペルチェッカー。Windows・Linux は対象外。
-- PR: (作成後に書く)
+- 査読 3 周目: 止める 0・直す 1 (`docs/LESSONS.md` に足した行の列の数)。直した (この直しは再査読していない)。
+- PR: https://github.com/whitewater-png/Meltype-for-Mac/pull/60
