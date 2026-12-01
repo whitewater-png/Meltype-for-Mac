@@ -65,6 +65,37 @@
 - 同じ GGUF に `-ctk f32` (K を f32) を付けると正しく変換する。HF の safetensors (fp32) でも正しい。なので変換は合っていて、壊れるのは推論のとき。v3.2-small では起きない。
 - azooKey の推論 (`Sources/CZenzBackend/backend.c` の `create_context`) は K を既定の f16、`flash_attn = true` で動かす。CPU の flash attention は K が f32 だと使えない (assert で落ちる)。直すには azooKey 側の 2 行 (`type_k` を F32、`flash_attn` を false) を変える必要があり、計測用の改変の範囲の外なので止めた。
 
-### 段階 B の判断 (途中)
+### 段階 B の判断 (途中。下の「測り直し」で確定)
 - このままの azooKey では v2.5-medium は使えない。測り直すには、作業用フォルダーの中で azooKey の `backend.c` を差し替える必要がある (リョウさんの判断待ち)。
 - Q5_K_M でもメモリは OFF 比 +750 MB で、go の目安 (+700 MB) を少し超えている (壊れた出力での値)。
+
+## 段階 B の測り直し (2026-12-01、リョウさんの判断で azooKey を 2 行直したビルド)
+
+### 条件
+- azooKey `6da8174` の写しの `Sources/CZenzBackend/backend.c` の `create_context` だけを変えた: `params.type_k = GGML_TYPE_F32;` を足し、`flash_attn` を false に。
+- `ZenzBackend` は出来合いの xcframework に入っているので作り直した。`build-xcframework.sh` は Xcode が要り、この Mac (CommandLineTools だけ) では走らないため、同じ CMakeLists・同じ llama.cpp (`10131b23`)・同じ Metal のパッチで macOS (arm64・x86_64) だけを cmake で作り、出来合いの写しの macOS 版と差し替えた (ad-hoc 署名、`AZK_LOCAL_ZENZ_FRAMEWORK=1`)。ログで `type_k = f32`・`flash_attn = 0`・Metal に 25/25 層を確認。self-test 57/57、zenzai-self-test 全 PASS。
+
+### 結果 (GPU、各 3 回。3 回とも第一候補まで同じ)
+| モデル | 正解数 | p50 / p95 / 最大 ms | 最大 RSS (OFF 比) | phys_footprint_peak (OFF 比) |
+|---|---|---|---|---|
+| v3.2-small (`.v3`、直したビルド) | 166 | 15〜16 / 58〜61 / 113〜115 | 349〜353 MB (+256〜260) | 387〜391 MB (+339〜343) |
+| v2.5-medium Q5_K_M (`.v2`・左文脈) | 168 | 26 / 77〜79 / 156〜165 | 870〜871 MB (+777〜778) | 750〜751 MB (+702〜703) |
+| v2.5-medium Q8_0 | 168 | 24 / 72〜76 / 149〜150 | 1158〜1159 MB (+1065〜1066) | 943〜944 MB (+895〜896) |
+| OFF | 91 | 9 / 35 / 46 | 93 MB | 48 MB |
+
+- 直したビルドの v3.2-small は、直していない new (166) と行ごとに同じ。K を f32 にして flash attention を切っても v3.2 の結果は変わらない。
+- McNemar (直していない v3.2-small 166 と比べる): Q5_K_M 168 (+2、v2.5 だけ正解 11・v3.2 だけ正解 9、p = 0.82)、Q8_0 168 (+2、12・10、p = 0.83)。Q5 と Q8 の間は p = 1.0。
+- v2.5 だけ当たった例: 大政翼賛会、歳差運動、裸一貫、MI6、舟盛り など。v3.2 だけ当たった例: 和訓、温情、讃歌、「大戦後10年」、得た など。
+
+### go の目安との照合 (要件 062 minimum 5)
+| 目安 | Q5_K_M | Q8_0 |
+|---|---|---|
+| 正解 +8 以上かつ p < 0.05 | 満たさない (+2、p = 0.82) | 満たさない (+2、p = 0.83) |
+| p95 ≤ 80 ms | 満たす (77〜79、ぎりぎり) | 満たす (72〜76) |
+| 最大 < 300 ms | 満たす | 満たす |
+| メモリ +700 MB 以下 (最大 RSS の OFF 比) | 満たさない (+777) | 満たさない (+1065) |
+
+### 結論
+- **zenz-v2.5-medium は no-go。** 正解数は v3.2-small と区別できず (+2)、メモリは約 3 倍。製品で使うには azooKey 本体 (`backend.c`) の変更も要る。
+- **GPU 化そのものは使える材料がある。** 新しい azooKey の GPU 版は、v3.2-small で同じ正解数のまま 1 行あたり約 2 倍速い (段階 A)。製品化するなら別の要件 (Package.swift の更新・同梱物の差し替え・M1 級での確認・入力欄での確認)。
+- 計測中、ほかのアプリが CPU を使い続けていた。ms は文全体の変換時間で、1 キーの時間ではない。
