@@ -1939,6 +1939,39 @@ internal static class RomajiTypoTests
     }
 
     [Test]
+    public static void Req064_EfiCommands_StayEnglish_AndKanaSpellingsDoNot()
+    {
+        // 本家 #2607: efibootmgr が えふぃbootmgr になる (頭の efi が えふぃ と読めて、後ろの bootmgr だけ英字で残る)。efivar・efistub・efivars も同じ型。
+        // dictionaries/english.txt に 4 語を足した。efi・uefi 単独 (えふぃ・うえふぃ) と、efumi・efiwo などのかなは変わらない。
+        // 正解表: eval/cases/short-words-in-english.tsv。
+        var savedChecker = CompositionTests.Detector.SpellChecker;
+        CompositionTests.Detector.SpellChecker = Detection.BuiltInWordChecker.Shared;
+        try
+        {
+            foreach (var (typed, expected) in new[]
+            {
+                ("efibootmgr", "efibootmgr"), ("efivar", "efivar"), ("efistub", "efistub"), ("efivars", "efivars"),
+                ("efibootmgrwotsukau", "efibootmgrをつかう"), ("efibootmgrde", "efibootmgrで"), ("efivarwo", "efivarを"), ("efistubno", "efistubの"),
+                ("kyouhaefibootmgrwotsukau", "きょうはefibootmgrをつかう"), ("sudo efibootmgr -v", "sudo efibootmgr -v"),
+                // 今のまま: efi・uefi 単独をどうするかは人が決める (この要件では変えない)
+                ("efi", "えふぃ"), ("uefi", "うえふぃ"),
+                // 今のまま: 同じ綴りで始まる・似た綴りの日本語
+                ("efumi", "えふみ"), ("efiwo", "えふぃを"), ("fiewo", "ふぃえを"), ("efude", "えふで"), ("ebifurai", "えびふらい"),
+            })
+            {
+                var k = new CompositionTests.Keyboard();
+                k.Type(typed);
+                var shown = k.Host.Document + k.Showing;
+                k.Type("\n");
+                Assert.Equal(expected, k.Host.Document, typed);
+                // 打っている間に見えていたもの (確定済みの部分 + 変換中の部分) と、Enter で入るものが同じ
+                if (typed.StartsWith("efi") && !typed.StartsWith("efiwo")) Assert.Equal(shown, k.Host.Document, typed + " の表示");
+            }
+        }
+        finally { CompositionTests.Detector.SpellChecker = savedChecker; }
+    }
+
+    [Test]
     public static void SpellCheckerWordFromMidSound_DoesNotKeepTheLetterL()
     {
         // スペルチェッカー起因の実機だけの外れ (2026-10-16、H1 の一部): kyoumolike が きょumolいけ。l を小書き (ぃ) にしない守り
