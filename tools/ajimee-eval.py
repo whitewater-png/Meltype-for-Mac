@@ -293,19 +293,15 @@ def report(items: list, results: list, out_dir: str, binary: str, zenzai_label: 
     return summary
 
 
-def has_kanji(text: str) -> bool:
-    """漢字 (CJK 統合漢字・拡張 A・互換漢字・拡張 B 以降・々) を 1 文字でも含むか。Core の `CompositionController.HasKanji` と同じ範囲。"""
-    for ch in text:
-        code = ord(ch)
-        if 0x4E00 <= code <= 0x9FFF or 0x3400 <= code <= 0x4DBF or 0xF900 <= code <= 0xFAFF or 0x20000 <= code <= 0x3FFFF or ch == "々":
-            return True
-    return False
+def is_kana_only(text: str) -> bool:
+    """空でなく、ひらがな・カタカナ (半角を含む)・長音・濁点/半濁点だけか。Core の `CompositionController.IsKanaOnly` と同じ範囲。"""
+    return bool(text) and all(0x3041 <= ord(ch) <= 0x309F or 0x30A0 <= ord(ch) <= 0x30FF or 0xFF66 <= ord(ch) <= 0xFF9F for ch in text)
 
 
 def kana_gate(rows_plain: str, rows_right: str, out_dir: str) -> dict:
     """製品の右文脈の使い方 (要件 051 の追加、2026-12-01) を、2 回の測定の結果から組み立てる。
 
-    Core は、右文脈なしの答えに漢字があればそれを使い、かなだけのときだけ右文脈つきの答えを使う。
+    Core は、右文脈なしの答えがかなだけのときだけ右文脈つきの答えを使い、それ以外 (漢字・記号・数字・英字を含む) は右文脈なしの答えを使う。
     同じ表を `--ignore-right-context` あり (rows_plain) となし (rows_right) で測った `rows.tsv` から、行ごとにこの規則で選んだ
     `rows.tsv` を out_dir に書く (`--compare` で読める形)。Zenzai は同じ要求に同じ答えを返す前提 (推論は貪欲法)。"""
     def load(path: str):
@@ -333,7 +329,7 @@ def kana_gate(rows_plain: str, rows_right: str, out_dir: str) -> dict:
             handle.write(header)
         for key in plain:
             columns, line = plain[key]
-            if not has_kanji(columns[5]):
+            if is_kana_only(columns[5]):
                 columns, line = right[key]
                 used_right += 1
             hits += columns[1] == "1"
