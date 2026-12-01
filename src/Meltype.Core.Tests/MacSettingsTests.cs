@@ -224,11 +224,15 @@ internal static class MacSettingsTests
         Assert.True(summary.Contains("F10 / F6"), "要約に F10 / F6 がある (F キーが効かない人が一覧で見つけられる): " + summary);
         Assert.True(summary.Contains("Ctrl+'") && summary.Contains("Ctrl+:") && summary.Contains("Ctrl+J"), "要約に代わりのキー (JIS は Ctrl+:) がある: " + summary);
         var detail = item.DisplayDescription;
+        Assert.True(detail.Length <= 468, $"詳しくは 468 字以内 (長くなりすぎない。Mac 用の説明で最長の CustomRomajiTable に近い上限): {detail.Length} 字");
         Assert.True(detail.Contains("Fn を押しながら F10 / F6"), "詳しくに対処 1 (Fn を押しながら) がある: " + detail);
-        Assert.True(detail.Contains("システム設定") && detail.Contains("標準のファンクションキーとして使用"), "詳しくに対処 2 (macOS の設定) がある: " + detail);
-        Assert.True(detail.Contains("この設定を ON"), "詳しくに対処 3 (この設定を ON) がある: " + detail);
+        // 対処 2: macOS の設定の名前と場所は、macOS 27.2.1 のシステムの文字列表から写した表記 (「F2」と「など」のあいだに空白なし。「…」は 1 文字)
+        Assert.True(detail.Contains("システム設定 → キーボード → キーボードショートカット… → ファンクションキー の「F1、F2などのキーを標準のファンクションキーとして使用」を ON"), "詳しくに対処 2 (macOS の設定の場所と名前) がある: " + detail);
+        Assert.True(detail.Contains("(3) この設定を ON"), "詳しくに対処 3 (この設定を ON) がある: " + detail);
+        Assert.True(detail.Contains("確定から約 3 秒以内、次のキーを打つ前"), "詳しくに、効く時間の制限 (コードの LastWordTrustMs = 3 秒) がある: " + detail);
+        Assert.True(detail.Contains("F10 / Ctrl+' は日本語にした部分、F6 / Ctrl+J は英字にした部分がある") && detail.Contains("それ以外はアプリに渡ります"), "詳しくに、直せる語の条件がある: " + detail);
         Assert.True(detail.Contains("ターミナルの Ctrl+J (改行)") && detail.Contains("既定は OFF"), "詳しくに損 (ターミナルの Ctrl+J と重なる・既定は OFF) がある: " + detail);
-        Assert.True(detail.Contains("この設定が OFF でも"), "詳しくに、変換中は設定に関係なく使えることがある: " + detail);
+        Assert.True(detail.Contains("この設定が OFF でも使えます"), "詳しくに、変換中は設定に関係なく使えることがある: " + detail);
     }
 
     [Test]

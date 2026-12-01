@@ -448,6 +448,73 @@ internal static class LastWordToggleTests
         Assert.True(!none.Key(0x4A, 'j', control: true).Consumed, "直せる語が無ければ、ON でも素通し");
     }
 
+    /// <summary>
+    /// 要件 066 (設定タブの文が言っていること): 変換ボックスが出ているあいだの Ctrl+J / Ctrl+' は、この設定が OFF でも F6 / F10 と同じ。
+    /// (設定の ON / OFF が効くのは、確定した直後だけ。それは CtrlKeys_AreOffByDefault_AndWorkOnlyWhenSwitchedOn が見ている。)
+    /// </summary>
+    [Test]
+    public static void CtrlKeys_WhileComposing_AreSameAsF6AndF10_EvenWhenTheSettingIsOff()
+    {
+        foreach (var on in new[] { false, true })
+        {
+            var f6 = new Editor(ctrlKeys: on);
+            f6.Type("nihongo");
+            var viaF6 = f6.F6();
+            var ctrlJ = new Editor(ctrlKeys: on);
+            ctrlJ.Type("nihongo");
+            var viaCtrlJ = ctrlJ.Key(0x4A, 'j', control: true);
+            Assert.True(viaCtrlJ.Consumed && viaF6.Consumed && viaCtrlJ.Commits.Count == 0, $"変換中の Ctrl+J は設定 {(on ? "ON" : "OFF")} でも使い、確定しない");
+            Assert.Equal(viaF6.View?.Text, viaCtrlJ.View?.Text, $"Ctrl+J は F6 と同じ表示 (設定 {(on ? "ON" : "OFF")})");
+
+            var f10 = new Editor(ctrlKeys: on);
+            f10.Type("nihongo");
+            var viaF10 = f10.F10();
+            var ctrlQuote = new Editor(ctrlKeys: on);
+            ctrlQuote.Type("nihongo");
+            var viaCtrlQuote = ctrlQuote.Key(VirtualKeys.Oem7, control: true);
+            Assert.True(viaCtrlQuote.Consumed && viaF10.Consumed && viaCtrlQuote.Commits.Count == 0, $"変換中の Ctrl+' は設定 {(on ? "ON" : "OFF")} でも使い、確定しない");
+            Assert.Equal("nihongo", viaF10.View?.Text, "前提: F10 は打った英字にする");
+            Assert.Equal(viaF10.View?.Text, viaCtrlQuote.View?.Text, $"Ctrl+' は F10 と同じ表示 (設定 {(on ? "ON" : "OFF")})");
+        }
+    }
+
+    /// <summary>
+    /// 要件 066 (設定タブの文が言っていること): 確定した直後の Ctrl+' は日本語にした部分があるとき、Ctrl+J は英字にした部分があるときだけ効き、
+    /// それ以外は設定が ON でもアプリに渡る (F10 / F6 と同じ。F10_WithNothingToFix_PassesTheKeyThrough の Ctrl 版)。
+    /// </summary>
+    [Test]
+    public static void CtrlKeys_AfterCommit_NeedAFixablePart_OtherwisePassThroughEvenWhenOn()
+    {
+        var japanese = new Editor(ctrlKeys: true);
+        japanese.Type("nihongo\n");
+        Assert.Equal("にほんご", japanese.Doc, "前提: 日本語だけで確定");
+        Assert.True(!japanese.Key(0x4A, 'j', control: true).Consumed, "日本語だけの語に Ctrl+J (かなにする) は効かず、アプリに渡る");
+        Assert.Equal("にほんご", japanese.Doc, "何も変えない");
+
+        var english = new Editor(ctrlKeys: true);
+        english.Type("hello api\n");
+        Assert.Equal("hello api", english.Doc, "前提: 英字だけで確定");
+        Assert.True(!english.Key(VirtualKeys.Oem7, control: true).Consumed, "英字だけの語に Ctrl+' (英字にする) は効かず、アプリに渡る");
+        Assert.Equal("hello api", english.Doc, "何も変えない");
+
+        var mixed = new Editor(ctrlKeys: true);
+        mixed.Type("kyouhaSushidesu\n");
+        Assert.True(mixed.Key(0x4A, 'j', control: true).Consumed, "英字の部分がある確定には Ctrl+J が効く");
+        var mixed2 = new Editor(ctrlKeys: true);
+        mixed2.Type("kyouhaSushidesu\n");
+        Assert.True(mixed2.Key(VirtualKeys.Oem7, control: true).Consumed, "日本語の部分がある確定には Ctrl+' が効く");
+
+        var late = new Editor(ctrlKeys: true);
+        late.Type("nihongo\n");
+        Thread.Sleep(3200); // LastWordTrustMs (3 秒) を過ぎる
+        Assert.True(!late.Key(VirtualKeys.Oem7, control: true).Consumed, "約 3 秒を過ぎたら Ctrl+' は効かず、アプリに渡る");
+
+        var next = new Editor(ctrlKeys: true);
+        next.Type("nihongo\n");
+        next.Key(VirtualKeys.Right);
+        Assert.True(!next.Key(VirtualKeys.Oem7, control: true).Consumed, "次のキー (アプリに渡ったキー) を打ったあとは Ctrl+' は効かない");
+    }
+
     [Test]
     public static void Toggle_TargetsTheWholeCommit_MixedEnglishAndJapanese()
     {
