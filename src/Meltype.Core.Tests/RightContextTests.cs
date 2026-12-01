@@ -42,9 +42,10 @@ internal static class RightContextTests
         return converter;
     }
 
-    /// <summary>その読みの要求に付いた右文脈 (重複なし、"|" でつなぐ。右文脈なしは "-")。</summary>
+    /// <summary>その読みの要求に付いた右文脈 (重複なし、"|" でつなぐ。右文脈つきの要求が 1 つも無ければ "-")。
+    /// 右文脈を渡す前には、右文脈なしの要求も必ずする (答えに漢字があれば右文脈を使わないため) ので、右文脈なしの要求は数えない。</summary>
     private static string RightsFor(RecordingConverter converter, string kana) =>
-        string.Join("|", converter.Calls.Where(c => c.Kana == kana).Select(c => c.Right ?? "-").Distinct());
+        string.Join("|", converter.Calls.Where(c => c.Kana == kana && c.Right is not null).Select(c => c.Right).Distinct()) is { Length: > 0 } rights ? rights : "-";
 
     [Test]
     public static void RightContext_IsPassedWhenOn()
@@ -80,9 +81,9 @@ internal static class RightContextTests
     {
         // 左文脈があるときは、左文脈ありとなしの 2 つを比べる。両方に同じ右文脈を付ける
         var converter = Type("今日は", "でご飯を食べる");
-        var calls = converter.Calls.Where(c => c.Kana == "はし").ToList();
-        Assert.True(calls.Any(c => c.Context == "今日は"), "左文脈ありの要求がある");
-        Assert.True(calls.Any(c => c.Context is null), "左文脈なしの要求がある");
+        var calls = converter.Calls.Where(c => c.Kana == "はし" && c.Right is not null).ToList();
+        Assert.True(calls.Any(c => c.Context == "今日は"), "左文脈ありの要求に右文脈を付ける");
+        Assert.True(calls.Any(c => c.Context is null), "左文脈なしの要求にも右文脈を付ける");
         Assert.True(calls.All(c => c.Right == "でご飯を食べる"), "どちらにも同じ右文脈を付ける");
     }
 
@@ -129,15 +130,15 @@ internal static class RightContextTests
         // 途中の部分 (右文脈なし) に使い回さない
         var dictionary = new UserDictionary(null);
         Assert.True(dictionary.Add("きごうとう", "記号等") is null, "登録できる");
-        var converter = new RecordingConverter();
+        var converter = new TwoAnswerConverter(new() { ["ぬめ"] = ("ぬめ", "布目") });
         var k = new CompositionTests.Keyboard(converter: converter, userDictionary: dictionary) { WideContext = true };
         k.Host.FollowingText = "でご飯を食べる";
-        k.Type("hashi ");
-        Assert.Equal("でご飯を食べる", RightsFor(converter, "はし"), "最後の部分として右文脈つきで変換する");
+        k.Type("nume ");
+        Assert.Equal("布目", k.Showing, "最後の部分として右文脈つきで変換する");
         k.Press(VirtualKeys.Escape);
         Assert.True(k.Showing is not null, "Esc で打っている途中に戻る (変換ボックスは閉じない)");
         k.Type("kigoutoufukume ");
-        Assert.Equal("でご飯を食べる|-", RightsFor(converter, "はし"), "途中の部分になったら、右文脈なしで変換し直す (覚えた結果を使わない)");
+        Assert.True(k.Showing?.StartsWith("ぬめ") == true, $"途中の部分になったら、右文脈なしの答えを使う (覚えた右文脈つきの結果を使わない): {k.Showing}");
     }
 
     [Test]
@@ -148,6 +149,74 @@ internal static class RightContextTests
         k.Host.FollowingText = "を取る";
         k.Type("tanniwotoru ");
         Assert.Equal("単位を取る", k.Host.View?.Text ?? string.Concat(k.Host.Output), "右文脈を受け取れないエンジンでも変換できる");
+    }
+
+    /// <summary>右文脈なしの答えと右文脈ありの答えを、読みごとに決めておける変換エンジン (要件 051 の追加: かなの時だけ右文脈)。</summary>
+    private sealed class TwoAnswerConverter(Dictionary<string, (string Plain, string WithRight)> answers) : IKanjiConverter, IRightContextConverter
+    {
+        public List<(string Kana, string? Right)> Calls { get; } = [];
+
+        public string? Convert(string hiragana) => null;
+
+        public IReadOnlyList<ConversionClause>? ConvertClauses(string hiragana, string? context = null)
+        {
+            Calls.Add((hiragana, null));
+            return [new(hiragana, answers.TryGetValue(hiragana, out var a) ? a.Plain : hiragana)];
+        }
+
+        public IReadOnlyList<ConversionClause>? ConvertClauses(string hiragana, string? context, string rightContext)
+        {
+            Calls.Add((hiragana, rightContext));
+            return [new(hiragana, answers.TryGetValue(hiragana, out var a) ? a.WithRight : hiragana)];
+        }
+    }
+
+    private static (string Shown, TwoAnswerConverter Converter) TypeTwo(string romaji, string kana, string plain, string withRight, string after, string? before = null)
+    {
+        var converter = new TwoAnswerConverter(new() { [kana] = (plain, withRight) });
+        var k = new CompositionTests.Keyboard(converter: converter) { WideContext = true };
+        k.Host.PrecedingText = before;
+        k.Host.FollowingText = after;
+        k.Type(romaji);
+        return (k.Showing ?? "", converter);
+    }
+
+    [Test]
+    public static void RightContext_NotUsedWhenThePlainAnswerHasKanji()
+    {
+        // 実機 (2026-11-27): 「夏の日が続く」の前の atsui が 暑い → 熱い と悪くなった。右文脈なしで漢字が出ているなら、右文脈で変え直さない。
+        // 読みと答えは、Core の候補の辞書に当たらない作りの語 (ぬめ → 滑女 / 布目) にする
+        var (shown, converter) = TypeTwo("nume ", "ぬめ", "滑女", "布目", "夏の日が続く");
+        Assert.Equal("滑女", shown, "右文脈なしの答えに漢字があれば、それを使う");
+        Assert.True(converter.Calls.All(c => c.Right is null), "右文脈つきの要求はしない (Zenzai の推論を増やさない)");
+        var (withLeft, _) = TypeTwo("nume ", "ぬめ", "滑女", "布目", "夏の日が続く", before: "今年も");
+        Assert.Equal("滑女", withLeft, "左文脈があっても同じ");
+        Assert.Equal("滑ぬ", TypeTwo("nume ", "ぬめ", "滑ぬ", "布目", "夏の日が続く").Shown, "漢字が 1 文字でもあれば右文脈を使わない");
+    }
+
+    [Test]
+    public static void RightContext_UsedWhenThePlainAnswerIsKanaOnly()
+    {
+        // 049 で良くなった 23 行のうち 7 行は、右文脈なしの答えが読みのかなのまま (はしで → 箸で など)。この形だけ右文脈で変え直す
+        var (shown, converter) = TypeTwo("nume ", "ぬめ", "ぬめ", "布目", "を数える");
+        Assert.Equal("布目", shown, "ひらがなだけなら右文脈つきの答えを使う");
+        Assert.True(converter.Calls.Any(c => c.Kana == "ぬめ" && c.Right == "を数える"), "右文脈つきで要求する");
+        Assert.Equal("布目", TypeTwo("nume ", "ぬめ", "ヌメ", "布目", "を数える").Shown, "カタカナだけでも右文脈つきの答えを使う");
+        Assert.Equal("ヌメ", TypeTwo("nume ", "ぬめ", "ヌメ", "布目", "").Shown, "後ろに文字が無ければ今までどおり");
+        var (withLeft, _) = TypeTwo("nume ", "ぬめ", "ぬめ", "布目", "を数える", before: "今年も");
+        Assert.Equal("布目", withLeft, "左文脈があっても同じ");
+    }
+
+    [Test]
+    public static void HasKanji_Rules()
+    {
+        Assert.True(CompositionController.HasKanji("暑い"), "漢字");
+        Assert.True(CompositionController.HasKanji("ひと々"), "々 も漢字とみなす");
+        Assert.True(CompositionController.HasKanji("\U00020BB7"), "拡張 B (サロゲートペア) も漢字");
+        Assert.True(!CompositionController.HasKanji("はしで"), "ひらがなだけ");
+        Assert.True(!CompositionController.HasKanji("アメ"), "カタカナだけ");
+        Assert.True(!CompositionController.HasKanji("ｱﾒー、。"), "半角カナ・長音・句読点");
+        Assert.True(!CompositionController.HasKanji(""), "空");
     }
 
     [Test]

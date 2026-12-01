@@ -2450,6 +2450,10 @@ public sealed class CompositionController
     {
         var rightConverter = _converter as IRightContextConverter;
         if (rightConverter is null) right = null;
+        // 右文脈は、右文脈なしの答えがかな (ひらがな・カタカナ) だけのときにだけ使う (要件 051 の追加。2026-12-01 リョウさんが選んだ)。
+        // 049 の表では、右文脈で悪くなった 7 行はどれも右文脈なしで漢字の答えが当たっていた行で、実機でも 暑い → 熱い と悪くなった。
+        // 漢字が出ているなら変え直さない (右文脈つきの要求もしないので、Zenzai の推論も増えない)
+        if (right is not null && EngineClauses(kana, context) is { } plain && plain.Any(c => HasKanji(c.Text))) return plain;
         var key = (kana, context, right);
         if (_clauseCache.TryGetValue(key, out var cached))
         {
@@ -2691,6 +2695,23 @@ public sealed class CompositionController
         if (text.Length > 0 && char.IsHighSurrogate(text[^1])) text = text[..^1];
         if (string.IsNullOrWhiteSpace(text) || LanguageOfStart(text) == true) return null;
         return text;
+    }
+
+    /// <summary>漢字 (CJK 統合漢字・拡張 A・互換漢字・々) を 1 文字でも含むか。サロゲートペアの拡張 B 以降も漢字とみなす。</summary>
+    internal static bool HasKanji(string text)
+    {
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (c is (>= '一' and <= '鿿') or (>= '㐀' and <= '䶿') or (>= '豈' and <= '﫿') or '々') return true;
+            if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                var code = char.ConvertToUtf32(c, text[i + 1]);
+                if (code is >= 0x20000 and <= 0x3FFFF) return true;
+                i++;
+            }
+        }
+        return false;
     }
 
     /// <summary>広い文脈で改行とみなす文字。LF・CR に加えて、Unicode の行区切り (U+2028)・段落区切り (U+2029)・垂直タブ (U+000B。Word の行区切り)。OFF の文脈 (<see cref="SentenceEnds"/>) は今までどおり。</summary>
