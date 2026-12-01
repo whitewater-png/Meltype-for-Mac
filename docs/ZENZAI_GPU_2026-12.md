@@ -1,0 +1,46 @@
+# Zenzai を GPU (Metal) で動かす計測 (要件 062、2026-12)
+
+計測だけ。製品・main・動いている IME は変えていない。
+
+## 段階 A (2026-12-01、作者の Mac: M4 Max、macOS 27.2.1、Xcode なしの CommandLineTools)
+
+### 条件
+- 使い捨ての worktree 3 つ (どれも main `a54df42` から):
+  - base: azooKey `d59a28e`、trait `ZenzaiCPU` (今の製品と同じ)
+  - newcpu: azooKey `6da8174`、trait `ZenzaiCPU`
+  - new: azooKey `6da8174`、trait `Zenzai` (GPU)
+- 改変は `mac/Package.swift` の 1 行 (revision と trait) だけ。`Package.resolved` は自動更新。`Converter.swift` などは無改変でビルドが通った。新しい azooKey では `llama.framework` の代わりに `ZenzBackend.framework` (zenz-backend-v4) が入る。
+- モデル: zenz-v3.2-small Q5_K_M (製品に固定した SHA-256 と一致)。計測中の通信は 0 件 (lsof で 1 秒ごとに確認)。
+- 正解表: AJIMEE 200 文 (`tools/ajimee-eval.py`)。各ビルド 3 回。ms は 1 行 (文全体の変換) の時間。
+
+### 結果
+- **GPU 版は落ちずに動いた。** Metal に 13/13 層を載せ、bf16 カーネルも読み込んだ。前回 (b4846、azooKey 出来合いの `llama.framework`) の落ち方は、azooKey 側の Metal のパッチで直ったと見られる (推定。パッチの有無だけを入れ替えた比較はしていない)。
+- self-test: 3 ビルドとも `--self-test` 57/57 PASS、`--zenzai-self-test` 全 PASS。
+
+| ビルド | 正解数 (3 回) | p50 / p95 / 最大 ms (3 回) | 最大 RSS (`time -l`) | phys_footprint_peak |
+|---|---|---|---|---|
+| base CPU | 166, 166, 166 | 33.7/135.0/236・32.6/119.9/260・31.2/127.0/246 | 321 MB | 220〜222 MB |
+| newcpu | 166, 166, 166 | 76.7/331.8/5134・44.0/193.8/1471・35.5/116.0/280 | 318〜319 MB | 219〜220 MB |
+| new GPU | 166, 166, 166 | 19.3/75.3/138・17.6/64.6/123・17.3/63.4/116 | 339〜344 MB | 368〜372 MB |
+| OFF | base 88、newcpu 91、new 91 | 約 9〜11 / 33〜45 / 47〜70 | 107 / 93 / 94 MB | 54 / 47 / 48 MB |
+
+- OFF との差 (最大 RSS・footprint): base +214・+167 MB、newcpu +225・+173 MB、new GPU +247・+322 MB。GPU は重みとバッファーが footprint に出る (予想どおり)。
+- 3 回の結果は行ごとの第一候補まで同じ (決定的)。
+- GPU は 1 行あたり CPU の約 1.7〜2 倍速い (p50 33 → 18 ms 前後)。正解数は同じ。
+
+### 回帰 (`ajimee-eval.py --compare`)
+- base → newcpu (ON): 166 → 166、McNemar p = 1.0。悪化 1 (2002: 末尾の「初め」が「初」)、改善 1 (2022: 損する → 存する)。
+- base → newcpu (OFF): 88 → 91、p = 0.45。悪化 2 (1007 兼用 → 犬用、1966 惹かれる → ひかれる)、改善 5 (15、1272、1328、1824、2084)。既定の辞書の更新 (`acd5d3a`) による差と思われる (推定)。
+- newcpu → new (CPU と GPU): ON・OFF とも正誤の差 0。両方外れの 2 行 (1300、1820) で崩れ方だけ違う。
+- 要件 061 の負荷テスト (new、`tools/zenzai-suspend-crash.sh ... load 20`): 落ちたのは 0/80。
+
+### 測り方の注意
+- 計測中、ほかのアプリ (常駐のデバイス管理・セキュリティ・Spotlight の索引) が CPU を使い続けていて止められなかった。newcpu の 1・2 回目の最大 5.1 秒・1.5 秒は 3 回目と GPU で再現せず、負荷によるはずれ値の可能性がある (推定)。base の p95 が前回 (2026-10、61 ms の 1 キー) より高いのも、測る単位 (今回は文全体) と負荷の違いによる (推定)。
+- 終わり際に別の作業の Meltype が CPU を使い始め、new の OFF 計測の最後の数秒だけ重なった。
+- M4 Max 以外 (M1 8 GB 級など) は未計測。入力欄での打鍵は未確認。
+
+### 段階 A の判断
+- GPU が落ちないので、段階 B (zenz-v2.5-medium の変換と計測) に進める条件は満たした。
+- v3.2-small のままでも、GPU 版は同じ正解数で約 2 倍速い。製品化するかは別の要件 (Package.swift の更新・同梱物の差し替え・M1 級での確認が要る)。
+
+生データは作者の Mac の `/tmp/meltype-062/` (公開しない)。
