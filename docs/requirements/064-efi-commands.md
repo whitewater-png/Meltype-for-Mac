@@ -23,7 +23,7 @@ scope: dictionary
   | `efi` | `えふぃ` | `えふぃ` |
   | `uefi` | `うえふぃ` | `うえふぃ` |
 
-  `efivarfs`・`ebpf`・`efsck` は今も英字のまま確定する。
+  `ebpf`・`efsck` は今も英字のまま確定する。`efivarfs` は base では 表示・確定とも `えふぃvarfs` で、この要件の後は `efivarfs` になる (`efivar` が頭に付く形。査読 1 周目で実測)。
 
 ## 今の動き (既に分かっていること)
 - 頭の `e`・`fi` が えふぃ と読めて、残りの `bootmgr`・`var`・`stub` だけが英字で残る。4 語は英単語の一覧 (`dictionaries/english.txt`・`english-words.txt`) に無い。要件 021 (`pazolite`)・014 (`pixiv`) と同じ型。
@@ -48,6 +48,25 @@ scope: dictionary
 - 「かなに読める頭 + 英単語」の型全般 (`antigravity` → `あんちgravity`・`sideload` → `しでload`。docs/voice/2026-11-22.md 候補 1)。判定ロジックは変えない。辞書 (`english.txt`) に 4 語足すだけ。
 - 4 語自体の打ち間違い (`efibootmg`・`efivr` など) を直すこと。
 - ほかの `efi` で始まる名前 (`efitools`・`efidisk` など) を先回りして足すこと。
+
+## 受け入れる変化 (base と比べて分かったこと。受け入れてよいかは人が判断する)
+査読 1 周目の査読員が、base (`origin/main` a54df42) とこのブランチを Core で比べた (2026-12-01、最後のキーは Enter。実機は未確認)。
+1. 4 語を打ちかけて途中で Enter した形は、表示だけが英字に変わり、確定は base と同じ (表示と確定のずれ。要件 021 の `pazol` と同じ、辞書の語の接頭辞に前からある型)。
+
+   | 打鍵 | base の表示 / 確定 | この要件の後の表示 / 確定 |
+   |---|---|---|
+   | `efiv` | えふぃv / えふぃv | efiv / えふぃv |
+   | `efist` | えfist / えfist | efist / えfist |
+   | `efistu` | えふぃsつ / えふぃsつ | efistu / えふぃsつ |
+   | `efibootm` | えふぃぼおtm / えふぃぼおtm | efibootm / えふぃぼおtm |
+   | `efibootmg` | えふぃbootmg / えふぃbootmg | efibootmg / えふぃbootmg |
+   | `maefiv` | まえふぃv / まえふぃv | まefiv / まえふぃv |
+   | `kyouhaefist` | きょうはえfist / きょうはえfist | きょうはefist / きょうはえfist |
+
+   `efiva`・`efis`・`efib`・`efibo`・`efiboo`・`efiboot` と、日本語として打ちそうな `efiba`・`efibu`・`efisu`・`efisutabu`・`efibooru`・`maefiva`・`kyouhaefiboo` は、表示も確定も base と同じ。
+2. `efistub` のすぐ後ろに母音が続く形は、確定で `s` が残る: `efistubu` えふぃつぶ → えふぃsつぶ、`efistuba` えふぃつば → えふぃsつば、`efistubo` えふぃつぼ → えふぃsつぼ (前に `ma`・`kyouha`、後ろに `wo`・`desu`・`e` が付く形を含めて、査読の境界例の中で 21 件)。base の確定も日本語の語ではなく、どちらも望ましい形ではない (日本語の損失ではないという見方は査読員の推測)。
+3. 4 語を含む、ほかの打ち間違いの形も確定が変わる (査読の境界例で、base の確定がすべてかなだった 123 件。上の 21 件を含む)。例: `efivard` えふぃゔぁれ → えふぃゔぁrd、`efivarrs` えふぃゔぁっれ → efivarれ。日本語の語が壊れた例は無い。
+4. `efivarfs` が えふぃvarfs → efivarfs になる (良くなる向き)。
 
 ## 完成条件 (先に決める。機械で判定できる形)
 - [ ] 正解表: `eval/cases/short-words-in-english.tsv` に次の行を足し、実装前は外れ、実装後は当たる
