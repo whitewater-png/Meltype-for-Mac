@@ -428,6 +428,14 @@ public sealed class CompositionDetector
                 if (!kanaInput && !ReferenceMode && j < n && IsTableOnlyContinuation(table.Raw(i, j), table.Raw(j, n) + pending)) continue;
                 // english-readable.txt の語 (remote = れもて) が、日本語の語 + 助詞 + 日本語の語 (そ|れ|も|て… = それも + て…) の途中から始まっているなら、英語にしない (要件 039)。
                 if (!kanaInput && ReadableWordSplitsIntoJapanese(units, i, j, pending)) continue;
+                // 英語の区間のすぐ後ろ (空白なし) の助詞 1 つ + 大文字で始まる語 (JavaScript|to|Python、iPhone|to|Android、usb|to|HDMI、dll|to|Cargo) の助詞は、
+                // 助詞と同じ綴りの語 (to) を英語と覚えていても (F10 で英字に直した)、覚えた英語を使わない (要件 054。覚えた to で全部英字になっていた)。
+                // 覚えていない人の判定は変えない (覚えた英語のときだけ飛ばす)。英文の中 (want to Go) は前が空白なので対象外。
+                // 小文字で始まる識別子 (keytoValue) も分かれる。英字にしたいときは F10 (リョウさんの依頼で範囲を広げた。2026-11-30)
+                if (!kanaInput && i > 0 && PrecededByEnglish(i) == true && units[i - 1].Raw is [.., var letterBefore] && char.IsAsciiLetter(letterBefore) &&
+                    ParticleBeforeCapitalEnd(units, i) == j && Memory?.Get(table.Raw(i, j).ToLowerInvariant()) == true &&
+                    // 前の英語の区間が覚えた助詞の語そのもの (no|de|Modules、mo|de|Change) なら、語の途中なので使わない (査読で見つけた nodeModules の崩れ)
+                    !IsParticle(segments[^1].Raw.ToLowerInvariant())) continue;
                 var english = kanaInput
                     ? IsEnglishSpanKana(table.Raw(i, j), table.Kana(i, j), atEnd: j == n, BeforeScore(i), after, level, final)
                     : IsEnglishSpan(table.Raw(i, j) + (j == n ? pending : ""), atEnd: j == n, BeforeScore(i), after, startOfInput: i == 0, level, final, endsWord: symbolsAfter,
@@ -1133,6 +1141,19 @@ public sealed class CompositionDetector
             var rest = Raw(units, k, camel);
             if (!rest.All(char.IsAsciiLetterLower) || Detection.DictionaryDetector.StartsWithParticle(rest) is null || !_romaji.AnalyzeFragment(rest).IsValid) continue;
             if (head.Length >= 3 && IsKnownCapitalizedWord(head) || head.Length >= 4 && IsSpellWord(head.ToLowerInvariant())) return k;
+        }
+        return -1;
+    }
+
+    /// <summary>
+    /// start から、助詞 1 つ (to・no・de・wo …、小文字だけ) のすぐ後ろに大文字で始まる単位が続くなら、その助詞の終わり (単位の位置)。無ければ -1 (要件 054)。
+    /// </summary>
+    private static int ParticleBeforeCapitalEnd(IReadOnlyList<CompositionUnit> units, int start)
+    {
+        for (var end = start + 1; end < units.Count; end++)
+        {
+            if (!units[end - 1].Raw.All(char.IsAsciiLetterLower)) return -1;
+            if (units[end].Raw is [var head, ..] && char.IsAsciiLetterUpper(head)) return IsParticle(Raw(units, start, end)) ? end : -1;
         }
         return -1;
     }
