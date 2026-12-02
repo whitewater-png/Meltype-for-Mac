@@ -18,7 +18,9 @@ public static class BuichaVrchat067Tests
         {
             "ぶいちゃ" => [new("ぶい", "部位"), new("ちゃ", "茶")],
             "ぶいちゃをやる" => [new("ぶいちゃを", "部位茶を"), new("やる", "やる")],
+            "ぶいちゃにきてる" => [new("ぶい", "部位"), new("ちゃに", "茶に"), new("きてる", "来てる")],
             "はぶいちゃった" => [new("はぶいちゃった", "省いちゃった")],
+            "はぶいちゃって" => [new("はぶいちゃって", "省いちゃって")],
             "はぶいちゃだめ" => [new("はぶいちゃ", "省いちゃ"), new("だめ", "だめ")],
             "さぶいちゃん" => [new("さぶいちゃん", "サブイちゃん")],
             _ => null,
@@ -56,6 +58,16 @@ public static class BuichaVrchat067Tests
             Assert.True(particle.Contains("VRChatを"), $"live={live} buichawoyaru + Space の候補: {string.Join("|", particle)}");
         }
 
+        // 今の限界の記録: 文の中で変換エンジンが ぶい|ちゃに と分けると、補助辞書に届かず候補に出ない (読み全体が ぶいちゃ のときだけ 1 文節にまとまる)
+        var inSentence = Candidates(WithEngine(live: true), "buichanikiteru ");
+        Assert.True(!inSentence.Any(c => c.Contains("VRChat")), $"buichanikiteru + Space の候補: {string.Join("|", inSentence)}");
+
+        // 語尾の範囲の記録: って は補助辞書の語尾なので 2 番目以降の候補に出る。ん は語尾でないので出ない
+        var tte = Candidates(new CompositionTests.Keyboard(), "buichatte ");
+        Assert.True(tte.Contains("VRChatって") && tte[0] == "ぶいちゃって", $"buichatte + Space の候補: {string.Join("|", tte)}");
+        var n = Candidates(new CompositionTests.Keyboard(), "buichan ");
+        Assert.True(!n.Any(c => c.Contains("VRChat")), $"buichan + Space の候補: {string.Join("|", n)}");
+
         // 候補から選んで確定できる (Space をもう 1 回 → Enter)
         var chosen = WithEngine(live: true);
         chosen.Type("buicha  \n");
@@ -67,7 +79,7 @@ public static class BuichaVrchat067Tests
     {
         // 入れない理由の固定: 同梱の語句 (phrases.txt) に ぶいちゃ を入れると、読みの途中にも当たって普通の日本語を壊す
         var dictionary = new UserDictionary(null);
-        foreach (var kana in new[] { "ぶいちゃ", "はぶいちゃった", "はぶいちゃう", "はぶいちゃだめ", "さぶいちゃん" })
+        foreach (var kana in new[] { "ぶいちゃ", "はぶいちゃった", "はぶいちゃう", "はぶいちゃって", "はぶいちゃだめ", "さぶいちゃん" })
             Assert.True(dictionary.Split(kana)?.Any(p => p.Word == "VRChat") != true, $"{kana} に同梱の語句 VRChat を当てない");
 
         foreach (var live in new[] { true, false })
@@ -75,6 +87,7 @@ public static class BuichaVrchat067Tests
             foreach (var (keys, expected) in new[]
             {
                 ("habuichatta \n", "省いちゃった"),
+                ("habuichatte \n", "省いちゃって"),
                 ("habuichadame \n", "省いちゃだめ"),
                 ("sabuichan \n", "サブイちゃん"),
                 ("buicha \n", "部位茶"),
