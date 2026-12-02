@@ -23,7 +23,9 @@ scope: dictionary
   | `sabuichan` + Space + Enter | `サブイちゃん` | `さVRChatん` |
 
   (main の列は、テストの変換エンジンが 1 文節で返す作例の値。) `省いちゃった`・`省いちゃう` は普通の言い方なので、phrases.txt の決まり (ほかの語の一部になりにくいものだけ) に合わない。
-- candidates.txt に足した写しでは、変換エンジンが `ぶい|ちゃ` の 2 文節に分けても `buicha` + Space の候補に `VRChat` が出て、`habuichatta` の候補・確定は変わらなかった。
+- candidates.txt に足した写しでは、打った読みの全体が `ぶいちゃ` なら、変換エンジンが `ぶい|ちゃ` の 2 文節に分けても 1 文節にまとまり (`CompositionController` の文節の合流。表示と確定の文字列は `部位茶` のまま)、`buicha` + Space の候補に `VRChat` が出る。`habuichatta` の候補・確定は変わらなかった。
+- **限界**: 文の中では、変換エンジンが `ぶいちゃ` + 助詞 (`を`・`に`・`って` など補助辞書の語尾) を 1 文節にしたときだけ出る。`ぶい|ちゃに` のように分けると出ない (作例のエンジンで `buichanikiteru` + Space の候補に `VRChat` は無い。テストに記録)。azooKey がどう分けるかは未確認。
+- `って` は補助辞書の語尾なので、文節の読みが `ぶいちゃって` ちょうどなら 2 番目以降の候補に `VRChatって` が出る (最初の候補は変わらない)。`ぶいちゃん` は語尾でないので `VRChatん` は出ない。
 - 本家の扱い: 本家は辞書に足す予定 (PR は読んでいない。写していない)。クラウドからは本家に届かない。
 
 ## minimum の要件 (これだけは満たす)
@@ -46,10 +48,12 @@ scope: dictionary
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 - [ ] TextEdit: `buicha` + Space → 候補に `VRChat` が出る (何番目かも見る)。出ない場合は、azooKey の文節の分け方で補助辞書に届いていない
-- [ ] TextEdit: `buichawoyaru` + Space → `ぶいちゃを` の文節の候補に `VRChatを` が出る
+- [ ] TextEdit: `buichawoyaru` + Space → `ぶいちゃを` の文節の候補に `VRChatを` が出る (azooKey が `ぶいちゃを` を 1 文節にしないと出ない)
+- [ ] TextEdit: `buichanikiteru` + Space → 候補に `VRChatに` が出るか (文節が `ぶい|ちゃに` に分かれると出ない。出なければ記録する)
 - [ ] TextEdit: `habuichatta` + Space → `省いちゃった` (`VRChat` が混ざらない)
+- [ ] TextEdit: `habuichatte` + Space → 最初の候補が `省いちゃって` (`VRChatって` が最初に来ない)
 - [ ] TextEdit: `buia-rutyatto` + Space → `VRChat` (今までどおり)
-- [ ] Zenzai ON でも上の 4 つが同じ
+- [ ] Zenzai ON でも上の 6 つが同じ
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - 候補に足すだけで、`ぶいちゃ` を含まない読みの候補・確定が変わる。
@@ -60,4 +64,5 @@ scope: dictionary
 - 赤の確認: テストだけ足した木で `Req067_Buicha_OffersVrchatCandidate` が FAIL (「補助辞書に ぶいちゃ → VRChat」)、守りのテストは PASS。candidates.txt に 1 行足して 2/2。phrases.txt にも足した写しでは 0/2 (守りが落ちる)。
 - 数字: Core 1416/1416 (main は 1414。スキップ 8 件 = `grep -c 'スキップ'`)、eval-compare (base origin/main `d173ff9`) 927/1028 → 927/1028、broken 0 / fixed 0 / added 0 / removed 0。`check-dictionaries.mjs` エラー 0 (警告 1 は main と同じ `japanese-mode.txt`)。
 - 測れていないこと: azooKey の `ぶいちゃ` の文節の分け方と候補、実機の候補ウィンドウの並び、Zenzai ON。実機は未確認。Windows・Linux は対象外。
-- 周回数 / 査読 / PR の URL: PR 本文と `docs/AGENT_STATE.md` を参照。
+- 査読 (別エージェント) 1 周目: 止める指摘なし。直す 2 件 (「2 文節に分けても出る」は読み全体が `ぶいちゃ` のときだけ、という限界の書き足しと実機チェックリストの行 / AGENT_STATE の更新) と任意 1 件 (`habuichatte` の守り) を入れた。任意 1 件 (候補のテストの先頭の assert で打鍵の部分の赤が個別に見えない) は、ほかに `VRChat` を出す経路が無いので直さない。査読員は境界例 22 打鍵 × 条件を base と比べ、差は `ぶいちゃ` (+ 語尾) の Space の候補に `VRChat` が入るものだけだった。
+- PR の URL: `docs/AGENT_STATE.md` の 067 の行を参照。
