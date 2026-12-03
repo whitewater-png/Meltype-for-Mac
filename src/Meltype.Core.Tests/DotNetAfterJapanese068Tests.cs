@@ -39,9 +39,7 @@ internal static class DotNetAfterJapanese068Tests
             ("kore.NETwotsukau", "これ.NETをつかう"),
             ("kore.NET8de", "これ.NET8で"),
             ("C#to.NETno", "C#と.NETの"),
-            ("korehaASP.NETto.NETnohanasi", "これはASP.NETと.NETのはなし"),
-            // 日本語 + 英語の語の後ろ・記号の後ろも同じ規則で直る (査読 1 周目)
-            ("korehaASP.NETde", "これはASP.NETで"), ("(.NETno", "(.NETの"), ("C#.NETno", "C#.NETの"),
+            ("dotto.NETha", "どっと.NETは"),
         })
         {
             var (shown, committed) = Typed(typed);
@@ -65,6 +63,13 @@ internal static class DotNetAfterJapanese068Tests
             ("kore.N", "これ。N"), ("kore.NE", "これ。NE"), ("kore.Net", "これ。Net"), ("kore.PDFwo", "これ。PDFを"), ("sore.OKdesu", "それ。OKです"),
             // N・NE で始まるほかの大文字 3 文字 (E・T の比較を外す改造で落ちる。査読 1 周目)
             ("ikimasu.NTTno", "いきます。NTTの"), ("yatta.NEW", "やった。NEW"), ("ikimasu.NECno", "いきます。NECの"),
+            // ET で終わるほかの大文字 3 文字 (N の比較を外す改造で落ちる。査読 2 周目)
+            ("kore.GETno", "これ。GETの"), ("kore.SETde", "これ。SETで"),
+            // 英字の語のすぐ後ろの .NET は名前の続き ('s・_) を切らない (前がかなの条件を外す改造で落ちる。査読 2 周目)
+            ("I use ASP.NET's API", "I use ASP.NET's API"), ("ASP.NET's feature", "ASP.NET's feature"), ("ASP.NET_no", "ASP.NET_no"), ("ASP.NETflix", "ASP.NETflix"),
+            // 英字の語・記号の後ろ、後ろが ' ・_ の形は今回の規則の外 (今の値。非目標)
+            ("korehaASP.NETde", "これはASP。NETで"), ("(.NETno", "(。NETの"), ("C#.NETno", "C#。NETの"),
+            ("kore.NET'sno", "これ。NET'sの"), ("kore.NET_no", "これ。NET_no"),
             // 文頭は今回の規則の外 (今の値。i > 0 を外す改造で落ちる)
             (".NETsugoi", "。NETすごい"),
             // 後ろに大文字が続く形 (別の語かもしれない) は今までどおり

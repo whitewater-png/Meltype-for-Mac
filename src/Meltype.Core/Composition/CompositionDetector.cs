@@ -399,8 +399,7 @@ public sealed class CompositionDetector
                 (units[i + 1].Raw is [var digitAfter, ..] && char.IsAsciiDigit(digitAfter) && VersionLabelBefore(units, i) || NameAfterDot(units, i + 1, pending, final))) found = i + 1;
             // 日本語のすぐ後ろの .NET (imatukutteru.NETno、kore.NETno) は、. から名前なので半角のまま 1 つの英語の区間にする
             // (要件 068。句点にすると いまつくってる。NETの になっていた)。大文字 3 文字の NET だけ (sore.Next・kore.Net は今までどおり句点)。
-            // 前が日本語かどうかは見ない (入力の途中の . ならどこでも)。日本語 + 英語の語の後ろ (korehaASP.NETde は これはASP。NETで だった) と、
-            // 記号の後ろ ((.NETno・C#.NETno) も同じ規則で半角になる。文頭の英語の語の後ろ (ASP.NETde) は、上の規則で先に半角になっている
+            // . のすぐ前の単位がかな (れ・と) のときだけ。英字の語の後ろ (ASP.NET's・VB.NET_no) は、名前の続きを切ってしまうので今までどおり (査読 2 周目)
             if (found < 0 && !kanaInput && level != DetectionLevel.Manual && i > 0 && units[i].Raw == "." && DotNetNameEnd(units, i, pending) is var dotNet and > 0) found = dotNet;
             if (!kanaInput && found < 0) found = UserNameEnd(units, i, pending);
             // 設定「英単語の後ろの英字の名前を英語にする」(本家 #1039): 前が英語の語 (Koki Ogawa の Ogawa) は、
@@ -515,15 +514,18 @@ public sealed class CompositionDetector
     }
 
     /// <summary>
-    /// 位置 dot の . のすぐ後ろが、大文字の N・E・T の 3 単位で、すぐ後ろに大文字が続かないなら、T の次の位置。違えば -1 (要件 068)。
-    /// 後ろに大文字が続く形 (.NETWORK・.NETFramework) は別の語かもしれないので含めない。数字 (.NET8) と小文字 (助詞: .NETno) は名前の後ろ。
+    /// 位置 dot (1 以上) の . のすぐ前の単位がかなで、すぐ後ろが大文字の N・E・T の 3 単位で、その後ろに大文字・' ・_ が続かないなら、T の次の位置。違えば -1 (要件 068)。
+    /// 後ろに大文字が続く形 (.NETWORK・.NETFramework) は別の語かもしれないので含めない。' と _ (.NET's・.NET_no) は英字の名前の続きなので含めない。
+    /// 数字 (.NET8) と小文字 (助詞: .NETno) は名前の後ろ。
     /// </summary>
     private static int DotNetNameEnd(IReadOnlyList<CompositionUnit> units, int dot, string pending)
     {
         var end = dot + 4;
+        static bool IsKana(char c) => c is >= 'ぁ' and <= 'ー';
+        if (units[dot - 1].Kana is not { Length: > 0 } before || !before.All(IsKana)) return -1;
         if (end > units.Count || units[dot + 1].Raw != "N" || units[dot + 2].Raw != "E" || units[dot + 3].Raw != "T") return -1;
         var next = end < units.Count ? units[end].Raw : pending;
-        return next is [var c, ..] && char.IsAsciiLetterUpper(c) ? -1 : end;
+        return next is [var c, ..] && (char.IsAsciiLetterUpper(c) || c is '\'' or '_') ? -1 : end;
     }
 
     /// <summary>
