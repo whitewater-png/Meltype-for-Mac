@@ -40,6 +40,8 @@ internal static class DotNetAfterJapanese068Tests
             ("kore.NET8de", "これ.NET8で"),
             ("C#to.NETno", "C#と.NETの"),
             ("korehaASP.NETto.NETnohanasi", "これはASP.NETと.NETのはなし"),
+            // 日本語 + 英語の語の後ろ・記号の後ろも同じ規則で直る (査読 1 周目)
+            ("korehaASP.NETde", "これはASP.NETで"), ("(.NETno", "(.NETの"), ("C#.NETno", "C#.NETの"),
         })
         {
             var (shown, committed) = Typed(typed);
@@ -61,12 +63,25 @@ internal static class DotNetAfterJapanese068Tests
             ("sore.Itsu", "それ。Itsu"), ("owari.Next", "おわり。Next"),
             // 大文字 3 文字の NET でない形 (打ちかけ・小文字入り・ほかの語) は今までどおり
             ("kore.N", "これ。N"), ("kore.NE", "これ。NE"), ("kore.Net", "これ。Net"), ("kore.PDFwo", "これ。PDFを"), ("sore.OKdesu", "それ。OKです"),
+            // N・NE で始まるほかの大文字 3 文字 (E・T の比較を外す改造で落ちる。査読 1 周目)
+            ("ikimasu.NTTno", "いきます。NTTの"), ("yatta.NEW", "やった。NEW"), ("ikimasu.NECno", "いきます。NECの"),
+            // 文頭は今回の規則の外 (今の値。i > 0 を外す改造で落ちる)
+            (".NETsugoi", "。NETすごい"),
             // 後ろに大文字が続く形 (別の語かもしれない) は今までどおり
             ("kore.NETWORK", "これ。NETWORK"), ("kore.NETFramework", "これ。NETFramework"),
         })
         {
             Assert.Equal(expected, Typed(typed).Committed, typed);
         }
+    }
+
+    [Test]
+    public static void Req068_LowercaseEnglishAfterDotNet_AcceptedChange()
+    {
+        // 受け入れる変化の記録 (要件定義書): .NET で切るので、後ろに小文字で続けた英語の語は NET と 1 語にならない。
+        // 前は これ。NETflix (NET から末尾まで 1 つの英語)。直すなら、この期待と要件定義書を一緒に変える。
+        Assert.Equal("これ.NETfぃx", Typed("kore.NETflix").Committed, "kore.NETflix");
+        Assert.Equal("これ.NETwork", Typed("kore.NETwork").Committed, "kore.NETwork");
     }
 
     [Test]

@@ -399,7 +399,8 @@ public sealed class CompositionDetector
                 (units[i + 1].Raw is [var digitAfter, ..] && char.IsAsciiDigit(digitAfter) && VersionLabelBefore(units, i) || NameAfterDot(units, i + 1, pending, final))) found = i + 1;
             // 日本語のすぐ後ろの .NET (imatukutteru.NETno、kore.NETno) は、. から名前なので半角のまま 1 つの英語の区間にする
             // (要件 068。句点にすると いまつくってる。NETの になっていた)。大文字 3 文字の NET だけ (sore.Next・kore.Net は今までどおり句点)。
-            // 英語の語のすぐ後ろの . (ASP.NET) は、上の規則と打ったときの規則で先に半角になっている
+            // 前が日本語かどうかは見ない (入力の途中の . ならどこでも)。日本語 + 英語の語の後ろ (korehaASP.NETde は これはASP。NETで だった) と、
+            // 記号の後ろ ((.NETno・C#.NETno) も同じ規則で半角になる。文頭の英語の語の後ろ (ASP.NETde) は、上の規則で先に半角になっている
             if (found < 0 && !kanaInput && level != DetectionLevel.Manual && i > 0 && units[i].Raw == "." && DotNetNameEnd(units, i, pending) is var dotNet and > 0) found = dotNet;
             if (!kanaInput && found < 0) found = UserNameEnd(units, i, pending);
             // 設定「英単語の後ろの英字の名前を英語にする」(本家 #1039): 前が英語の語 (Koki Ogawa の Ogawa) は、

@@ -25,12 +25,14 @@ scope: core
 ## 今の動き (既に分かっていること)
 - `--segments kore.NETno` は `JA:kore. | EN:NET | JA:no`。`NET` は英語の区間だが、`.` は前の日本語の区間に入り、句点になる。
 - 文頭の `.` で始まる名前は `CompositionDetector.FindSpans` の「入力の先頭のドットファイル」の規則 (`i == 0` のときだけ) で英字のまま。途中の `.` には使わない (`です。` の `.` を守るため)。
-- 英語の語のすぐ後ろの `.` (`ASP.NET`・`Cargo.toml`) は、打ったときの規則 (`CompositionText.Append`) と要件 050 の規則で半角。日本語の後ろの `.` を半角にする規則は無い。
+- 文頭の英語の語のすぐ後ろの `.` (`ASP.NETde`・`Cargo.toml`) は、打ったときの規則 (`CompositionText.Append`) と要件 050 の規則で半角。日本語の後ろの `.` を半角にする規則は無い。
+- 前に日本語がある英語の語の後ろ・記号の後ろでも崩れる (base の `--repro`): `korehaASP.NETde` → `これはASP。NETで`、`asp.NETno` → `asp。NETの`、`(.NETno` → `(。NETの`、`C#.NETno` → `C#。NETの`、`kore,.NETno` → `これ、。NETの`。
 - 正解表・`docs/KNOWN_LIMITS.md` に `.NET` の行は無い。
 - 本家 (yksr-melt/Meltype) の扱い: 報告者が PR #2664 を出している (取り込まれたかは未確認)。その PR のコードは読んでいない・写していない (クラウドからは本家に届かない)。
 
 ## minimum の要件 (これだけは満たす)
 1. 日本語のすぐ後ろ (空白なし) の `.NET` は、`.` を半角のまま残す (`これ.NETの`・`いまつくってる.NETの`)。後ろの助詞・日本語は今までどおり日本語。
+   - 規則は「入力の途中の `.` + 大文字の `NET` + 後ろが大文字でない」だけを見て、前が日本語かは見ない。日本語 + 英語の語の後ろ (`korehaASP.NETde` → `これはASP.NETで`)、記号の後ろ (`(.NETno` → `(.NETの`、`C#.NETno` → `C#.NETの`、`kore,.NETno` → `これ、.NETの`、`kore..NETno` → `これ。.NETの`) も同じ規則で半角になる (査読 1 周目で範囲を書き足した)。
 2. 文の終わりの `.` → `。` は変えない (`kyouhaiitenki.ashitaha`・`sore.Itsu`・`owari.Next`・`kore.Net`・`kore.PDFwo`)。
 3. 打っている間の表示と Enter の確定が同じ。
 
@@ -43,6 +45,19 @@ scope: core
 
 ## 受け入れる変化 (人の判断が要る)
 - 文の終わりの `.` のすぐ後ろ (空白なし) に、次の文が大文字の `NET` 1 語で始まる形は、句点でなく `.NET` になる (`owatta.NETnohanasi`: 今は `おわった。NETのはなし` → `おわった.NETのはなし`)。`NET` を大文字 3 文字で書く語はほぼ `.NET` なので、こちらを取る。
+- `.NET` のすぐ後ろに小文字で続けた英語の語は、`NET` と 1 語にならず、後ろだけで判定される (査読 1 周目で見つかった)。表示と確定は同じ。
+
+  | 打鍵 | 前 (確定) | 後 (確定) |
+  |---|---|---|
+  | `kore.NETflix` | `これ。NETflix` | `これ.NETfぃx` (悪くなる) |
+  | `kore.NETapp` | `これ。NETapp` (表示は `これ。NETあっp`) | `これ.NETあっp` |
+  | `kore.NETo` | `これ。NETo` | `これ.NETお` |
+  | `kore.NETya` | `これ。NETya` | `これ.NETや` (良くなる) |
+  | `kore.NETstandardno` | `これ。んETstandardの` | `これ.NETstandardの` (良くなる) |
+  | `kore.NETwork` | `これ。NETwork` | `これ.NETwork` |
+
+  `NET` だけ大文字で `NETflix` と打つ形はまれと見て (推測) 規則を狭めていない。狭める (後ろが英語の語なら規則を使わない) かは人が決める。テスト `Req068_LowercaseEnglishAfterDotNet_AcceptedChange` に今の値を置いた。
+- 設定「英語の前後に空白」が ON のとき、`.NET` の前にも空白が入る (査読員の測定: `kore.NETno` が `これ。NET の` → `これ .NET の`。自分では打っていない)。
 - 打っている途中の表示: `kore.N`・`kore.NE` までは今までどおり `これ。N`・`これ。NE` で、`T` を打ったところで `これ.NET` に変わる。続けて大文字を打つと (`kore.NETF`) 句点に戻る。
 
 ## 完成条件 (先に決める。機械で判定できる形)
@@ -71,6 +86,11 @@ scope: core
   sore.OKdesu	それ。OKです	full
   kore.NETWORK	これ。NETWORK	full
   kore.NETFramework	これ。NETFramework	full
+  # 守る (査読 1 周目で足した)
+  ikimasu.NTTno	いきます。NTTの	full
+  yatta.NEW	やった。NEW	full
+  ikimasu.NECno	いきます。NECの	full
+  .NETsugoi	。NETすごい	full
   ```
 - [ ] テスト: `src/Meltype.Core.Tests/DotNetAfterJapanese068Tests.cs` に `Req068_...` を足す (要点: 直す形の確定、打っている間の表示 = 確定、守る形。守りのテストは、規則の条件 (大文字 3 文字の NET・後ろが大文字でない) を外した写しで落ちることを確かめる)
 - [ ] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過
