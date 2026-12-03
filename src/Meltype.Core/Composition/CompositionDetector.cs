@@ -397,6 +397,10 @@ public sealed class CompositionDetector
             if (found < 0 && !kanaInput && level != DetectionLevel.Manual && units[i].Raw == "." && i > 0 && i + 1 < n && PrecededByEnglish(i) == true &&
                 char.IsAsciiLetter(units[i - 1].Raw[^1]) && japanesePunctuation?.Contains(i) != true &&
                 (units[i + 1].Raw is [var digitAfter, ..] && char.IsAsciiDigit(digitAfter) && VersionLabelBefore(units, i) || NameAfterDot(units, i + 1, pending, final))) found = i + 1;
+            // 日本語のすぐ後ろの .NET (imatukutteru.NETno、kore.NETno) は、. から名前なので半角のまま 1 つの英語の区間にする
+            // (要件 068。句点にすると いまつくってる。NETの になっていた)。大文字 3 文字の NET だけ (sore.Next・kore.Net は今までどおり句点)。
+            // 英語の語のすぐ後ろの . (ASP.NET) は、上の規則と打ったときの規則で先に半角になっている
+            if (found < 0 && !kanaInput && level != DetectionLevel.Manual && i > 0 && units[i].Raw == "." && DotNetNameEnd(units, i, pending) is var dotNet and > 0) found = dotNet;
             if (!kanaInput && found < 0) found = UserNameEnd(units, i, pending);
             // 設定「英単語の後ろの英字の名前を英語にする」(本家 #1039): 前が英語の語 (Koki Ogawa の Ogawa) は、
             // 1 文字の大文字 + 助詞で始まる語 (O|gawa) に分けない。英語の文脈の続きなので、そのまま英語の区間として見る。
@@ -507,6 +511,18 @@ public sealed class CompositionDetector
             segments.Add(Japanese(units, japaneseStart, n, pending));
         }
         return segments;
+    }
+
+    /// <summary>
+    /// 位置 dot の . のすぐ後ろが、大文字の N・E・T の 3 単位で、すぐ後ろに大文字が続かないなら、T の次の位置。違えば -1 (要件 068)。
+    /// 後ろに大文字が続く形 (.NETWORK・.NETFramework) は別の語かもしれないので含めない。数字 (.NET8) と小文字 (助詞: .NETno) は名前の後ろ。
+    /// </summary>
+    private static int DotNetNameEnd(IReadOnlyList<CompositionUnit> units, int dot, string pending)
+    {
+        var end = dot + 4;
+        if (end > units.Count || units[dot + 1].Raw != "N" || units[dot + 2].Raw != "E" || units[dot + 3].Raw != "T") return -1;
+        var next = end < units.Count ? units[end].Raw : pending;
+        return next is [var c, ..] && char.IsAsciiLetterUpper(c) ? -1 : end;
     }
 
     /// <summary>
