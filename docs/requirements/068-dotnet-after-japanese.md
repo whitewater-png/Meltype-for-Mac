@@ -59,6 +59,7 @@ scope: core
   | `kore.NETwork` | `これ。NETwork` | `これ.NETwork` |
 
   `NET` だけ大文字で `NETflix` と打つ形はまれと見て (推測) 規則を狭めていない。狭める (後ろが英語の語なら規則を使わない) かは人が決める。テスト `Req068_LowercaseEnglishAfterDotNet_AcceptedChange` に今の値を置いた。
+- `.` のすぐ前が長音の `ー`・中黒の `・` のときも半角になる (かなの範囲 ぁ〜ー に入るため。査読 3 周目の測定: `kore-.NETno` が `これー。NETの` → `これー.NETの`、`z/.NETno` が `・。NETの` → `・.NETの`。実装者は打っていない)。
 - 設定「英語の前後に空白」が ON のとき、`.NET` の前にも空白が入る (査読員 2 人の測定: `kore.NETno` が `これ。NET の` → `これ .NET の`、`C#to.NETno` が `C# と。NET の` → `C# と .NET の`、`kore.NETflix` が `これ。NETflix` → `これ .NETf ぃ x`。実装者は打っていない)。
 - 打っている途中の表示: `kore.N`・`kore.NE` までは今までどおり `これ。N`・`これ。NE` で、`T` を打ったところで `これ.NET` に変わる。続けて大文字を打つと (`kore.NETF`) 句点に戻る。
 
