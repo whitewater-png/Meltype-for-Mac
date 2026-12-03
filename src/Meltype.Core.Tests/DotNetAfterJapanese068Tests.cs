@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Yukishiro
+
+namespace Meltype.Tests;
+
+/// <summary>
+/// 要件 068: 日本語のすぐ後ろの .NET (imatukutteru.NETno、kore.NETno) の . が句点になっていた (本家 #2660)。
+/// 直る入力と、同じ形の守る入力 (文の区切りの .、ほかの大文字の語) を同じ場所に置く。
+/// 文書: docs/requirements/068-dotnet-after-japanese.md、正解表: eval/cases/dotnet-068.tsv
+/// </summary>
+internal static class DotNetAfterJapanese068Tests
+{
+    /// <summary>実機 (と --repro) と同じく、同梱の英単語の一覧をスペルチェッカーとして使って打つ。返すのは (Enter の前の表示, Enter の後の確定)。</summary>
+    private static (string Shown, string Committed) Typed(string keys)
+    {
+        var previous = CompositionTests.Detector.SpellChecker;
+        CompositionTests.Detector.SpellChecker = Detection.BuiltInWordChecker.Shared;
+        try
+        {
+            var k = new CompositionTests.Keyboard();
+            k.Type(keys);
+            var shown = k.Host.Document + k.Showing;
+            k.Type("\n");
+            return (shown, k.Host.Document);
+        }
+        finally { CompositionTests.Detector.SpellChecker = previous; }
+    }
+
+    [Test]
+    public static void Req068_DotNetAfterJapanese_KeepsHalfWidthDot()
+    {
+        foreach (var (typed, expected) in new[]
+        {
+            ("imatukutteru.NETno", "いまつくってる.NETの"),
+            ("kore.NETno", "これ.NETの"),
+            ("imatukutteru.NETnoba-jonntte", "いまつくってる.NETのばーじょんって"),
+            ("kore.NET", "これ.NET"),
+            ("kore.NETde", "これ.NETで"),
+            ("kore.NETwotsukau", "これ.NETをつかう"),
+            ("kore.NET8de", "これ.NET8で"),
+            ("C#to.NETno", "C#と.NETの"),
+            ("korehaASP.NETto.NETnohanasi", "これはASP.NETと.NETのはなし"),
+        })
+        {
+            var (shown, committed) = Typed(typed);
+            Assert.Equal(expected, committed, typed);
+            // 打っている間に見えていたものと、Enter で入るものが同じ
+            Assert.Equal(shown, committed, typed + " の表示");
+        }
+    }
+
+    [Test]
+    public static void Req068_SentenceDotAndOtherCapitalWords_StayAsBefore()
+    {
+        foreach (var (typed, expected) in new[]
+        {
+            // 文頭・英語の語の後ろ (前から崩れない形)
+            (".NETno", ".NETの"), ("ASP.NETde", "ASP.NETで"), ("Node.jsde", "Node.jsで"),
+            // 文の区切りの . は句点のまま
+            ("kyouhaiitenki.ashitaha", "きょうはいいてんき。あしたは"), ("oyayubisifuto.kananyu", "おやゆびしふと。かなにゅ"),
+            ("sore.Itsu", "それ。Itsu"), ("owari.Next", "おわり。Next"),
+            // 大文字 3 文字の NET でない形 (打ちかけ・小文字入り・ほかの語) は今までどおり
+            ("kore.N", "これ。N"), ("kore.NE", "これ。NE"), ("kore.Net", "これ。Net"), ("kore.PDFwo", "これ。PDFを"), ("sore.OKdesu", "それ。OKです"),
+            // 後ろに大文字が続く形 (別の語かもしれない) は今までどおり
+            ("kore.NETWORK", "これ。NETWORK"), ("kore.NETFramework", "これ。NETFramework"),
+        })
+        {
+            Assert.Equal(expected, Typed(typed).Committed, typed);
+        }
+    }
+
+    [Test]
+    public static void Req068_DotTurnsHalfWidth_WhenTIsTyped_AndBackWhenCapitalFollows()
+    {
+        // T を打ったところで . が半角になり、続けて大文字を打つと句点に戻る (打ち足すたびに決め直す)
+        var previous = CompositionTests.Detector.SpellChecker;
+        CompositionTests.Detector.SpellChecker = Detection.BuiltInWordChecker.Shared;
+        try
+        {
+            var k = new CompositionTests.Keyboard();
+            k.Type("kore.NE");
+            Assert.Equal("これ。NE", k.Host.Document + k.Showing, "kore.NE");
+            k.Type("T");
+            Assert.Equal("これ.NET", k.Host.Document + k.Showing, "kore.NET");
+            k.Type("F");
+            Assert.Equal("これ。NETF", k.Host.Document + k.Showing, "kore.NETF");
+        }
+        finally { CompositionTests.Detector.SpellChecker = previous; }
+    }
+}
