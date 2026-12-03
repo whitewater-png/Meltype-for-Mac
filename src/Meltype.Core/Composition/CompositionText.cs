@@ -1346,7 +1346,52 @@ public sealed class CompositionText
     private List<CompositionUnit>? HalfWidthOpeners(IReadOnlyList<CompositionSegment> segments)
     {
         var adjusted = HalfWidthOpenersCore(segments);
-        return HalfWidthWikiLinks(adjusted ?? _units) is { } linked ? linked : adjusted;
+        adjusted = HalfWidthWikiLinks(adjusted ?? _units) ?? adjusted;
+        return HalfWidthAddressSymbols(adjusted ?? _units, segments) ?? adjusted;
+    }
+
+    /// <summary>URL・パス・時刻・日付で使う記号。「記号の幅」がすべて全角でも、英字・数字と隣り合うときは打ったままの半角にする (要件 069)。</summary>
+    private static readonly HashSet<string> AddressSymbols = ["/", ":", "\\", "@", "#"];
+
+    /// <summary>
+    /// 「記号の幅」がすべて全角のとき、/ : \ @ # が英字 (英語の区間・打ったままの英字)・数字、または半角に戻した同じ記号と隣り合うなら、
+    /// 打ったままの半角にした単位の並びを返す。変えなければ null (要件 069。https://…・10:30・2026/12/03・C:\Users・/usr/local が全角にならないように)。
+    /// 未設定 (今までの動き) では、これらは初めから半角なので何もしない。
+    /// </summary>
+    private List<CompositionUnit>? HalfWidthAddressSymbols(IReadOnlyList<CompositionUnit> units, IReadOnlyList<CompositionSegment> segments)
+    {
+        if (SymbolWidth() != SymbolWidthStyle.FullWidth || !units.Any(u => AddressSymbols.Contains(u.Raw) && u.Kana != u.Raw)) return null;
+        var english = new List<bool>();
+        foreach (var segment in segments) foreach (var _ in segment.Raw) english.Add(segment.IsEnglish);
+        var offsets = new int[units.Count];
+        for (int i = 0, offset = 0; i < units.Count; offset += units[i].Raw.Length, i++) offsets[i] = offset;
+
+        List<CompositionUnit>? adjusted = null;
+        bool IsAsciiNeighbor(int k)
+        {
+            var u = (adjusted ?? units)[k];
+            if (AddressSymbols.Contains(u.Raw)) return u.Kana == u.Raw;
+            return u.Raw.Length > 0 && char.IsAsciiLetterOrDigit(u.Raw[0]) &&
+                (u.Kana == u.Raw || (offsets[k] < english.Count && english[offsets[k]]));
+        }
+        // 後ろがまだ確定していない英字 (Pending) で、英語の区間なら、英字と隣り合うとみなす。
+        var pendingEnglish = Pending.Length > 0 && segments.Count > 0 && segments[^1].IsEnglish;
+        // :// のように続く記号は、1 つ半角に戻すと隣も戻るので、変わらなくなるまで繰り返す。
+        for (var changed = true; changed;)
+        {
+            changed = false;
+            for (var i = 0; i < units.Count; i++)
+            {
+                var u = (adjusted ?? units)[i];
+                if (!AddressSymbols.Contains(u.Raw) || u.Kana == u.Raw) continue;
+                var next = i + 1 < units.Count ? IsAsciiNeighbor(i + 1) : pendingEnglish;
+                if (!(i > 0 && IsAsciiNeighbor(i - 1)) && !next) continue;
+                adjusted ??= [.. units];
+                adjusted[i] = u with { Kana = u.Raw };
+                changed = true;
+            }
+        }
+        return adjusted;
     }
 
     /// <summary>

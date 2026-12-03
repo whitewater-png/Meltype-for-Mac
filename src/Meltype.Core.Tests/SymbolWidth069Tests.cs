@@ -37,6 +37,24 @@ internal static class SymbolWidth069Tests
     }
 
     [Test]
+    public static void Req069_FullWidth_KeepsUrlsPathsTimesAndDatesHalfWidth()
+    {
+        // すべて全角でも、英字・数字と隣り合う / : \ @ # は打ったままの半角 (URL・パス・時刻・日付が使えなくならないように)。
+        void Full(CompositionTests.Keyboard k) => k.SymbolWidth = SymbolWidthStyle.FullWidth;
+        Assert.Equal("きょうはhttps://example.com/a", Typed("kyouhahttps://example.com/a\n", Full));
+        Assert.Equal("きょうはhttp://localhost:8080です", Typed("kyouhahttp://localhost:8080desu\n", Full));
+        Assert.Equal("ここ:https://example.com", Typed("koko:https://example.com\n", Full));
+        Assert.Equal("きょうは10:30から", Typed("kyouha10:30kara\n", Full));
+        Assert.Equal("きょうは2026/12/03です", Typed("kyouha2026/12/03desu\n", Full));
+        Assert.Equal("きょうは/usr/local/びんい", Typed("kyouha/usr/local/binni\n", Full));
+        Assert.True(Typed("kyouhaC:\\Users\\fooni\n", Full).StartsWith("きょうはC:\\Users\\"), "Windows のパス");
+        // 日本語に挟まれた記号は全角のまま。
+        Assert.Equal("きょうは＠＃／：です", Typed("kyouha@#/:desu\n", Full));
+        // 5percent → ％ (要件 053) は打った % と同じく全角。
+        Assert.Equal("5％", Typed("5%\n", Full));
+    }
+
+    [Test]
     public static void Req069_HalfWidth_AllSymbolsHalfWidth()
     {
         void Half(CompositionTests.Keyboard k) => k.SymbolWidth = SymbolWidthStyle.HalfWidth;

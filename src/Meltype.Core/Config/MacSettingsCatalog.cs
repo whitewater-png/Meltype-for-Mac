@@ -283,7 +283,7 @@ internal static class MacSettingsCatalog
             (PunctuationStyle.CommaJapanese, "CommaJapanese", "，。"),
             (PunctuationStyle.JapanesePeriod, "JapanesePeriod", "、．")),
         Choice(nameof(Settings.SymbolWidth), "記号の幅",
-            "日本語の中で打った記号 (! ? % @ # / : ( ) { } など) の幅をまとめて決めます。未設定のときは今までどおりで、「記号を全角にする」「丸括弧 ( ) の幅」「中括弧 { } の幅」に従います。すべて全角・すべて半角のときは、それらの設定より優先します。句読点 (, .)・「」 ([ ])・長音 (-) は変わりません。英語の中では、この設定にかかわらず半角です。",
+            "日本語の中で打った記号 (! ? % @ # / : ( ) { } など) の幅をまとめて決めます。未設定のときは今までどおりで、「記号を全角にする」「丸括弧 ( ) の幅」「中括弧 { } の幅」に従います。すべて全角・すべて半角のときは、それらの設定より優先します。句読点 (, .)・「」 ([ ])・長音 (-) は変わりません。英語の中では、この設定にかかわらず半角です。すべて全角でも、英字・数字と隣り合う / : \\ @ # (URL・パス・時刻・日付) は半角のままです。",
             SymbolGroup, s => s.SymbolWidth, (s, v) => s.SymbolWidth = v,
             (SymbolWidthStyle.Auto, "Auto", "未設定 (記号ごとの設定に従う)"),
             (SymbolWidthStyle.FullWidth, "FullWidth", "すべて全角"),
