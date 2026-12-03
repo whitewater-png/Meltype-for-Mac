@@ -245,6 +245,7 @@ public sealed class MeltypeSession
             SpaceAroundEnglish = () => shared.Current.SpaceAroundEnglish,
             Punctuation = () => shared.Current.Punctuation,
             FullWidthSymbols = () => shared.Current.FullWidthSymbols,
+            SymbolWidth = () => shared.Current.SymbolWidth,
             Parentheses = () => shared.Current.Parentheses,
             Braces = () => shared.Current.Braces,
             ZSymbolConversion = () => shared.Current.ZSymbolConversion,

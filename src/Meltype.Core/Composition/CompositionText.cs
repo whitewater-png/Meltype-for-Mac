@@ -1645,6 +1645,9 @@ public sealed class CompositionText
     /// <summary>! ? ~ などの記号を全角にするか (設定)。</summary>
     public Func<bool> FullWidthSymbols { get; set; } = () => true;
 
+    /// <summary>記号の幅をまとめて決める設定 (要件 069)。Auto なら記号ごとの決まりと上の設定に従う。</summary>
+    public Func<SymbolWidthStyle> SymbolWidth { get; set; } = () => SymbolWidthStyle.Auto;
+
     /// <summary>日本語の中で打った ( ) の幅 (設定)。</summary>
     public Func<ParenthesisWidth> Parentheses { get; set; } = () => ParenthesisWidth.HalfWidth;
 
@@ -1900,12 +1903,28 @@ public sealed class CompositionText
         c is (>= '\u3040' and <= '\u30FF') or (>= '\u3400' and <= '\u4DBF') or (>= '\u4E00' and <= '\u9FFF') or (>= '\uF900' and <= '\uFAFF');
 
     /// <summary>日本語の中で打った記号 (Microsoft IME と同じく全角)。英語の区間では打ったままの半角で出す。数字と括弧は半角のまま。</summary>
-    private char Symbol(char c) => c switch
+    private char Symbol(char c)
+    {
+        // 「記号の幅」を すべて全角 / すべて半角 にしたときは、記号ごとの決まりより優先する (要件 069)。
+        // 句読点 (, .)・「」 ([ ])・長音 (-) は幅の話ではないので、今までどおり下の決まりに従う。
+        if (c is >= '!' and <= '~' && !char.IsAsciiLetterOrDigit(c) && c is not (',' or '.' or '-' or '[' or ']'))
+        {
+            switch (SymbolWidth())
+            {
+                case SymbolWidthStyle.HalfWidth: return c;
+                case SymbolWidthStyle.FullWidth: return c switch { '\'' => '’', '"' => '”', _ => (char)(c + 0xFEE0) };
+            }
+        }
+        return AutoSymbol(c);
+    }
+
+    /// <summary>「記号の幅」が未設定のときの記号 (今までどおり)。</summary>
+    private char AutoSymbol(char c) => c switch
     {
         '-' => 'ー',
         // 表記は設定で変える (「，．」を求められる技術文書向け)。
-        ',' => Punctuation() == PunctuationStyle.Japanese ? '、' : '，',
-        '.' => Punctuation() == PunctuationStyle.Comma ? '．' : '。',
+        ',' => Punctuation() is PunctuationStyle.Japanese or PunctuationStyle.JapanesePeriod ? '、' : '，',
+        '.' => Punctuation() is PunctuationStyle.Comma or PunctuationStyle.JapanesePeriod ? '．' : '。',
         '[' => '「',
         ']' => '」',
         // ( ) はチャット本文でもそのまま使われるため、既定は入力した幅 (半角)。設定で全角にできる。
