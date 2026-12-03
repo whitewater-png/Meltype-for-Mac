@@ -64,4 +64,4 @@ scope: core     # Settings・CompositionText・MacSettingsCatalog。Swift は変
 - すべて全角の \ は `＼` (U+FF3C)。JIS の ￥ キーの人が `￥` を望むかは未確認。
 
 ## 記録 (ループが書く)
-- 1 周目 (2026-12-03、クラウド、上位のモデル)。査読 1 回目: must-fix 1 件 (すべて全角で URL・パスが全角になる) を直した。残りは測れていないこと・人の判断に移した。PR: (作成後に書く)
+- 1 周目 (2026-12-03、クラウド、上位のモデル)。査読 1 回目: must-fix 1 件 (すべて全角で URL・パスが全角になる) を直した。残りは測れていないこと・人の判断に移した。PR: https://github.com/whitewater-png/Meltype-for-Mac/pull/66
