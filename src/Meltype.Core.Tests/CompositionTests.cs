@@ -181,6 +181,7 @@ internal static class CompositionTests
         public bool AlphanumericKeyStartsAsTyped { get; set; }
         public PunctuationStyle Punctuation { get; set; } = PunctuationStyle.Japanese;
         public bool FullWidthSymbols { get; set; } = true;
+        public SymbolWidthStyle SymbolWidth { get; set; } = SymbolWidthStyle.Auto;
         public ParenthesisWidth Parentheses { get; set; } = ParenthesisWidth.HalfWidth;
         public BraceWidth Braces { get; set; } = BraceWidth.FullWidth;
 
@@ -326,6 +327,7 @@ internal static class CompositionTests
                 AlphanumericKeyStartsAsTyped = () => AlphanumericKeyStartsAsTyped,
                 Punctuation = () => Punctuation,
                 FullWidthSymbols = () => FullWidthSymbols,
+                SymbolWidth = () => SymbolWidth,
                 Parentheses = () => Parentheses,
                 Braces = () => Braces,
                 ZSymbolConversion = () => ZSymbolConversion,

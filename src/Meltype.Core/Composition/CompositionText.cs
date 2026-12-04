@@ -1346,7 +1346,52 @@ public sealed class CompositionText
     private List<CompositionUnit>? HalfWidthOpeners(IReadOnlyList<CompositionSegment> segments)
     {
         var adjusted = HalfWidthOpenersCore(segments);
-        return HalfWidthWikiLinks(adjusted ?? _units) is { } linked ? linked : adjusted;
+        adjusted = HalfWidthWikiLinks(adjusted ?? _units) ?? adjusted;
+        return HalfWidthAddressSymbols(adjusted ?? _units, segments) ?? adjusted;
+    }
+
+    /// <summary>URL・パス・時刻・日付で使う記号。「記号の幅」がすべて全角でも、英字・数字と隣り合うときは打ったままの半角にする (要件 069)。</summary>
+    private static readonly HashSet<string> AddressSymbols = ["/", ":", "\\", "@", "#"];
+
+    /// <summary>
+    /// 「記号の幅」がすべて全角のとき、/ : \ @ # が英字 (英語の区間・打ったままの英字)・数字、または半角に戻した同じ記号と隣り合うなら、
+    /// 打ったままの半角にした単位の並びを返す。変えなければ null (要件 069。https://…・10:30・2026/12/03・C:\Users・/usr/local が全角にならないように)。
+    /// 未設定 (今までの動き) では、これらは初めから半角なので何もしない。
+    /// </summary>
+    private List<CompositionUnit>? HalfWidthAddressSymbols(IReadOnlyList<CompositionUnit> units, IReadOnlyList<CompositionSegment> segments)
+    {
+        if (SymbolWidth() != SymbolWidthStyle.FullWidth || !units.Any(u => AddressSymbols.Contains(u.Raw) && u.Kana != u.Raw)) return null;
+        var english = new List<bool>();
+        foreach (var segment in segments) foreach (var _ in segment.Raw) english.Add(segment.IsEnglish);
+        var offsets = new int[units.Count];
+        for (int i = 0, offset = 0; i < units.Count; offset += units[i].Raw.Length, i++) offsets[i] = offset;
+
+        List<CompositionUnit>? adjusted = null;
+        bool IsAsciiNeighbor(int k)
+        {
+            var u = (adjusted ?? units)[k];
+            if (AddressSymbols.Contains(u.Raw)) return u.Kana == u.Raw;
+            return u.Raw.Length > 0 && char.IsAsciiLetterOrDigit(u.Raw[0]) &&
+                (u.Kana == u.Raw || (offsets[k] < english.Count && english[offsets[k]]));
+        }
+        // 後ろがまだ確定していない英字 (Pending) で、英語の区間なら、英字と隣り合うとみなす。
+        var pendingEnglish = Pending.Length > 0 && segments.Count > 0 && segments[^1].IsEnglish;
+        // :// のように続く記号は、1 つ半角に戻すと隣も戻るので、変わらなくなるまで繰り返す。
+        for (var changed = true; changed;)
+        {
+            changed = false;
+            for (var i = 0; i < units.Count; i++)
+            {
+                var u = (adjusted ?? units)[i];
+                if (!AddressSymbols.Contains(u.Raw) || u.Kana == u.Raw) continue;
+                var next = i + 1 < units.Count ? IsAsciiNeighbor(i + 1) : pendingEnglish;
+                if (!(i > 0 && IsAsciiNeighbor(i - 1)) && !next) continue;
+                adjusted ??= [.. units];
+                adjusted[i] = u with { Kana = u.Raw };
+                changed = true;
+            }
+        }
+        return adjusted;
     }
 
     /// <summary>
@@ -1645,6 +1690,9 @@ public sealed class CompositionText
     /// <summary>! ? ~ などの記号を全角にするか (設定)。</summary>
     public Func<bool> FullWidthSymbols { get; set; } = () => true;
 
+    /// <summary>記号の幅をまとめて決める設定 (要件 069)。Auto なら記号ごとの決まりと上の設定に従う。</summary>
+    public Func<SymbolWidthStyle> SymbolWidth { get; set; } = () => SymbolWidthStyle.Auto;
+
     /// <summary>日本語の中で打った ( ) の幅 (設定)。</summary>
     public Func<ParenthesisWidth> Parentheses { get; set; } = () => ParenthesisWidth.HalfWidth;
 
@@ -1900,12 +1948,28 @@ public sealed class CompositionText
         c is (>= '\u3040' and <= '\u30FF') or (>= '\u3400' and <= '\u4DBF') or (>= '\u4E00' and <= '\u9FFF') or (>= '\uF900' and <= '\uFAFF');
 
     /// <summary>日本語の中で打った記号 (Microsoft IME と同じく全角)。英語の区間では打ったままの半角で出す。数字と括弧は半角のまま。</summary>
-    private char Symbol(char c) => c switch
+    private char Symbol(char c)
+    {
+        // 「記号の幅」を すべて全角 / すべて半角 にしたときは、記号ごとの決まりより優先する (要件 069)。
+        // 句読点 (, .)・「」 ([ ])・長音 (-) は幅の話ではないので、今までどおり下の決まりに従う。
+        if (c is >= '!' and <= '~' && !char.IsAsciiLetterOrDigit(c) && c is not (',' or '.' or '-' or '[' or ']'))
+        {
+            switch (SymbolWidth())
+            {
+                case SymbolWidthStyle.HalfWidth: return c;
+                case SymbolWidthStyle.FullWidth: return c switch { '\'' => '’', '"' => '”', _ => (char)(c + 0xFEE0) };
+            }
+        }
+        return AutoSymbol(c);
+    }
+
+    /// <summary>「記号の幅」が未設定のときの記号 (今までどおり)。</summary>
+    private char AutoSymbol(char c) => c switch
     {
         '-' => 'ー',
         // 表記は設定で変える (「，．」を求められる技術文書向け)。
-        ',' => Punctuation() == PunctuationStyle.Japanese ? '、' : '，',
-        '.' => Punctuation() == PunctuationStyle.Comma ? '．' : '。',
+        ',' => Punctuation() is PunctuationStyle.Japanese or PunctuationStyle.JapanesePeriod ? '、' : '，',
+        '.' => Punctuation() is PunctuationStyle.Comma or PunctuationStyle.JapanesePeriod ? '．' : '。',
         '[' => '「',
         ']' => '」',
         // ( ) はチャット本文でもそのまま使われるため、既定は入力した幅 (半角)。設定で全角にできる。

@@ -263,6 +263,9 @@ public sealed class CompositionOptions
     /// <summary>! ? ~ などの記号を全角にするか (設定)。</summary>
     public Func<bool> FullWidthSymbols { get; init; } = () => true;
 
+    /// <summary>記号の幅をまとめて決める設定 (要件 069)。Auto なら記号ごとの設定に従う。</summary>
+    public Func<SymbolWidthStyle> SymbolWidth { get; init; } = () => SymbolWidthStyle.Auto;
+
     /// <summary>日本語の中で打った ( ) の幅 (設定)。</summary>
     public Func<ParenthesisWidth> Parentheses { get; init; } = () => ParenthesisWidth.HalfWidth;
 
@@ -461,6 +464,7 @@ public sealed class CompositionController
         _text.CorrectTypos = () => _options.CorrectTypos();
         _text.Punctuation = () => _options.Punctuation();
         _text.FullWidthSymbols = () => _options.FullWidthSymbols();
+        _text.SymbolWidth = () => _options.SymbolWidth();
         _text.Parentheses = () => _options.Parentheses();
         _text.Braces = () => _options.Braces();
         _text.ZSymbolConversion = () => _options.ZSymbolConversion();
@@ -841,6 +845,7 @@ public sealed class CompositionController
                 CorrectTypos = () => _options.CorrectTypos(),
                 Punctuation = () => _options.Punctuation(),
                 FullWidthSymbols = () => _options.FullWidthSymbols(),
+                SymbolWidth = () => _options.SymbolWidth(),
                 Parentheses = () => _options.Parentheses(),
                 Braces = () => _options.Braces(),
                 ZSymbolConversion = () => _options.ZSymbolConversion(),
