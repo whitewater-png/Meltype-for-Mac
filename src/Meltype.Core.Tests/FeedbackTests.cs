@@ -1423,6 +1423,40 @@ internal static class RomajiTypoTests
     }
 
     [Test]
+    public static void Req070_ObsIsNotListed_SoObaAndOnshaTyposStillCorrected()
+    {
+        // 本家 #2709: obs (配信ソフトの OBS の小文字) が Enter で おば になる。dictionaries/english.txt に obs を足せば英字のまま確定するが、
+        // 語頭の おば…・おべ…・おんし… を 1 打鍵だけ打ち間違えた形 (obske = おばけ、obsha = おんしゃ) の補正が効かなくなるので、入れない。
+        // obs を辞書に足すと、下の 1 つ目の組が外れる (要件 070。入れるかどうかは人が決める。決めたら期待を決め直す)。
+        // 正解表: eval/cases/obs-070.tsv。
+        var savedChecker = CompositionTests.Detector.SpellChecker;
+        CompositionTests.Detector.SpellChecker = Detection.BuiltInWordChecker.Shared;
+        try
+        {
+            foreach (var (typed, expected) in new[]
+            {
+                // obs を入れると直らなくなる形 (a → s、e → s、n → b の 1 打鍵の打ち間違い)
+                ("obske", "おばけ"), ("obskega", "おばけが"), ("kyouhaobske", "きょうはおばけ"), ("obsasan", "おばあさん"), ("obsachan", "おばあちゃん"),
+                ("obsntou", "おべんとう"), ("obsha", "おんしゃ"), ("obshawo", "おんしゃを"), ("obshitsu", "おんしつ"), ("obsei", "おんせい"),
+                ("obsenga", "おんせんが"), ("hyakutoobsnwo", "ひゃくとおばんを"),
+                // 語の途中の a → s (obs を入れても変わらない)
+                ("kotobswo", "ことばを"), ("tobsu", "とばす"), ("kobsnashi", "こばなし"),
+                // 大文字の OBS・obs を含む英単語は崩れない
+                ("OBS", "OBS"), ("OBSde", "OBSで"), ("OBSwotsukau", "OBSをつかう"), ("obsidianwo", "obsidianを"), ("jobs", "jobs"), ("observe", "observe"),
+                // 打ち間違いの無い日本語
+                ("oba", "おば"), ("obake", "おばけ"), ("obasan", "おばさん"), ("obaasan", "おばあさん"), ("obon", "おぼん"), ("obentou", "おべんとう"),
+                ("onsha", "おんしゃ"), ("onsen", "おんせん"),
+            })
+            {
+                var k = new CompositionTests.Keyboard();
+                k.Type(typed + "\n");
+                Assert.Equal(expected, k.Host.Document, typed);
+            }
+        }
+        finally { CompositionTests.Detector.SpellChecker = savedChecker; }
+    }
+
+    [Test]
     public static void Req019_Upstream1117Shapes_StayAsTheyAre()
     {
         // 本家 #1984・#1985・#1987・#1990・#1991 (2026-11-17): baguhoukoku が bag ウ報告、tunagarumademattekara が つながるまでmatteから、
