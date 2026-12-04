@@ -253,6 +253,7 @@ env into instal
 endif elifndef pragma
 # --- 本家 #1763 (obsidian が おbしぢあn になる。o が読めて b が残り、確定では おんしぢあん になる) ---
 obsidian
+# 入れない: obs (本家 #2709。配信ソフトの OBS の小文字。足せば obs・obswotsukau は英字のまま確定するが、obske → おばけ・obsha → おんしゃ・obsntou → おべんとう のような、語頭の 1 打鍵の打ち間違いの補正が効かなくなる。要件 070。大文字の OBS は崩れない)
 # --- 本家 #2312 (vuln): 打っている間は英字なのに、確定直前の打ち間違いの補正が l を o と読み直し、Enter で ゔおん になる (要件 032) ---
 # 入れない: alma (本家 #1487。maalmae → まあおまえ・kinoualmamewoyonda → きのうあおまめをよんだ のような、母音の後の あおま の o を l と打った 1 打鍵の打ち間違いの補正が効かなくなる。査読 032 R1)
 vuln
