@@ -162,4 +162,4 @@ Core で、base (`origin/main` d173ff9) と、`dictionaries/english.txt` の末�
   - 見送った任意: `dictionaries/english.txt` のコメントを独立した節にすること (末尾に動かすと、開いている req/064-efi-commands の追記と同じ場所になるため、`obsidian` の節の中に置いた)。
 - 手戻りの原因: 候補の「完成条件の案」(obake・obasan を守る行) は、打ち間違いの無い形だけだった。辞書に足す前に、足す語の各文字を隣のキーに戻した形 (LESSONS 2026-11-25) を先に打てば、要件を書き直さずに済んだ。
 - 測れていないこと: azooKey の漢字変換・実機の入力欄 (TextEdit・Safari・ターミナル)・macOS のスペルチェッカーが `obs` を英単語と見るか。Windows・Linux は対象外。
-- PR: (作成後に書く)
+- PR: https://github.com/whitewater-png/Meltype-for-Mac/pull/67
