@@ -1,0 +1,40 @@
+# 要件 070: obs (配信ソフトの OBS を小文字で打った形。本家 #2709) を dictionaries/english.txt に入れない理由を固定する表 (docs/requirements/070-obs-english.md)。
+# obs を辞書に足すと obs・obswotsukau は英字のまま確定するが、語頭の おば…・おべ…・おんし… を 1 打鍵だけ打ち間違えた形 (obske = おばけ、obsha = おんしゃ) の補正が効かなくなる。
+# 期待は今の Mac 版 Core の出力 (今も当たる行)。obs を辞書に足すと「打ち間違いの補正」の行が外れる (2026-12-04 に足した木で確かめた)。
+# 人が「obs を入れる」と決めたとき、または判定ロジックの変更で両立させたときは、この表の「打ち間違いの補正」の行の期待を決め直す。
+# 今の obs 自体の確定 (obs → おば、obswotsukau → おばをつかう。表示は obsをつかう でずれる) は望ましい形ではないので、ここには入れない (要件 070 の「今の挙動」に記録)。
+# 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打って Enter した結果を測る。実機の記録ではない。
+# 出典の docs/voice/2026-12-03.md は、ブランチ voice/2026-12-03 にある (main には無い)。
+# カテゴリ: 打ち間違いの補正 (要件 070: obs を辞書に入れると直らなくなる形。入れない理由の固定)
+obske	おばけ	full	要件 070 (obake の a → s。obs を入れると obsけ)
+obskega	おばけが	full	要件 070 (obakega の a → s。obs を入れると obsけが)
+kyouhaobske	きょうはおばけ	full	要件 070 (前に日本語。obs を入れると きょうはobsけ)
+obsasan	おばあさん	full	要件 070 (obaasan の a → s。obs を入れると おbささん)
+obsachan	おばあちゃん	full	要件 070 (obaachan の a → s。obs を入れると おbさちゃん)
+obsntou	おべんとう	full	要件 070 (obentou の e → s。obs を入れると obsんとう)
+obsha	おんしゃ	full	要件 070 (onsha の n → b。obs を入れると おbしゃ)
+obshawo	おんしゃを	full	要件 070 (onshawo の n → b。obs を入れると おbしゃを)
+obshitsu	おんしつ	full	要件 070 (onshitsu の n → b。obs を入れると おbしつ)
+obsei	おんせい	full	要件 070 (onsei の n → b。境界例の一括比較で出た形。obs を入れると おbせい)
+obsenga	おんせんが	full	要件 070 (onsenga の n → b。obs を入れると obsenが)
+hyakutoobsnwo	ひゃくとおばんを	full	要件 070 (語の切れ目の後ろの oba の a → s。obs を入れると ひゃくとobsんを)
+# カテゴリ: 打ち間違いの補正 (要件 070: 語の途中の a を s と打った形。obs を入れても変わらない。今も当たる行)
+kotobswo	ことばを	full	要件 070 (kotobawo の a → s)
+tobsu	とばす	full	要件 070 (tobasu の a → s)
+kobsnashi	こばなし	full	要件 070 (kobanashi の a → s)
+# カテゴリ: 英語 (要件 070: 今も当たる行。大文字の OBS・obs を含む英単語は崩れない)
+OBS	OBS	full	要件 070 (docs/voice/2026-12-03.md 候補 1)
+OBSde	OBSで	full	要件 070 (docs/voice/2026-12-03.md 候補 1)
+OBSwotsukau	OBSをつかう	full	要件 070 (要件の書き手の作例)
+obsidianwo	obsidianを	full	要件 070 (要件 016 の語。docs/voice/2026-12-03.md 候補 1)
+jobs	jobs	full	要件 070 (要件の書き手の作例: obs を含む英単語)
+observe	observe	full	要件 070 (要件の書き手の作例: obs で始まる英単語)
+# カテゴリ: 日本語対照 (要件 070: 今も当たる行)
+oba	おば	full	要件 070 (docs/voice/2026-12-03.md 候補 1)
+obake	おばけ	full	要件 070 (docs/voice/2026-12-03.md 候補 1)
+obasan	おばさん	full	要件 070 (docs/voice/2026-12-03.md 候補 1)
+obaasan	おばあさん	full	要件 070 (要件の書き手の作例)
+obon	おぼん	full	要件 070 (docs/voice/2026-12-03.md 候補 1)
+obentou	おべんとう	full	要件 070 (要件の書き手の作例)
+onsha	おんしゃ	full	要件 070 (要件の書き手の作例)
+onsen	おんせん	full	要件 070 (要件の書き手の作例)
