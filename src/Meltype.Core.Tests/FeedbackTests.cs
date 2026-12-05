@@ -1051,6 +1051,47 @@ internal static class RomajiTypoTests
     }
 
     [Test]
+    public static void Req071_EmailAddress_IsNotRewrittenByTypoCorrection()
+    {
+        // 本家 #2801: onegaishimsu@example.com が onegaishimasu@example.com になる (@ を打った時点で、@ の前を打ち間違いとして直していた)。
+        // メールアドレスの @ の前後と、@ の後ろの名前 (メンション) は、表示のまま打ったとおりに確定する。
+        // @ の無い打ち間違いと、ドメインの無い @ (あと@3人) の前は、今までどおり直す。正解表: eval/cases/mac-protected-spans.tsv。
+        var savedChecker = CompositionTests.Detector.SpellChecker;
+        CompositionTests.Detector.SpellChecker = Detection.BuiltInWordChecker.Shared;
+        try
+        {
+            foreach (var (typed, expected) in new[]
+            {
+                ("onegaishimsu@example.com", "onegaishimsu@example.com"), ("sumimsen@example.co.jp", "sumimsen@example.co.jp"),
+                ("kochirani:onegaishimsu@example.com", "こちらに:onegaishimsu@example.com"), ("<onegaishimsu@example.com>", "＜onegaishimsu@example.com>"),
+                ("kyouhasumimsen@example.com", "kyouhasumimsen@example.com"), ("user@onegaishimsu.com", "user@onegaishimsu.com"),
+                ("@onegaishimsu", "@onegaishimsu"), ("arigatou@example.com", "arigatou@example.com"),
+            })
+            {
+                var k = new CompositionTests.Keyboard();
+                k.Type(typed);
+                var shown = k.Host.Document + k.Showing;
+                k.Type("\n");
+                Assert.Equal(expected, k.Host.Document, typed);
+                // 打っている間に見えていたもの (確定済みの部分 + 変換中の部分) と、Enter で入るものが同じ
+                Assert.Equal(shown, k.Host.Document, typed + " の表示");
+            }
+            // 今のまま: @ の無い打ち間違い、ドメインの無い @ の前 (確定だけを比べる)
+            foreach (var (typed, expected) in new[]
+            {
+                ("onegaishimsu", "おねがいします"), ("sumimasne", "すみません"),
+                ("onegaishimsu@", "おねがいします@"), ("sumimsen@", "すみません@"), ("sumimsen@3nin", "すみません@3nin"),
+            })
+            {
+                var k = new CompositionTests.Keyboard();
+                k.Type(typed + "\n");
+                Assert.Equal(expected, k.Host.Document, typed);
+            }
+        }
+        finally { CompositionTests.Detector.SpellChecker = savedChecker; }
+    }
+
+    [Test]
     public static void RomajiTypos_LeaveEnglishAndAbbreviations()
     {
         foreach (var (typed, expected) in new[]
