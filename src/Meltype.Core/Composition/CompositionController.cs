@@ -2920,19 +2920,14 @@ public sealed class CompositionController
 
     /// <summary>
     /// 絵文字・顔文字の候補か (要件 075)。学習しない (覚えると、次から絵文字が第 1 候補に出る)。
-    /// 1 文字の記号 (★ ° €) は対象外で、今までどおり学習する。ユーザー辞書に同じ「読み → 表記」を登録してあれば、除外しない (読み全体、または助詞を外した形の一致)。
+    /// 1 文字の記号 (★ ° €) は対象外で、今までどおり学習する。ユーザー辞書に同じ「読み → 表記」を登録してあれば、除外しない (読み全体の一致)。
     /// </summary>
     private bool IsEmojiChoice(Clause clause)
     {
         if (_options.Candidates?.IsEmojiChoice(clause.Reading, clause.Text) != true) return false;
         if (_options.UserDictionary is not { } user) return true;
-        if (user.Lookup(clause.Reading).Contains(clause.Text)) return false;
-        foreach (var ending in CandidateDictionary.Endings)
-        {
-            if (ending.Length == 0 || !clause.Reading.EndsWith(ending, StringComparison.Ordinal) || !clause.Text.EndsWith(ending, StringComparison.Ordinal)) continue;
-            if (user.Lookup(clause.Reading[..^ending.Length]).Contains(clause.Text[..^ending.Length])) return false;
-        }
-        return true;
+        // 登録語があると助詞で文節が割れる (えがお + が) ので、読み全体の一致だけで足りる
+        return !user.Lookup(clause.Reading).Contains(clause.Text);
     }
 
     /// <summary>時候の挨拶の候補 (じこう → 秋冷の候) か。学習しない (次から古い挨拶が先頭に出ないように)。</summary>
