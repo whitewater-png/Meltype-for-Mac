@@ -51,13 +51,16 @@ scope: core
 - 本家の `sumimasnewwww` の形と、打ち間違いの直しの仕組みそのものを消すこと。
 
 ## 受け入れる変化 (base と比べて分かったこと。受け入れてよいかは人が判断する)
-実装者が自作の 413 入力 (打ち間違い 9 語・正しい語 9 語 × `@` の前後・ドメイン・メンション・句読点などの 25 形) を、base (`origin/main` 195b62a) とこのブランチで Core で比べた (2026-12-05、最後のキーは Enter。実機は未確認)。
-1. 確定が変わったのは 108 入力で、どれも `@` を含み、打ったとおりの英字になる向き (例: `onegaishimsu@hitori` onegaishimasu@hitori → onegaishimsu@hitori、`taro.sumimsen@example.com` taro.sumimasen@… → taro.sumimsen@…、`@arigtou arigatou` @arigatou ありがとう → @arigtou ありがとう)。`@` を含まない入力の確定の変化は 0。
-2. 日本語の打ち間違い + ドメインの無い `@` (`sumimsen@`・`sumimsen@3nin`・`sumimsen@1`・`sumimsen@@`) は、確定は base と同じ (`すみません@` など) だが、Enter の前の表示が `すみません@` → `すみmせん@` になる (打ち間違いを確定のときに直す、`@` の無い `onegaishimsu` と同じ見え方)。上の 413 入力で 36 入力。
-3. 表示と確定がずれていたメンション (`@sumimsen` 表示 @sumimsen・確定 @sumimasen) は、どちらも `@sumimsen` になってずれなくなる (9 入力)。
+実装者が自作の 413 入力 (打ち間違い 9 語・正しい語 9 語 × `@` の前後・ドメイン・メンション・句読点などの 25 形) と、査読員が自作の 2,593 入力 (`@` なし 1,841・`@` あり 752) を、base (`origin/main` 195b62a) とこのブランチで Core で比べた (2026-12-05、最後のキーは Enter と Space。実機は未確認)。
+1. 確定が変わるのは `@` を含む入力だけで、どれも打ったとおりの英字になる向き (例: `onegaishimsu@hitori` onegaishimasu@hitori → onegaishimsu@hitori、`taro.sumimsen@example.com` taro.sumimasen@… → taro.sumimsen@…、`@arigtou arigatou` @arigatou ありがとう → @arigtou ありがとう)。日本語の部分 (ASCII 以外) が変わったものは 0。
+   - `@` を含まない入力の確定の変化は 0 (査読 1 周目の直しの後に、査読員の 990 入力 (数字の前の打ち間違い + n の形) を打ち直して 0 を確かめた。境界例の一括比較 `tools/boundary-sweep.sh` full の 684,122 入力も変化 0)。
+2. 日本語の打ち間違い + ドメインの無い `@` は、確定は base と同じだが、Enter の前の表示が変わり、表示と確定がずれる (打ち間違いを確定のときに直す、`@` の無い `onegaishimsu` と同じ見え方)。実装者の 413 入力で 36 入力、査読員の 752 入力で新しくずれたもの 56 (ずれなくなったもの 45)。型は次の 2 つ。打っていない字が表示や確定に出る向きのものは無い。
+   - 表示に打ち間違いが残る: `sumimsen@` 表示 すみません@ → すみmせん@ (確定 すみません@)。`sumimsen@3nin`・`sumimsen@1`・`sumimsen@@`、n + `@` の `onegaishimsun@` (表示 おねがいしmすん@・確定 おねがいしますん@) も同じ。
+   - 表示に出ていた子音が確定で消える: `tarok@` base は表示・確定とも たろ@、この要件の後は表示 たろk@・確定 たろ@ (査読 1 周目の指摘)。
+3. 表示と確定がずれていたメンション (`@sumimsen` 表示 @sumimsen・確定 @sumimasen) は、どちらも `@sumimsen` になってずれなくなる。
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [ ] 正解表: `eval/cases/mac-protected-spans.tsv` に次の行を足し、実装前は外れ、実装後は当たる
+- [x] 正解表: `eval/cases/mac-protected-spans.tsv` に次の行を足し、実装前は外れ、実装後は当たる
   ```
   onegaishimsu@example.com	onegaishimsu@example.com	full
   sumimsen@example.co.jp	sumimsen@example.co.jp	full
@@ -69,12 +72,12 @@ scope: core
   ```
   (`kyouhasumimsen@example.com` は今 `kyouhasumimasen@example.com`。`<…>` の `＜` は今の挙動のまま)
   守る行 (今も当たる): `onegaishimsu` → `おねがいします`、`sumimasne` → `すみません`、`onegaishimsu@` → `おねがいします@`、`sumimsen@` → `すみません@`、`sumimsen@3nin` → `すみません@3nin`、`arigatou@example.com` → `arigatou@example.com`
-- [ ] テスト: `src/Meltype.Core.Tests/FeedbackTests.cs` の `RomajiTypoTests` に `Req071_EmailAddress_IsNotRewrittenByTypoCorrection` を足す。
+- [x] テスト: `src/Meltype.Core.Tests/FeedbackTests.cs` の `RomajiTypoTests` に `Req071_EmailAddress_IsNotRewrittenByTypoCorrection` を足す。
   - 要点: 上の直す行を打ち、Enter の確定を完全一致で比べ、Enter の直前の表示 (確定済み + 変換中) と確定が同じことも比べる。守る行は確定だけを比べる。
   - 実装前は赤。
-- [ ] 回帰なし: `tools/eval-compare.sh` (base `origin/main`) の broken 0、Core のテスト全件通過。
-- [ ] 査読: 別エージェントが、`@` を含む境界例 (日本語の打ち間違い + `@` + 数字・空白・ドメイン、メンション、`@` の無い打ち間違い) を自分で作って base と比べ、`@` を含まない入力の確定が変わらないことを確かめる。
-- [ ] 文書: `docs/KNOWN_LIMITS.md` に、非目標 1 (記号の入った名前) を書く必要があるかを確認する。
+- [x] 回帰なし: `tools/eval-compare.sh` (base `origin/main`) の broken 0、Core のテスト全件通過。
+- [x] 査読: 別エージェントが、`@` を含む境界例 (日本語の打ち間違い + `@` + 数字・空白・ドメイン、メンション、`@` の無い打ち間違い) を自分で作って base と比べ、`@` を含まない入力の確定が変わらないことを確かめる。
+- [x] 文書: `docs/KNOWN_LIMITS.md` に、非目標 1 (記号の入った名前) を書く必要があるかを確認する。→ 書かない。base から同じ挙動で (この要件で悪くならない)、同じ系統の K88 (3) (記号の入った入力の打ち間違いの直し) が既にある。値はこの要件書の非目標に残した。直すかは人が決める。
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す。すべて未確認)
 - [ ] TextEdit: `onegaishimsu@example.com` + Enter → `onegaishimsu@example.com` (打っている間の表示も)
@@ -89,4 +92,12 @@ scope: core
 - 判定 (`CompositionDetector`) の区間分けを変えないと直らないとき (この要件は打ち間違いの直しの範囲だけを変える)。
 
 ## 記録 (ループが書く)
--
+- 2026-12-05、クラウドの定期タスク。実装は上位のモデル、査読は査読員の定義どおり。
+- 先に赤: 正解表の直す 7 行が外れ、`Req071_...` が落ちることを、直す前のコミット (fb227a4) で確かめた (査読員も自分の worktree で確かめた)。
+- 直し: `CompositionText.Append` で `@` を打った時点では打ち間違いを直さない。`EnglishMask` で、`@` を含む英語の区間と `@` の直後の英語の区間を直さない。`@` の直前の並びを確定のときに直すとき、最後の n・子音を捨てない。
+- 数字 (クラウド Linux、偽の変換エンジン): Core のテスト 1415/1415 passed (出力に「スキップ」8 行。`grep -c 'スキップ'`)。`tools/eval-compare.sh` (base `origin/main` 195b62a) broken 0 / fixed 7 / added 0 / removed 0、合計 933/1041 → 940/1041。
+- 境界例の一括比較 (`tools/boundary-sweep.sh` full): 684,122 入力で、日本語の損失 0・英語の損失 0・その他の変化 0 (1 周目の直しの前の木で測った。直しは変化を減らす向きの絞り込みだけ)。
+- 査読:
+  - 1 周目: 止める 1 (最後の n を捨てない処理が、数字の前の打ち間違い (`otsukaresmadesun1` → base おつかれさまです1、直しの前 おつかれさまですん1) にも掛かり、`@` を含まない入力の確定が 70 件変わった)・直す 3 (KNOWN_LIMITS の判断の記録、AGENT_STATE、受け入れる変化に `tarok@` の型)・任意 1 (守る行の表示を固定していない。表示の変化はこの要件書に書いたので、テストでは固定しない)。止める 1 は、処理を「後ろが `@` の並び」だけに絞って直し、査読員の 990 入力で確定・表示の変化 0 を確かめた。
+- 手戻りの原因: 自作の境界例に、数字の前で打ち間違いを直す形が無かった。
+- 測れていないこと: azooKey の漢字変換・実機の入力欄 (TextEdit・Safari・ターミナル)・macOS のスペルチェッカー。Windows・Linux は対象外。
