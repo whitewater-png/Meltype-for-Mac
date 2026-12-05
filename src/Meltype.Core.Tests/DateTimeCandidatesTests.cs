@@ -353,4 +353,32 @@ internal static class DateTimeCandidatesTests
         k.Type("\n");
         Assert.True(history.Get("あした") is null, "再変換 (Shift+←) の後でも、日付の候補は覚えない");
     }
+
+    /// <summary>あしたに を 1 文節で返す変換エンジン (Shift+← で あした|に に割る入口)。</summary>
+    private sealed class AshitaNiWholeConverter : IKanjiConverter
+    {
+        public string? Convert(string hiragana) => null;
+        public IReadOnlyList<ConversionClause>? ConvertClauses(string hiragana, string? context = null) =>
+            hiragana == "あしたに" ? [new("あしたに", "明日に")] : null;
+    }
+
+    [Test]
+    public static void Resize_CreatesDateTimeTextsForNewReading()
+    {
+        // 日付の読みでなかった文節 (あしたに) が、伸縮の後で あした になる: Reconvert が集合を作らないと、日付の候補を覚えてしまう
+        var history = new ConversionHistory(null);
+        var k = new CompositionTests.Keyboard(history: history, converter: new AshitaNiWholeConverter(), now: () => Friday);
+        k.Type("ashitani ");
+        Assert.True(!k.Host.View!.Candidates.Any(c => c.Contains("令和8年")), "前提: あしたに には日付が付かない");
+        k.Key(VirtualKeys.LShift);
+        k.Press(VirtualKeys.Left);   // あした|に
+        k.Press(VirtualKeys.Right);  // あしたに
+        k.Press(VirtualKeys.Left);   // あした|に (2 回目)
+        k.Key(VirtualKeys.LShift, up: true);
+        Assert.True(k.Host.View!.Candidates.Contains("令和8年10月10日（土）"), "前提: あした に日付が付く: " + string.Join(",", k.Host.View.Candidates));
+        for (var i = 0; i < 40 && k.Showing != "令和8年10月10日（土）に"; i++) k.Type(" ");
+        Assert.Equal("令和8年10月10日（土）に", k.Showing, "日付まで進む");
+        k.Type("\n");
+        Assert.True(history.Get("あした") is null, "伸縮で作り直した文節の日付も覚えない");
+    }
 }
