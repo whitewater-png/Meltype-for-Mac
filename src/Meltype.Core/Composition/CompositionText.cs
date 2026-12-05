@@ -272,7 +272,7 @@ public sealed class CompositionText
             // (1.5kgto100MB → 1.5kg1と00MB)。数字を足す前に、残りを単位に戻す (要件 050)
             Normalize(final: true);
         }
-        else FixTypos();
+        else FixTypos(correct: c != '@');
         // 数字の後の . と , は小数点・桁区切り (GPL3.0、1,000)。句点・読点にしない。
         if (c is ',' or '.' && _units.Count > 0 && _units[^1].Raw is [var previous] && char.IsAsciiDigit(previous))
         {
@@ -1715,6 +1715,13 @@ public sealed class CompositionText
                 Diagnostics.Log.Decision($"ローマ字の打ち間違いを直しました: {Diagnostics.Log.Text(fix.Wrong)}→{Diagnostics.Log.Text(fix.Right)}");
                 var analysis = _detector.Romaji.AnalyzeFragment(fix.Right);
                 var units = analysis.Tokens.Select(t => new CompositionUnit(t.Kana, t.Romaji)).ToList();
+                // 後ろに記号が続く並び (sumimsen|@) の最後の n・読めない子音は、捨てずに単位にする (ん、または英字のまま。Normalize(final) と同じ)。
+                // 入れないと sumimsen@ が すみませ@ になる (要件 071 で @ の直前では直さなくなり、確定のときに直すようになったため)
+                if (!atEnd && analysis.Partial.Length > 0)
+                {
+                    if (analysis.Partial is "n" or "N") units.Add(new CompositionUnit("ん", analysis.Partial));
+                    else units.AddRange(analysis.Partial.Select(p => new CompositionUnit(p.ToString(), p.ToString())));
+                }
                 _units.RemoveRange(start, end - start);
                 _units.InsertRange(start, units);
                 if (atEnd)
@@ -1803,6 +1810,13 @@ public sealed class CompositionText
         for (var s = 0; s < segments.Count; s++)
         {
             var segment = segments[s];
+            // メールアドレス (onegaishimsu@example.com) の @ の前後と、@ の後ろの名前 (@kuraido) の英字も、表示のまま英字にする
+            // (@ の前の onegaishimsu を onegaishimasu に直して、打っていない a が足されていた: 本家 #2801、要件 071)
+            if (segment.IsEnglish && (segment.Raw.Contains('@') || s >= 1 && segments[s - 1].Raw.EndsWith('@')))
+            {
+                for (var i = 0; i < segment.Raw.Length; i++) mask.Add(true);
+                continue;
+            }
             // 英語の語.の後ろの英字 (ドメイン・拡張子: Meltype.amr、MeltypeTip.dll) も、表示のまま英字にする (amr を あめ に直していた: 本家 issue #260)
             if (segment.IsEnglish && s >= 2 && segments[s - 1] is { IsEnglish: true, Raw: "." } && segments[s - 2].IsEnglish && segments[s - 2].Raw.Any(char.IsAsciiLetter))
             {
