@@ -50,6 +50,12 @@ scope: core
 - 先頭が `_` の入力の表示と確定のずれ (K88 (3) の `_zoverdesu`)。
 - 本家の `sumimasnewwww` の形と、打ち間違いの直しの仕組みそのものを消すこと。
 
+## 受け入れる変化 (base と比べて分かったこと。受け入れてよいかは人が判断する)
+実装者が自作の 413 入力 (打ち間違い 9 語・正しい語 9 語 × `@` の前後・ドメイン・メンション・句読点などの 25 形) を、base (`origin/main` 195b62a) とこのブランチで Core で比べた (2026-12-05、最後のキーは Enter。実機は未確認)。
+1. 確定が変わったのは 108 入力で、どれも `@` を含み、打ったとおりの英字になる向き (例: `onegaishimsu@hitori` onegaishimasu@hitori → onegaishimsu@hitori、`taro.sumimsen@example.com` taro.sumimasen@… → taro.sumimsen@…、`@arigtou arigatou` @arigatou ありがとう → @arigtou ありがとう)。`@` を含まない入力の確定の変化は 0。
+2. 日本語の打ち間違い + ドメインの無い `@` (`sumimsen@`・`sumimsen@3nin`・`sumimsen@1`・`sumimsen@@`) は、確定は base と同じ (`すみません@` など) だが、Enter の前の表示が `すみません@` → `すみmせん@` になる (打ち間違いを確定のときに直す、`@` の無い `onegaishimsu` と同じ見え方)。上の 413 入力で 36 入力。
+3. 表示と確定がずれていたメンション (`@sumimsen` 表示 @sumimsen・確定 @sumimasen) は、どちらも `@sumimsen` になってずれなくなる (9 入力)。
+
 ## 完成条件 (先に決める。機械で判定できる形)
 - [ ] 正解表: `eval/cases/mac-protected-spans.tsv` に次の行を足し、実装前は外れ、実装後は当たる
   ```
