@@ -14,6 +14,7 @@ import Carbon.HIToolbox
 ///   3. 案内の置き直し (SuggestionHint): 候補ウィンドウを避ける位置 (右 → 上 → 下)
 ///   4. 本体の応答の読み取り (NativeCore): 結果の JSON・登録の提案・専門用語集の分野・設定の JSON
 ///   5. 入力モードの ID (InputSourceRegistration): 入力メニューの英数の辞書のキーを英数の ID にそろえる
+///   6. クイック語句登録 (QuickAddWord): 登録キーの判定・読みの既定値の決め方 (要件 067)
 enum IMESelfTest {
     /// すべて通れば true。出力は辞書の管理画面の self-test と同じ (群ごとの件数・FAIL の行・最後に合計)。
     static func run(log: (String) -> Void) -> Bool {
@@ -29,6 +30,7 @@ enum IMESelfTest {
             ("案内の置き直し", checkSuggestionHint),
             ("本体の応答の読み取り", checkNativeCore),
             ("入力モードの ID", checkModeID),
+            ("クイック語句登録", checkQuickAddWord),
         ]
         for (name, body) in groups {
             let before = checks
@@ -38,6 +40,30 @@ enum IMESelfTest {
         for failure in failures { log("FAIL: \(failure)") }
         log(failures.isEmpty ? "PASS: \(checks) 件" : "FAIL: \(failures.count) / \(checks) 件")
         return failures.isEmpty
+    }
+
+    // ---- 6. クイック語句登録 (要件 067) ----
+
+    static func checkQuickAddWord(_ check: (Bool, String) -> Void) {
+        let cs: NSEvent.ModifierFlags = [.control, .shift]
+        check(QuickAddWord.isTrigger(keyCode: kVK_ANSI_A, flags: cs, hasMarkedText: true), "Ctrl+Shift+A (変換ボックスあり) は登録キー")
+        check(!QuickAddWord.isTrigger(keyCode: kVK_ANSI_A, flags: cs, hasMarkedText: false), "変換ボックスが無いときは触らない")
+        check(!QuickAddWord.isTrigger(keyCode: kVK_ANSI_A, flags: [.control], hasMarkedText: true), "Ctrl だけ (Shift なし) は違う")
+        check(!QuickAddWord.isTrigger(keyCode: kVK_ANSI_A, flags: [.shift], hasMarkedText: true), "Shift だけは違う")
+        check(!QuickAddWord.isTrigger(keyCode: kVK_ANSI_A, flags: [.control, .shift, .option], hasMarkedText: true), "Option が付けば違う")
+        check(!QuickAddWord.isTrigger(keyCode: kVK_ANSI_A, flags: [.control, .shift, .command], hasMarkedText: true), "Command が付けば違う")
+        check(!QuickAddWord.isTrigger(keyCode: kVK_ANSI_B, flags: cs, hasMarkedText: true), "別のキーは違う")
+        check(QuickAddWord.isTrigger(keyCode: kVK_ANSI_A, flags: [.control, .shift, .capsLock], hasMarkedText: true), "CapsLock は無視する")
+        check(key(kVK_ANSI_A, "A", cs).map { QuickAddWord.isTrigger(keyCode: Int($0.keyCode), flags: $0.modifierFlags, hasMarkedText: true) } == true, "NSEvent から作っても登録キー")
+        let none: (String) -> String? = { _ in nil }
+        check(QuickAddWord.defaultReading(viewText: "きごうとう", converting: false, estimate: none) == "きごうとう", "変換前のひらがなはそのまま読みにする")
+        check(QuickAddWord.defaultReading(viewText: "らーめん", converting: false, estimate: { _ in "x" }) == "らーめん", "長音符もひらがな扱い")
+        check(QuickAddWord.defaultReading(viewText: "記号等", converting: true, estimate: { $0 == "記号等" ? "きごうとう" : nil }) == "きごうとう", "変換中は推定に頼る")
+        check(QuickAddWord.defaultReading(viewText: "きごうとう", converting: true, estimate: { _ in "ちがう" }) == "ちがう", "変換中は文字がひらがなでも推定を使う (ひらがなのままの候補は推定も同じ読みになる)")
+        check(QuickAddWord.defaultReading(viewText: "kigoutou", converting: false, estimate: none) == "", "英字で推定も無ければ空")
+        check(QuickAddWord.defaultReading(viewText: "  ", converting: false, estimate: { _ in "あ" }) == "", "空白だけは空")
+        check(QuickAddWord.defaultReading(viewText: "記号", converting: true, estimate: { _ in " きごう\n" }) == "きごう", "推定の前後の空白は取る")
+        check(QuickAddWord.isHiragana("あー") && !QuickAddWord.isHiragana("ア") && !QuickAddWord.isHiragana("a") && !QuickAddWord.isHiragana(""), "ひらがな判定")
     }
 
     // ---- 5. 入力モードの ID (入力メニューから来るモードの文字列。fork issue #22) ----

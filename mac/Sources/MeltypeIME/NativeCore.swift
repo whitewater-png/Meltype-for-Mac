@@ -112,7 +112,7 @@ private let readingCallback: ReadingCallback = { text in
 }
 
 /// CFStringTokenizer のローマ字読みをひらがなにする。同音異義語は読み違えることがある。読めなければ nil。
-private func reading(of text: String) -> String? {
+func reading(of text: String) -> String? {
     let source = text as CFString
     let tokenizer = CFStringTokenizerCreate(kCFAllocatorDefault, source, CFRangeMake(0, CFStringGetLength(source)),
                                             kCFStringTokenizerUnitWord, Locale(identifier: "ja") as CFLocale)
