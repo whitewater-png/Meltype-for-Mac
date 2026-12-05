@@ -48,7 +48,17 @@ scope: core
   - 語 26: `+ = @ ° × ÷ … ※ ← ↑ → ↓ − ■ □ ▲ △ ○ ● ★ ☆ ☎ ♪ 、 。 ・`
   - 組 17: あっとまーく→@、いこーる→=、かける→×、くてん→。、こめ→※、さんかく→▲、でんわ→☎、とうてん→、、ほし→★、ほし→☆、まる→○、まる→●、やじるし→←↑→↓、わる→÷
 - 絵文字辞書には ASCII だけの語が 45 ある。内訳は ASCII 1 文字の記号 (`! # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \\ ] ^ _ ` { | } ~`。CLDR 由来) と、ASCII だけの顔文字 (`(^^)` `(>_<)` `orz` `m(_ _)m` など)。
-- したがって「語」で絵文字と判定すると、ほし→★ のような普通の記号変換まで学習されなくなる (回帰)。判定は語ではなく**読み → 語の組**で行う。
+- 絵文字辞書の 8788 組の内訳 (作業コピーで数えた。語が Unicode の絵文字か・2 文字以上か、で分けた):
+
+  | 区分 | 組 | 扱い |
+  |---|---|---|
+  | 語が Unicode の絵文字を含む (😊 ☺️ 👨‍👩‍👧 🇯🇵 など) | 7485 | **対象 (学習しない)** |
+  | 複数文字の顔文字 (`(^^)` `m(_ _)m` `orz` など。語は 56 個) | 97 | **対象 (学習しない)** |
+  | 1 文字の記号 (ASCII 115 組 + ASCII 以外 1074 組。ゆーろ→€、おんど→°、かっこ→『、ひらきすみつきかっこ→【、↕、≈ など) | 1189 | **対象外 (学習される)** |
+  | 普通の補助辞書と同じ組 (上の 17 組) | 17 | **対象外 (学習される)** |
+
+  対象は 7582 組、対象外は 1206 組 (1189 + 17)。1 文字の記号の語は 472 個。
+- 組だけで判定すると (絵文字辞書にある組を全部絵文字扱い)、CLDR 由来の 1 文字記号約 1200 組まで学習されなくなる (回帰)。そこで、絵文字辞書の組のうち「語が Unicode の絵文字を含む」か「2 文字以上の顔文字」だけを対象にし、1 文字の記号・矢印・括弧は対象外 (今までどおり学習される) にする。
 
 ## 実装案 (最小のものから)
 
@@ -56,20 +66,23 @@ scope: core
 設定は増やさない。時候の挨拶 (`IsSeasonalChoice`) と同じ形で、確定した文節が「絵文字・顔文字の候補」なら学習から外す。
 
 判定 `IsEmojiChoice(clause)` の定義 (文節の読み R・候補 T。R・T から `CandidateDictionary.Endings` の末尾 (を・が・は … です) を外した R'・T' でも判定する。`Lookup` が w + rest を返す (えがおが → 😊が) ので、外さないと学習をすり抜ける):
-1. **辞書の組**: (R', T') が、絵文字辞書の「読み → 語」の組の集合に入っている。ただし次の組は集合に入れない:
-   - `AddText` 側 (candidates / loanwords / brands / 利用者の candidates.txt) に同じ (読み, 語) があるもの (17 組。ほし→★ など)。
-   - 語が ASCII 1 文字の記号 (`+ @ ! #` …)。ASCII だけの顔文字 (2 文字以上。`(^^)` `orz`) は対象のまま。
+1. **辞書の組**: (R', T') が、絵文字辞書の「読み → 語」の組の集合に入っていて、かつ T' が (a) Unicode の絵文字を含む (後述の 2 の判定)、または (b) 2 文字以上 (異体字選択子を除いて 2 つ以上の `Rune`。顔文字・`orz`)。次は対象外:
+   - 語が 1 文字 (`Rune` 1 つ) の記号 (€ ° 『 【 ↕ ≈ ★ ※ + @ など。ASCII もそれ以外も)。
+   - `AddText` 側 (candidates / loanwords / brands / 利用者の candidates.txt) に同じ (読み, 語) があるもの。今の 17 組はすべて 1 文字記号なので (b) でも外れるが、利用者の candidates.txt に顔文字を書いた場合のために残す。
 2. **Unicode の補助判定** (azooKey の `TextReplacer` が別辞書 `emoji_all_E16.0.txt` から出す絵文字は、同梱の 2336 語に無く、1 では漏れる): T' が絵文字か。C# の標準には Emoji_Presentation の判定が無いので、`System.Text.Rune` で次の範囲を見る小さな表を `CandidateDictionary` (または Core の小さな静的クラス) に持つ。
-   - U+1F000〜1FAFF、国旗 (地域指示記号 U+1F1E6〜1F1FF)、異体字選択子 U+FE0F を含む並び、ZWJ (U+200D) でつないだ並び、キーキャップ (U+20E3)、Emoji_Presentation を持つ BMP の字 (⌚ ⌛ ⏩〜⏳ ☔ ☕ ♈〜♓ ♿ ⚓ ⚡ ⚽ ⚾ ⛄ ⛅ ⛔ ⛪ ✅ ✨ ❌ ❓❗ ➕〜➗ ⬛ ⬜ ⭐ ⭕ など)。
+   - 次の範囲に入る `Rune`: U+1F300〜1F64F、1F680〜1F6FF、1F7E0〜1F7EB、1F7F0、1F900〜1F9FF、1FA70〜1FAFF (チェス記号 U+1FA00〜1FA6F・補助矢印 U+1F800 台・麻雀牌 U+1F000 台などは含めない)、国旗 (U+1F1E6〜1F1FF)、Emoji_Presentation を持つ少数の U+1F0xx〜1F2xx (🀄 🃏 🅰 🅱 🅾 🅿 🆎 🆑〜🆚 🈁 🈂 🈚 🈯 🈲〜🈺 🉐 🉑)、Emoji_Presentation を持つ BMP の字 (⌚ ⌛ ⏩〜⏳ ⏸〜⏺ ◽◾ ☔ ☕ ♈〜♓ ♿ ⚓ ⚡ ⚪⚫ ⚽ ⚾ ⛄ ⛅ ⛎ ⛔ ⛪ ⛲ ⛳ ⛵ ⛺ ⛽ ✅ ✊✋ ✨ ❌ ❎ ❓〜❕ ❗ ➕〜➗ ➰ ➿ ⬛⬜ ⭐ ⭕)。
+   - 異体字選択子 U+FE0F、キーキャップ U+20E3、ZWJ U+200D のどれかを含む文字列 (☺️ ❤️ 1️⃣ 👨‍👩‍👧 ⛹‍♂ など)。
+   - 作業コピーで確かめた結果: azooKey の `emoji_all_E16.0.txt` の 1897 語はすべて拾える。U+FE0F を外すと、文字表示の絵文字 102 字 (☺ ❤ ✌ ☎ ✈ ♥ ✂ ✔ ✖ © ® ™ ↕ ↔ など) が漏れる。
    - 記号・ASCII・数字・かな・漢字だけの語 (★ ○ × 、 123) は判定しない (偽)。
    - 絵文字 1 つ以上を含み、残りが助詞だけの文字列は真。
-   - 限界: 異体字選択子なしの文字表示の絵文字 (☺ U+263A など) は、補助判定では偽。同梱辞書の組にあれば 1 で拾える。
+   - 限界 (リョウさんの決定どおり受け入れる損): 異体字選択子なしの文字表示の絵文字 (☺ ❤ ✂ ☎ など。上の 102 字) は、1 文字の記号として学習される。同梱辞書の「☺️」のように U+FE0F 付きで書いてある組は拾える。
+   - 限界: 範囲は Emoji_Presentation を持つブロックに絞ってあるが、U+1F300〜1F64F などの中には絵文字でない字が少し混じる可能性がある (C# の標準に Emoji の判定が無いため。実装者は、表が azooKey の 1897 語を全部拾い、記号 1189 組を 1 つも拾わないことを数えて確かめる)。
 3. **ユーザー辞書の例外**: `_options.UserDictionary?.Lookup(R)` が T を含む、または `Lookup(R')` が T' を含むなら、除外しない。例外は「読み全体 (または助詞を外した読み) の一致」で、助詞つきの登録 (えがおが → 😊が) は完全一致でも外した形でも例外になる。ユーザー辞書の語は `AlignUserWords` が助詞 (`UserWordTrailers`) を付けて扱うので、ここでも外し方を揃えた。
 
 実装の手順 (ファイル・関数単位):
 1. `src/Meltype.Core/Composition/CandidateDictionary.cs`
    - `HashSet<(string Reading, string Word)> _emojiPairs` と `_plainPairs` を持つ。`AddTabText` は組を `_emojiPairs` に、`AddText` は組を `_plainPairs` に入れる (読み込み順に依らず、判定時に `_plainPairs` にある組を除く)。
-   - `public bool IsEmojiPair(string reading, string word)`: ASCII 1 文字の記号語を除き、`_emojiPairs` にあって `_plainPairs` に無ければ真。
+   - `public bool IsEmojiPair(string reading, string word)`: `_emojiPairs` にあり、`_plainPairs` に無く、語が `ContainsEmoji` を満たすか 2 `Rune` 以上 (異体字選択子を数えない) なら真。1 文字の記号は偽。
    - `public static bool ContainsEmoji(string text)`: 上の補助判定。
    - `public bool IsEmojiChoice(string reading, string text)`: R・T と、`Endings` を外した R'・T' (空でない末尾ごとに) で、`IsEmojiPair || ContainsEmoji(T')` を調べる。
 2. `src/Meltype.Core/Composition/CompositionController.cs`
@@ -95,12 +108,13 @@ scope: core
   1. `EmojiChoice_IsNotLearned` (赤→緑): `egao ` → 😊 を選んで確定。`history.Get("えがお")` が null。打ち直しの 1 番目が 😊 でなく、2 番目以降に 😊 がある。
   2. `KaomojiChoice_IsNotLearned` (赤→緑): `egao ` → `(^^)` を同様に。
   3. `PlainSymbolChoice_IsStillLearned` (緑→緑。回帰の見張り): `hoshi ` → ★ を選んで確定。`history.Get("ほし")` が ★ で、打ち直しの 1 番目が ★。ほし→☆、まる→○ も同様。
+  3b. `CldrOnlySymbol_IsStillLearned` (緑→緑): `candidates.txt` に無く CLDR (`emoji-cldr.txt`) だけにある 1 文字記号 (おんど→°、ゆーろ→€、かっこ→『 など) を選んで確定すると学習される。あわせて、`IsEmojiPair` を絵文字辞書の全組に当て、1 文字の記号の組がすべて偽・絵文字を含む組と顔文字の組がすべて真になること (7582 組が真、1189 組 + 17 組が偽) を数えて確かめる。
   4. `EmojiWithParticle_IsNotLearned` (赤→緑): `egaoga ` で 😊が を選んで確定。`history.Get("えがおが")` が null で、打ち直しで 1 番目が 😊が でない。顔文字 (`(^^)が`) も。
   5. `EngineEmoji_IsNotLearned` (赤→緑): 同梱辞書に無い絵文字 (例: 🫠) を、偽の変換器が返す候補に混ぜて選んで確定。`history.Get` が null で、`ILearningConverter.Learn` に渡る文節に入らない。
   6. `EmojiChoice_IsNotSuggested` (**実装前から緑**): 登録提案の閾値回数 (既定 3 = `Settings.DictionarySuggestThreshold`、`CompositionOptions.DictionarySuggestThreshold` の既定も 3。範囲 2〜10) だけ繰り返し確定して、`suggestions.Count` が 0。実コードでは `DictionarySuggestions.IsEligible` が、絵文字だけの語 (漢字・カタカナ・英字を含まない) と記号を含む語 (顔文字) をもともと弾くので、実装前から緑になる。除外を足したあとも緑のままであることを見張るためのテストで、除外の有無は区別できない。
   7. `EmojiInUserDictionary_StillLearned` (**実装前から緑**): ユーザー辞書に「えがお → 😊」を登録していれば、これまでどおり第 1 候補。実装の変異 (ユーザー辞書の例外を落とす) を捕まえるためのテストで、実装前の赤は期待しない。助詞つき (`egaoga` → 😊が) の例外も 1 件足す。
   8. `ExistingHistory_IsUnchanged` (緑→緑): 履歴に「えがお → 😊」が入っている状態で、別の語を確定しても、その履歴は変わらない (書き換え・削除が無い)。そのまま `history.Get("えがお")` が 😊 を返し続ける。
-- [ ] 重なりの数え直し: 実装前に、上の「重なりの実測」の手順 (スクリプトで絵文字辞書と `AddText` 側を突き合わせる) を回し、語 26・組 17 と一致するか確認する。**組が 17 から増えていたら**、増えた組も `_plainPairs` に入る (自動) ので結果は変わらないが、その組を `IsEmojiPair` が偽にすることをテスト 3 に 1 件足す。**ASCII 1 文字・記号の語が `_emojiPairs` に残っていたら**、実装の誤りとして止める。
+- [ ] 重なりの数え直し: 実装前に、上の「重なりの実測」の手順 (スクリプトで絵文字辞書と `AddText` 側を突き合わせる) を回し、対象 7582 組・1 文字記号 1189 組・普通の補助辞書と同じ 17 組と一致するか確認する (実装の `IsEmojiPair` を全組に当てて数えるテストでも確かめる。辞書が更新されたら数は変わってよいが、**1 文字の記号が 1 組でも対象に入っていたら**実装の誤りとして止める)。**組が 17 から増えていたら**、その組を `IsEmojiPair` が偽にすることをテスト 3 に 1 件足す。
 - [ ] 正解表・`tools/eval-compare.sh`: 正解表は学習を挟まない (1 回の打鍵列で完結する) ので、この要件の検出力は低い。主役は上のテストで、`eval-compare` は「候補の後ろに絵文字が残る・普通の変換が壊れていない」ことの回帰の見張りとして broken 0 を確かめるだけに使う。
 - [ ] 回帰なし: Core のテスト全件通過 (`dotnet run -c Release --project src/Meltype.Core.Tests`)、`eval-compare` の broken 0。
 - [ ] Mac: Swift は変えないので `--self-test` の出力が実装前後で同じ。
@@ -122,7 +136,7 @@ scope: core
 - [ ] 普通の変換 (例: 「きょうはいいてんき」) の学習は今までどおり (選び直すと次から 1 番目)。
 
 ## 止める条件 (この要件に固有のもの)
-- ASCII 1 文字の記号が絵文字の組に残る、または普通の記号変換 (ほし→★ など) が学習されなくなったら、止めて原因を直す。
+- 1 文字の記号 (ASCII もそれ以外も) が絵文字の対象に入る、または普通の記号変換 (ほし→★、おんど→° など) が学習されなくなったら、止めて原因を直す。
 - Mac の azooKey が、Core の除外 (補助判定を含む) を通ったあとでも絵文字を第 1 候補にすると分かったら止めて、Swift 側 (`Converter.learn`) の変更をリョウさんの判断にする。
 
 ## リョウさんの判断 (決定済みと、残り)
