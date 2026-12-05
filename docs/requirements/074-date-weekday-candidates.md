@@ -61,7 +61,7 @@ scope: core     # core (C#) | dictionary | swift (実機必須) | docs
    - `きょう` の既存の返し値 (10 個) はそのまま先に返し、その後ろに新しい書式を足す。`ひづけ`・明日などは、既存の 10 個の形を日付だけ変えて作る関数 (例: `DateFormats(DateTime target)` として `TimeCandidates` から切り出す) の結果の後ろに新しい書式を足す。ただし `ひづけ` は今日、`あす` 系は曜日名の候補 (`金曜日`) と 8 桁も出すかを実装で決めず、**上の minimum の 2 に書いた形だけ出す** (`きょう` 以外の読みでは `曜日` で終わる候補と 8 桁は出さない。`きょう` だけは今のまま)。
    - 和暦: `NumberCandidates.ToEra(int)` は年だけで、2019 年の 4/30 以前を令和にしてしまうため、日付では使わない。`ReiwaYear(DateTime)` を作り、`target >= 2019/5/1` のときだけ `令和N年` (1 年は `元年`) を返す。.NET の `JapaneseCalendar` は使わない (AOT・不変カルチャーでの挙動を未確認のため。使うなら先に Mac の AOT ビルドで確かめる)。
    - 文字列は、区切りの `/` を数字から組み立てる今の書き方に合わせる (地域の設定に左右されない。`ToString("yyyy/MM/dd")` は使わない)。
-   - `IsDateTimeChoice(Clause)`: 文字の形の判定をやめ、**文節に生成した文字列の集合を持たせて完全一致で見る**。`Clause` に `HashSet<string>? DateTimeTexts` を足す (`ClipboardText` と同じ作り)。`JapaneseCandidates` が `TimeCandidates` の結果を候補に足すとき、**実際に足した文字列だけ**をその集合に入れ (すでに通常語として候補にあって足さなかった文字列は入れない。そうしないと、変換エンジンが `金曜日` を返したときの通常語まで学習が止まる)、呼び出し元 (2195・2508・3151 行。2983 行は集合を使わない) が `new Clause(...)` / `clause.Candidates = …` のあとで文節に渡す。`IsDateTimeChoice` は `clause.DateTimeTexts?.Contains(clause.Text) == true` にする (`いま`・`なう`・`きょう` の既存の判定もこれに置き換える。時刻は集合を作った時点の値なので、日付をまたいでも食い違わない)。読みの集合 (`きょう`・`ひづけ`・`あす`・`あした`・`きのう`・`あさって`・`ようび`) は `TimeCandidates` の側で持つので、`IsDateTimeChoice` には書かない。
+   - `IsDateTimeChoice(Clause)`: 文字の形の判定をやめ、**文節に生成した文字列の集合を持たせて完全一致で見る**。`Clause` に `HashSet<string>? DateTimeTexts` を足す (`ClipboardText` と同じ作り)。`JapaneseCandidates` が `TimeCandidates` の結果を候補に足すとき、**実際に足した文字列だけ**をその集合に入れ (すでに通常語として候補にあって足さなかった文字列は入れない。そうしないと、変換エンジンが `金曜日` を返したときの通常語まで学習が止まる)、`TimeCandidates` は `out bool isDateTime` を返し、**日付・時刻の分岐 (いま・なう・きょう・ひづけ・あす・あした・きのう・あさって・ようび) が作った文字列に限って**集合へ入れる (クリップボード・元号の年・単位・時候の挨拶の候補は入れない)。呼び出し元は新しい `JapaneseClause(reading, inContext)` (2195・2508 行。2983 行は集合を使わない) と、`Reconvert` (3151 行付近。Shift+→・Shift+← の `Resize` もここを通る) で、読みが変わるたびに集合を作り直して文節へ渡す。`IsDateTimeChoice` は `clause.DateTimeTexts?.Contains(clause.Text) == true` にする (`いま`・`なう`・`きょう` の既存の判定もこれに置き換える。時刻は集合を作った時点の値なので、日付をまたいでも食い違わない)。読みの集合 (`きょう`・`ひづけ`・`あす`・`あした`・`きのう`・`あさって`・`ようび`) は `TimeCandidates` の側で持つので、`IsDateTimeChoice` には書かない。
 2. 辞書・Swift・設定: **変更なし**。`dictionaries/*.txt`・`mac/Sources/MeltypeIME/Converter.swift`・設定画面は触らない。
 3. テスト `src/Meltype.Core.Tests/DateTimeCandidatesTests.cs` に足す (時刻は既存の `Friday = 2026/10/9 17:22` と `CompositionTests.Keyboard(now:)` で固定する。**`DateTime.Now` を直接読むテストは書かない**):
    - `Tomorrow_Yesterday_DayAfter`: `ashita `・`asu `・`kinou `・`asatte ` の候補が、固定した日の翌日・前日・翌々日の日付になる。
@@ -112,7 +112,7 @@ scope: core     # core (C#) | dictionary | swift (実機必須) | docs
 4. `ひづけ` の打ち間違い。`hizuke` と打つと読みは `ひずけ` (づ = `du`、ず = `zu`) になり、日付は出ない。(a) **おすすめ**: 拾わない (読みの表は `ひづけ` だけ。現代仮名遣いでは `ひづけ` が正しく、`ひずけ` を足すと別の語を巻き込む恐れがある。実機チェックリストは `hiduke` で打つ)。(b) `ひずけ` も `ひづけ` と同じ扱いにする (読みの表に 1 つ足すだけ。損: 通常語に `ひずけ` は無いが、今後の辞書の追加と衝突しうる)。
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [ ] テスト: `src/Meltype.Core.Tests/DateTimeCandidatesTests.cs` に上の 7 つの名前のテストを足し、`OtherReadings_GiveNothing` を直し、実装前は新しいテストが外れ、実装後は全件通る。時刻は `CompositionOptions.Now` の注入で固定し、現在時刻を読まない。
+- [ ] テスト: `src/Meltype.Core.Tests/DateTimeCandidatesTests.cs` に上の 9 つの名前のテスト (`Tomorrow_Yesterday_DayAfter`・`Reiwa_And_FullWidthParens`・`Hizuke_And_Youbi`・`Boundaries`・`KeepsUsualCandidatesFirst_NewReadings`・`ChosenNewDateCandidates_AreNotLearned`・`ChosenUsualWords_AreStillLearned`・`OtherBranches_KeepTheirOwnRules`・`Resize_RebuildsDateTimeTexts`) を足し、`OtherReadings_GiveNothing` を直し、実装前は新しいテストが外れ、実装後は全件通る。時刻は `CompositionOptions.Now` の注入で固定し、現在時刻を読まない。
 - [ ] 実行: `dotnet run -c Release --project src/Meltype.Core.Tests -- DateTimeCandidatesTests` が exit 0、続けて全件 `dotnet run -c Release --project src/Meltype.Core.Tests` が全件通過。
 - [ ] 回帰なし: `tools/eval-compare.sh` の broken 0 (変更前の木と比べる。コマンドは `CLAUDE.md` の例の形)。品質テスト `-- --eval` の全体 95 %・各カテゴリー 80 % が変更前と同じ。
 - [ ] 範囲の確認: `git diff --stat` が `CompositionController.cs`・`DateTimeCandidatesTests.cs`・文書だけで、`dictionaries/`・`mac/`・設定の型・`eval/cases/` に差が無い。
@@ -133,6 +133,10 @@ Core のテストは偽の変換エンジンと固定した時刻で動くので
 - 新しい読みを足した結果、既存の正解表の broken が 1 件でも出たとき (`あした` などを含む文の変換が変わった疑い)。
 - 日付の候補が第 1 候補に出る入力が 1 つでも見つかったとき。
 - 和暦の計算に .NET の `JapaneseCalendar` が要ると分かったとき (Mac の AOT での挙動の確認が先)。
+
+## 実装で分かったこと (実コードで確かめた点)
+- 元号の年 (れいわ8ねん → 2026年)・単位・時候の挨拶・クリップボードは、それぞれ `IsNumberChoice`・`IsUnitChoice`・`IsSeasonalChoice`・`IsClipboardChoice` で今も学習しない。したがって集合に全部入れても学習の結果は変わらない (テストで観察できる差は無い)。それでも集合は日付・時刻の分岐だけにした (判定の意味をそろえ、別の分岐の候補を日付と取り違えないため)。`OtherBranches_KeepTheirOwnRules` は、その各判定が今も効くこと (れいわ8ねん → 2026年が覚えられない・じこうに日付が混ざらない) を見る。
+- 日付の候補は文の中で文節が `あした` だけになったときも付く。常にかなの後ろなので害はない (想定した挙動)。`Resize_RebuildsDateTimeTexts` が、`あしたに` に広げると付かず、`あした` に戻すと付き直ることを見る。
 
 ## 未確認
 - 本家 (yksr-melt/Meltype) に `あす` 系の候補があるか (クラウドから届かないので未確認。結果は実装に影響しない)。

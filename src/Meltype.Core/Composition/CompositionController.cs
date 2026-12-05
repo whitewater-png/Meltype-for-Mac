@@ -444,6 +444,13 @@ public sealed class CompositionController
         /// <summary>この文節の候補に、クリップボードから出した文字があればその文字。選んで確定しても学習しない。</summary>
         public string? ClipboardText { get; set; }
 
+        /// <summary>
+        /// この文節の候補のうち、日付・時刻の分岐 (TimeCandidates) が作って足した文字列 (要件 074)。選んで確定しても学習しない。
+        /// 文字の形ではなく完全一致で見る (通常語の「曜日」「日付」や、元号の年 (れいわ8ねん → 2026年) の学習を止めないため)。
+        /// 読みや候補を作り直すときは作り直す。null は「なし」。
+        /// </summary>
+        public HashSet<string>? DateTimeTexts { get; set; }
+
         /// <summary>候補のうち英訳 (複雑な → complex) のもの。</summary>
         public HashSet<string> Translations { get; } = new(StringComparer.Ordinal);
     }
@@ -2192,7 +2199,7 @@ public sealed class CompositionController
                 clauses.AddRange(WithoutRightContext(at < kana.Length, () => ConvertWithEngine(reading)));
                 continue;
             }
-            var clause = new Clause(reading, false, JapaneseCandidates(reading, word));
+            var clause = JapaneseClause(reading, word);
             if (longerAt.TryGetValue(start, out var longer))
             {
                 clause.Longer = longer;
@@ -2505,7 +2512,7 @@ public sealed class CompositionController
             parts = [new ConversionClause(kana, string.Concat(parts.Select(p => p.Text)))];
         }
         parts = JoinSmallKana(parts);
-        var clauses = parts.Select(p => new Clause(p.Reading, false, JapaneseCandidates(p.Reading, NormalizeHalfWidth(p.Text, p.Reading)))).ToList();
+        var clauses = parts.Select(p => JapaneseClause(p.Reading, NormalizeHalfWidth(p.Text, p.Reading))).ToList();
         for (var i = 0; i < clauses.Count; i++)
         {
             var others = string.Concat(clauses.Where((_, k) => k != i).Select(c => c.Text));
@@ -2740,8 +2747,18 @@ public sealed class CompositionController
     /// 文節の候補: 文の中での変換結果 → その文節だけでの変換結果 → 補助辞書の同音異義語 → ひらがな → カタカナ
     /// → 日付・時刻 (いま・なう・きょう)。
     /// </summary>
-    private List<string> JapaneseCandidates(string reading, string? inContext)
+    private Clause JapaneseClause(string reading, string? inContext)
     {
+        var candidates = JapaneseCandidates(reading, inContext, out var dateTexts);
+        return new Clause(reading, false, candidates) { DateTimeTexts = dateTexts };
+    }
+
+    private List<string> JapaneseCandidates(string reading, string? inContext) => JapaneseCandidates(reading, inContext, out _);
+
+    /// <param name="dateTexts">日付・時刻の分岐が作って、実際に候補へ足した文字列 (通常語として先にあったものは入れない)。なければ null。</param>
+    private List<string> JapaneseCandidates(string reading, string? inContext, out HashSet<string>? dateTexts)
+    {
+        dateTexts = null;
         // ユーザー辞書に登録した単語は、文の中での変換結果の次に出す (文節の区切りを変えて読みが一致したときなど)。
         var candidates = Distinct(inContext);
         foreach (var word in _options.UserDictionary?.Lookup(reading) ?? []) if (!candidates.Contains(word)) candidates.Add(word);
@@ -2757,9 +2774,12 @@ public sealed class CompositionController
             if (!candidates.Contains(kana)) candidates.Add(kana);
         }
         // 日付・時刻 (いま・なう・きょう) は、かなの後ろに出す (いつもの候補の並びは変えない)
-        foreach (var time in TimeCandidates(reading))
+        var times = TimeCandidates(reading, out var isDateTime);
+        foreach (var time in times)
         {
-            if (!candidates.Contains(time)) candidates.Add(time);
+            if (candidates.Contains(time)) continue;
+            candidates.Add(time);
+            if (isDateTime) (dateTexts ??= new HashSet<string>(StringComparer.Ordinal)).Add(time);
         }
         return candidates;
     }
@@ -2806,8 +2826,10 @@ public sealed class CompositionController
     /// きょう → 2026年10月9日 / 2026年10月9日(金) / 10月9日 / 10月9日(金) / 2026/10/09 / 2026/10/09(金) / 10/9(金) / 2026-10-09 / 金曜日 / 20261009
     /// 文節の読みがまるごとこの語のときだけ (いまから・きょうは では出さない)。
     /// </summary>
-    private IEnumerable<string> TimeCandidates(string reading)
+    /// <param name="isDateTime">返す候補が日付・時刻の分岐で作ったものか (クリップボード・元号の年・単位・時候の挨拶は false。学習の除外に使う)。</param>
+    private IEnumerable<string> TimeCandidates(string reading, out bool isDateTime)
     {
+        isDateTime = false;
         // クリップボードの文字 (設定「クリップボードの文字を候補に出す」: 本家 #807)。変換した瞬間に 1 回だけ読む。
         if (ClipboardReadings.Contains(reading) && _options.ClipboardCandidates() && ClipboardLine(_host.ClipboardText) is { } clip)
         {
@@ -2818,8 +2840,27 @@ public sealed class CompositionController
         if (TypedUnitCandidates(reading) is { } units) return units;
         if (reading is "じこう" or "じこうのあいさつ") return SeasonalGreetings(_options.Now().Month);
         var isNow = NowReadings.Contains(reading);
-        if (!isNow && reading != "きょう") return [];
+        var isToday = reading == "きょう";
+        var isWeekday = reading == "ようび";
+        if (!isNow && !isToday && !isWeekday && !DayOffsets.ContainsKey(reading)) return [];
+        isDateTime = true;
         var now = _options.Now();
+        if (isWeekday)
+        {
+            var w = WeekDays[(int)now.DayOfWeek];
+            return [$"{w}曜日", $"({w})", $"（{w}）"];
+        }
+        // ひづけ・あす・あした・きのう・あさって (要件 074): きょうの 10 個から、金曜日と 8 桁を除いた 8 個 + 全角括弧・和暦
+        if (!isNow && !isToday)
+        {
+            var t = now.Date.AddDays(DayOffsets[reading]);
+            var tw = WeekDays[(int)t.DayOfWeek];
+            var td = $"{t.Year}年{t.Month}月{t.Day}日";
+            var tm = $"{t.Month}月{t.Day}日";
+            var ts = $"{t.Year:D4}/{t.Month:D2}/{t.Day:D2}";
+            return [td, $"{td}({tw})", tm, $"{tm}({tw})", ts, $"{ts}({tw})", $"{t.Month}/{t.Day}({tw})", $"{t.Year:D4}-{t.Month:D2}-{t.Day:D2}",
+                .. FullWidthDateCandidates(t)];
+        }
         var day = WeekDays[(int)now.DayOfWeek];
         var date = $"{now.Year}年{now.Month}月{now.Day}日";
         var monthDay = $"{now.Month}月{now.Day}日";
@@ -2829,10 +2870,30 @@ public sealed class CompositionController
         // 本家 #1072 (f)・#1189: / 区切りの曜日つきと月日だけの曜日つき、8 桁 (yyyyMMdd)。既存の並びは変えず、/ 区切りの後ろ・日付の最後に足す。
         if (!isNow)
             return [date, $"{date}({day})", monthDay, $"{monthDay}({day})", slashDate, $"{slashDate}({day})", $"{now.Month}/{now.Day}({day})",
-                $"{now.Year:D4}-{now.Month:D2}-{now.Day:D2}", $"{day}曜日", $"{now.Year:D4}{now.Month:D2}{now.Day:D2}"];
+                $"{now.Year:D4}-{now.Month:D2}-{now.Day:D2}", $"{day}曜日", $"{now.Year:D4}{now.Month:D2}{now.Day:D2}",
+                .. FullWidthDateCandidates(now)];
         var time = $"{now.Hour}時{now.Minute}分";
         return [clock, time, $"{(now.Hour < 12 ? "午前" : "午後")}{now.Hour % 12}時{now.Minute}分",
             $"{date}({day}) {time}", $"{monthDay}({day}) {time}", $"{date}({day}) {clock}", $"{slashDate} {clock}"];
+    }
+
+    /// <summary>日付の読みから、今日を 0 とした日数のずれ (要件 074)。ひづけは今日。</summary>
+    private static readonly Dictionary<string, int> DayOffsets = new()
+    {
+        ["ひづけ"] = 0, ["あす"] = 1, ["あした"] = 1, ["きのう"] = -1, ["あさって"] = 2,
+    };
+
+    /// <summary>日本語表記の全角括弧つきの日付 (11月21日（土）・2026年11月21日（土）) と、令和 (2019/5/1 以降だけ。令和元年・令和8年)。</summary>
+    private static IEnumerable<string> FullWidthDateCandidates(DateTime t)
+    {
+        var w = WeekDays[(int)t.DayOfWeek];
+        yield return $"{t.Month}月{t.Day}日（{w}）";
+        yield return $"{t.Year}年{t.Month}月{t.Day}日（{w}）";
+        if (t.Date >= new DateTime(2019, 5, 1))
+        {
+            var n = t.Year - 2018;
+            yield return $"令和{(n == 1 ? "元" : n.ToString(System.Globalization.CultureInfo.InvariantCulture))}年{t.Month}月{t.Day}日（{w}）";
+        }
     }
 
     private static readonly System.Text.RegularExpressions.Regex EraReading =
@@ -2936,8 +2997,7 @@ public sealed class CompositionController
     /// 日付・時刻の候補 (いま → 17:22、きょう → 10月9日・金曜日) を選んだ文節か。
     /// 学習しない (覚えると、次に打ったときに古い日時・違う日付が最初に出る)。
     /// </summary>
-    private static bool IsDateTimeChoice(Clause clause) =>
-        (NowReadings.Contains(clause.Reading) || clause.Reading == "きょう") && (clause.Text.Any(char.IsAsciiDigit) || clause.Text.EndsWith("曜日", StringComparison.Ordinal));
+    private static bool IsDateTimeChoice(Clause clause) => clause.DateTimeTexts?.Contains(clause.Text) == true;
 
     /// <summary>英語の文節の候補: 打ったまま → 固有名詞の正しい形 (GitHub) → 先頭だけ大文字 → すべて大文字 → 全角。</summary>
     private List<string> EnglishCandidates(string raw)
@@ -3148,7 +3208,8 @@ public sealed class CompositionController
 
     private void Reconvert(Clause clause)
     {
-        clause.Candidates = JapaneseCandidates(clause.Reading, null);
+        clause.Candidates = JapaneseCandidates(clause.Reading, null, out var dateTexts);
+        clause.DateTimeTexts = dateTexts;
         clause.Longer = null;
         // 読みが変わったので候補一覧は引き直す。選択中の文節は伸縮前に開いた印 (Expanded) が残っていて、
         // 以後 Expand が呼ばれず作り直した 3〜4 件に固定されていた (Q26)。
