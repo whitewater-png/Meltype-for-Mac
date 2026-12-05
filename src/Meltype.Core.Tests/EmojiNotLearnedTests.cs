@@ -166,7 +166,7 @@ internal static class EmojiNotLearnedTests
     {
         // 登録は「えがお → 😊」だけ。egaoga は、登録語があると えがお + が の 2 文節に割れる (助詞つきの 1 文節 😊が は出ない) ので、
         // 登録語の 😊 が 1 番目に出て、そのまま確定できる (1 番目なので学習の対象にもならない)。
-        // (IsEmojiChoice の「助詞を外した形の例外」は、この割れ方のため今の入力経路からは届かない。念のための備えで、テストでは捕まえられない)
+        // (IsEmojiChoice の「助詞を外した形の例外」は、Shift+→ で文節を広げると届く。EmojiInUserDictionary_WidenedWithParticle_StillLearned が見る)
         var userDictionary = new UserDictionary(null);
         userDictionary.Add("えがお", "😊");
         var k = new CompositionTests.Keyboard(userDictionary: userDictionary);
