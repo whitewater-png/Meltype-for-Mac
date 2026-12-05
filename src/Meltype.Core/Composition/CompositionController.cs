@@ -29,7 +29,12 @@ public sealed record CompositionView(
     /// 変換ボックスの中で文字を打つ位置 (Text の先頭からの文字数)。-1 なら末尾 (今までどおり)。
     /// 文節を消して打ち直すとき (本家 #972) に、消した文節の位置を指す。ホストが対応していなければ末尾のまま。
     /// </summary>
-    int Caret = -1);
+    int Caret = -1,
+    /// <summary>
+    /// 打っていた読み (ひらがな。クイック語句登録 (要件 067) がダイアログの読みの既定値に使う)。変換中は文節の読みをつないだもの、変換前は打った読み。
+    /// 末尾の未確定の子音などの英字は含めない。取れなければ null (JSON には書かない)。
+    /// </summary>
+    string? Reading = null);
 
 /// <summary>CompositionController が外界とやり取りする口。テストでは偽物に差し替える。</summary>
 public interface ICompositionHost
@@ -3231,6 +3236,17 @@ public sealed class CompositionController
     }
 
     /// <summary>今の表示 (ライブ変換が有効なら日本語区間は漢字に変換済み)。</summary>
+    /// <summary>
+    /// クイック語句登録のダイアログに渡す読み: 末尾の英字 (入力途中の子音。「おうt」の t) を取り、空なら null。
+    /// 読みに使えない文字が混じっていても、そのまま返す (ダイアログで直せる。登録の検証は登録のときに行う)。
+    /// </summary>
+    internal static string? ReadingForDialog(string kana)
+    {
+        var end = kana.TrimEnd().Length;
+        while (end > 0 && char.IsAsciiLetter(kana[end - 1])) end--;
+        return end == 0 ? null : kana[..end];
+    }
+
     private string CurrentDisplay(bool final) =>
         _text.Display(final, _options.LiveConversion() ? LiveConvert : null);
 
@@ -4399,7 +4415,8 @@ public sealed class CompositionController
                 _options.CandidateMeanings() ? CandidateMeaning(selected) : null,
                 MisspellingSuggestion(),
                 Grid: _gridCandidates,
-                Caret: _retypeSuffix is null ? -1 : convertedText.Length));
+                Caret: _retypeSuffix is null ? -1 : convertedText.Length,
+                Reading: ReadingForDialog(string.Concat(_clauses.Select(c => c.Reading)))));
         }
         else
         {
@@ -4417,11 +4434,13 @@ public sealed class CompositionController
                 if (_text.Suggestion() is { } fixedSuggestion) hint = $"Tab → {fixedSuggestion} (英字に)　" + hint;
                 var retypeText = string.Concat(fixedTexts) + tail;
                 _host.Show(new CompositionView(retypeText + SuffixText, [], -1, false, hint, [.. fixedTexts, tail, .. SuffixTexts], -1, Suggestion: MisspellingSuggestion(),
-                    Caret: _retypeSuffix is null ? -1 : retypeText.Length));
+                    Caret: _retypeSuffix is null ? -1 : retypeText.Length,
+                    Reading: ReadingForDialog(string.Concat(_clauses.Take(_headCount).Select(c => c.Reading)) + _text.AllKana(final: true))));
                 return;
             }
             _host.Show(new CompositionView(tail, [], -1, false, hint, Suggestion: MisspellingSuggestion(),
-                Predictions: _predictions, SelectedPrediction: _predicting ? _predictionIndex : -1));
+                Predictions: _predictions, SelectedPrediction: _predicting ? _predictionIndex : -1,
+                Reading: ReadingForDialog(_text.AllKana(final: true))));
         }
     }
 

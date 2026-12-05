@@ -207,11 +207,12 @@ final class MeltypeInputController: IMKInputController {
         // 変換ボックスが無いときは触らない (アプリに渡す)。押しっぱなしの繰り返しは飲み込む (Ctrl+A がアプリに届いて確定されるのを防ぐ)。
         if QuickAddWord.isTrigger(keyCode: Int(event.keyCode), flags: event.modifierFlags, hasMarkedText: hasMarkedText) {
             if !event.isARepeat, !isRegisteringWord {
-                let initialReading = QuickAddWord.defaultReading(viewText: lastView?.text ?? "", converting: lastView?.converting ?? false, estimate: { reading(of: $0) })
+                let initialReading = QuickAddWord.defaultReading(viewReading: lastView?.reading, viewText: lastView?.text ?? "", converting: lastView?.converting ?? false, estimate: { reading(of: $0) })
+                let initialWord = QuickAddWord.defaultWord(viewText: lastView?.text ?? "", maxLength: Self.maxWordLength)
                 // ダイアログが前に出ると、ホストが入力メソッドを非アクティブにして deactivateServer → commitComposition が走り、
                 // 変換ボックスの文字がアプリにそのまま入ってしまう (実機で確かめた)。先に変換ボックスを取り消してから開く (読みは控えてある)。
                 discardComposition(client)
-                registerWord(defaultWord: "", defaultReading: initialReading)
+                registerWord(defaultWord: initialWord, defaultReading: initialReading)
             }
             return true
         }
@@ -581,7 +582,8 @@ final class MeltypeInputController: IMKInputController {
                 guard let self else { return }
                 self.isRegisteringWord = false
                 guard let reading else { return }
-                if let error = NativeCore.shared.addUserWord(self.session, reading: reading, word: word) {
+                // osascript のダイアログは、渡した文字の濁点を分けた形 (こ + U+3099) で返す (実機で確かめた)。登録の検証は合成した形だけを通すので、そろえてから登録する。
+                if let error = NativeCore.shared.addUserWord(self.session, reading: QuickAddWord.normalized(reading), word: QuickAddWord.normalized(word)) {
                     self.showSelectionError(error)
                 }
             }

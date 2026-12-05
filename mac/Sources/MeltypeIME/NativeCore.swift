@@ -190,6 +190,8 @@ struct CompositionView: Decodable {
     /// 「もしかして」の案内 (読みに書き間違いがあれば「もしかして: ブレスレット　<Tab>で修正」。無ければ nil)。
     /// 無いキーも nil として読む (古い本体の JSON でも読める)。
     let suggestion: String?
+    /// 打っていた読み (ひらがな。変換中は文節の読みをつないだもの。クイック語句登録の既定値)。無いキーも nil として読む (古い本体の JSON でも読める)。
+    let reading: String?
 }
 
 /// 専門用語集の分野 (meltype_term_domains の 1 行: ID・名称・語数・有効か・自作か)。

@@ -14,15 +14,31 @@ enum QuickAddWord {
         return flags.intersection([.control, .shift, .option, .command]) == [.control, .shift]
     }
 
-    /// ダイアログの読みの既定値。変換前 (`converting == false`) は、変換ボックスの文字がひらがな (と ー) だけならそれ。
-    /// そうでなければ (変換中・英字など) `estimate` (CFStringTokenizer の推定。同音異義語で外れうる) に頼り、得られなければ空。
-    /// どれもダイアログで直せる。
-    static func defaultReading(viewText: String, converting: Bool, estimate: (String) -> String?) -> String {
+    /// ダイアログの読みの既定値。本体が渡す「打っていた読み」(`viewReading`) があればそれ (変換中も、打った読みそのもの)。
+    /// 無い (古い本体・取れなかった) ときだけ、変換前でひらがなだけならその文字、そうでなければ `estimate`
+    /// (CFStringTokenizer の推定。同音異義語で外れうる) に頼り、得られなければ空。どれもダイアログで直せる。
+    static func defaultReading(viewReading: String?, viewText: String, converting: Bool, estimate: (String) -> String?) -> String {
+        if let viewReading {
+            let reading = viewReading.trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping
+            if !reading.isEmpty { return reading }
+        }
         let text = viewText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return "" }
         if !converting, isHiragana(text) { return text }
         // CFStringTransform の結果は濁点が分かれた形 (こ + U+3099) で返ることがある (実機で確かめた)。登録の検証は 1 文字のひらがなだけを通すので、合成した形にそろえる。
         return estimate(text).map { $0.trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping } ?? ""
+    }
+
+    /// ダイアログの語の既定値: 変換ボックスに見えている文字 (変換中なら変換後の文字)。長すぎる・改行を含むときは空 (登録の上限に合わせる)。
+    static func defaultWord(viewText: String, maxLength: Int) -> String {
+        let text = viewText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count <= maxLength, !text.contains(where: { $0.isNewline }) else { return "" }
+        return text
+    }
+
+    /// ダイアログ (osascript) から返った文字を、合成した形 (NFC) にそろえる。前後の空白は取る。
+    static func normalized(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping
     }
 
     static func isHiragana(_ text: String) -> Bool {

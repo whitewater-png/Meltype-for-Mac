@@ -56,15 +56,21 @@ enum IMESelfTest {
         check(QuickAddWord.isTrigger(keyCode: kVK_ANSI_A, flags: [.control, .shift, .capsLock], hasMarkedText: true), "CapsLock は無視する")
         check(key(kVK_ANSI_A, "A", cs).map { QuickAddWord.isTrigger(keyCode: Int($0.keyCode), flags: $0.modifierFlags, hasMarkedText: true) } == true, "NSEvent から作っても登録キー")
         let none: (String) -> String? = { _ in nil }
-        check(QuickAddWord.defaultReading(viewText: "きごうとう", converting: false, estimate: none) == "きごうとう", "変換前のひらがなはそのまま読みにする")
-        check(QuickAddWord.defaultReading(viewText: "らーめん", converting: false, estimate: { _ in "x" }) == "らーめん", "長音符もひらがな扱い")
-        check(QuickAddWord.defaultReading(viewText: "記号等", converting: true, estimate: { $0 == "記号等" ? "きごうとう" : nil }) == "きごうとう", "変換中は推定に頼る")
-        check(QuickAddWord.defaultReading(viewText: "きごうとう", converting: true, estimate: { _ in "ちがう" }) == "ちがう", "変換中は文字がひらがなでも推定を使う (ひらがなのままの候補は推定も同じ読みになる)")
-        check(QuickAddWord.defaultReading(viewText: "kigoutou", converting: false, estimate: none) == "", "英字で推定も無ければ空")
-        check(QuickAddWord.defaultReading(viewText: "  ", converting: false, estimate: { _ in "あ" }) == "", "空白だけは空")
-        check(QuickAddWord.defaultReading(viewText: "記号", converting: true, estimate: { _ in " きごう\n" }) == "きごう", "推定の前後の空白は取る")
-        check(QuickAddWord.defaultReading(viewText: "語等", converting: true, estimate: { _ in "こ\u{3099}うとう" }) == "ごうとう"
-              && QuickAddWord.isHiragana(QuickAddWord.defaultReading(viewText: "語等", converting: true, estimate: { _ in "こ\u{3099}うとう" })), "濁点が分かれた形の推定は合成した形にそろえる (実機の不具合)")
+        check(QuickAddWord.defaultReading(viewReading: nil, viewText: "きごうとう", converting: false, estimate: none) == "きごうとう", "変換前のひらがなはそのまま読みにする")
+        check(QuickAddWord.defaultReading(viewReading: nil, viewText: "らーめん", converting: false, estimate: { _ in "x" }) == "らーめん", "長音符もひらがな扱い")
+        check(QuickAddWord.defaultReading(viewReading: nil, viewText: "記号等", converting: true, estimate: { $0 == "記号等" ? "きごうとう" : nil }) == "きごうとう", "変換中は推定に頼る")
+        check(QuickAddWord.defaultReading(viewReading: nil, viewText: "きごうとう", converting: true, estimate: { _ in "ちがう" }) == "ちがう", "変換中は文字がひらがなでも推定を使う (ひらがなのままの候補は推定も同じ読みになる)")
+        check(QuickAddWord.defaultReading(viewReading: nil, viewText: "kigoutou", converting: false, estimate: none) == "", "英字で推定も無ければ空")
+        check(QuickAddWord.defaultReading(viewReading: nil, viewText: "  ", converting: false, estimate: { _ in "あ" }) == "", "空白だけは空")
+        check(QuickAddWord.defaultReading(viewReading: nil, viewText: "記号", converting: true, estimate: { _ in " きごう\n" }) == "きごう", "推定の前後の空白は取る")
+        check(QuickAddWord.defaultReading(viewReading: nil, viewText: "語等", converting: true, estimate: { _ in "こ\u{3099}うとう" }) == "ごうとう"
+              && QuickAddWord.isHiragana(QuickAddWord.defaultReading(viewReading: nil, viewText: "語等", converting: true, estimate: { _ in "こ\u{3099}うとう" })), "濁点が分かれた形の推定は合成した形にそろえる (実機の不具合)")
+        check(QuickAddWord.defaultReading(viewReading: "きごうとう", viewText: "記号等", converting: true, estimate: { _ in "ちがう" }) == "きごうとう", "本体が読みを渡せば、変換中でもそれを使う (推定に頼らない)")
+        check(QuickAddWord.defaultReading(viewReading: "こ\u{3099}うとう", viewText: "語等", converting: true, estimate: none) == "ごうとう", "本体の読みも合成した形にそろえる")
+        check(QuickAddWord.defaultReading(viewReading: " ", viewText: "きごう", converting: false, estimate: none) == "きごう", "本体の読みが空なら今までの決め方に戻る")
+        check(QuickAddWord.defaultWord(viewText: " 記号等 ", maxLength: 100) == "記号等", "語の既定値は見えている文字 (前後の空白は取る)")
+        check(QuickAddWord.defaultWord(viewText: String(repeating: "あ", count: 101), maxLength: 100) == "" && QuickAddWord.defaultWord(viewText: "a\nb", maxLength: 100) == "", "長すぎる・改行を含む文字は語の既定値にしない")
+        check(QuickAddWord.normalized("き\u{3053}\u{3099}う\n") == "きごう" && QuickAddWord.normalized("が\u{3099}") != "", "ダイアログから返った濁点が分かれた文字は合成した形にそろえる (実機の不具合)")
         check(QuickAddWord.isHiragana("あー") && !QuickAddWord.isHiragana("ア") && !QuickAddWord.isHiragana("a") && !QuickAddWord.isHiragana(""), "ひらがな判定")
     }
 
