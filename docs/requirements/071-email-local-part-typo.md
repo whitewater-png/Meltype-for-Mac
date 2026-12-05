@@ -102,3 +102,4 @@ scope: core
   - 2 周目: 止める 0・直す 2 (受け入れる変化 2 の範囲と型が実測より狭い、査読員の件数 56 は 46 の誤り)・任意 2 (一括比較が直しの前の木の値であること、コードのコメントの経緯)。4 件とも入れた。
 - 手戻りの原因: 自作の境界例に、数字の前で打ち間違いを直す形が無かった。
 - 測れていないこと: azooKey の漢字変換・実機の入力欄 (TextEdit・Safari・ターミナル)・macOS のスペルチェッカー。Windows・Linux は対象外。
+- PR: https://github.com/whitewater-png/Meltype-for-Mac/pull/69
