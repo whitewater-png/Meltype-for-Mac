@@ -30,64 +30,88 @@ scope: core
 - 本家 (yksr-melt/Meltype) の扱い: 分からない (クラウドからは届かない)。
 
 ## minimum の要件 (これだけは満たす)
-1. 絵文字・顔文字の候補 (同梱の辞書・利用者の `emoji.txt` にある語) を選んで確定しても、次の変換で第 1 候補に上がらない。選んだ候補は 2 番目以降に残る。
-2. 履歴 (`ConversionHistory`)・登録提案・変換エンジンの学習の 3 つとも、この語を覚えない (3 か所で同じ判定を使う)。
-3. 利用者がユーザー辞書に、同じ「読み → 表記」を登録していれば、これまでどおり優先する (除外しない)。
-4. 設定・保存データの形式は増やさない・変えない。
+1. 絵文字・顔文字の候補を選んで確定しても、次の変換で第 1 候補に上がらない。選んだ候補は 2 番目以降に残る。助詞つきの文節 (えがおが → 😊が) も同じ。
+2. 履歴 (`ConversionHistory`)・登録提案・変換エンジンの学習の 3 つとも、この語を覚えない (3 か所で同じ判定 `IsEmojiChoice` を使う)。
+3. 普通の記号変換 (ほし → ★、まる → ○、かける → ×、てん → 、 など) は、今までどおり学習される (回帰させない)。
+4. ユーザー辞書に同じ「読み → 表記」を登録していれば、これまでどおり優先する (除外しない)。
+5. 設定・保存データの形式は増やさない・変えない。すでに履歴に入っている学習はそのまま (消さない・書き換えない)。
 
 ## 非目標 (今回はやらない)
-- すでに履歴に入っている絵文字の学習を消す・無視する (判断 2 を参照)。
+- すでに履歴に入っている絵文字の学習を消す・無視する (リョウさんの決定: そのまま残す)。
 - 絵文字・顔文字の並べ替え・追加・辞書の中身の変更。
 - 設定の新設 (「絵文字を学習する」の ON/OFF など)。
 - 配布物・保存形式・ネットワーク・プロセス起動に関わる変更。
 
+## 重なりの実測 (2026-12-05。実装前に同じ手順で数え直す)
+- 絵文字辞書 (`dictionaries/emoji.txt` + `emoji-cldr.txt`) は 5194 読み・8788 組・2336 語。
+- そのうち、`candidates.txt` / `loanwords.txt` / `brands.txt` (= `AddText` で読む普通の補助辞書) と**語が同じ**なのは 26 語、**読み → 語の組まで同じ**なのは 17 組 (すべて `candidates.txt`):
+  - 語 26: `+ = @ ° × ÷ … ※ ← ↑ → ↓ − ■ □ ▲ △ ○ ● ★ ☆ ☎ ♪ 、 。 ・`
+  - 組 17: あっとまーく→@、いこーる→=、かける→×、くてん→。、こめ→※、さんかく→▲、でんわ→☎、とうてん→、、ほし→★、ほし→☆、まる→○、まる→●、やじるし→←↑→↓、わる→÷
+- 絵文字辞書には ASCII だけの語が 45 ある。内訳は ASCII 1 文字の記号 (`! # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \\ ] ^ _ ` { | } ~`。CLDR 由来) と、ASCII だけの顔文字 (`(^^)` `(>_<)` `orz` `m(_ _)m` など)。
+- したがって「語」で絵文字と判定すると、ほし→★ のような普通の記号変換まで学習されなくなる (回帰)。判定は語ではなく**読み → 語の組**で行う。
+
 ## 実装案 (最小のものから)
 
-### 案 1 (おすすめ): 学習の除外に 1 つ足す
-`CandidateDictionary` に「絵文字・顔文字として読み込んだ語」の集合を持たせ、時候の挨拶と同じ形で学習から外す。設定は増やさない。
+### 案 1 (決定): 学習の除外に 1 つ足す
+設定は増やさない。時候の挨拶 (`IsSeasonalChoice`) と同じ形で、確定した文節が「絵文字・顔文字の候補」なら学習から外す。
+
+判定 `IsEmojiChoice(clause)` の定義 (文節の読み R・候補 T。R・T から `CandidateDictionary.Endings` の末尾 (を・が・は … です) を外した R'・T' でも判定する。`Lookup` が w + rest を返す (えがおが → 😊が) ので、外さないと学習をすり抜ける):
+1. **辞書の組**: (R', T') が、絵文字辞書の「読み → 語」の組の集合に入っている。ただし次の組は集合に入れない:
+   - `AddText` 側 (candidates / loanwords / brands / 利用者の candidates.txt) に同じ (読み, 語) があるもの (17 組。ほし→★ など)。
+   - 語が ASCII 1 文字の記号 (`+ @ ! #` …)。ASCII だけの顔文字 (2 文字以上。`(^^)` `orz`) は対象のまま。
+2. **Unicode の補助判定** (azooKey の `TextReplacer` が別辞書 `emoji_all_E16.0.txt` から出す絵文字は、同梱の 2336 語に無く、1 では漏れる): T' が絵文字か。C# の標準には Emoji_Presentation の判定が無いので、`System.Text.Rune` で次の範囲を見る小さな表を `CandidateDictionary` (または Core の小さな静的クラス) に持つ。
+   - U+1F000〜1FAFF、国旗 (地域指示記号 U+1F1E6〜1F1FF)、異体字選択子 U+FE0F を含む並び、ZWJ (U+200D) でつないだ並び、キーキャップ (U+20E3)、Emoji_Presentation を持つ BMP の字 (⌚ ⌛ ⏩〜⏳ ☔ ☕ ♈〜♓ ♿ ⚓ ⚡ ⚽ ⚾ ⛄ ⛅ ⛔ ⛪ ✅ ✨ ❌ ❓❗ ➕〜➗ ⬛ ⬜ ⭐ ⭕ など)。
+   - 記号・ASCII・数字・かな・漢字だけの語 (★ ○ × 、 123) は判定しない (偽)。
+   - 絵文字 1 つ以上を含み、残りが助詞だけの文字列は真。
+   - 限界: 異体字選択子なしの文字表示の絵文字 (☺ U+263A など) は、補助判定では偽。同梱辞書の組にあれば 1 で拾える。
+3. **ユーザー辞書の例外**: `_options.UserDictionary?.Lookup(R)` が T を含む、または `Lookup(R')` が T' を含むなら、除外しない。例外は「読み全体 (または助詞を外した読み) の一致」で、助詞つきの登録 (えがおが → 😊が) は完全一致でも外した形でも例外になる。ユーザー辞書の語は `AlignUserWords` が助詞 (`UserWordTrailers`) を付けて扱うので、ここでも外し方を揃えた。
 
 実装の手順 (ファイル・関数単位):
 1. `src/Meltype.Core/Composition/CandidateDictionary.cs`
-   - `HashSet<string> _emojiWords` を足す。`AddTabText` (絵文字・顔文字を読み込む唯一の入口。`AddText` は通常の補助辞書) で、`Add` に渡した語を `_emojiWords` にも入れる。`Load` は `emoji.txt`・`emoji-cldr.txt`・利用者の `emoji.txt` のすべてで `AddTabText` を呼ぶので、3 つとも入る。
-   - `public bool IsEmoji(string word) => _emojiWords.Contains(word);` を足す。`UserDictionary.HasUnsafeText` に弾かれた語は入れない (`Add` 側で入った語だけ)。
-   - 注意: `candidates.txt` など `AddText` 側にも同じ文字列が入りうる語 (「orz」のような英字だけの顔文字など) は、絵文字の集合に入ると通常の語まで学習から外れる。実装前に `dictionaries/emoji.txt` の語を `candidates.txt`・`loanwords.txt`・`brands.txt` と突き合わせ、重なる語が無いか数える (重なれば、その語は集合から外す)。
+   - `HashSet<(string Reading, string Word)> _emojiPairs` と `_plainPairs` を持つ。`AddTabText` は組を `_emojiPairs` に、`AddText` は組を `_plainPairs` に入れる (読み込み順に依らず、判定時に `_plainPairs` にある組を除く)。
+   - `public bool IsEmojiPair(string reading, string word)`: ASCII 1 文字の記号語を除き、`_emojiPairs` にあって `_plainPairs` に無ければ真。
+   - `public static bool ContainsEmoji(string text)`: 上の補助判定。
+   - `public bool IsEmojiChoice(string reading, string text)`: R・T と、`Endings` を外した R'・T' (空でない末尾ごとに) で、`IsEmojiPair || ContainsEmoji(T')` を調べる。
 2. `src/Meltype.Core/Composition/CompositionController.cs`
-   - `private bool IsEmojiChoice(Clause clause)` を足す (`IsSeasonalChoice` の隣)。真になる条件: `_options.Candidates?.IsEmoji(clause.Text) == true` かつ、`_options.UserDictionary?.Lookup(clause.Reading)` に `clause.Text` が含まれない (要件 3)。
-   - `Learn` の除外の並び (4166 行)、`RecordSuggestions` の `Where` (4192 行)、`LearnConversion` の条件 (4225 行付近) の 3 か所に `IsEmojiChoice(...)` を足す。
-3. Swift は変えない (Core が `ILearningConverter.Learn` に渡す文節から外れるため)。
+   - `private bool IsEmojiChoice(Clause clause)` を `IsSeasonalChoice` の隣に足す。`_options.Candidates?.IsEmojiChoice(...)` かつ上のユーザー辞書の例外に当たらないとき真。
+   - `Learn` の除外 (4166 行)、`RecordSuggestions` の `Where` (4192 行)、`LearnConversion` の条件 (4225 行付近) の 3 か所に `IsEmojiChoice(...)` を足す。
+3. Swift は変えない。Core が `ILearningConverter.Learn` に渡す文節から外れるため、azooKey 側の絵文字 (`TextReplacer`) も、補助判定 (2) で絵文字と分かる限り学習されない。
 4. `docs/USAGE.md` の「絵文字・顔文字」に 1 行: 「選んでも学習せず、次も候補の後ろに出ます (ユーザー辞書に登録した語は先頭に出せます)」。
 
-得: 変更は Core の 2 ファイルと数行。設定・保存形式は変えない。時候の挨拶と同じ形なので読みやすい。Mozkey の「第 1 候補にしない」を、Meltype の構造 (もともと後ろに足す) に合わせた形で満たす。
-損: 絵文字を毎回選ぶ人 (えがお → 😊 を毎回) は、毎回 Space で選び直す。逃げ道はユーザー辞書への登録 (今の機能のまま)。
+得: 変更は Core の 2 ファイルと小さな表。設定・保存形式は変えない。Mozkey の「第 1 候補にしない」を、Meltype の構造 (もともと後ろに足す) に合わせて満たす。
+損 (実測): 毎回同じ絵文字を選ぶ人は、毎回選び直しになる。絵文字辞書は 5194 読みのうち、1 読みの語数が最大 21 (えがお)、5 語以上が 262 読み、10 語以上が 84 読み。語数の多い読みでは Space を何回も押すことになる。逃げ道は、その読み → 絵文字をユーザー辞書に登録すること (登録語は除外されず、先頭に出る)。
+限界: 補助判定の表は完全ではない。表から漏れた絵文字は、これまでどおり学習される (今と同じで、悪化はしない)。
 
 ### 案 2: 学習はそのままにして、読み出しで絵文字を第 1 候補にしない
-`ConvertWithEngine` が `History.Get` の結果を `Prefer` する直前 (2515 行・2210 行・3160 行) で、絵文字なら使わない。
-得: すでに入っている履歴の絵文字も効かなくなる (判断 2 の問いが消える)。
-損: 3 か所を直す必要があり、履歴・予測 (`StartingWith`) には絵文字が残り続ける。学習の回数だけ増え続ける。
+`History.Get` の結果を `Prefer` する直前 (2210・2515・3160 行) で、絵文字なら使わない。
+得: すでに入っている履歴の絵文字も効かなくなる。
+損: 3 か所を直す必要があり、履歴・予測 (`StartingWith`) に絵文字が残り続ける。今回は既存の履歴を残す決定なので採らない。
 
 ### 案 3: 設定に「絵文字を学習する」を足す
-得: 好みで選べる。
-損: 設定の新設は運用コスト (設定画面・文書・テストが増える)。この要件は設定なしで足りるので、先に入れない。
+損: 設定の新設は運用コスト (設定画面・文書・テストが増える)。設定なしで足りるので採らない。
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [ ] テスト: `src/Meltype.Core.Tests/EmojiNotLearnedTests.cs` を新設し、次の 5 つを足す (要点: `ClipboardCandidatesTests` と同じく `CompositionTests.Keyboard(history: history)` で打つ。選んで `\n` で確定 → 同じ `history` で打ち直す)。
-  1. `EmojiChoice_IsNotLearned`: `egao ` → 😊 を選んで確定。`history.Get("えがお")` が null。打ち直した 1 番目の候補が 😊 ではなく、2 番目以降に 😊 がある。
-  2. `KaomojiChoice_IsNotLearned`: `egao ` → `(^^)` を同様に。
-  3. `EmojiChoice_IsNotSuggested`: `DictionarySuggestions` に数えられない (`suggestions.Count` が 0)。
-  4. `EmojiChoice_IsNotLearnedByEngine`: `ILearningConverter` を実装した偽の変換器を渡し、`Learn` が呼ばれない。
-  5. `EmojiInUserDictionary_StillLearned`: ユーザー辞書に「えがお → 😊」を登録していれば、これまでどおり第 1 候補 (除外されない)。
-  - 実装前は 1〜4 が外れ、実装後は当たる (今は絵文字が学習される。この計画の確認で、学習前後の並びを実測済み)。
-- [ ] 正解表: `eval/cases/` の表は「打鍵 → 確定結果」を測るもので、学習を挟めない (1 回の打鍵列で完結する)。そのため、この要件では表を足さず、上のテストで測る。ただし、絵文字が候補の後ろに残ることの回帰として、`eval/cases/mac-device.tsv` と同じ形で変更前後の `tools/eval-compare.sh` を回し、broken 0 を確かめる。
-- [ ] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過 (`dotnet run -c Release --project src/Meltype.Core.Tests`)。
-- [ ] Mac: `mac` の Swift は変えないので `--self-test` の結果が変わらない (実装前後の出力を比べる)。
+- [ ] テスト (主役): `src/Meltype.Core.Tests/EmojiNotLearnedTests.cs` を新設し、次を足す (`CompositionTests.Keyboard(history: history)` で打ち、選んで `\n` で確定 → 同じ `history` で打ち直す)。実装前に緑か赤かも決めておく。
+  1. `EmojiChoice_IsNotLearned` (赤→緑): `egao ` → 😊 を選んで確定。`history.Get("えがお")` が null。打ち直しの 1 番目が 😊 でなく、2 番目以降に 😊 がある。
+  2. `KaomojiChoice_IsNotLearned` (赤→緑): `egao ` → `(^^)` を同様に。
+  3. `PlainSymbolChoice_IsStillLearned` (緑→緑。回帰の見張り): `hoshi ` → ★ を選んで確定。`history.Get("ほし")` が ★ で、打ち直しの 1 番目が ★。ほし→☆、まる→○ も同様。
+  4. `EmojiWithParticle_IsNotLearned` (赤→緑): `egaoga ` で 😊が を選んで確定。`history.Get("えがおが")` が null で、打ち直しで 1 番目が 😊が でない。顔文字 (`(^^)が`) も。
+  5. `EngineEmoji_IsNotLearned` (赤→緑): 同梱辞書に無い絵文字 (例: 🫠) を、偽の変換器が返す候補に混ぜて選んで確定。`history.Get` が null で、`ILearningConverter.Learn` に渡る文節に入らない。
+  6. `EmojiChoice_IsNotSuggested` (**実装前から緑**): 登録提案の閾値回数 (既定 3 = `Settings.DictionarySuggestThreshold`、`CompositionOptions.DictionarySuggestThreshold` の既定も 3。範囲 2〜10) だけ繰り返し確定して、`suggestions.Count` が 0。実コードでは `DictionarySuggestions.IsEligible` が、絵文字だけの語 (漢字・カタカナ・英字を含まない) と記号を含む語 (顔文字) をもともと弾くので、実装前から緑になる。除外を足したあとも緑のままであることを見張るためのテストで、除外の有無は区別できない。
+  7. `EmojiInUserDictionary_StillLearned` (**実装前から緑**): ユーザー辞書に「えがお → 😊」を登録していれば、これまでどおり第 1 候補。実装の変異 (ユーザー辞書の例外を落とす) を捕まえるためのテストで、実装前の赤は期待しない。助詞つき (`egaoga` → 😊が) の例外も 1 件足す。
+  8. `ExistingHistory_IsUnchanged` (緑→緑): 履歴に「えがお → 😊」が入っている状態で、別の語を確定しても、その履歴は変わらない (書き換え・削除が無い)。そのまま `history.Get("えがお")` が 😊 を返し続ける。
+- [ ] 重なりの数え直し: 実装前に、上の「重なりの実測」の手順 (スクリプトで絵文字辞書と `AddText` 側を突き合わせる) を回し、語 26・組 17 と一致するか確認する。**組が 17 から増えていたら**、増えた組も `_plainPairs` に入る (自動) ので結果は変わらないが、その組を `IsEmojiPair` が偽にすることをテスト 3 に 1 件足す。**ASCII 1 文字・記号の語が `_emojiPairs` に残っていたら**、実装の誤りとして止める。
+- [ ] 正解表・`tools/eval-compare.sh`: 正解表は学習を挟まない (1 回の打鍵列で完結する) ので、この要件の検出力は低い。主役は上のテストで、`eval-compare` は「候補の後ろに絵文字が残る・普通の変換が壊れていない」ことの回帰の見張りとして broken 0 を確かめるだけに使う。
+- [ ] 回帰なし: Core のテスト全件通過 (`dotnet run -c Release --project src/Meltype.Core.Tests`)、`eval-compare` の broken 0。
+- [ ] Mac: Swift は変えないので `--self-test` の出力が実装前後で同じ。
 - [ ] 文書: `docs/USAGE.md` の「絵文字・顔文字」を直す。
 
 ## 機械検証の手順 (実装者・親が行う)
-1. 実装前: 上のテストを足して実行し、1〜4 が外れることを確かめる (実行ログを残す)。
-2. 実装後: `dotnet run -c Release --project src/Meltype.Core.Tests` を全件実行 (失敗 0)。
-3. `tools/eval-compare.sh <基準の木> <作業木> eval/cases <出力先>` を実行し、`compare.md` の broken が 0。
-4. `git diff --stat` で、変更が `CandidateDictionary.cs`・`CompositionController.cs`・テスト・文書だけであることを確かめる。保存データの形式 (`ConversionHistory` のファイル)・設定のファイルに差が無い。
-5. 手で作った重なりの確認: 絵文字の集合と `candidates.txt` などの語の重なりを数え、0 であること (重なる場合は案 1 の注意どおり除く)。
+1. 実装前: テスト 1・2・4・5 が赤、3・6・7・8 が緑であることを実行して確かめる (ログを残す)。
+2. 重なりの数え直し (完成条件のとおり)。
+3. 実装後: Core のテストを全件実行 (失敗 0、上のテストがすべて緑)。
+4. `tools/eval-compare.sh <基準の木> <作業木> eval/cases <出力先>` の `compare.md` で broken 0。
+5. `git diff --stat` で、変更が `CandidateDictionary.cs`・`CompositionController.cs`・テスト・文書だけで、履歴ファイル・設定の形式に差が無いことを確かめる。
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 - [ ] TextEdit: `egao` + Space → 候補を選んで 😊 を確定 → もう一度 `egao` + Space → 1 番目は「えがお」、😊 は 2 番目以降にある。
@@ -98,17 +122,16 @@ scope: core
 - [ ] 普通の変換 (例: 「きょうはいいてんき」) の学習は今までどおり (選び直すと次から 1 番目)。
 
 ## 止める条件 (この要件に固有のもの)
-- 絵文字の集合が通常の語 (英字の顔文字 orz など) と重なり、通常の語の学習まで止まる場合は、実装を止めて、重なる語の扱いをリョウさんに確認する。
-- Mac の azooKey が、Core の除外を通ったあとでも絵文字を第 1 候補にすると分かった場合は止めて、Swift 側 (`Converter.learn`) の変更をリョウさんの判断にする。
+- ASCII 1 文字の記号が絵文字の組に残る、または普通の記号変換 (ほし→★ など) が学習されなくなったら、止めて原因を直す。
+- Mac の azooKey が、Core の除外 (補助判定を含む) を通ったあとでも絵文字を第 1 候補にすると分かったら止めて、Swift 側 (`Converter.learn`) の変更をリョウさんの判断にする。
 
-## リョウさんの判断が要る点
-1. 実装案: **案 1 (おすすめ)** / 案 2 / 案 3 (設定を足す。おすすめしない)。
-2. すでに履歴に入っている絵文字の学習: (a) そのまま残す (案 1。おすすめ。履歴ファイルの形式を触らない) / (b) 次の起動で消す・読み出しで無視する (案 2 の形。履歴を読み替える変更で、取り消せない場合は先に相談)。
-3. この要件を進めるか。絵文字を毎回選ぶ使い方が主なら、効果より手間 (毎回 Space で選ぶ) が増える。
+## リョウさんの判断 (決定済みと、残り)
+- 決定 (2026-12-05 おすすめどおり): 案 1。既存の履歴はそのまま残す。毎回絵文字を選ぶ使い方の損は、上の実測 (最大 21 語、5 語以上 262 読み、10 語以上 84 読み。逃げ道はユーザー辞書への登録) のとおり。
+- 残り: 補助判定でも漏れる絵文字が実機で見つかったときの Swift 側 (`Converter.learn` で絵文字を学習に渡さない) の変更を、配布物に関わる変更としてやるか。
 
 ## 未確認
-- Mac の azooKey が `TextReplacer` で出す絵文字の学習 (`Converter.learn`) が、実機で第 1 候補を変えるか。Core の `--repro` (テスト用の変換器) では測れない。
-- Core の確認は、テスト用の変換器 (`FakeConverter`) と同梱の絵文字辞書で行った。本番の変換器の並びは、候補の後ろに足す順序が同じなので同じ結果になるはずだが、実機では未確認。
+- Mac の azooKey が `TextReplacer` で出す絵文字が、補助判定の表で漏れなく拾えるか (実機・`emoji_all_E16.0.txt` との突き合わせは未実施。実装者は、表が `emoji_all_*.txt` の全語を拾うかを数えて確かめる)。
+- Core の確認は、テスト用の変換器 (`FakeConverter`) と同梱の絵文字辞書。本番の変換器では未確認。
 
 ## 記録 (ループが書く)
 - 計画段階。実装・コード変更なし。
