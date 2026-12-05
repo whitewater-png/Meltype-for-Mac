@@ -70,6 +70,8 @@ public sealed record SessionResult(bool Consumed, IReadOnlyList<TextEdit> Commit
         if (view.Grid) builder.Append(",\"grid\":true");
         // 打ち直す位置 (本家 #972) を書くときだけ書く。Swift は無いキーを nil として読む (末尾)。
         if (view.Caret >= 0) builder.Append(",\"caret\":").AppendInt(view.Caret);
+        // 打っていた読み (クイック語句登録) は、あるときだけ書く。Swift は無いキーを nil として読む。
+        if (view.Reading is { } reading) { builder.Append(",\"reading\":"); AppendString(builder, reading); }
         AppendNotes(builder, view);
         builder.Append("}}");
         return builder.ToString();

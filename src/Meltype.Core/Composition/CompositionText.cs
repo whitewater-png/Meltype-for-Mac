@@ -1586,6 +1586,12 @@ public sealed class CompositionText
         return result;
     }
 
+    /// <summary>
+    /// 打ち終えた単位のかなだけをつないだもの (入力途中の子音 (おうt の t) は含めない。クイック語句登録のダイアログの読みの既定値)。
+    /// 英字を含む読み (50cc) も、単位のかなのまま返す。
+    /// </summary>
+    public string CompletedKana() => string.Concat(_units.Select(u => u.Kana));
+
     /// <summary>英語判定を無視してすべてかなにしたもの (F6)。</summary>
     public string AllKana(bool final) => string.Concat(_units.Select(u => u.Kana)) + PendingText(final);
 

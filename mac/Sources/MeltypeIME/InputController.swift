@@ -25,6 +25,8 @@ final class MeltypeInputController: IMKInputController {
     private var hasMarkedText = false
     /// 直前に本体から受け取った表示。候補ウィンドウのクリックが変換の候補か予測かを見分けるのに使う。
     private var lastView: CompositionView?
+    /// 登録ダイアログを開いている間 true (Ctrl+Shift+A・メニューの二重起動を防ぐ)。
+    private var isRegisteringWord = false
 
     private static let japaneseModeID = InputSourceRegistration.modeID
     private static let romanModeID = InputSourceRegistration.romanModeID
@@ -199,6 +201,20 @@ final class MeltypeInputController: IMKInputController {
         if Int(event.keyCode) == kVK_Tab, hasMarkedText, modifiers & ~1 == 0, client.bundleIdentifier() == Self.dictionaryAppBundleID {
             apply(NativeCore.shared.commit(session), to: client)
             return false
+        }
+
+        // クイック語句登録 (要件 067): 変換ボックスが出ている間の Ctrl+Shift+A で、打っていた読みを引き継いだ登録ダイアログを開く。
+        // 変換ボックスが無いときは触らない (アプリに渡す)。押しっぱなしの繰り返しは飲み込む (Ctrl+A がアプリに届いて確定されるのを防ぐ)。
+        if QuickAddWord.isTrigger(keyCode: Int(event.keyCode), flags: event.modifierFlags, hasMarkedText: hasMarkedText) {
+            if !event.isARepeat, !isRegisteringWord {
+                let initialReading = QuickAddWord.defaultReading(viewReading: lastView?.reading, viewText: lastView?.text ?? "", converting: lastView?.converting ?? false, estimate: { reading(of: $0) })
+                let initialWord = QuickAddWord.defaultWord(viewText: lastView?.text ?? "", maxLength: Self.maxWordLength)
+                // ダイアログが前に出ると、ホストが入力メソッドを非アクティブにして deactivateServer → commitComposition が走り、
+                // 変換ボックスの文字がアプリにそのまま入ってしまう (実機で確かめた)。先に変換ボックスを取り消してから開く (読みは控えてある)。
+                discardComposition(client)
+                registerWord(defaultWord: initialWord, defaultReading: initialReading)
+            }
+            return true
         }
 
         // 確定済みの文字列を選択して Shift + Space: 読みに戻して再変換する (選択範囲を変換中の文字に置き換える)。読みに戻せなければ通常の処理へ。
@@ -525,8 +541,23 @@ final class MeltypeInputController: IMKInputController {
 
     /// 選択中の文字を語にして、読みを聞いてユーザー辞書に登録する。選択が無ければ語も空欄で開く。
     @objc private func registerWord(_ sender: Any?) {
-        var selected = ""
-        if let client = client() {
+        registerWord(defaultWord: nil, defaultReading: "")
+    }
+
+    /// 変換ボックスを、確定せずに取り消す (Esc を本体に渡して反映する。Esc は固定した文節を戻す・1 段戻る場合があるので、消えるまで最大 10 回送る。それでも消えなければダイアログは開くが、ホストによっては文字がアプリに入る)。
+    private func discardComposition(_ client: IMKTextInput) {
+        for _ in 0..<10 where hasMarkedText {
+            guard let result = NativeCore.shared.handleKey(session, vk: 0x1B, character: 0x1B, modifiers: 0, before: nil, after: nil) else { break }
+            apply(result, to: client)
+        }
+    }
+
+    /// 登録ダイアログの本体。`defaultWord` が nil (入力メニュー) のときは選択中の文字を語の既定値にする。
+    /// 値があれば (クイック語句登録) 選択は読まず、その値を使う。`defaultReading` は読みの既定値。
+    private func registerWord(defaultWord: String?, defaultReading: String) {
+        guard !isRegisteringWord else { return }
+        var selected = defaultWord ?? ""
+        if defaultWord == nil, let client = client() {
             let range = client.selectedRange()
             if range.location != NSNotFound, range.length > 0 {
                 // 長い選択は中身を読む前に断る (段落全体が語として登録されるのを防ぐ)。
@@ -544,11 +575,15 @@ final class MeltypeInputController: IMKInputController {
         // IME は背面専用のアプリ (LSBackgroundOnly) なので、自分のウィンドウは入力欄がキーボード入力を受けられない。
         // そのため、入力は別プロセスの osascript のダイアログで受ける。
         // 待っている間も、ダイアログへ打つキーをこの IME が処理する必要があるので、メインスレッドは止めない (非同期で順に聞く)。
+        isRegisteringWord = true
         askText(prompt: "登録する単語を入力してください", defaultText: selected) { [weak self] word in
-            guard let self, let word, !word.isEmpty else { return }
-            self.askText(prompt: "「\(word)」の読み (ひらがな 1 文字以上) を入力してください", defaultText: "") { [weak self] reading in
-                guard let self, let reading else { return }
-                if let error = NativeCore.shared.addUserWord(self.session, reading: reading, word: word) {
+            guard let self, let word, !word.isEmpty else { self?.isRegisteringWord = false; return }
+            self.askText(prompt: "「\(word)」の読み (ひらがな 1 文字以上) を入力してください", defaultText: defaultReading) { [weak self] reading in
+                guard let self else { return }
+                self.isRegisteringWord = false
+                guard let reading else { return }
+                // osascript のダイアログは、渡した文字の濁点を分けた形 (こ + U+3099) で返す (実機で確かめた)。登録の検証は合成した形だけを通すので、そろえてから登録する。
+                if let error = NativeCore.shared.addUserWord(self.session, reading: QuickAddWord.normalized(reading), word: QuickAddWord.normalized(word)) {
                     self.showSelectionError(error)
                 }
             }
