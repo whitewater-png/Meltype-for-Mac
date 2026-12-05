@@ -403,6 +403,8 @@ public sealed class CompositionController
     // 一覧に戻ってくる。ユーザー辞書・専門用語集は消さない方針なので、エンジンと履歴の予測だけを除く。
     // IME のセッション中だけ覚える (再起動すると辞書の予測は戻る)。
     private readonly HashSet<string> _forgottenPredictions = [];
+    // 変換中の Delete で候補から外した (読み, 文字) (要件 072)。予測の _forgottenPredictions とは別の集合。IME の起動中だけ覚え、保存しない。
+    private readonly HiddenConversions _hiddenConversions = new();
     /// <summary>この入力でクリップボードから出した候補 (1 つ)。選んで確定しても学習しないために使う。</summary>
     private string? _clipboardCandidate;
     private bool? _lastCommitEnglish;
@@ -2729,8 +2731,10 @@ public sealed class CompositionController
     // コードポイントで見る (要件 024)。𠮷・𩸽 は UTF-16 では 2 単位 (サロゲート) で、char.IsLetterOrDigit は false を返す。単独のサロゲートは U+FFFD (記号) で数える
     private static bool IsSymbolOnly(string text) => text.Length > 0 && !text.EnumerateRunes().Any(Rune.IsLetterOrDigit);
 
-    private static void Prefer(Clause clause, string text)
+    private void Prefer(Clause clause, string text)
     {
+        // 変換中の Delete で外した語は、文脈ルール・履歴・エンジンの元の区切りが選んでも、先頭に戻さない (要件 072)
+        if (_hiddenConversions.Contains(clause.Reading, text)) return;
         clause.Candidates.Remove(text);
         clause.Candidates.Insert(0, text);
         clause.Index = 0;
@@ -2761,7 +2765,33 @@ public sealed class CompositionController
         {
             if (!candidates.Contains(time)) candidates.Add(time);
         }
-        return candidates;
+        return FilterHidden(reading, candidates);
+    }
+
+    /// <summary>
+    /// 変換中の Delete で外した (読み, 文字) を候補から除く (要件 072)。外した語を 1 つずつ、外したあとの先頭の候補がかな系でないときだけ除く
+    /// (<see cref="CanHide"/>)。<paramref name="keep"/> は今選んでいる候補で、外さない。
+    /// </summary>
+    private List<string> FilterHidden(string reading, List<string> candidates, string? keep = null)
+    {
+        if (_hiddenConversions.Count == 0) return candidates;
+        var result = candidates;
+        foreach (var candidate in candidates)
+        {
+            if (candidate == keep || !_hiddenConversions.Contains(reading, candidate) || !CanHide(reading, result, candidate)) continue;
+            result = result.Where(c => c != candidate).ToList();
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> を候補から外してよいか: 外したあとの先頭の候補が、かな系 (読みそのもの・カタカナ・半角カタカナ) でないときだけ。
+    /// 外すと先頭がかな系になるとき (読みのままのひらがなしか残らないとき) は、外さない。
+    /// </summary>
+    private static bool CanHide(string reading, List<string> candidates, string text)
+    {
+        var first = candidates.FirstOrDefault(c => c != text);
+        return first is not null && first != reading && first != CompositionText.ToKatakana(reading) && first != CompositionText.ToHalfWidthKatakana(reading);
     }
 
     /// <summary>文節の候補に、この入力でクリップボードから出した文字があれば、その文節に印を付ける。</summary>
@@ -3052,6 +3082,8 @@ public sealed class CompositionController
             merged.Remove(longer.Text);
             merged.Insert(Math.Min(1, merged.Count), longer.Text);
         }
+        // エンジンの候補の一覧に、変換中の Delete で外した語が入っていても、戻さない (要件 072)。今選んでいる候補は外さない
+        merged = FilterHidden(clause.Reading, merged, keep: current);
         clause.Candidates = merged;
         clause.Index = Math.Max(0, merged.IndexOf(current));
     }
@@ -3168,6 +3200,9 @@ public sealed class CompositionController
     /// 消す範囲: Core の履歴は (R, T) の完全一致だけ。azooKey 側は、候補を作っている語の学習が、表層形が一致するものとしてまとめて消える
     /// (LongTermLearningMemory.merge の forgetTargets は表層形だけで消すので、同じ表層形の別の読みの学習も消えることがある)。取り消せない。
     /// 得: 実機で「学習する」が「がく週する」になるような、誤って覚えた 1 語を 1 キーで直せる。
+    /// 要件 072: 学習が無かった押下 (履歴に 読み → 文字 が無い) で、引き直しても同じ語が先頭に残るなら、その (読み, 文字) を IME の起動中だけ候補から外す
+    /// (外したあとの先頭がかな系になるときは外さない)。学習があった押下は、学習を忘れるだけで外さない。
+    /// 損: 学習が無い候補でうっかり Delete すると、その語がその間だけ消える。続けて押すと次々外れる (上限 30)。エンジン側だけに学習があるときは、1 回目で学習も語も消える。
     /// 損: 引き直しは、その文節の読みだけを単独で変換し直す。なので、広い文脈 (要件 017 の前の文) や、ライブ変換・文全体の変換の結果での並び、
     /// 文脈ルール (ContextRules) による並びは、忘れたあとの候補には効かない。選んでいた候補の位置も先頭に戻る。
     /// </summary>
@@ -3175,6 +3210,7 @@ public sealed class CompositionController
     {
         var reading = clause.Reading;
         var text = clause.Text;
+        var hadLearned = _options.History?.Get(reading) == text;
         _options.History?.ForgetPair(reading, text);
         _options.ForgetConversion?.Invoke(reading, text);
         // 忘れる前の結果 (エンジンの区切り・変換・ライブ変換) は捨てる。残すと、忘れた語がまた先頭に出る。
@@ -3182,6 +3218,14 @@ public sealed class CompositionController
         _liveCache.Clear();
         _clauseCache.Clear();
         Reconvert(clause);
+        if (!hadLearned && clause.Text == text && CanHide(reading, clause.Candidates, text))
+        {
+            _hiddenConversions.Add(reading, text);
+            _conversionCache.Clear();
+            _liveCache.Clear();
+            _clauseCache.Clear();
+            Reconvert(clause);
+        }
         // Reconvert は、変換を始めたときに足した候補 (英訳・旧かな・打ったままの英字) を作り直さないので、足し直す。
         clause.Translations.Clear();
         AddOldKana(clause);

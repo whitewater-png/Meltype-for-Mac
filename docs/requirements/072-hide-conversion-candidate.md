@@ -139,4 +139,7 @@ scope: core     # core (C#) | dictionary | swift (実機必須) | docs
 - 作業ブランチ: `plan/req-072-hide-candidate` (基点 origin/main bac5d95)。計画だけで、実装・実行はしていない。
 - 2 回目の査読の指摘を反映: 031 のテスト 2 件は書き直さず通る (実コードに合わせて直した)・外す条件を「外したあとの先頭がかな系でない」に統一・`Prefer` のインスタンスメソッド化・エンジン側だけに学習があるときの損。
 - 査読 (2026-12-05) の指摘を反映: `Expand` の除外・「学習があった押下」の判定・031 のテスト 2 件・ライブ変換にも効く・`Prefer` 側の除外・外す条件を 1 つに・連続 Delete の被害・予測との食い違い。
-- 周回数 / 所要時間 / 手戻りの原因 / PR の URL: (実装時に書く)
+- 実装 (2026-12-05): `CompositionController.cs` (`_hiddenConversions`・`FilterHidden`・`CanHide`・`Prefer` のインスタンス化・`Expand`・`ForgetSelectedConversion`)、新規 `HiddenConversions.cs` (上限 30)、`HideConversionTests.cs` (10 件)。Core のテストは 1417 → 1427 全件通過。031 のテスト 18 件は変更なし。
+- 赤の確認: 実装前の Core で `HideConversionTests` は 3/10 だけ通った (通った 3 件は守りのテスト: エンジンが忘れるときは外さない・先頭がかな系になるときは外さない・上限)。変異確認: 外す処理を消すと 7 件が外れる。`Expand` の除外だけ・`Prefer` の除外だけ・`hadLearned` の判定だけを消すと、それぞれ対応する 1 件が外れる。`_liveCache.Clear()` を消してもテストは通る (031 と同じ。ライブ変換の BackSpace などでほかにも捨てられるため、テストでは検出できない)。
+- `eval-compare` (基準木 bac5d95 と比較): broken 0 / fixed 0。Swift・Native は変えていないので、Swift の build と `--self-test` は実行していない。
+- 実機は未確認 (チェックリストのとおり)。
