@@ -161,6 +161,38 @@ internal static class EmojiNotLearnedTests
     }
 
     [Test]
+    public static void EmojiInUserDictionary_WithParticle_ComesFirst()
+    {
+        // 登録は「えがお → 😊」だけ。egaoga は、登録語があると えがお + が の 2 文節に割れる (助詞つきの 1 文節 😊が は出ない) ので、
+        // 登録語の 😊 が 1 番目に出て、そのまま確定できる (1 番目なので学習の対象にもならない)。
+        // (IsEmojiChoice の「助詞を外した形の例外」は、この割れ方のため今の入力経路からは届かない。念のための備えで、テストでは捕まえられない)
+        var userDictionary = new UserDictionary(null);
+        userDictionary.Add("えがお", "😊");
+        var k = new CompositionTests.Keyboard(userDictionary: userDictionary);
+        k.Type("egaoga ");
+        Assert.Equal("😊", k.Showing.Replace("が", ""), "登録語の 😊 が 1 番目: " + k.Showing);
+        k.Type("\n");
+        Assert.Equal("😊が", string.Concat(k.Host.Output), "確定");
+    }
+
+    [Test]
+    public static void KaomojiInUserCandidatesFile_IsNotExcluded()
+    {
+        // 利用者の candidates.txt に、絵文字辞書と同じ組の顔文字を書いたら、普通の語として学習する (絵文字扱いにしない)
+        var directory = Path.Combine(Path.GetTempPath(), "meltype-075-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "emoji.txt"), "ためしかお\t(^o^)\t(^_^)\n");
+            File.WriteAllText(Path.Combine(directory, "candidates.txt"), "ためしかお (^o^)\n");
+            var dictionary = CandidateDictionary.Load(directory);
+            Assert.True(!dictionary.IsEmojiChoice("ためしかお", "(^o^)"), "candidates.txt にも書いた組は除外しない");
+            Assert.True(dictionary.IsEmojiChoice("ためしかお", "(^_^)"), "絵文字辞書だけの顔文字は除外する");
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    [Test]
     public static void ExistingHistory_IsUnchanged()
     {
         // 変更前から緑: 履歴に入っている「えがお → 😊」は、別の語を確定しても書き換わらない

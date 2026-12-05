@@ -74,6 +74,7 @@ scope: core
    - 異体字選択子 U+FE0F、キーキャップ U+20E3、ZWJ U+200D のどれかを含む文字列 (☺️ ❤️ 1️⃣ 👨‍👩‍👧 ⛹‍♂ など)。
    - 作業コピーで確かめた結果: azooKey の `emoji_all_E16.0.txt` の 1897 語はすべて拾える。U+FE0F を外すと、文字表示の絵文字 102 字 (☺ ❤ ✌ ☎ ✈ ♥ ✂ ✔ ✖ © ® ™ ↕ ↔ など) が漏れる。
    - 記号・ASCII・数字・かな・漢字だけの語 (★ ○ × 、 123) は判定しない (偽)。
+   - 「絵文字を含む語」は、語のどこかに絵文字があれば真 (例: ありがとう😊 も学習しない)。
    - 絵文字 1 つ以上を含み、残りが助詞だけの文字列は真。
    - 限界 (リョウさんの決定どおり受け入れる損): 異体字選択子なしの文字表示の絵文字 (☺ ❤ ✂ ☎ など。上の 102 字) は、1 文字の記号として学習される。同梱辞書の「☺️」のように U+FE0F 付きで書いてある組は拾える。
    - 限界: 範囲は Emoji_Presentation を持つブロックに絞ってあるが、U+1F300〜1F64F などの中には絵文字でない字が少し混じる可能性がある (C# の標準に Emoji の判定が無いため。実装者は、表が azooKey の 1897 語を全部拾い、記号 1189 組を 1 つも拾わないことを数えて確かめる)。
@@ -148,4 +149,7 @@ scope: core
 - Core の確認は、テスト用の変換器 (`FakeConverter`) と同梱の絵文字辞書。本番の変換器では未確認。
 
 ## 記録 (ループが書く)
-- 実装済み (Core 1417 → 1427 件、eval-compare は broken 0 / fixed 0)。テスト 4・5 の `ExistingHistory_IsUnchanged`・`EmojiChoice_IsNotSuggested`・`EmojiInUserDictionary_StillLearned`・`PlainSymbolChoice_IsStillLearned`・`CldrOnlySymbol_IsStillLearned` は変更前から緑 (変更前相当の状態で赤になったのは 1・2・4 の絵文字・顔文字・助詞つき・エンジンの絵文字の 4 件)。変異確認: 「2 文字以上」の条件を外すと `CldrOnlySymbol_IsStillLearned` と `EmojiPair_CountsMatchTheDictionary` が赤。
+- 実装済み (Core 1417 → 1429 件、eval-compare は broken 0 / fixed 0)。
+  - 変更前から緑のテスト: `PlainSymbolChoice_IsStillLearned`・`CldrOnlySymbol_IsStillLearned`・`EmojiChoice_IsNotSuggested`・`EmojiInUserDictionary_StillLearned`・`ExistingHistory_IsUnchanged`。変更前相当で赤になったのは `EmojiChoice_IsNotLearned`・`KaomojiChoice_IsNotLearned`・`EmojiWithParticle_IsNotLearned`・`EngineEmoji_IsNotLearned` の 4 件。
+  - 変異確認: 「2 文字以上」の条件を外すと `CldrOnlySymbol_IsStillLearned` と `EmojiPair_CountsMatchTheDictionary` が赤。普通の補助辞書の組を除く判定 (`IsPlainPair`) を外すと `KaomojiInUserCandidatesFile_IsNotExcluded` が赤。
+  - 既知の素通り: (1) ユーザー辞書の「助詞を外した形」の例外は、登録語があると egaoga が えがお + が の 2 文節に割れるため、今の入力経路からは届かない (備えとして残す。テストでは捕まえられない。`EmojiInUserDictionary_WithParticle_ComesFirst` は割れ方と 1 番目に出ることだけを見る)。(2) 登録提案 (`RecordSuggestions`) の除外は、`IsEligible` がもともと絵文字・顔文字を弾くので、外してもテストは緑のまま。
