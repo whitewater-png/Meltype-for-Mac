@@ -208,6 +208,9 @@ final class MeltypeInputController: IMKInputController {
         if QuickAddWord.isTrigger(keyCode: Int(event.keyCode), flags: event.modifierFlags, hasMarkedText: hasMarkedText) {
             if !event.isARepeat, !isRegisteringWord {
                 let initialReading = QuickAddWord.defaultReading(viewText: lastView?.text ?? "", converting: lastView?.converting ?? false, estimate: { reading(of: $0) })
+                // ダイアログが前に出ると、ホストが入力メソッドを非アクティブにして deactivateServer → commitComposition が走り、
+                // 変換ボックスの文字がアプリにそのまま入ってしまう (実機で確かめた)。先に変換ボックスを取り消してから開く (読みは控えてある)。
+                discardComposition(client)
                 registerWord(defaultWord: "", defaultReading: initialReading)
             }
             return true
@@ -538,6 +541,14 @@ final class MeltypeInputController: IMKInputController {
     /// 選択中の文字を語にして、読みを聞いてユーザー辞書に登録する。選択が無ければ語も空欄で開く。
     @objc private func registerWord(_ sender: Any?) {
         registerWord(defaultWord: nil, defaultReading: "")
+    }
+
+    /// 変換ボックスを、確定せずに取り消す (Esc を本体に渡して反映する。Esc は固定した文節を戻す・1 段戻る場合があるので、消えるまで数回送る)。
+    private func discardComposition(_ client: IMKTextInput) {
+        for _ in 0..<5 where hasMarkedText {
+            guard let result = NativeCore.shared.handleKey(session, vk: 0x1B, character: 0x1B, modifiers: 0, before: nil, after: nil) else { break }
+            apply(result, to: client)
+        }
     }
 
     /// 登録ダイアログの本体。`defaultWord` が nil (入力メニュー) のときは選択中の文字を語の既定値にする。

@@ -63,6 +63,8 @@ enum IMESelfTest {
         check(QuickAddWord.defaultReading(viewText: "kigoutou", converting: false, estimate: none) == "", "英字で推定も無ければ空")
         check(QuickAddWord.defaultReading(viewText: "  ", converting: false, estimate: { _ in "あ" }) == "", "空白だけは空")
         check(QuickAddWord.defaultReading(viewText: "記号", converting: true, estimate: { _ in " きごう\n" }) == "きごう", "推定の前後の空白は取る")
+        check(QuickAddWord.defaultReading(viewText: "語等", converting: true, estimate: { _ in "こ\u{3099}うとう" }) == "ごうとう"
+              && QuickAddWord.isHiragana(QuickAddWord.defaultReading(viewText: "語等", converting: true, estimate: { _ in "こ\u{3099}うとう" })), "濁点が分かれた形の推定は合成した形にそろえる (実機の不具合)")
         check(QuickAddWord.isHiragana("あー") && !QuickAddWord.isHiragana("ア") && !QuickAddWord.isHiragana("a") && !QuickAddWord.isHiragana(""), "ひらがな判定")
     }
 

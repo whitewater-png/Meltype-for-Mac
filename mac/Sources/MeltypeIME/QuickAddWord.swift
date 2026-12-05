@@ -21,7 +21,8 @@ enum QuickAddWord {
         let text = viewText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return "" }
         if !converting, isHiragana(text) { return text }
-        return estimate(text).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+        // CFStringTransform の結果は濁点が分かれた形 (こ + U+3099) で返ることがある (実機で確かめた)。登録の検証は 1 文字のひらがなだけを通すので、合成した形にそろえる。
+        return estimate(text).map { $0.trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping } ?? ""
     }
 
     static func isHiragana(_ text: String) -> Bool {
