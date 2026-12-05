@@ -2918,6 +2918,23 @@ public sealed class CompositionController
         return terms.Select(t => $"{t}の候").Concat([$"拝啓　{terms[0]}の候、"]);
     }
 
+    /// <summary>
+    /// 絵文字・顔文字の候補か (要件 075)。学習しない (覚えると、次から絵文字が第 1 候補に出る)。
+    /// 1 文字の記号 (★ ° €) は対象外で、今までどおり学習する。ユーザー辞書に同じ「読み → 表記」を登録してあれば、除外しない (読み全体、または助詞を外した形の一致)。
+    /// </summary>
+    private bool IsEmojiChoice(Clause clause)
+    {
+        if (_options.Candidates?.IsEmojiChoice(clause.Reading, clause.Text) != true) return false;
+        if (_options.UserDictionary is not { } user) return true;
+        if (user.Lookup(clause.Reading).Contains(clause.Text)) return false;
+        foreach (var ending in CandidateDictionary.Endings)
+        {
+            if (ending.Length == 0 || !clause.Reading.EndsWith(ending, StringComparison.Ordinal) || !clause.Text.EndsWith(ending, StringComparison.Ordinal)) continue;
+            if (user.Lookup(clause.Reading[..^ending.Length]).Contains(clause.Text[..^ending.Length])) return false;
+        }
+        return true;
+    }
+
     /// <summary>時候の挨拶の候補 (じこう → 秋冷の候) か。学習しない (次から古い挨拶が先頭に出ないように)。</summary>
     private static bool IsSeasonalChoice(Clause clause) => clause.Reading is "じこう" or "じこうのあいさつ";
 
@@ -4163,7 +4180,7 @@ public sealed class CompositionController
             // 英訳は上で英訳の記録に入れた (ここで覚えると次から 1 番目に出てしまう)。
             if (clause.Translations.Contains(clause.Text)) continue;
             // 計算の記号 (かける → ×)・日付と時刻 (いま → 17:22) も覚えない
-            if (IsMathSymbolChoice(clause) || IsDateTimeChoice(clause) || IsNumberChoice(clause) || IsUnitChoice(clause) || IsSeasonalChoice(clause)) continue;
+            if (IsMathSymbolChoice(clause) || IsDateTimeChoice(clause) || IsNumberChoice(clause) || IsUnitChoice(clause) || IsSeasonalChoice(clause) || IsEmojiChoice(clause)) continue;
             history.Remember(clause.Reading, clause.Text);
         }
     }
@@ -4189,7 +4206,7 @@ public sealed class CompositionController
         if (_options.Suggestions is not { } suggestions || !_options.DictionarySuggest()) return;
         var threshold = _options.DictionarySuggestThreshold();
         // 日付・時刻 (きょう → 金曜日) も数えない (学習しないのと同じ理由。登録すると、次から古い日付が出る)
-        foreach (var clause in clauses.Where(c => !IsClipboardChoice(c) && !c.IsEnglish && c.Text != c.Raw && !IsDateTimeChoice(c) && !IsNumberChoice(c) && !IsUnitChoice(c) && !IsSeasonalChoice(c)))
+        foreach (var clause in clauses.Where(c => !IsClipboardChoice(c) && !c.IsEnglish && c.Text != c.Raw && !IsDateTimeChoice(c) && !IsNumberChoice(c) && !IsUnitChoice(c) && !IsSeasonalChoice(c) && !IsEmojiChoice(c)))
         {
             // 学習済みの語を最初の候補としてそのまま確定した場合 (History はこの後の Remember で更新されるので、ここで先に見る)。
             if (clause.Changed || _options.History?.Get(clause.Reading) == clause.Text)
@@ -4229,7 +4246,7 @@ public sealed class CompositionController
         }
         foreach (var clause in _clauses)
         {
-            if (IsClipboardChoice(clause) || clause.IsEnglish || clause.Text == clause.Raw || clause.Translations.Contains(clause.Text) || clause.Reading.Any(char.IsAsciiLetterOrDigit) || IsMathSymbolChoice(clause) || IsDateTimeChoice(clause) || IsNumberChoice(clause) || IsUnitChoice(clause) || IsSeasonalChoice(clause))
+            if (IsClipboardChoice(clause) || clause.IsEnglish || clause.Text == clause.Raw || clause.Translations.Contains(clause.Text) || clause.Reading.Any(char.IsAsciiLetterOrDigit) || IsMathSymbolChoice(clause) || IsDateTimeChoice(clause) || IsNumberChoice(clause) || IsUnitChoice(clause) || IsSeasonalChoice(clause) || IsEmojiChoice(clause))
             {
                 Flush();
                 continue;

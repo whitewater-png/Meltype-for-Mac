@@ -15,6 +15,10 @@ public sealed class CandidateDictionary
 
     public int Count => _entries.Count;
 
+    // 絵文字・顔文字の辞書 (AddTabText) から読んだ「読み → 語」の組と、普通の補助辞書 (AddText) から読んだ組 (要件 075)
+    private readonly HashSet<(string Reading, string Word)> _emojiPairs = [];
+    private readonly HashSet<(string Reading, string Word)> _plainPairs = [];
+
     public static CandidateDictionary Load(string? userDirectory)
     {
         var dictionary = new CandidateDictionary();
@@ -60,6 +64,7 @@ public sealed class CandidateDictionary
             var parts = line.Split([' ', '\t', '\r', '　'], StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length < 2) continue;
             Add(parts[0], parts.Skip(1));
+            foreach (var word in parts.Skip(1)) _plainPairs.Add((parts[0], word));
         }
     }
 
@@ -75,8 +80,67 @@ public sealed class CandidateDictionary
             var parts = line.Split('\t', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (parts.Length < 2) continue;
             Add(parts[0], parts.Skip(1));
+            foreach (var word in parts.Skip(1)) _emojiPairs.Add((parts[0], word));
         }
     }
+
+    /// <summary>普通の補助辞書 (candidates.txt など) に、同じ「読み → 語」の組があるか。</summary>
+    internal bool IsPlainPair(string reading, string word) => _plainPairs.Contains((reading, word));
+
+    /// <summary>
+    /// 要件 075: 確定した文節 (読み → 候補) が、学習しない絵文字・顔文字の候補か。助詞つきの文節 (えがおが → 😊が) は、助詞を外した形でも調べる。
+    /// 対象: 絵文字辞書にある組で、語が Unicode の絵文字を含む、または 2 文字以上の顔文字。
+    /// 対象外: 1 文字の記号 (★ ° € 矢印・括弧)、普通の補助辞書にも同じ組がある語。
+    /// 辞書に無い絵文字 (変換エンジンの別辞書から出るもの) は、語が Unicode の絵文字なら対象。
+    /// </summary>
+    public bool IsEmojiChoice(string reading, string text)
+    {
+        foreach (var ending in Endings)
+        {
+            if (ending.Length > 0 && !(reading.EndsWith(ending, StringComparison.Ordinal) && text.EndsWith(ending, StringComparison.Ordinal))) continue;
+            var r = reading[..^ending.Length];
+            var t = text[..^ending.Length];
+            if (r.Length == 0 || t.Length == 0) continue;
+            if (IsPlainPair(r, t)) continue;
+            if (ContainsEmoji(t)) return true;
+            if (_emojiPairs.Contains((r, t)) && RuneCountWithoutSelectors(t) >= 2) return true;
+        }
+        return false;
+    }
+
+    private static int RuneCountWithoutSelectors(string text)
+    {
+        var count = 0;
+        foreach (var rune in text.EnumerateRunes()) if (rune.Value is not (0xFE0E or 0xFE0F)) count++;
+        return count;
+    }
+
+    /// <summary>
+    /// 文字列が Unicode の絵文字を含むか。C# の標準には Emoji の判定が無いので、Emoji_Presentation を持つ範囲の小さな表で見る。
+    /// 異体字選択子 U+FE0F・キーキャップ U+20E3・ZWJ U+200D を含めば真。記号・ASCII・数字・かな・漢字だけなら偽。
+    /// 限界: U+FE0F の無い文字表示の絵文字 (☺ ❤ ✂ ☎ など) は偽 (1 文字の記号と同じ扱い)。
+    /// </summary>
+    public static bool ContainsEmoji(string text)
+    {
+        foreach (var rune in text.EnumerateRunes())
+        {
+            var v = rune.Value;
+            if (v is 0xFE0F or 0x20E3 or 0x200D) return true;
+            foreach (var (from, to) in EmojiRanges) if (v >= from && v <= to) return true;
+        }
+        return false;
+    }
+
+    private static readonly (int From, int To)[] EmojiRanges =
+    [
+        (0x1F300, 0x1F64F), (0x1F680, 0x1F6FF), (0x1F7E0, 0x1F7EB), (0x1F7F0, 0x1F7F0), (0x1F900, 0x1F9FF), (0x1FA70, 0x1FAFF), (0x1F1E6, 0x1F1FF),
+        (0x1F004, 0x1F004), (0x1F0CF, 0x1F0CF), (0x1F170, 0x1F171), (0x1F17E, 0x1F17F), (0x1F18E, 0x1F18E), (0x1F191, 0x1F19A),
+        (0x1F201, 0x1F202), (0x1F21A, 0x1F21A), (0x1F22F, 0x1F22F), (0x1F232, 0x1F23A), (0x1F250, 0x1F251),
+        (0x231A, 0x231B), (0x23E9, 0x23F3), (0x23F8, 0x23FA), (0x25FD, 0x25FE), (0x2614, 0x2615), (0x2648, 0x2653), (0x267F, 0x267F), (0x2693, 0x2693),
+        (0x26A1, 0x26A1), (0x26AA, 0x26AB), (0x26BD, 0x26BE), (0x26C4, 0x26C5), (0x26CE, 0x26CE), (0x26D4, 0x26D4), (0x26EA, 0x26EA), (0x26F2, 0x26F3),
+        (0x26F5, 0x26F5), (0x26FA, 0x26FA), (0x26FD, 0x26FD), (0x2705, 0x2705), (0x270A, 0x270B), (0x2728, 0x2728), (0x274C, 0x274C), (0x274E, 0x274E),
+        (0x2753, 0x2755), (0x2757, 0x2757), (0x2795, 0x2797), (0x27B0, 0x27B0), (0x27BF, 0x27BF), (0x2B1B, 0x2B1C), (0x2B50, 0x2B50), (0x2B55, 0x2B55),
+    ];
 
     /// <summary>読みそのものが辞書にあるか (先頭一致ではなく)。</summary>
     public bool Contains(string reading) => _entries.ContainsKey(reading);

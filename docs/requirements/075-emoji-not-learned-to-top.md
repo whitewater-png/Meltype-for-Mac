@@ -82,7 +82,7 @@ scope: core
 実装の手順 (ファイル・関数単位):
 1. `src/Meltype.Core/Composition/CandidateDictionary.cs`
    - `HashSet<(string Reading, string Word)> _emojiPairs` と `_plainPairs` を持つ。`AddTabText` は組を `_emojiPairs` に、`AddText` は組を `_plainPairs` に入れる (読み込み順に依らず、判定時に `_plainPairs` にある組を除く)。
-   - `public bool IsEmojiPair(string reading, string word)`: `_emojiPairs` にあり、`_plainPairs` に無く、語が `ContainsEmoji` を満たすか 2 `Rune` 以上 (異体字選択子を数えない) なら真。1 文字の記号は偽。
+   - `internal bool IsPlainPair(reading, word)`: 普通の補助辞書にある組か。`public bool IsEmojiChoice(reading, text)` の中で、`_emojiPairs` にあり、`_plainPairs` に無く、語が `ContainsEmoji` を満たすか 2 `Rune` 以上 (異体字選択子を数えない) なら真。1 文字の記号は偽。
    - `public static bool ContainsEmoji(string text)`: 上の補助判定。
    - `public bool IsEmojiChoice(string reading, string text)`: R・T と、`Endings` を外した R'・T' (空でない末尾ごとに) で、`IsEmojiPair || ContainsEmoji(T')` を調べる。
 2. `src/Meltype.Core/Composition/CompositionController.cs`
@@ -114,7 +114,7 @@ scope: core
   6. `EmojiChoice_IsNotSuggested` (**実装前から緑**): 登録提案の閾値回数 (既定 3 = `Settings.DictionarySuggestThreshold`、`CompositionOptions.DictionarySuggestThreshold` の既定も 3。範囲 2〜10) だけ繰り返し確定して、`suggestions.Count` が 0。実コードでは `DictionarySuggestions.IsEligible` が、絵文字だけの語 (漢字・カタカナ・英字を含まない) と記号を含む語 (顔文字) をもともと弾くので、実装前から緑になる。除外を足したあとも緑のままであることを見張るためのテストで、除外の有無は区別できない。
   7. `EmojiInUserDictionary_StillLearned` (**実装前から緑**): ユーザー辞書に「えがお → 😊」を登録していれば、これまでどおり第 1 候補。実装の変異 (ユーザー辞書の例外を落とす) を捕まえるためのテストで、実装前の赤は期待しない。助詞つき (`egaoga` → 😊が) の例外も 1 件足す。
   8. `ExistingHistory_IsUnchanged` (緑→緑): 履歴に「えがお → 😊」が入っている状態で、別の語を確定しても、その履歴は変わらない (書き換え・削除が無い)。そのまま `history.Get("えがお")` が 😊 を返し続ける。
-- [ ] 重なりの数え直し: 実装前に、上の「重なりの実測」の手順 (スクリプトで絵文字辞書と `AddText` 側を突き合わせる) を回し、対象 7582 組・1 文字記号 1189 組・普通の補助辞書と同じ 17 組と一致するか確認する (実装の `IsEmojiPair` を全組に当てて数えるテストでも確かめる。辞書が更新されたら数は変わってよいが、**1 文字の記号が 1 組でも対象に入っていたら**実装の誤りとして止める)。**組が 17 から増えていたら**、その組を `IsEmojiPair` が偽にすることをテスト 3 に 1 件足す。
+- [ ] 重なりの数え直し: 実装前に、上の「重なりの実測」の手順 (スクリプトで絵文字辞書と `AddText` 側を突き合わせる) を回し、対象 7582 組・1 文字記号 1189 組・普通の補助辞書と同じ 17 組と一致するか確認する (実装の `IsEmojiChoice` を全組に当てて数えるテストでも確かめる。辞書が更新されたら数は変わってよいが、**1 文字の記号が 1 組でも対象に入っていたら**実装の誤りとして止める)。**組が 17 から増えていたら**、その組を `IsEmojiChoice` が偽にすることをテスト 3 に 1 件足す。
 - [ ] 正解表・`tools/eval-compare.sh`: 正解表は学習を挟まない (1 回の打鍵列で完結する) ので、この要件の検出力は低い。主役は上のテストで、`eval-compare` は「候補の後ろに絵文字が残る・普通の変換が壊れていない」ことの回帰の見張りとして broken 0 を確かめるだけに使う。
 - [ ] 回帰なし: Core のテスト全件通過 (`dotnet run -c Release --project src/Meltype.Core.Tests`)、`eval-compare` の broken 0。
 - [ ] Mac: Swift は変えないので `--self-test` の出力が実装前後で同じ。
@@ -148,4 +148,4 @@ scope: core
 - Core の確認は、テスト用の変換器 (`FakeConverter`) と同梱の絵文字辞書。本番の変換器では未確認。
 
 ## 記録 (ループが書く)
-- 計画段階。実装・コード変更なし。
+- 実装済み (Core 1417 → 1427 件、eval-compare は broken 0 / fixed 0)。テスト 4・5 の `ExistingHistory_IsUnchanged`・`EmojiChoice_IsNotSuggested`・`EmojiInUserDictionary_StillLearned`・`PlainSymbolChoice_IsStillLearned`・`CldrOnlySymbol_IsStillLearned` は変更前から緑 (変更前相当の状態で赤になったのは 1・2・4 の絵文字・顔文字・助詞つき・エンジンの絵文字の 4 件)。変異確認: 「2 文字以上」の条件を外すと `CldrOnlySymbol_IsStillLearned` と `EmojiPair_CountsMatchTheDictionary` が赤。
