@@ -31,6 +31,15 @@ scope: swift   # Core (C#) が中心。Swift は変更なしの見込みだが�
 - 本家 (yksr-melt/Meltype) の扱い: 未確認 (クラウドからは本家に届かない)。
 - Mozkey のコードは写さない。考え方 (「確定を一定時間保留し、取り消し操作が来たら捨てる」) だけを使う。
 
+## 日英の学習の扱い (決定: 控えの対象に含める。リョウさんの確認を求める点 B)
+確定 1 回で日英の学習を書く場所は 3 つあり、`Learn()` の外にもある (`CompositionController.cs`):
+1. `Learn()` の中の `Languages.Remember` (変換の候補から打ったままの英字を選んだ / 英語と判定した語で日本語の候補を選んだ。4132 行付近)。
+2. `LearnLanguage()` (3484 行付近。`Commit` の 3314 行から `Learn()` と別に呼ばれる。F10 / F6 / Tab で自分で直した確定。例: `sushi` を F10 で英字にして確定)。
+3. `Commit` の F6 の変換ボックスの確定 (3328 行付近。`toggle.Previous.Raws.English` を日本語として覚える)。
+- **おすすめ: 3 つとも控えの対象に含める。** 理由: (i) `LanguageMemory.RememberUndoable` / `Undo` が既にあり、呼び出しを置き換えるだけで済む (新しい部品が要らない)。(ii) 含めないと、「誤って F10 で英字にして確定した直後に ⌘Z」で、文字は戻るのに「その語は英語」という学習が残り、次の入力が英語に寄る (利用者が一番困る形)。(iii) 日英の学習は `explicitChoice: true` で強く効くので、取りこぼしの害が履歴より大きい。損: 呼び出しが 3 か所に広がる (`RememberLanguage(word, english, explicit)` の 1 つの補助に集めて、控えの配列に積む形にして、取りこぼしを防ぐ)。
+- 含めない案: 実機チェックの「`sushi` を F10 → 確定 → ⌘Z」を外し、日英の学習は取り消さないと文書に書く。コードは小さいが、上の (ii) の害が残るので推奨しない。
+- 確定後の F10 / F6 (`TryToggleLastWord`) の学習は、既存の `ToggleUndo.Learning` が別に持つので、この要件の控えには入れない (動きを変えない)。
+
 ## 戻しの限界 (履歴の取り消しは完全ではない。テストと文書に書く)
 - `ConversionHistory` は 5000 件を超えると古い項目を削る (`Remember` の `MaxEntries`)。確定でその削りが起きていた場合、取り消しても**削られた分は戻らない** (戻すのは確定した読みの項目だけ)。
 - `Touch` (そのまま確定したときの回数更新) は保存を 5 秒遅らせる (`TouchSaveDelayMs`)。この要件は `Touch` を戻さない (リョウさんの決定)。`Undo` が `Save()` するとき、遅らせていた `Touch` の保存も一緒に書かれるのは害が無い。戻す前の項目の複製は「`Remember` を呼ぶ直前」に取る。
@@ -42,9 +51,9 @@ scope: swift   # Core (C#) が中心。Swift は変更なしの見込みだが�
 ### 案 1 (推奨): 確定の学習を短時間「保留」にし、確定直後の ⌘Z で捨てる。設定の新設なし
 Core だけ。保存データの形式は変えない。
 
-1. 取り消し用の控え `PendingLearning` を Core に持つ。**1 回の確定で `Learn()` は複数回走りうる** (`CompositionController.cs` の 591 行 = ↓ で選んだ文節までの部分確定、1995 行 = `TakeFixedClauses` (固定した文節を先に学習)、3309・3313 行 = `Commit` の変換中 / 固定した文節)。例: 固定した文節 + 残りを確定すると、1995 行と `Commit` で 2 回走る。そこで控えは 1 つの枠ではなく **配列 `_pendingLearning` (確定の順)** とし、「⌘Z の 1 回で、保留中の全部を逆順にまとめて戻す」。さらに **新しい確定の `Learn()` が始まる前に、前の確定の保留が (取り消されずに) 残っていれば先に投入して空にする** (部分確定を 1 文節ずつ続けたとき、取り消せるのは最後の 1 回分だけになる。それより前は確定済みとして学習を残す)。ただし同じ確定の中の複数回の `Learn()` (固定した文節 + 残り) は、確定の入口 (`Commit` / 部分確定 / `TakeFixedClauses` を呼ぶ側) で「確定の開始」を 1 回だけ宣言して同じ配列にまとめる。1 回分の控えの中身は、確定 1 回分の (a) `ConversionHistory` の覚える前の項目 (b) `LanguageMemory.RememberUndo` (c) `TranslationHistory` の覚える前の項目 (d) 変換エンジンへ渡すはずだった `(context, clauses)`、(e) 確定した文字列 (入力欄の末尾との照合用)・確定時刻。
+1. 取り消し用の控え `PendingLearning` を Core に持つ。**1 回の確定で `Learn()` は複数回走りうる** (`CompositionController.cs` の 591 行 = ↓ で選んだ文節までの部分確定、1995 行 = `TakeFixedClauses` (固定した文節を先に学習)、3309・3313 行 = `Commit` の変換中 / 固定した文節)。例: 固定した文節 + 残りを確定すると、1995 行と `Commit` で 2 回走る。そこで控えは 1 つの枠ではなく **配列 `_pendingLearning` (確定の順)** とし、「⌘Z の 1 回で、保留中の全部を逆順にまとめて戻す」。さらに **新しい確定の `Learn()` が始まる前に、前の確定の保留が (取り消されずに) 残っていれば先に投入して空にする** (部分確定を 1 文節ずつ続けたとき、取り消せるのは最後の 1 回分だけになる。それより前は確定済みとして学習を残す)。ただし同じ確定の中の複数回の `Learn()` (固定した文節 + 残り) は、確定の入口 (`Commit` / 部分確定 / `TakeFixedClauses` を呼ぶ側) で「確定の開始」を 1 回だけ宣言して同じ配列にまとめる。1 回分の控えの中身は、確定 1 回分の (a) `ConversionHistory` の覚える前の項目 (b) `LanguageMemory.RememberUndo` の配列 (`Learn()` の中の日英の記録、`LearnLanguage()`、F6 の変換ボックスの `Languages.Remember` のすべて。下の「日英の学習の扱い」) (c) `TranslationHistory` の覚える前の項目 (d) 変換エンジンへ渡すはずだった `(context, clauses)`、(e) 確定した文字列 (入力欄の末尾との照合用)・確定時刻。
 2. 変換エンジン (azooKey) への学習 (`LearnConversion` の裏スレッドへの投入) だけは**投入を保留**する: 控え (d) に入れて、次のどれかで投入する — 次のキー (取り消しの ⌘Z 以外)・`CommitPending`・フォーカスの移動 (`commit` が呼ばれる)・マウス押下 (`ForgetLastCommit`)・次の確定の `Learn()` の前。**タイマーは使わない** (リョウさんの決定: 簡易版)。保留は時間では切らず、最長で次のイベントまで。取り消し (⌘Z) の有効期間だけは、確定の時刻から 3 秒 (`LastWordTrustMs` と同じ値) で切る (古い確定を、あとから ⌘Z で巻き戻さないため)。投入するとき (`FlushEngineLearning`) は、分割前の `LearnConversion` が行っていた **`_conversionCache.Clear()` / `_liveCache.Clear()`** と、裏スレッドの終了時の **`Interlocked.Increment(ref _learnGeneration)`** を、保留に合わせて動かす (投入の時点で捨てる・投入した学習が終わったときに世代を進める)。取り消して捨てたときは学習が起きないので、どちらも動かさない。これで azooKey の学習は「戻す」のではなく「そもそも書かない」になり、`forgetMemory` の巻き込みが起きない。
-3. 保留の投入は **`Commit` の後** (`CommitText` まで終わってから) に呼ぶ。`Learn()` の途中で投入すると、同じ確定の控えを自分で空にしてしまう。履歴・日英・英訳 (a)(b)(c) は今までどおり確定の瞬間に書くが、控えに戻し方を持つ: `ConversionHistory` に内部用の `RememberUndoable` / `Undo` (覚える前の `Entry` の複製を返す・戻す。`LanguageMemory.RememberUndoable` と同じ作り。保存形式は変えない) を足す。
+3. 保留の投入の置き場は、下の「投入 (`FlushEngineLearning`) を呼ぶ点」の表のとおり。**`Commit` / `Learn()` の中・末尾では呼ばない** (今の確定の控えを自分で空にするため)。履歴・日英・英訳 (a)(b)(c) は今までどおり確定の瞬間に書くが、控えに戻し方を持つ: `ConversionHistory` に内部用の `RememberUndoable` / `Undo` (覚える前の `Entry` の複製を返す・戻す。`LanguageMemory.RememberUndoable` と同じ作り。保存形式は変えない) を足す。
 4. 取り消しの条件 (すべて満たすとき。1 つでも外れたら何もせず、キーはアプリに渡す):
    - 変換ボックスが無い (`!IsComposing`)、控えがあり、確定から 3 秒以内、
    - キーが ⌘Z (Shift 無し。⇧⌘Z は「やり直し」なので対象外)、
@@ -86,10 +95,13 @@ Core だけ。保存データの形式は変えない。
 - [ ] テスト: `src/Meltype.Core.Tests/UndoLearningTests.cs` を足す (偽の変換エンジンと `ILearningConverter` の偽で、`ForgetConversionTests.cs` の `CompositionTests.Keyboard` の使い方に合わせる)。要点:
   - `Undo_AfterConversionCommit_RestoresHistoryAndSkipsEngineLearning`: 「選び直して確定 → ⌘Z」で履歴が確定前の項目に戻り、偽のエンジンの `Learn` が呼ばれず、⌘Z がアプリに渡る。
   - `Undo_RestoresPreviousEntry_NotJustDeletes`: 同じ読みで前の語を学習済みのとき、取り消すと前の語・回数に戻る (`ForgetPair` のように消えない)。
-  - `Undo_LanguageAndTranslation_AreRestored`: 日英の学習・英訳の記録も戻る。
+  - `Undo_LanguageAndTranslation_AreRestored`: 日英の学習・英訳の記録も戻る。日英は 3 つの入口それぞれで確かめる (`Learn()` 内の記録 / `LearnLanguage()` = `sushi` を F10 で英字にして確定 / F6 の変換ボックスの確定)。入口ごとに、⌘Z のあと `LanguageMemory.Get(語)` が確定前の値に戻る。
   - `NoUndo_AfterWindow_OrAfterNextKey`: 期間超過 (時計を差し替える)・次のキー・`ForgetLastCommit`・`CommitPending` のあとは、保留した学習が投入され、⌘Z は素通り。
   - `NoUndo_WhenCaretTextDiffers_OrUnreadable`: `PrecedingText` が末尾不一致 / 読めない (null) のとき、学習は残る。
   - `NoUndo_ForShiftCmdZ_AndWhileComposing`: ⇧⌘Z・変換ボックスが出ているときは対象外。
+  - `Undo_Works_AfterEnterDownAndUp`: **押下と離しの両方を打つ** (`CompositionTests.Keyboard.Press` は下→離しの順。Session 経由のテストでは `MeltypeSession.HandleKey` を使う)。Enter で確定 → 次に ⌘Z。Enter の離しの後でも控えが残っていて、取り消せる。押下だけ打つテストにしない (離しの扱いの誤りを見逃すため)。
+  - `Flush_IgnoresKeyUpAndModifierKeyDown`: 確定のあと、離し (`IsUp`)・Shift・Ctrl・Alt の押下だけでは控えが投入されない (偽のエンジンの `Learn` の呼び出し回数が 0 のまま)。通常のキーの押下で 1 回投入される。
+  - `Flush_NotCalledInsideCommit`: 1 回の確定の直後に、その確定の控えが残っている (⌘Z で戻せる) ことと、同じ Enter の押下の中で投入されていないことを、偽のエンジンの `Learn` の呼び出し回数 0 で見る。
   - `Undo_FixedClausesPlusRest_RestoresBoth`: 変換後に続けて入力 (固定した文節 + 残り) を確定 → ⌘Z で、固定した文節の分と残りの分の両方が戻る (`Learn()` が 2 回走る経路)。
   - `Undo_PartialCommitOneClauseAtATime_RestoresOnlyTheLast`: ↓ で 1 文節ずつ確定したあと ⌘Z → 最後の 1 文節の分だけ戻り、前の文節の学習は残る (次の確定の前に前の保留を投入するため)。
   - `ImplicitCommitWhileConverting_LearnsAndFlushes`: 暗黙の確定 (変換中にフォーカス移動) でも `Learn()` は走る。直後に保留が投入されることを、偽のエンジンの `Learn` の呼び出し回数で見る。
@@ -120,7 +132,19 @@ Core だけ。保存データの形式は変えない。
 2. `src/Meltype.Core/Composition/TranslationDictionary.cs` の `TranslationHistory` (106 行): 同じ作りの `RememberUndoable` / `Undo`。
 3. `CompositionController.cs`:
    - `PendingLearning` (record) と `_pendingLearning` を足す。`Learn()` の `history.Remember` / `Languages.Remember` / `TranslationHistory.Remember` を `…Undoable` に替え、戻し方を `_pendingLearning` に集める。`LearnConversion()` の `ThreadPool.QueueUserWorkItem` の手前までを「投入の関数 `FlushEngineLearning()`」に切り出し、`Commit` からは控えに入れるだけにする (控えが無い経路 — `Learn()` を呼ばない経路は今までどおり。暗黙の確定でも変換中なら `Learn()` は走るので控えは作る)。
-   - `FlushEngineLearning()` を呼ぶ場所: `HandleKey` の先頭付近 (取り消しの ⌘Z を判定したあと)、`CommitPending`、`ForgetLastCommit`、`HandleMouse`。それに加え、**新しい確定の `Learn()` の前**でも呼ぶ (配列の取りこぼし防止)。タイマーは使わない (リョウさんの決定): 保留は次のイベントまで続き、取り消しの有効期間 (確定から 3 秒。`Environment.TickCount64` の差) だけを `TryUndoLastLearning` が見る。実測で足りなければ、タイマーの追加は新しい判断としてリョウさんに諮る。
+   - `FlushEngineLearning()` の呼び出しは下の表の 5 か所だけ。タイマーは使わない (リョウさんの決定): 保留は次のイベントまで続き、取り消しの有効期間 (確定から 3 秒。`Environment.TickCount64` の差) だけを `TryUndoLastLearning` が見る。実測で足りなければ、タイマーの追加は新しい判断としてリョウさんに諮る。
+   - **投入 (`FlushEngineLearning`) を呼ぶ点** (投入 = 控えの azooKey 学習を `LearnConversion` の裏スレッドへ渡し、日英・履歴・英訳の取り消し用の控えは確定済みとして捨てる。控えが空なら何もしない):
+
+     | # | いつ | どこで | 何を投入するか |
+     |---|---|---|---|
+     | 1 | キー**押下** (`!e.IsUp`) で、修飾キー (Ctrl / Alt / Win / Shift。`VirtualKeys.IsModifier`・`IsShift`) **以外** | `CompositionController.HandleKey` の、`if (e.IsUp) {… return;}` の**後ろ**・`_capturedDown.Add(vk)` の付近・`_heldLetters` の処理より前。**キー離し (`IsUp`) では呼ばない** | 前の確定までの控え全部。この押下で新しく起きる確定の控えは、この呼び出しの後にできるので投入されない |
+     | 2 | マウス押下 | `HandleMouse` と `ForgetLastCommit` (クリックでキャレットが動いた) | 全部 |
+     | 3 | 暗黙の確定・フォーカス移動 | `CommitPending` の**入口** (中の `Commit(implicitly: true)` が作る控えは、その呼び出しの後に別の点で投入される。#1・#2・#4 のどれかが次に来るまで残る) | 呼び出しの時点の控え (それより前の確定の分) |
+     | 4 | キーを経由しない確定の入口 (候補のクリック `SelectCandidate`、予測のクリックなど、`HandleKey` を通らず `Learn()` に至る公開メソッド) | それぞれの公開メソッドの**入口** | 前の確定までの控え |
+     | 5 | 取り消し ⌘Z が条件を満たさないとき | `MeltypeSession.HandleKeyCore` の `TryUndoLastLearning` が false を返した後、通常どおり `Feed(down)` → #1 に進む | (#1 が投入するので別の呼び出しは不要) |
+
+     `TryUndoLastLearning` は `MeltypeSession.HandleKeyCore` の中で **`Feed` より前**に呼ぶ (`ToggleDirection` の隣)。⌘Z が取り消せたときは控えが空になるので、続く `Feed(down)` の #1 は何も投入しない。取り消せなかったときは #1 が投入する。
+     **キー離しを除く理由 (必須の注意)**: `MeltypeSession.HandleKeyCore` は 1 回のキー操作で `Feed(down)` のあとに `Feed(down with { IsUp = true })` を必ず送る。Enter で確定したあとの Enter の**離し**が `HandleKey` に入るので、`IsUp` の分岐より前に投入を置くと、確定の直後に控えが空になり、⌘Z の時点では何も戻せない。
    - 新しい `public bool TryUndoLastLearning(string? before)`: 取り消しの条件 (上の 4) を確かめ、戻して true。`TryToggleLastWord` の照合 (`NoBreakToSpace` で U+00A0 をそろえる) を再利用する。
 4. `src/Meltype.Core/Composition/MeltypeSession.cs` `HandleKeyCore`: `ToggleDirection` の判定の隣に、`!_controller.IsComposing && command && !shift && !control && !alt && vk == 0x5A (Z)` のとき `_controller.TryUndoLastLearning(before)` を呼ぶ。結果にかかわらず **キーは消費せず** (`consumed: false`) アプリへ渡す。
 5. `src/Meltype.Mac.Native/Exports.cs`・`mac/Sources/MeltypeIME/*`: 変更なしの見込み。ただし **第 0 段階で ⌘Z が届くと分かったときだけ**。届く場合も、`before` が渡る (読めるアプリ) ことを第 0 段階のトレースで確かめる。
@@ -160,6 +184,9 @@ Core だけ。保存データの形式は変えない。
 - 登録提案の回数・使用回数 (`RecordSuggestions`・`TouchUsed`) は戻さない。
 - azooKey への学習の保留は簡易版 (次のキー・フォーカス移動・マウス・次の確定の前まで。タイマー無し)。
 - 入力欄のキャレット前の文字が読めないアプリでは、⌘Z が届いても学習を残す (実際に消えたか確かめられないのに学習だけ消さない)。
+
+### 判断事項 B (確認を求める): 日英の学習も取り消しの対象にするか
+上の「日英の学習の扱い」。おすすめ: 対象に含める。リョウさんが「含めない」を選んだら、実機チェックの `sushi` の行を外し、`docs/KNOWN_LIMITS.md` に「日英の学習は取り消されない」と書く。
 
 ### 判断事項 A (第 0 段階で ⌘Z が IME に届かなかったときだけ。いまは未確定)
 ⌘Z が届かないと、案 1 の取り消しの入口が無い。入口の候補と、その問題:
