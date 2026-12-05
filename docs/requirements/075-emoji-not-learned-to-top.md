@@ -78,7 +78,7 @@ scope: core
    - 絵文字 1 つ以上を含み、残りが助詞だけの文字列は真。
    - 限界 (リョウさんの決定どおり受け入れる損): 異体字選択子なしの文字表示の絵文字 (☺ ❤ ✂ ☎ など。上の 102 字) は、1 文字の記号として学習される。同梱辞書の「☺️」のように U+FE0F 付きで書いてある組は拾える。
    - 限界: 範囲は Emoji_Presentation を持つブロックに絞ってあるが、U+1F300〜1F64F などの中には絵文字でない字が少し混じる可能性がある (C# の標準に Emoji の判定が無いため。実装者は、表が azooKey の 1897 語を全部拾い、記号 1189 組を 1 つも拾わないことを数えて確かめる)。
-3. **ユーザー辞書の例外**: `_options.UserDictionary?.Lookup(R)` が T を含むなら、除外しない (読み全体の一致だけ)。登録語があると助詞で文節が割れる (えがお + が) ので、助詞を外した形の例外は要らない (到達できず、テストでも捕まえられないので持たない。リョウさんの代理の決定)。
+3. **ユーザー辞書の例外**: `_options.UserDictionary?.Lookup(R)` が T を含む、または `Lookup(R')` が T' を含むなら、除外しない。登録語 えがお → 😊 があると egaoga は えがお + が に割れるが、Shift+→ で えがおが の 1 文節に広げると候補「😊が」が出て、確定できる (実在する経路)。このとき助詞を外した形 (えがお → 😊) の一致で例外にする。
 
 実装の手順 (ファイル・関数単位):
 1. `src/Meltype.Core/Composition/CandidateDictionary.cs`
@@ -113,7 +113,7 @@ scope: core
   4. `EmojiWithParticle_IsNotLearned` (赤→緑): `egaoga ` で 😊が を選んで確定。`history.Get("えがおが")` が null で、打ち直しで 1 番目が 😊が でない。顔文字 (`(^^)が`) も。
   5. `EngineEmoji_IsNotLearned` (赤→緑): 同梱辞書に無い絵文字 (例: 🫠) を、偽の変換器が返す候補に混ぜて選んで確定。`history.Get` が null で、`ILearningConverter.Learn` に渡る文節に入らない。
   6. `EmojiChoice_IsNotSuggested` (**実装前から緑**): 登録提案の閾値回数 (既定 3 = `Settings.DictionarySuggestThreshold`、`CompositionOptions.DictionarySuggestThreshold` の既定も 3。範囲 2〜10) だけ繰り返し確定して、`suggestions.Count` が 0。実コードでは `DictionarySuggestions.IsEligible` が、絵文字だけの語 (漢字・カタカナ・英字を含まない) と記号を含む語 (顔文字) をもともと弾くので、実装前から緑になる。除外を足したあとも緑のままであることを見張るためのテストで、除外の有無は区別できない。
-  7. `EmojiInUserDictionary_StillLearned` (**実装前から緑**): ユーザー辞書に「えがお → 😊」を登録していれば、これまでどおり第 1 候補。実装の変異 (ユーザー辞書の例外を落とす) を捕まえるためのテストで、実装前の赤は期待しない。助詞つき (`egaoga`) は登録語があると えがお + が に割れ、登録語が 1 番目に出ることを 1 件見る。
+  7. `EmojiInUserDictionary_StillLearned` (**実装前から緑**): ユーザー辞書に「えがお → 😊」を登録していれば、これまでどおり第 1 候補。実装の変異 (ユーザー辞書の例外を落とす) を捕まえるためのテストで、実装前の赤は期待しない。助詞つき (`egaoga` → 😊が) の例外も 1 件足す。
   8. `ExistingHistory_IsUnchanged` (緑→緑): 履歴に「えがお → 😊」が入っている状態で、別の語を確定しても、その履歴は変わらない (書き換え・削除が無い)。そのまま `history.Get("えがお")` が 😊 を返し続ける。
 - [ ] 重なりの数え直し: 実装前に、上の「重なりの実測」の手順 (スクリプトで絵文字辞書と `AddText` 側を突き合わせる) を回し、対象 7582 組・1 文字記号 1189 組・普通の補助辞書と同じ 17 組と一致するか確認する (実装の `IsEmojiChoice` を全組に当てて数えるテストでも確かめる。辞書が更新されたら数は変わってよいが、**1 文字の記号が 1 組でも対象に入っていたら**実装の誤りとして止める)。**組が 17 から増えていたら**、その組を `IsEmojiChoice` が偽にすることをテスト 3 に 1 件足す。
 - [ ] 正解表・`tools/eval-compare.sh`: 正解表は学習を挟まない (1 回の打鍵列で完結する) ので、この要件の検出力は低い。主役は上のテストで、`eval-compare` は「候補の後ろに絵文字が残る・普通の変換が壊れていない」ことの回帰の見張りとして broken 0 を確かめるだけに使う。
@@ -149,7 +149,7 @@ scope: core
 - Core の確認は、テスト用の変換器 (`FakeConverter`) と同梱の絵文字辞書。本番の変換器では未確認。
 
 ## 記録 (ループが書く)
-- 実装済み (Core 1417 → 1429 件、eval-compare は broken 0 / fixed 0)。
+- 実装済み (Core 1417 → 1430 件、eval-compare は broken 0 / fixed 0)。
   - 変更前から緑のテスト: `PlainSymbolChoice_IsStillLearned`・`CldrOnlySymbol_IsStillLearned`・`EmojiChoice_IsNotSuggested`・`EmojiInUserDictionary_StillLearned`・`ExistingHistory_IsUnchanged`。変更前相当で赤になったのは `EmojiChoice_IsNotLearned`・`KaomojiChoice_IsNotLearned`・`EmojiWithParticle_IsNotLearned`・`EngineEmoji_IsNotLearned` の 4 件。
   - 変異確認: 「2 文字以上」の条件を外すと `CldrOnlySymbol_IsStillLearned` と `EmojiPair_CountsMatchTheDictionary` が赤。普通の補助辞書の組を除く判定 (`IsPlainPair`) を外すと `KaomojiInUserCandidatesFile_IsNotExcluded` が赤。
-  - 既知の素通り: (1) ユーザー辞書の例外は読み全体の一致だけ (助詞を外した形の例外は到達できないので削除した。`EmojiInUserDictionary_WithParticle_ComesFirst` は割れ方と 1 番目に出ることを見る)。(2) 登録提案 (`RecordSuggestions`) の除外は、`IsEligible` がもともと絵文字・顔文字を弾くので、外してもテストは緑のまま。
+  - 既知の素通り: (1) ユーザー辞書の「助詞を外した形」の例外は、`EmojiInUserDictionary_WidenedWithParticle_StillLearned` が捕まえる (外すと赤)。(2) 登録提案 (`RecordSuggestions`) の除外は、`IsEligible` がもともと絵文字・顔文字を弾くので、外してもテストは緑のまま。

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Yukishiro
 
 using Meltype.Composition;
+using Meltype.Input;
 
 namespace Meltype.Tests;
 
@@ -165,7 +166,7 @@ internal static class EmojiNotLearnedTests
     {
         // 登録は「えがお → 😊」だけ。egaoga は、登録語があると えがお + が の 2 文節に割れる (助詞つきの 1 文節 😊が は出ない) ので、
         // 登録語の 😊 が 1 番目に出て、そのまま確定できる (1 番目なので学習の対象にもならない)。
-        // (このため、ユーザー辞書の例外は読み全体の一致だけで足りる)
+        // (IsEmojiChoice の「助詞を外した形の例外」は、この割れ方のため今の入力経路からは届かない。念のための備えで、テストでは捕まえられない)
         var userDictionary = new UserDictionary(null);
         userDictionary.Add("えがお", "😊");
         var k = new CompositionTests.Keyboard(userDictionary: userDictionary);
@@ -173,6 +174,28 @@ internal static class EmojiNotLearnedTests
         Assert.Equal("😊", k.Showing.Replace("が", ""), "登録語の 😊 が 1 番目: " + k.Showing);
         k.Type("\n");
         Assert.Equal("😊が", string.Concat(k.Host.Output), "確定");
+    }
+
+    [Test]
+    public static void EmojiInUserDictionary_WidenedWithParticle_StillLearned()
+    {
+        // 登録語 えがお → 😊 があると egaoga は えがお + が に割れる。Shift+→ で えがおが の 1 文節にすると候補「😊が」が出る。
+        // それを確定したときは、助詞を外した形 (えがお → 😊) がユーザー辞書にあるので、除外せず学習する。
+        var userDictionary = new UserDictionary(null);
+        userDictionary.Add("えがお", "😊");
+        var history = new ConversionHistory(null);
+        var k = new CompositionTests.Keyboard(history: history, userDictionary: userDictionary);
+        k.Type("egaoga ");
+        k.Key(VirtualKeys.LShift);
+        k.Press(VirtualKeys.Right);
+        k.Key(VirtualKeys.LShift, up: true);
+        Assert.Equal("えがおが", k.Host.View!.Clauses is { Count: 1 } ? "えがおが" : "割れたまま: " + string.Join("|", k.Host.View.Clauses!), "Shift+→ で 1 文節にする");
+        var candidates = k.Host.View.Candidates.ToList();
+        Assert.True(candidates.Contains("😊が"), "候補に 😊が: " + string.Join("|", candidates));
+        k.Controller.SelectCandidate(candidates.IndexOf("😊が"));
+        k.Type("\n");
+        Assert.Equal("😊が", string.Concat(k.Host.Output), "確定");
+        Assert.Equal("😊が", history.Get("えがおが"), "助詞を外した形が登録語なので学習する");
     }
 
     [Test]
