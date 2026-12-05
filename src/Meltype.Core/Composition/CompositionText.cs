@@ -1715,9 +1715,10 @@ public sealed class CompositionText
                 Diagnostics.Log.Decision($"ローマ字の打ち間違いを直しました: {Diagnostics.Log.Text(fix.Wrong)}→{Diagnostics.Log.Text(fix.Right)}");
                 var analysis = _detector.Romaji.AnalyzeFragment(fix.Right);
                 var units = analysis.Tokens.Select(t => new CompositionUnit(t.Kana, t.Romaji)).ToList();
-                // 後ろに記号が続く並び (sumimsen|@) の最後の n・読めない子音は、捨てずに単位にする (ん、または英字のまま。Normalize(final) と同じ)。
-                // 入れないと sumimsen@ が すみませ@ になる (要件 071 で @ の直前では直さなくなり、確定のときに直すようになったため)
-                if (!atEnd && analysis.Partial.Length > 0)
+                // 後ろに @ が続く並び (sumimsen|@) の最後の n・読めない子音は、捨てずに単位にする (ん、または英字のまま。Normalize(final) と同じ)。
+                // 入れないと sumimsen@ が すみませ@ になる (要件 071 で @ の直前では直さなくなり、確定のときに直すようになったため)。
+                // @ 以外 (数字の前の otsukaresmadesun|1 など) は今までどおり (要件の外。査読 071 の 1 周目)
+                if (!atEnd && analysis.Partial.Length > 0 && _units[end].Raw == "@")
                 {
                     if (analysis.Partial is "n" or "N") units.Add(new CompositionUnit("ん", analysis.Partial));
                     else units.AddRange(analysis.Partial.Select(p => new CompositionUnit(p.ToString(), p.ToString())));
