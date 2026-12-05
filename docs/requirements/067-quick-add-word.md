@@ -2,7 +2,7 @@
 title: 変換できなかった語を、打っていた読みを引き継いで、ショートカット 1 つでユーザー辞書に登録する
 status: approved   # draft | approved | done。approved にするのは人 / 2026-12-05 リョウさん「おすすめで良いですよ」(案 A' に更新後の内容は、実装前の査読を通してから着手する)
 source: リョウさんの相談 (2026-12-05。Windows 向け IME「Addy IME」の「ない語句を、その場で辞書に」という発想を Meltype に入れられるか)
-scope: swift   # IME (Swift) だけ。Core・Native の ABI・辞書アプリは変えない。実機必須 (リョウさんの実機確認は後。機械検証は --self-test)
+scope: swift   # IME (Swift) + Core の省略可能な view.reading の追加 (JSON は読みがあるときだけ。ABI の版は上げない)。辞書アプリは変えない。実機必須
 ---
 
 # 067 クイック語句登録
@@ -13,7 +13,7 @@ scope: swift   # IME (Swift) だけ。Core・Native の ABI・辞書アプリは
 - 出典の注意: Addy のページの説明を読んだだけで、実物は動かしていない。
 
 ## 今の動き (コードで確かめたこと。コミット d173ff9。最初の draft の「登録は辞書アプリだけ」は誤りだったので直した)
-- **IME 自身に登録の道が既にある**: 入力メニューの「選択中の文字をユーザー辞書に登録…」(`InputController.registerWord`)。osascript のダイアログで「語」→「読み」を順に聞き、`NativeCore.addUserWord` で登録する。ショートカットは無く、読みは引き継がれない (読みの既定値は空)。
+- **IME 自身に登録の道が既にある**: 入力メニューの「選択中の文字をユーザー辞書に登録…」(`InputController.registerWord`)。osascript のダイアログで「語」→「読み」を順に聞き、`NativeCore.addUserWord` で登録する。(この要件の前は) ショートカットが無く、読みは引き継がれなかった (読みの既定値は空)。
 - IME は背面専用 (LSBackgroundOnly) でキー入力を受けるウインドウを持てないため、入力は別プロセス (osascript) のダイアログで受ける作りになっている (`askText`)。
 - 変換ボックスの状態 `CompositionView` (Core → Swift の ABI) には「読み」の欄が無い。`text` は、変換前なら打った読み (ひらがな)、変換中なら変換後の文字。読みを足すには Core・Native・Swift の ABI を変える必要があるので、今回はやらない。
 - 変換中の Ctrl+文字の読み替え (`MeltypeSession.cs:449`) は Shift なしの Ctrl だけ。Ctrl+Shift+文字は Core が使っていない (A は未使用と読んだ。コードを読んだだけ)。
@@ -81,6 +81,12 @@ scope: swift   # IME (Swift) だけ。Core・Native の ABI・辞書アプリは
 - 要望: 変換中の文字が語の欄に入っていない → 語の既定値を見えている文字にした。読みは入力していたものを既定に → Core が `view.reading` を渡す (Core のテスト 4 件追加、全 1418 件通過。Swift の self-test は 81 件)。
 - **不具合 3**: osascript のダイアログは、渡した文字の濁点を分けた形で返す。語・読みを登録前に合成した形にそろえた (`QuickAddWord.normalized`)。
 - 実機 (TextEdit): `kigout` + Space (変換中の「記号t」) → Ctrl+Shift+A → 語の欄「記号t」・読みの欄「きごう」(末尾の t は除かれた) → そのまま登録 → `userdict.txt` に「きごう<Tab>記号t」。
+
+## 査読 (Core 追加分、別セッション) の指摘と対応
+- 中: 打ち直しの後ろの文節で、語 (見えている文字) と読みがずれる → 読みに後ろの文節の読みも含めた。
+- 中: 末尾の英字を一律に落とすと、英語の文節や 50cc の読みが壊れる → 落とすのをやめ、打ち終えた単位のかなだけを使う (`CompositionText.CompletedKana`。入力途中の子音は単位に入らない)。実機: `kigout` + Space (「記号t」) → 読み「きごうt」(英語の文節 t の読みがそのまま。語と範囲がそろう。ダイアログで直せる)。
+- 中: Esc で変換ボックスを消す回数の上限を 5 → 10 回にした。それでも消えなければダイアログは開く (ホストによっては文字がアプリに入る。実機では 1 回で消えた)。
+- 低: 要件の冒頭 (scope・「今の動き」) を更新した。
 
 ## 記録
 - 2026-12-05 draft を起こし、同日リョウさんの承認の後、既存の道の発見で A' に直した (Henrietta)。PR の宛先: 自分の whitewater-png/Meltype-for-Mac のブランチ (本家には出さない)。

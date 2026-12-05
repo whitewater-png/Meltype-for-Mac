@@ -33,16 +33,6 @@ internal static class QuickAddReadingTests
     }
 
     [Test]
-    public static void ReadingForDialog_DropsTheTrailingLettersAndEmptyIsNull()
-    {
-        Assert.Equal("おう", CompositionController.ReadingForDialog("おうt"), "末尾の入力途中の子音は取る");
-        Assert.Equal("きごうとう", CompositionController.ReadingForDialog("きごうとう"), "かなだけならそのまま");
-        Assert.Equal("ごじゅっ", CompositionController.ReadingForDialog("ごじゅっcc"), "末尾の英字を全部取る");
-        Assert.True(CompositionController.ReadingForDialog("t") is null, "英字だけなら null");
-        Assert.True(CompositionController.ReadingForDialog("") is null, "空は null");
-    }
-
-    [Test]
     public static void Session_TypedReadingIsInTheJsonBeforeConversion()
     {
         Assert.Equal("きごうとう", Reading(Type(Create(), "kigoutou")), "変換前は打った読み");

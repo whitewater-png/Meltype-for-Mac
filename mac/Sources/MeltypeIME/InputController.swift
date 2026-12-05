@@ -544,9 +544,9 @@ final class MeltypeInputController: IMKInputController {
         registerWord(defaultWord: nil, defaultReading: "")
     }
 
-    /// 変換ボックスを、確定せずに取り消す (Esc を本体に渡して反映する。Esc は固定した文節を戻す・1 段戻る場合があるので、消えるまで数回送る)。
+    /// 変換ボックスを、確定せずに取り消す (Esc を本体に渡して反映する。Esc は固定した文節を戻す・1 段戻る場合があるので、消えるまで最大 10 回送る。それでも消えなければダイアログは開くが、ホストによっては文字がアプリに入る)。
     private func discardComposition(_ client: IMKTextInput) {
-        for _ in 0..<5 where hasMarkedText {
+        for _ in 0..<10 where hasMarkedText {
             guard let result = NativeCore.shared.handleKey(session, vk: 0x1B, character: 0x1B, modifiers: 0, before: nil, after: nil) else { break }
             apply(result, to: client)
         }
