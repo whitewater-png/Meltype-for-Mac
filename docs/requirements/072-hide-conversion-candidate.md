@@ -84,6 +84,7 @@ scope: core     # core (C#) | dictionary | swift (実機必須) | docs
   - `HiddenCandidate_StaysHiddenInNextConversion_AndForOtherReadingsItIsNot`: 同じ読みを打ち直しても出ず、別の読みの同じ語は出る。
   - `HiddenCandidate_DoesNotComeBack_ThroughExpandMoreCandidates`: ↓ で候補を広げても (`moreCandidates` が外した語を返しても) 出ない。選んでいる候補は消えない。
   - `HiddenCandidate_DoesNotComeBack_ThroughPrefer`: `History.Get`・`ContextRules.Choose` が外した語を返しても先頭に戻らない。
+  - `Hide_NeverHidesAKanaCandidate_EvenWhenItIsTheFirst`: 外す語そのものがかな系 (偽のエンジンが はし に はし を返す) のとき、Delete を重ねても外れず、打ち直しても出る。外す条件は「外す語がかな系でない」かつ「外したあとの先頭がかな系でない」の 2 つ (実装前に赤を確認)。
   - `Hide_IsRefused_WhenTheNewFirstWouldBeKana`: 外したあとの先頭がかな系 (読みのままのひらがな) になるとき、外さない (`ShuuConverter` の しゅう は 週・しゅう・シュウ・ｼｭｳ だけなので、これに当たる)。かな系の候補は外れない。
   - `Hide_AppliesToLiveConversionDisplay`: ライブ変換 ON で、外した語がライブ変換の表示から消える (BackSpace でかなに戻した表示でも)。
   - `Hide_AlsoHidesUserDictionaryCandidate_KeepsEntry`: ユーザー辞書の語は候補から外れ、`UserDictionary` の項目は残る。
@@ -121,6 +122,7 @@ scope: core     # core (C#) | dictionary | swift (実機必須) | docs
 - [ ] TextEdit: 学習した語 (031 の例) で fn+delete → 1 回目は学習だけ消える (別の候補になるか、同じ語のまま残る)。同じ語のまま残ったときの 2 回目で、外した後の先頭がかな系でなければ、語が外れる。
 - [ ] ↓ で候補を広げても、外した語が出ない。選んでいる候補は消えない。
 - [ ] 連続で fn+delete を何度か押す: 次々外れるが、外したあとの先頭がかな系 (ひらがな) になるところで止まる。
+- [ ] Space で 2 番目以降の候補を選んで Delete: 何も外れず、先頭に戻るだけ (学習が無く、先頭の語ではないため)。
 - [ ] 英語の文節・予測を選んでいる間の Delete・Shift+Delete は今までどおり。
 - [ ] Hermes (Mac の入力欄)・LibreOffice: fn+delete が変換中の候補に効き、前方削除として届かない。
 - [ ] IME を入れ直す (ログアウト) と、外した語が戻る。

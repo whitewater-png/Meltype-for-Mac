@@ -2787,12 +2787,18 @@ public sealed class CompositionController
     /// <summary>
     /// <paramref name="text"/> を候補から外してよいか: 外したあとの先頭の候補が、かな系 (読みそのもの・カタカナ・半角カタカナ) でないときだけ。
     /// 外すと先頭がかな系になるとき (読みのままのひらがなしか残らないとき) は、外さない。
+    /// 外す語 <paramref name="text"/> 自体がかな系 (読み・カタカナ・半角カタカナ) のときも外さない (逃げ道。外すと起動中ずっと戻らない)。
     /// </summary>
     private static bool CanHide(string reading, List<string> candidates, string text)
     {
+        if (IsKanaLike(reading, text)) return false;
         var first = candidates.FirstOrDefault(c => c != text);
-        return first is not null && first != reading && first != CompositionText.ToKatakana(reading) && first != CompositionText.ToHalfWidthKatakana(reading);
+        return first is not null && !IsKanaLike(reading, first);
     }
+
+    /// <summary>読みそのもの・カタカナ・半角カタカナか (要件 072 の「かな系」)。</summary>
+    private static bool IsKanaLike(string reading, string text) =>
+        text == reading || text == CompositionText.ToKatakana(reading) || text == CompositionText.ToHalfWidthKatakana(reading);
 
     /// <summary>文節の候補に、この入力でクリップボードから出した文字があれば、その文節に印を付ける。</summary>
     private void MarkClipboardChoice(Clause clause)

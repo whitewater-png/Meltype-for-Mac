@@ -162,6 +162,29 @@ internal static class HideConversionTests
     }
 
     [Test]
+    public static void Hide_NeverHidesAKanaCandidate_EvenWhenItIsTheFirst()
+    {
+        // エンジンが はし に はし (読みのままのひらがな) を返す: それは かな系なので、Delete で外さない (起動中ずっと戻らなくなるため)
+        var k = new CompositionTests.Keyboard(history: new ConversionHistory(null), converter: new KanaConverter());
+        k.Type("hashiwo ");
+        Assert.Equal("はし", k.Host.View!.Candidates[0], "前提: 先頭は読みのままの はし");
+        k.Press(0x2E);
+        k.Press(0x2E);
+        Assert.True(k.Host.View!.Candidates.Contains("はし"), "かな系の候補は外れない: " + string.Join("|", k.Host.View.Candidates));
+        Assert.Equal("はし", k.Host.View.Candidates[0], "先頭は はし のまま");
+        k.Press(VirtualKeys.Return);
+        k.Type("hashiwo ");
+        Assert.True(k.Host.View!.Candidates.Contains("はし"), "打ち直しても はし は戻っている: " + string.Join("|", k.Host.View.Candidates));
+    }
+
+    private sealed class KanaConverter : IKanjiConverter
+    {
+        public string? Convert(string hiragana) => hiragana == "はし" ? "はし" : null;
+        public IReadOnlyList<ConversionClause>? ConvertClauses(string hiragana, string? context = null) =>
+            hiragana == "はしを" ? [new("はし", "はし"), new("を", "を")] : null;
+    }
+
+    [Test]
     public static void Hide_AppliesToLiveConversionDisplay()
     {
         var k = new CompositionTests.Keyboard(live: true, history: new ConversionHistory(null), converter: new BridgeConverter());
