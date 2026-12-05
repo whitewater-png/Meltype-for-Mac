@@ -33,17 +33,17 @@ scope: core     # core (C#) | dictionary | swift (実機必須) | docs
 ## 実装案 (リョウさんの決定 2026-12-05: 案 1 = IME の起動中だけの非表示。保存なし)
 
 ### 案 1 (決定): その入力の間 (IME の起動中) だけ非表示。保存データ・設定は増やさない
-**外す条件 (1 つに揃える)**: 候補を (読み, 文字) で外すのは、外したあとに「かな系以外の候補」が 1 件以上残るときだけ。かな系 = 読みそのもの・カタカナ・半角カタカナ。かな系の候補は外さない (逃げ道)。外すと先頭が「ひらがな (読み)」になる (かな系しか残らない) ときは、外さない。この判定を 1 つの関数 (`FilterHidden(reading, candidates)`) にして、下のすべての経路が同じ関数を通る。
+**外す条件 (1 つに揃える)**: 候補を (読み, 文字) で外すのは、**外したあとの先頭の候補が、かな系でないときだけ**。かな系 = 読みそのもの・カタカナ・半角カタカナ。外すと先頭がかな系 (読みのままのひらがななど) になるときは、外さない。かな系の候補そのものは外さない (逃げ道)。外したあとの先頭が決める (一覧の途中にかな系があっても、先頭が非かな系なら外してよい。元から先頭がかな系の一覧は、外さない)。この判定を 1 つの関数 (`FilterHidden(reading, candidates, keep)`。外した語を 1 つずつ順に、外したあとの先頭を見て決める) にして、下のすべての経路が同じ関数を通る。
 
 - `CompositionController` に `HashSet<(string Reading, string Text)> _hiddenConversions` を足す (予測の `_forgottenPredictions` と同じ作り。IME を再起動すると空に戻る)。上限を決める: 1 つの IME の起動中に外せる数は 30 まで (超えたら最初に外したものから戻す)。
 - **押したときの順序 (Mozkey ③と同じ。履歴の削除が先、だめなら非表示)**: `ForgetSelectedConversion` は、`History.ForgetPair` を呼ぶ**前に**、`var hadLearned = History.Get(reading) == text` を覚える。
   - `hadLearned` が true の押下: 学習 (履歴・エンジン) を忘れるだけ。**非表示にしない**。引き直したあと同じ語が先頭に残っても、その押下では外さない。
-  - `hadLearned` が false の押下 (履歴に学習が無い。エンジン側だけに学習があるときもここに入る): 学習を忘れ、引き直し、`clause.Text == text` のままなら `(reading, text)` を `_hiddenConversions` に足してもう一度引き直す。`FilterHidden` の条件で外せなかったときは足さない。
+  - `hadLearned` が false の押下 (履歴に学習が無い。エンジン側だけに学習があるときもここに入る): 学習を忘れ、引き直し、`clause.Text == text` のままなら `(reading, text)` を `_hiddenConversions` に足してもう一度引き直す。外したあとの先頭がかな系になるなど、`FilterHidden` の条件で外せないときは足さない (そのときは 031 のとおり、引き直すだけ)。
   - 理由 (査読の指摘): 引き直し後の `clause.Text == text` だけでは、「学習が無かった」と「学習を消しても同じ語が残った」を区別できない。後者でいきなり外すと、1 回目の Delete で学習も語も両方消えてしまう。
 - **除外を入れる場所 (すべて、同じ `FilterHidden` を通す)**:
   1. `JapaneseCandidates` (約 2743 行) の `return candidates;` の前。ここは `ConvertWithEngine` (約 2508 行、エンジンの文節)・ユーザー辞書の語の文節 (約 2195 行)・`Reconvert` (約 3151 行)・ローマ字の再変換 (約 2983 行) が通る。
   2. `Expand` (約 3039 行): `MoreCandidates` (エンジンの候補一覧) を `merged` に混ぜる部分。ここを通さないと、↓ で候補を広げたとき、外した語が戻る。`merged` を作ったあと、`FilterHidden` を通す。ただし**今選んでいる候補 (`current`) は外さない** (選んでいるものを消さない)。
-  3. `Prefer` (約 2732 行) を呼ぶ側: `ContextRules.Choose`・`History.Get` (約 2210・2515・3160 行) が返した語や、`Longer` (約 3083 行) が、外した語であれば `Prefer` で先頭に戻してしまう。`Prefer` の中で、`(clause.Reading, text)` が非表示なら、先頭に出さず何もしない。
+  3. `Prefer` (約 2732 行) を呼ぶ側: `ContextRules.Choose`・`History.Get` (約 2210・2515・3160 行) が返した語や、`Longer` (約 3083 行) が、外した語であれば `Prefer` で先頭に戻してしまう。`Prefer` の中で、`(clause.Reading, text)` が非表示なら、先頭に出さず何もしない。**`Prefer` は今 `static` で `_hiddenConversions` (インスタンスのフィールド) を見られないので、インスタンスメソッドにする** (呼び出しは `Prefer(clause, ...)` のまま変わらない。`static` の呼び出し元が他に無いことは実装時に確認する)。
 - キャッシュ: 外したとき、`_conversionCache`・`_liveCache`・`_clauseCache` を 3 つとも `Clear()` する (031 と同じ)。`_liveCache` のキーに非表示の版を入れる必要は無い (外したときに必ず `Clear()` するため)。
 - **ライブ変換の途中表示にも効く** (査読の指摘。コードを読んで確認): ライブ変換は `ConvertJapanese` → `ConvertWithEngine` → `JapaneseCandidates` を通るので、外した語は、ライブ変換の表示 (Space を押す前) からも消える。要件書の最初の案の「変わらない」は逆だった。テストで確かめる (完成条件)。
 - ユーザー辞書の語 (`UserDictionary.Lookup`) も外す。元の登録は消さない。
@@ -57,6 +57,7 @@ scope: core     # core (C#) | dictionary | swift (実機必須) | docs
 - 再起動で戻る。
 - 予測 (`_forgottenPredictions`) との食い違い: 変換で外した語は予測には効かず、予測で外した語は変換には効かない (別の集合)。
 - 外すのは (読み, 文字) の組だけ。同じ文字の別の読みの候補は残る。
+- **エンジン側だけに学習があるとき (履歴に無いので `hadLearned = false`)** は、1 回目の Delete で、エンジンの学習も語も両方消える (エンジンが忘れても同じ語を返すとき)。Core には、エンジンが学習していたかが分からないため。「1 回目は学習だけ」(Mozkey ③) になるのは、Core の履歴に学習があるときだけ。
 
 ### 案 2 (今回はやらない): 永続の非表示 (Mozkey と同じ)
 - 新しい保存ファイル (例: `hidden-conversions.json`) か `userdict.txt` の抑制語の形式を足す。得: 再起動後も効く。損: 利用者の保存データの形式の新設 (旧版が読めない・書き戻しの競合・「学習データをすべて消去」の対象・取り消す画面)。リョウさんの決定で案 1 を先にし、実機で案 1 の効き目を見てから判断し直す。
@@ -66,7 +67,7 @@ scope: core     # core (C#) | dictionary | swift (実機必須) | docs
 
 ## minimum の要件
 1. 変換中 (文節ごとの候補を選べる状態) の Delete で、**学習が無かった (押す前に `History.Get(読み) != 表示していた語`)** のに同じ候補が先頭に残るとき、その (読み, 文字) を、IME の起動中だけ候補から外し、別の候補を先頭にする。学習があった押下 (学習を忘れるだけ) では外さない。
-2. 外すのは、外したあとに、かな系以外の候補が 1 件以上残るときだけ。かな系 (読み・カタカナ・半角カタカナ) は外さない。
+2. 外すのは、外したあとの先頭の候補がかな系でないときだけ。かな系 (読み・カタカナ・半角カタカナ) は外さない。
 3. 外した語は、`JapaneseCandidates`・`Expand` (↓ で広げた候補)・`Prefer` (文脈ルール・履歴・`Longer`) のどれからも戻らない。ライブ変換の表示からも消える。選んでいる候補は、↓ の広げで消えない。
 4. 外せる数は 30 まで。
 5. 英語の文節・ローマ字の再変換・Shift+Delete・予測の Delete・押しっぱなしの繰り返しは 031 のまま。保存ファイル・設定・Native・Swift は変えない。
@@ -76,31 +77,31 @@ scope: core     # core (C#) | dictionary | swift (実機必須) | docs
 
 ## 完成条件 (先に決める。機械で判定できる形)
 - [ ] テスト: `src/Meltype.Core.Tests/HideConversionTests.cs` (新規。偽の変換エンジンは `ForgetConversionTests.cs` の `ShuuConverter` と同じ作り) に次を足し、実装前は外れ、実装後は当たる:
-  - `Delete_WhenNothingLearned_AndSameCandidateStays_HidesItAndShowsAnother`: 学習なし・辞書だけの第 1 候補で Delete → 別の候補が先頭 (かな系ではない)、変換中、Delete はアプリに渡らない。
-  - `Delete_WhenLearnedExisted_DoesNotHideOnThatPress_ButHidesOnTheNext`: 学習があり、エンジンが同じ語を返す (忘れない) とき、1 回目は履歴だけ消え語は先頭に残る。2 回目で外れる。
+  - **外れることを確かめるテストは、別の非かな系の候補が出る仕掛けを使う** (`ShuuConverter` は使えない): 補助辞書 (`CandidateDictionary`。同梱の `はし 橋 箸 端`) が足す候補を使い、読み `はし` を、エンジンが 橋 と返す偽のエンジンで変換する。
+  - `Delete_WhenNothingLearned_AndSameCandidateStays_HidesItAndShowsAnother`: 学習なし・第 1 候補 橋 で Delete → 別の候補 (箸) が先頭 (かな系ではない)、変換中、Delete はアプリに渡らない。
+  - `Delete_WhenLearnedExisted_DoesNotHideOnThatPress_ButHidesOnTheNext`: 学習があり、エンジンが同じ語を返す (忘れない) とき、1 回目は履歴だけ消え 橋 は先頭に残る。2 回目で外れる。
   - `Delete_WhenLearnedExisted_AndEngineForgets_NeverHides`: 学習が消えて別の候補になったとき、外れていない。
   - `HiddenCandidate_StaysHiddenInNextConversion_AndForOtherReadingsItIsNot`: 同じ読みを打ち直しても出ず、別の読みの同じ語は出る。
   - `HiddenCandidate_DoesNotComeBack_ThroughExpandMoreCandidates`: ↓ で候補を広げても (`moreCandidates` が外した語を返しても) 出ない。選んでいる候補は消えない。
   - `HiddenCandidate_DoesNotComeBack_ThroughPrefer`: `History.Get`・`ContextRules.Choose` が外した語を返しても先頭に戻らない。
-  - `Hide_IsRefused_WhenOnlyKanaCandidatesWouldRemain`: 外すと先頭が「ひらがな (読み)」になる (かな系しか残らない) とき、外さない。かな系の候補は外れない。
+  - `Hide_IsRefused_WhenTheNewFirstWouldBeKana`: 外したあとの先頭がかな系 (読みのままのひらがな) になるとき、外さない (`ShuuConverter` の しゅう は 週・しゅう・シュウ・ｼｭｳ だけなので、これに当たる)。かな系の候補は外れない。
   - `Hide_AppliesToLiveConversionDisplay`: ライブ変換 ON で、外した語がライブ変換の表示から消える (BackSpace でかなに戻した表示でも)。
   - `Hide_AlsoHidesUserDictionaryCandidate_KeepsEntry`: ユーザー辞書の語は候補から外れ、`UserDictionary` の項目は残る。
   - `Hide_StopsAtTheCap`: 30 を超えて外すと、最初のものから戻る。
-- [ ] **031 の既存テストを守る/書き直す** (動きが変わるもの):
-  - `DeleteWhileConverting_WhenTheEngineStillReturnsTheSameWord_ForgetsTheHistoryAndKeepsTheWord` (`ForgetConversionTests.cs` の 355 行付近): 学習があった 1 回目は今までどおり (語は 週 のまま・変換中・先頭) で**そのまま通る**。2 回目の Delete (`k.Press(0x2E)` のあと) は、本要件で語を外す。今は「変換中のまま」しか見ていないので通るが、2 回目のあとの候補を見るよう直す。要点: 2 回目で 週 が外れ、先頭が別の候補になる。
-  - `DeleteWhileConverting_WithNothingLearned_JustRedrawsWithoutError` (126 行付近、(e)): 履歴が空で、1 回目の Delete で `ShuuConverter` の先頭が 週 のままなら、本要件で外れる。「引き直しても同じ先頭の候補 `週`」の期待を、「外れて別の候補が先頭 (外せない設定なら今までどおり)」に直す。2 度目の `k2.Press(0x2E)` の `calls` の確認は (呼び出しの数なので) そのまま通る。
-  - 上の 2 件以外の 031 のテスト (`ForgetConversionTests.cs` の他の 16 件。ライブ変換の BackSpace のテスト 227 行付近を含む) は変えずに通る。通らなければ、031 の動きを変えているので実装を直す。直した理由はこの文書の記録に書く。
+- [ ] **031 の既存テストを守る** (書き直しは要らない):
+  - `DeleteWhileConverting_WhenTheEngineStillReturnsTheSameWord_ForgetsTheHistoryAndKeepsTheWord` (355 行付近) と (e) `DeleteWhileConverting_WithNothingLearned_JustRedrawsWithoutError` (126 行付近): **書き直さない。変えずに通る** (実コードを確かめた。`ShuuConverter` の しゅう は、引き直すと候補が 週・しゅう・シュウ・ｼｭｳ だけで、週 を外すと先頭が「しゅう」(かな系) になるので、外す処理は拒否され、今までどおり 週 が先頭に残る)。2 回目の Delete も、外れずに変換中のまま。この 2 件が通ることが、「かな系が先頭になるときは外さない」の確認にもなる。
+  - 031 のテスト 18 件 (ライブ変換の BackSpace のテスト 227 行付近を含む) は、すべて変えずに通る。通らなければ、031 の動きを変えているので実装を直す。直した理由はこの文書の記録に書く。
 - [ ] 回帰なし: `dotnet run -c Release --project src/Meltype.Core.Tests` 全件通過 (基点は実装前に数えて記録)。`tools/eval-compare.sh` の broken 0。
 - [ ] Swift は変えないので、`swift build -c release --package-path mac` と `MeltypeIME --self-test` が基点と同じ件数で通る (回帰の確認だけ)。
 - [ ] 文書: `docs/USAGE.md` の Delete の行 (29 行目) に「学習が無く辞書にだけある候補は、続けて押すとその入力の間だけ外れる (学習があるときは 1 回目は学習だけ忘れる)」を足す。`docs/KNOWN_LIMITS.md` に 1 行 (K94 と同じ形): 再起動で戻る・連続で押すと次々外れる (上限 30)・予測とは別の集合・外すのは (読み, 文字) だけ。
 
 ## 実装の手順 (ファイル・関数単位)
-1. `HideConversionTests.cs` を書き、`dotnet run -c Release --project src/Meltype.Core.Tests -- HideConversionTests` で外れることを確かめる。
+1. `HideConversionTests.cs` を書き (`CompositionTests.Keyboard` の補助辞書は同梱のものがそのまま入る)、`dotnet run -c Release --project src/Meltype.Core.Tests -- HideConversionTests` で外れることを確かめる。
 2. `CompositionController.cs`: `_forgottenPredictions` (約 405 行) の隣に `_hiddenConversions` (上限 30、追加順を持つ `List` と `HashSet` の組か、`LinkedList`) を足す。
-3. `FilterHidden(reading, candidates, keep)` を足す: かな系以外が 1 件以上残るときだけ、外す。`keep` は選んでいる候補 (外さない)。かな系は `{reading, ToKatakana(reading), ToHalfWidthKatakana(reading)}`。
+3. `FilterHidden(reading, candidates, keep)` を足す: 外した語を 1 つずつ、外したあとの先頭がかな系でないときだけ外す。`keep` は選んでいる候補 (外さない)。かな系は `{reading, ToKatakana(reading), ToHalfWidthKatakana(reading)}`。
 4. `JapaneseCandidates` の `return candidates;` の前で `FilterHidden`。
 5. `Expand`: `merged` を作ったあと (`clause.Candidates = merged` の前) に `FilterHidden(..., keep: current)`。`clause.Index` は `IndexOf(current)` のまま。
-6. `Prefer`: `(clause.Reading, text)` が `_hiddenConversions` なら、何もしない。
+6. `Prefer`: `static` を外してインスタンスメソッドにし、`(clause.Reading, text)` が `_hiddenConversions` なら、何もしない。
 7. `ForgetSelectedConversion`: `ForgetPair` の前に `hadLearned` を取る。引き直しのあと、`!hadLearned && clause.Text == text` なら `TryHide(reading, text)` (上限・`FilterHidden` の条件を見る) → 成功したら 3 つのキャッシュを `Clear()` → `Reconvert(clause)` → 既存の `AddOldKana`・`AddTranslations`・`AddRawCandidates`。XML コメントに得・損を足す。
 8. 031 の 2 件のテストを直し、`docs/USAGE.md`・`docs/KNOWN_LIMITS.md` を直す。
 9. 機械検証 (下)。
@@ -117,9 +118,9 @@ scope: core     # core (C#) | dictionary | swift (実機必須) | docs
 実機は**未確認**。
 - [ ] TextEdit (ライブ変換 OFF): 学習の無い語 (辞書だけの語) の読みを打って Space → 第 1 候補で fn+delete → 別の候補が先頭になり、変換中のまま。Enter で確定し、同じ読みをもう一度打っても、外した語が先頭に出ない。
 - [ ] TextEdit (ライブ変換 ON): 同じ読みを打つと、ライブ変換の表示にも外した語が出ない。Space で変換に入っても同じ。
-- [ ] TextEdit: 学習した語 (031 の例) で fn+delete → 1 回目は学習だけ消える (別の候補になるか、同じ語のまま残る)。同じ語のまま残ったときの 2 回目で、語が外れる。
+- [ ] TextEdit: 学習した語 (031 の例) で fn+delete → 1 回目は学習だけ消える (別の候補になるか、同じ語のまま残る)。同じ語のまま残ったときの 2 回目で、外した後の先頭がかな系でなければ、語が外れる。
 - [ ] ↓ で候補を広げても、外した語が出ない。選んでいる候補は消えない。
-- [ ] 連続で fn+delete を何度か押す: 次々外れるが、「ひらがな (読み)」が先頭になる前に止まる。
+- [ ] 連続で fn+delete を何度か押す: 次々外れるが、外したあとの先頭がかな系 (ひらがな) になるところで止まる。
 - [ ] 英語の文節・予測を選んでいる間の Delete・Shift+Delete は今までどおり。
 - [ ] Hermes (Mac の入力欄)・LibreOffice: fn+delete が変換中の候補に効き、前方削除として届かない。
 - [ ] IME を入れ直す (ログアウト) と、外した語が戻る。
@@ -128,7 +129,7 @@ scope: core     # core (C#) | dictionary | swift (実機必須) | docs
 - 031 のテスト (上の 2 件以外) が外れる。
 - 実機で、うっかり Delete して外した語を、戻す方法が無くて困る報告が出る → 案 2 (取り消しの画面つき) と一緒に判断し直す。
 - 実機で、外した語以外の候補の並びが変わる。
-- ライブ変換の表示で、外した語の位置が空白・かな系の先頭になる。
+- ライブ変換の表示で、外した語の位置が空白になる、またはかな系が先頭になる。
 
 ## 人の判断 (リョウさん)
 - **決定済み (2026-12-05 リョウさん、おすすめどおり)**: 案 1 (IME の起動中だけの非表示、保存なし)。ひらがな (読み) が先頭になる非表示はしない (かな系以外の候補が 1 件以上残る場合だけ)。うっかり Delete の被害は「損」に書く。
@@ -136,5 +137,6 @@ scope: core     # core (C#) | dictionary | swift (実機必須) | docs
 
 ## 記録 (実装するときに書く)
 - 作業ブランチ: `plan/req-072-hide-candidate` (基点 origin/main bac5d95)。計画だけで、実装・実行はしていない。
+- 2 回目の査読の指摘を反映: 031 のテスト 2 件は書き直さず通る (実コードに合わせて直した)・外す条件を「外したあとの先頭がかな系でない」に統一・`Prefer` のインスタンスメソッド化・エンジン側だけに学習があるときの損。
 - 査読 (2026-12-05) の指摘を反映: `Expand` の除外・「学習があった押下」の判定・031 のテスト 2 件・ライブ変換にも効く・`Prefer` 側の除外・外す条件を 1 つに・連続 Delete の被害・予測との食い違い。
 - 周回数 / 所要時間 / 手戻りの原因 / PR の URL: (実装時に書く)
