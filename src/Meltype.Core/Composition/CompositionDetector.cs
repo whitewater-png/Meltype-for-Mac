@@ -1154,7 +1154,7 @@ public sealed class CompositionDetector
 
     /// <summary>
     /// 単位 i が小文字の i 1 つで、すぐ後ろが大文字で始まり、i から始まる知っている名前 (iOS・iMac・iPad・iPhone) が続き、
-    /// 日本語の区間 (japaneseStart〜i) の後ろに i を付けた綴りが、4 文字以上の同梱の日本語の語 (atarashii・kawaii・ookii) で終わるか (要件 076)。
+    /// 日本語の区間 (japaneseStart〜i) の後ろに i を付けた綴りが、4 文字以上の日本語の辞書の語 (japanese.txt。利用者辞書を含む: atarashii・kawaii・ookii) で終わるか (要件 076)。
     /// </summary>
     private bool AdjectiveIBeforeIName(IReadOnlyList<CompositionUnit> units, int japaneseStart, int i, string pending)
     {
