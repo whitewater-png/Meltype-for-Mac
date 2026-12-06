@@ -4158,6 +4158,7 @@ public sealed class CompositionController
         RecordSuggestions(_clauses);
         TouchUsed(_clauses);
         if (_options.History is not { } history) return;
+        var hold = HoldLearning;
         // 1 文字の読み (き → 記) を覚えると、関係ない変換 (き + ごうとう) まで巻き込むので 2 文字以上だけ。
         // ただし数字・記号の 1 文字 (1 → ①、( → （) は、かなの途中に巻き込まれないので覚える (本家 #801)。
         foreach (var clause in _clauses.Where(c => !IsClipboardChoice(c) && !c.IsEnglish && c.Changed &&
@@ -4171,7 +4172,7 @@ public sealed class CompositionController
             if (clause.Translations.Contains(clause.Text)) continue;
             // 計算の記号 (かける → ×)・日付と時刻 (いま → 17:22) も覚えない
             if (IsMathSymbolChoice(clause) || IsDateTimeChoice(clause) || IsNumberChoice(clause) || IsUnitChoice(clause) || IsSeasonalChoice(clause)) continue;
-            if (HoldLearning && history.RememberUndoable(clause.Reading, clause.Text) is { } undo) _undoLearning.Add(() => history.Undo(undo));
+            if (hold && history.RememberUndoable(clause.Reading, clause.Text) is { } undo) _undoLearning.Add(() => history.Undo(undo));
             else history.Remember(clause.Reading, clause.Text);
         }
     }
@@ -4277,8 +4278,10 @@ public sealed class CompositionController
     private void RememberLanguage(string word, bool english, bool explicitChoice)
     {
         if (_options.Languages is not { } memory) return;
-        if (HoldLearning && memory.RememberUndoable(word, english, explicitChoice) is { } undo) _undoLearning.Add(() => memory.Undo(undo));
-        else if (!HoldLearning) memory.Remember(word, english, explicitChoice);
+        // 設定は 1 回だけ読む (読む間に切り替わっても、覚え方と控えが食い違わないように)
+        var hold = HoldLearning;
+        if (!hold) memory.Remember(word, english, explicitChoice);
+        else if (memory.RememberUndoable(word, english, explicitChoice) is { } undo) _undoLearning.Add(() => memory.Undo(undo));
     }
 
     private void RememberTranslation(string reading, string word)

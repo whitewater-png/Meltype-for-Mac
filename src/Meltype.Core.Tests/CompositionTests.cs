@@ -247,6 +247,9 @@ internal static class CompositionTests
         /// <summary>変換中の Delete で呼ばれる、エンジンの学習から「読み → 文字」を消す関数 (CompositionOptions.ForgetConversion。要件 031)。</summary>
         public Action<string, string>? ForgetConversion { get; set; }
 
+        /// <summary>設定 ToggleLastWordCtrlKeys (要件 073: ON のとき確定の学習を保留する)。</summary>
+        public bool CtrlKeys { get; set; }
+
         /// <summary>かな入力で、仮想キーを順に打つ (shift: その打鍵で Shift を押す)。</summary>
         public void TypeKeys(params (int Vk, bool Shift)[] keys)
         {
@@ -319,6 +322,7 @@ internal static class CompositionTests
                 WideConversionContext = () => WideContext,
                 ForgetPrediction = text => ForgetPrediction?.Invoke(text),
                 ForgetConversion = (reading, text) => ForgetConversion?.Invoke(reading, text),
+                ToggleLastWordCtrlKeys = () => CtrlKeys,
                 RomajiTypos = Typos,
                 CorrectTypos = () => CorrectTypos,
                 SpaceAroundEnglish = () => SpaceAroundEnglish,

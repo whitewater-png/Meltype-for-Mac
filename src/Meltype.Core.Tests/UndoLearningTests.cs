@@ -239,6 +239,34 @@ internal static class UndoLearningTests
     }
 
     [Test]
+    public static void CtrlZ_ThenOtherKeys_NeverLearnsTheDiscardedEngineLearning()
+    {
+        var e = new Editor();
+        ConvertAndChooseSecond(e);
+        Assert.True(e.CtrlZ().Consumed, "前提: 取り消せた");
+        e.Key(VirtualKeys.Left);   // アプリに渡る矢印
+        e.Key(VirtualKeys.Left);
+        e.Session.ForgetLastCommit();
+        Assert.Equal(0, e.Converter.WaitLearned(1), "捨てた学習が、あとのキー・マウスで投入されない");
+    }
+
+    [Test]
+    public static void KeyUp_DoesNotFlushPendingEngineLearning()
+    {
+        // Controller を直接使う。↓ の部分確定 (TokMode) は変換中のまま (ゲートが閉じたまま) 1 文節を確定するので、↓ の「離し」が確定のあとに HandleKey へ届く。
+        // その離しでは投入しない (押下だけで投入する)。Enter 単独の離しはゲートが開いていて HandleKey に届かない
+        var converter = new CountingConverter();
+        var k = new CompositionTests.Keyboard(converter: converter) { CtrlKeys = true, TokMode = true };
+        k.Type("tanniwotoru ");
+        Assert.True(k.Host.View?.Converting == true, "前提: 変換中");
+        k.Press(VirtualKeys.Down);   // 押下 → 1 文節を部分確定 (保留) → 離し
+        Assert.True(k.Controller.IsComposing, "前提: 部分確定のあとも入力中 (ゲートは閉じたまま)");
+        Assert.Equal(0, converter.WaitLearned(1), "押下と離しのあとも、保留のまま");
+        k.Press(VirtualKeys.Return);   // 次の押下: 前の保留を投入し、残りの確定が新しく保留になる
+        Assert.Equal(1, converter.WaitLearned(1), "次のキー押下で、前の確定の保留だけが投入される");
+    }
+
+    [Test]
     public static void History_UndoOnlyWhenEntryIsStillTheOneWritten()
     {
         var h = new ConversionHistory(null);

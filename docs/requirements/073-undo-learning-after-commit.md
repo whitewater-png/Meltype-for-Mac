@@ -45,11 +45,12 @@ scope: core     # Core (C#) だけ。Swift・Native・設定カタログは変�
   | 候補・予測のクリック | `MeltypeSession.SelectCandidate` / `SelectPrediction` の入口 |
 - Ctrl+Z の判定 (`MeltypeSession.HandleKeyCore` の `TryUndoLastCommit`) は `Feed` の前。取り消せたときは控えが空になる。取り消せなかったときは、続くキー押下の投入が控えを投入する。
 - 投入のとき、分割前の `LearnConversion` と同じく `_conversionCache` / `_liveCache` を捨て、学習が終わったら `_learnGeneration` を進める (`DispatchEngineLearning`)。
-- 確認: Session 経由では、キー離しは変換ボックスが開いていない (ゲートが閉じている) と `HandleKey` に届かない。それでも、離しでは投入しない規則は守る (将来ゲートが変わっても確定の直後に控えが消えないように)。
+- キー離しは、ゲートが開いていると `HandleKey` に届かない (Enter 単独の離しは届かない)。離しが確定のあとに届くのは、変換中のまま確定する ↓ の部分確定 (TokMode) など。テスト `KeyUp_DoesNotFlushPendingEngineLearning` がその形で守る (離しで投入する変異で赤)。
+- 前提 (確かめていない点): `LanguageMemory.Undo` と `TranslationHistory` の取り消しは、覚えた項目が今も自分の書いたものかを確かめない (`ConversionHistory.Undo` だけは確かめる)。取り消せるのは確定の直後 3 秒以内・次のキーの前だけなので、その間に別の学習が同じ項目を書き換えることは無い、という前提に立つ。
 
 ### 得と損
 - 得: 設定の新設なし。既存の F10 / F6 の直しと同じ条件・同じ消し方で、入力欄の文字の消し方の新しい部品が要らない。azooKey の以前の学習を巻き込まない (書かないだけ)。設定 OFF の人の動作は変わらない。
-- 損: (1) **ターミナルの Ctrl+Z (ジョブの停止) と重なる**。そのため既定は OFF のまま、利用者が選んだときだけ。(2) 設定が ON の間、azooKey への学習が次のキー・マウス・フォーカス移動まで遅れる。その前にアプリが終了すると、その 1 回分は失われる。(3) 登録提案の回数・使用回数は戻さない。履歴は 5000 件の上限で削られた古い項目は戻らない。(4) 確定が固定した文節・部分確定・再変換・暗黙の確定のときは取り消せない (F10 / F6 と同じ)。(5) アプリ側で文字が実際に消えたかは確かめない。Swift が中身を確かめられず消しを飛ばしたときは、キーをアプリに渡し、学習だけが戻る。(6) Ctrl+Z が IME に届くかは、アプリごとに違う可能性がある (実機で確認が要る。下の実機チェックリスト)。
+- 損: (1) **ターミナルの Ctrl+Z (ジョブの停止) と重なる**。そのため既定は OFF のまま、利用者が選んだときだけ。(2) 設定が ON の間、azooKey への学習が次のキー・マウス・フォーカス移動まで遅れる。その前にアプリが終了すると、その 1 回分は失われる。(3) 登録提案の回数・使用回数は戻さない。履歴は 5000 件の上限で削られた古い項目は戻らない。(4) 確定が固定した文節・部分確定・再変換・暗黙の確定のときは取り消せない (F10 / F6 と同じ)。(5) 学習済みの語をそのまま確定したときの `Touch` (回数・最終使用時刻の更新) は戻らない (実害小)。(5b) アプリ側で文字が実際に消えたかは確かめない。Swift が中身を確かめられず消しを飛ばしたときは、キーをアプリに渡し、学習だけが戻る。(6) Ctrl+Z が IME に届くかは、アプリごとに違う可能性がある (実機で確認が要る。下の実機チェックリスト)。
 - 代替 (採らなかった): ⌘Z を入口にする (TextEdit で届かない)。BackSpace / Esc (確定した文字を戻せない)。取り消しキーを選ぶ設定を新設する (運用の費用。A1 で足りるうちは足さない)。確定した (読み, 文字) を `ForgetPair` + azooKey の `forgetMemory` で忘れる (以前の正しい学習も消える)。
 
 ## 非目標
@@ -58,7 +59,7 @@ scope: core     # Core (C#) だけ。Swift・Native・設定カタログは変�
 - 保存データ (`conversions.json`・日英の学習・英訳・azooKey の `memory.*`・設定) の形式の変更。ネットワーク・プロセス起動。
 
 ## 完成条件 (機械で判定)
-- [x] テスト: `src/Meltype.Core.Tests/UndoLearningTests.cs` (12 件)。変更前の Core では、`RememberUndoable` / `TryUndoLastCommit` が無く、ビルドが通らない (赤)。
+- [x] テスト: `src/Meltype.Core.Tests/UndoLearningTests.cs` (14 件)。変更前の Core では、`RememberUndoable` / `TryUndoLastCommit` が無く、ビルドが通らない (赤)。
   - Enter のあとの Ctrl+Z で、語が消え、履歴が確定前に戻り、変換エンジンへの学習が投入されない。
   - 前に学習済みの語があるとき、前の語・使った時刻に戻る (消えない)。
   - 日英の学習 (`LearnLanguage()` = sushi を F10 で英字にして確定) も戻る。
@@ -67,8 +68,8 @@ scope: core     # Core (C#) だけ。Swift・Native・設定カタログは変�
   - 次のキー押下で保留が投入され、そのあとの Ctrl+Z は取り消さない。修飾キーのみでは投入されない。マウス押下 (`ForgetLastCommit`) で投入される。暗黙の確定 (`CommitPending`) はその場で投入され、取り消せない。
   - 2 回続けて確定したとき、最後の確定だけが戻り、前の確定の学習は残る。
   - `ConversionHistory.Undo` は、あとで別の学習に変わっていたら何もしない。`TranslationHistory` の取り消しは 1 回分だけ戻す。
-- [x] 変異確認: 戻す動作の呼び出し (`_undoLearning[i]()`) を外すと 3 件が赤になる。
-- [x] 回帰なし: Core 全件 1417 → 1429 通過。`tools/eval-compare.sh` で broken 0 / fixed 0 / added 0 / removed 0。
+- [x] 変異確認: 戻す動作の呼び出し (`_undoLearning[i]()`) を外すと 3 件が赤。`_pendingEngine.Clear()` を外すと `CtrlZ_ThenOtherKeys_NeverLearnsTheDiscardedEngineLearning` ほか 1 件が赤。`HandleKey` の先頭 (離しの分岐の前) で投入するようにすると `KeyUp_DoesNotFlushPendingEngineLearning` が赤。
+- [x] 回帰なし: Core 全件 1417 → 1431 通過。`tools/eval-compare.sh` で broken 0 / fixed 0 / added 0 / removed 0。
 - [x] 文書: `docs/USAGE.md` (キーの表に 1 行)・`docs/KNOWN_LIMITS.md` (K110)。
 - 保存形式: 保存の JSON のキー・形は変えていない (`Entry` の複製を持つだけ)。
 
@@ -94,5 +95,5 @@ scope: core     # Core (C#) だけ。Swift・Native・設定カタログは変�
 
 ## 記録 (ループが書く)
 - 第 0 段階 (2026-12-05 親・リョウさん): TextEdit で ⌘Z は IME に届かない。
-- 実装 (2026-12-06): Core だけ。Swift・Native は変更なし。Core 1417 → 1429 通過、eval-compare broken 0。実機・Swift のビルドは未実施。
-- 実装で要件書と実コードが食い違った点: (a) 確定の記録 (`_lastWord`) は部分確定・固定した文節・暗黙の確定では作られないので、前の計画の「固定した文節 + 残りを確定 → 取り消しで両方戻る」は対象外 (F10 / F6 と同じ)。(b) Session 経由のキー離しは、変換ボックスが無いとゲートが閉じていて `HandleKey` に届かない。離しで投入しない規則はそのまま入れたが、離しで投入する変異ではテストが赤にならない。(c) 設定 OFF の人の動作を変えないため、保留は設定 ON のときだけ。
+- 実装 (2026-12-06): Core だけ。Swift・Native は変更なし。Core 1417 → 1431 通過、eval-compare broken 0。実機・Swift のビルドは未実施。
+- 実装で要件書と実コードが食い違った点: (a) 確定の記録 (`_lastWord`) は部分確定・固定した文節・暗黙の確定では作られないので、前の計画の「固定した文節 + 残りを確定 → 取り消しで両方戻る」は対象外 (F10 / F6 と同じ)。(b) Session 経由のキー離しは、変換ボックスが無いとゲートが閉じていて `HandleKey` に届かない。Enter 単独の離しは届かないので、離しの規則は ↓ の部分確定の形のテストで守る。(c) 設定 OFF の人の動作を変えないため、保留は設定 ON のときだけ。
