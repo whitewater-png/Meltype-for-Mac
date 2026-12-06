@@ -377,6 +377,13 @@ public sealed class CompositionDetector
                 // 日本語の 「 (確定済みの 「 も) に対応する ] は範囲に入れず、日本語の 」 のまま (下の「英語の後ろの記号は半角」に回さない)
                 if (protectedEnd < n && units[protectedEnd].Raw == "]" && (i > 0 ? units[i - 1].Raw == "[" && PrecededByEnglish(i) != true : precedingOpener == "「")) bracketCloser = protectedEnd;
             }
+            // 日本語の区間の途中の i + 大文字で始まる知っている名前 (atarashi|i|OS) は、i を前のかなに付けると日本語の語 (atarashii・kawaii) で
+            // 終わるなら、形容詞の い として日本語に残す (要件 076、本家 #2836。あたらしiOS になっていた)。すごい|iPhone (sugoii は語ではない) は今のまま。
+            if (found < 0 && protectedEnd < 0 && !kanaInput && level != DetectionLevel.Manual && i > japaneseStart && AdjectiveIBeforeIName(units, japaneseStart, i, pending))
+            {
+                i++;
+                continue;
+            }
             // ドメイン・拡張子の . の後ろは、ローマ字として読めても英字のままにする (tetr.io、Tetr.TV、MeltypeTip.dll)。
             // (本家 yksr-melt/Meltype の PR #267 / issue #260・#254 と同じ変更)
             if (found < 0 && !kanaInput && level != DetectionLevel.Manual && i > 0 && units[i - 1].Raw == "." && PrecededByEnglish(i) == true) found = DotSuffixEnd(units, i, pending, final);
@@ -1143,6 +1150,28 @@ public sealed class CompositionDetector
             if (head.Length >= 3 && IsKnownCapitalizedWord(head) || head.Length >= 4 && IsSpellWord(head.ToLowerInvariant())) return k;
         }
         return -1;
+    }
+
+    /// <summary>
+    /// 単位 i が小文字の i 1 つで、すぐ後ろが大文字で始まり、i から始まる知っている名前 (iOS・iMac・iPad・iPhone) が続き、
+    /// 日本語の区間 (japaneseStart〜i) の後ろに i を付けた綴りが、4 文字以上の同梱の日本語の語 (atarashii・kawaii・ookii) で終わるか (要件 076)。
+    /// </summary>
+    private bool AdjectiveIBeforeIName(IReadOnlyList<CompositionUnit> units, int japaneseStart, int i, string pending)
+    {
+        if (units[i].Raw != "i" || i + 1 >= units.Count || units[i + 1].Raw is not [var capital, ..] || !char.IsAsciiLetterUpper(capital)) return false;
+        var before = Raw(units, japaneseStart, i);
+        if (before is not [.., 'i']) return false;
+        var end = i + 1;
+        while (end < units.Count && units[end].Raw.Length > 0 && units[end].Raw.All(char.IsAsciiLetter)) end++;
+        var name = false;
+        for (var e = end; e > i + 1 && !name; e--) name = IsKnownCapitalizedWord(Raw(units, i, e) + (e == units.Count ? pending : ""));
+        if (!name) return false;
+        var withI = before + "i";
+        for (var length = 4; length <= withI.Length; length++)
+        {
+            if (_japanese.Words.ContainsWord(withI[^length..])) return true;
+        }
+        return false;
     }
 
     /// <summary>
