@@ -219,6 +219,7 @@ public sealed class MeltypeSession
             Candidates = CandidateDictionary.Load(userDirectory),
             ContextRules = ContextRules.Load(userDirectory),
             History = ConversionHistory.Shared(AppPaths.ConversionHistoryFile),
+            HiddenConversions = HiddenConversions.Shared,
             UserDictionary = UserDictionary.Shared(AppPaths.UserDictionaryFile),
             MoreCandidates = moreCandidates,
             Predictions = predictions,

@@ -24,9 +24,9 @@ internal static class HideConversionTests
             : null;
     }
 
-    private static CompositionTests.Keyboard Bridge(ConversionHistory? history = null, bool live = false, Func<string, IReadOnlyList<string>>? more = null, UserDictionary? userDictionary = null)
+    private static CompositionTests.Keyboard Bridge(ConversionHistory? history = null, bool live = false, Func<string, IReadOnlyList<string>>? more = null, UserDictionary? userDictionary = null, HiddenConversions? hidden = null)
     {
-        var k = new CompositionTests.Keyboard(live: live, history: history ?? new ConversionHistory(null), converter: new BridgeConverter(), moreCandidates: more, userDictionary: userDictionary);
+        var k = new CompositionTests.Keyboard(live: live, history: history ?? new ConversionHistory(null), converter: new BridgeConverter(), moreCandidates: more, userDictionary: userDictionary, hidden: hidden);
         k.Type("hashiwo ");
         Assert.True(k.Host.View?.Converting == true, "前提: 変換中");
         Assert.Equal(0, k.Host.View!.SelectedClause, "前提: はし の文節を選んでいる");
@@ -210,6 +210,46 @@ internal static class HideConversionTests
         var candidates = Candidates(k);
         Assert.True(!candidates.Contains("梯子"), "ユーザー辞書の語も候補から外れる: " + string.Join("|", candidates));
         Assert.True(dictionary.Lookup("はし").Contains("梯子"), "ユーザー辞書の登録は消さない");
+    }
+
+    [Test]
+    public static void HiddenCandidate_IsSharedAcrossSessions_AndComesBackWithANewShare()
+    {
+        // 入力欄 (入力セッション) ごとに別の CompositionController でも、同じ共有 (本体のプロセスで 1 つ) なら、一方で外した候補は他方でも外れる
+        var shared = new HiddenConversions();
+        var first = Bridge(hidden: shared);
+        first.Press(0x2E);
+        Assert.True(!Candidates(first).Contains("橋"), "前提: 1 つ目のセッションで外れる");
+        var second = new CompositionTests.Keyboard(history: new ConversionHistory(null), converter: new BridgeConverter(), hidden: shared);
+        second.Type("hashiwo ");
+        Assert.True(!second.Host.View!.Candidates.Contains("橋"), "別のセッションでも外れたまま: " + string.Join("|", second.Host.View.Candidates));
+        Assert.Equal("箸", second.Host.View.Candidates[0], "先頭は別の候補");
+        // 共有を作り直す (= プロセスの再起動) と戻る
+        var restarted = new CompositionTests.Keyboard(history: new ConversionHistory(null), converter: new BridgeConverter(), hidden: new HiddenConversions());
+        restarted.Type("hashiwo ");
+        Assert.Equal("橋", restarted.Host.View!.Candidates[0], "共有を作り直すと戻る");
+        // 共有を渡さない Keyboard は、その Keyboard だけ (ほかに漏れない)
+        var alone = Bridge();
+        alone.Press(0x2E);
+        var other = new CompositionTests.Keyboard(history: new ConversionHistory(null), converter: new BridgeConverter());
+        other.Type("hashiwo ");
+        Assert.Equal("橋", other.Host.View!.Candidates[0], "共有しないものは漏れない");
+    }
+
+    [Test]
+    public static void HiddenConversions_IsSafeToUseFromManyThreads()
+    {
+        var hidden = new HiddenConversions();
+        Parallel.For(0, 8, t =>
+        {
+            for (var i = 0; i < 500; i++)
+            {
+                hidden.Add("よみ" + t, "語" + i);
+                hidden.Contains("よみ" + t, "語" + (i / 2));
+                _ = hidden.Count;
+            }
+        });
+        Assert.Equal(HiddenConversions.Capacity, hidden.Count, "並行に足しても上限を守る");
     }
 
     [Test]

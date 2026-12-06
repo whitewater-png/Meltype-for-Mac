@@ -169,6 +169,9 @@ public sealed class CompositionOptions
     /// <summary>ユーザーが選び直した変換の記録 (次から最初の候補にする)。</summary>
     public ConversionHistory? History { get; init; }
 
+    /// <summary>変換中の Delete で外した候補 (要件 072)。本体は全セッションに同じものを渡す (プロセスが動いている間だけ共有。保存しない)。null ならこのセッションだけで持つ (テスト用)。</summary>
+    internal HiddenConversions? HiddenConversions { get; init; }
+
     /// <summary>
     /// 読みに対する変換候補の一覧 (Windows の変換候補 API)。時間がかかることがあるので、
     /// 候補を切り替え始めたときだけ呼ぶ。null なら補助辞書の候補だけ。
@@ -403,8 +406,9 @@ public sealed class CompositionController
     // 一覧に戻ってくる。ユーザー辞書・専門用語集は消さない方針なので、エンジンと履歴の予測だけを除く。
     // IME のセッション中だけ覚える (再起動すると辞書の予測は戻る)。
     private readonly HashSet<string> _forgottenPredictions = [];
-    // 変換中の Delete で候補から外した (読み, 文字) (要件 072)。予測の _forgottenPredictions とは別の集合。IME の起動中だけ覚え、保存しない。
-    private readonly HiddenConversions _hiddenConversions = new();
+    // 変換中の Delete で候補から外した (読み, 文字) (要件 072)。予測の _forgottenPredictions とは別の集合。共有の HiddenConversions (プロセスが動いている間だけ。入力セッションをまたぐ。保存しない) に持つ。
+    private readonly HiddenConversions _ownHiddenConversions = new();
+    private HiddenConversions _hiddenConversions => _options.HiddenConversions ?? _ownHiddenConversions;
     /// <summary>この入力でクリップボードから出した候補 (1 つ)。選んで確定しても学習しないために使う。</summary>
     private string? _clipboardCandidate;
     private bool? _lastCommitEnglish;
@@ -3206,9 +3210,9 @@ public sealed class CompositionController
     /// 消す範囲: Core の履歴は (R, T) の完全一致だけ。azooKey 側は、候補を作っている語の学習が、表層形が一致するものとしてまとめて消える
     /// (LongTermLearningMemory.merge の forgetTargets は表層形だけで消すので、同じ表層形の別の読みの学習も消えることがある)。取り消せない。
     /// 得: 実機で「学習する」が「がく週する」になるような、誤って覚えた 1 語を 1 キーで直せる。
-    /// 要件 072: 学習が無かった押下 (履歴に 読み → 文字 が無い) で、引き直しても同じ語が先頭に残るなら、その (読み, 文字) を IME の起動中だけ候補から外す
+    /// 要件 072: 学習が無かった押下 (履歴に 読み → 文字 が無い) で、引き直しても同じ語が先頭に残るなら、その (読み, 文字) を IME のプロセスが動いている間 (入力セッションをまたいで) 候補から外す
     /// (外したあとの先頭がかな系になるときは外さない)。学習があった押下は、学習を忘れるだけで外さない。
-    /// 損: 学習が無い候補でうっかり Delete すると、その語がその間だけ消える。続けて押すと次々外れる (上限 30)。エンジン側だけに学習があるときは、1 回目で学習も語も消える。
+    /// 損: 学習が無い候補でうっかり Delete すると、その語がプロセスの再起動まで (別の書類でも) 消える。続けて押すと次々外れる (上限 30)。エンジン側だけに学習があるときは、1 回目で学習も語も消える。
     /// 損: 引き直しは、その文節の読みだけを単独で変換し直す。なので、広い文脈 (要件 017 の前の文) や、ライブ変換・文全体の変換の結果での並び、
     /// 文脈ルール (ContextRules) による並びは、忘れたあとの候補には効かない。選んでいた候補の位置も先頭に戻る。
     /// </summary>
