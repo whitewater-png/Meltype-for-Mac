@@ -1,0 +1,22 @@
+# 要件 076: 〜い + iOS・iMac・iPad・iPhone で、形容詞の い を名前に吸わせない (docs/requirements/076-adjective-i-before-iname.md)。本家 #2836 から。
+# 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打って Enter した結果を測る。実機の記録ではない。
+# カテゴリ: 直した (日本語の語で終わる形容詞 + i で始まる名前)
+atarashiiOS	あたらしいOS	full	要件 076 (本家 #2836 の形。前は あたらしiOS)
+kawaiiOS	かわいいOS	full	要件 076 (前は かわいiOS)
+ookiiOSde	おおきいOSで	full	要件 076 (前は おおきiOSで)
+atarashiiMac	あたらしいMac	full	要件 076 (前は あたらしiMac)
+kawaiiPhone	かわいいPhone	full	要件 076 (前は かわいiPhone)
+atarashiiPad	あたらしいPad	full	要件 076 (前は あたらしiPad)
+atarashiiOSwo	あたらしいOSを	full	要件 076 (前は あたらしiOSを)
+iOSnoatarashiiOS	iOSのあたらしいOS	full	要件 076 (頭の iOS はそのまま。前は iOSのあたらしiOS)
+# カテゴリ: 守る (今と同じ答え。1 件でも崩れたら採用しない)
+iOSdesu	iOSです	full	要件 076 の守り (入力の頭の iOS)
+atarashiiiOS	あたらしいiOS	full	要件 076 の守り (i を 3 つ打った形)
+kawaiiiOS	かわいいiOS	full	要件 076 の守り (i を 3 つ打った形)
+atarashiiPC	あたらしいPC	full	要件 076 の守り (i で始まらない名前)
+sugoiiPhone	すごいiPhone	full	要件 076 の守り (sugoii は語ではない)
+yasuiiPadwokau	やすいiPadをかう	full	要件 076 の守り (yasuii は語ではない)
+maiiPhone	まいiPhone	full	要件 076 の守り (maii は語ではない)
+watashinoiPhone	わたしのiPhone	full	要件 076 の守り (前が助詞)
+iPhonegaii	iPhoneがいい	full	要件 076 の守り
+atarasiios	あたらしios	full	要件 076 の守り (小文字の形は非目標。今の値)
