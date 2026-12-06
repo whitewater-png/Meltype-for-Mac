@@ -8,9 +8,9 @@
 | # | 項目 | 状態 | 要件・PR | テスト件数 / broken | 根拠 |
 |---|---|---|---|---|---|
 | A1 | 候補の非表示 (変換中の Delete で、学習が無く残る候補をその入力の間だけ外す) | PR 作成済 (未マージ) | 要件 072・PR #71 (`req/072-hide-conversion-candidate`) | 1428 件・broken 0 | PR #71 本文 |
-| A2 | 確定後の学習取り消し | 計画済。第 0 段階の結果: TextEdit では ⌘Z が IME に届かない (メニューの Undo が先に処理する)。案 1 (⌘Z) は採れず、代わりの入口 (既存設定の Ctrl+Z など) か見送りかはリョウさんの判断待ち。Hermes・LibreOffice は未確認 | 要件 073 (計画のみ。ブランチは未公開) | — | 2026-12-06 の実機確認 (TextEdit、トレースで keyCode=6 が出ないことを確認) |
+| A2 | 確定直後の取り消しで学習を残さない。⌘Z は TextEdit で IME に届かない (実機のトレースで確認) ため、既存設定 ToggleLastWordCtrlKeys が ON のときの Ctrl+Z を入口にした | PR 作成済 (未マージ) | 要件 073・PR #76 (`req/073-undo-learning-after-commit`) | 1431 件・broken 0 | TextEdit の実機で、Space で変換して確定した約 1 秒後の Ctrl+Z で語が消え、学習ファイルが変わらないことを確認 |
 | A3 | 日付・曜日の変換候補 (あす・あした・きのう・あさって・ひづけ・ようび、和暦・全角括弧) | PR 作成済 (未マージ) | 要件 074・PR #72 (`req/074-date-weekday-candidates`) | 1427 件・broken 0 | PR #72 本文 |
-| A4 | 絵文字・顔文字を選び直しの学習で第 1 候補に上げない | PR 作成済 (未マージ) | 要件 075・PR #73 (`req/075-emoji-not-learned-to-top`) | 1430 件・broken 0 | PR #73 本文 |
+| A4 | 絵文字・顔文字を選び直しの学習で第 1 候補に上げない (限界: 変換エンジン由来の顔文字と、文字表示の絵文字 ☺ などは学習される) | PR 作成済 (未マージ) | 要件 075・PR #73 (`req/075-emoji-not-learned-to-top`) | 1430 件・broken 0 | PR #73 本文 |
 | A5 | ライブ変換の抑制ルール (3 文字の語に記号が付いた形は、読みの 4 文字目が来るまで変換しない。記号は数えない) | 済み (main に入っている) | P46-19 | — | `src/Meltype.Core/Composition/CompositionController.cs` の `LiveConvert` (main で 3219 行付近)、`docs/KNOWN_LIMITS.md` 45 行 K87 の (5) |
 
 ## B. 見送り (リョウさんの判断 2026-12-05: 「B1〜4 は見送り」)
