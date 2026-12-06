@@ -173,6 +173,22 @@ public sealed class TranslationHistory
         }
     }
 
+    /// <summary><see cref="Remember"/> と同じ。返した動作を呼ぶと、その 1 回分の回数だけを戻す (要件 073。0 になった項目は消す)。</summary>
+    internal Action RememberUndoable(string reading, string word)
+    {
+        Remember(reading, word);
+        return () =>
+        {
+            lock (_gate)
+            {
+                if (!_counts.TryGetValue(reading, out var words) || !words.TryGetValue(word, out var count)) return;
+                if (count <= 1) words.Remove(word); else words[word] = count - 1;
+                if (words.Count == 0) _counts.Remove(reading);
+                Save();
+            }
+        };
+    }
+
     /// <summary>選んだ英訳の記録をすべて消す。</summary>
     public void Clear() => TryClear();
 
