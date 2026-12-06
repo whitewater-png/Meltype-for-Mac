@@ -68,7 +68,7 @@ scope: core     # Core (C#) だけ。Swift・Native・設定カタログは変�
   - 次のキー押下で保留が投入され、そのあとの Ctrl+Z は取り消さない。修飾キーのみでは投入されない。マウス押下 (`ForgetLastCommit`) で投入される。暗黙の確定 (`CommitPending`) はその場で投入され、取り消せない。
   - 2 回続けて確定したとき、最後の確定だけが戻り、前の確定の学習は残る。
   - `ConversionHistory.Undo` は、あとで別の学習に変わっていたら何もしない。`TranslationHistory` の取り消しは 1 回分だけ戻す。
-- [x] 変異確認: 戻す動作の呼び出し (`_undoLearning[i]()`) を外すと 3 件が赤。`_pendingEngine.Clear()` を外すと `CtrlZ_ThenOtherKeys_NeverLearnsTheDiscardedEngineLearning` ほか 1 件が赤。`HandleKey` の先頭 (離しの分岐の前) で投入するようにすると `KeyUp_DoesNotFlushPendingEngineLearning` が赤。
+- [x] 変異確認: 戻す動作の呼び出し (`_undoLearning[i]()`) を外すと 3 件が赤。`_pendingEngine.Clear()` を外すと `CtrlZ_ThenOtherKeys_NeverLearnsTheDiscardedEngineLearning` の 1 件が赤。`HandleKey` の先頭 (離しの分岐の前) で投入するようにすると `KeyUp_DoesNotFlushPendingEngineLearning` が赤。
 - [x] 回帰なし: Core 全件 1417 → 1431 通過。`tools/eval-compare.sh` で broken 0 / fixed 0 / added 0 / removed 0。
 - [x] 文書: `docs/USAGE.md` (キーの表に 1 行)・`docs/KNOWN_LIMITS.md` (K110)。
 - 保存形式: 保存の JSON のキー・形は変えていない (`Entry` の複製を持つだけ)。
