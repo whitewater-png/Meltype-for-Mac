@@ -237,6 +237,36 @@ internal static class HideConversionTests
     }
 
     [Test]
+    public static void CreateDefault_SessionsShareTheHiddenConversions()
+    {
+        // 本体が組む入力セッション (MeltypeSession.CreateDefault) が、全部同じ HiddenConversions.Shared を見る。
+        // 実機で見つかった食い違い (新しい書類で外した語が戻る) の本体は、CreateDefault が共有を渡す 1 行なので、ここで守る。
+        // 保存場所は、テストの起動時に一時フォルダーにしてある (Program.Main)。
+        var shared = HiddenConversions.Shared;
+        var before = shared.Count;
+        var first = MeltypeSession.CreateDefault(new BridgeConverter(), null, null);
+        var second = MeltypeSession.CreateDefault(new BridgeConverter(), null, null);
+        var candidates = TypeAndConvert(first);
+        Assert.Equal("橋", candidates[0], "前提: 先頭は 橋");
+        var afterDelete = first.HandleKey(0x2E, null, false, false, false, false).View!.Candidates;
+        Assert.True(!afterDelete.Contains("橋"), "前提: 1 つ目のセッションで外れる: " + string.Join("|", afterDelete));
+        Assert.True(shared.Contains("はし", "橋"), "外した組は HiddenConversions.Shared に入る");
+        var other = TypeAndConvert(second);
+        Assert.True(!other.Contains("橋"), "2 つ目のセッションでも外れたまま: " + string.Join("|", other));
+        Assert.True(shared.Count > before, "共有の数が増えた");
+    }
+
+    private static IReadOnlyList<string> TypeAndConvert(MeltypeSession session)
+    {
+        SessionResult? last = null;
+        foreach (var c in "hashiwo")
+            last = session.HandleKey(char.ToUpperInvariant(c), c, false, false, false, false);
+        last = session.HandleKey(VirtualKeys.Space, ' ', false, false, false, false);
+        Assert.True(last.View?.Converting == true, "前提: 変換中");
+        return last.View!.Candidates;
+    }
+
+    [Test]
     public static void HiddenConversions_IsSafeToUseFromManyThreads()
     {
         var hidden = new HiddenConversions();

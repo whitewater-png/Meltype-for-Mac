@@ -92,7 +92,7 @@ scope: core     # core (C#) | dictionary | swift (実機必須) | docs
 - [ ] **031 の既存テストを守る** (書き直しは要らない):
   - `DeleteWhileConverting_WhenTheEngineStillReturnsTheSameWord_ForgetsTheHistoryAndKeepsTheWord` (355 行付近) と (e) `DeleteWhileConverting_WithNothingLearned_JustRedrawsWithoutError` (126 行付近): **書き直さない。変えずに通る** (実コードを確かめた。`ShuuConverter` の しゅう は、引き直すと候補が 週・しゅう・シュウ・ｼｭｳ だけで、週 を外すと先頭が「しゅう」(かな系) になるので、外す処理は拒否され、今までどおり 週 が先頭に残る)。2 回目の Delete も、外れずに変換中のまま。この 2 件が通ることが、「かな系が先頭になるときは外さない」の確認にもなる。
   - 031 のテスト 18 件 (ライブ変換の BackSpace のテスト 227 行付近を含む) は、すべて変えずに通る。通らなければ、031 の動きを変えているので実装を直す。直した理由はこの文書の記録に書く。
-- [ ] 共有のテスト (実機で見つかった食い違い。入力セッションごとに持つと、新しい書類で戻る): `HiddenCandidate_IsSharedAcrossSessions_AndComesBackWithANewShare` (同じ共有を渡した 2 つの `CompositionController` で、一方で外した候補が他方でも外れる。共有を作り直すと戻る。共有を渡さないものには漏れない)、`HiddenConversions_IsSafeToUseFromManyThreads` (並行に足しても上限を守る)。共有の渡しを外すと赤になる。
+- [ ] 共有のテスト (実機で見つかった食い違い。入力セッションごとに持つと、新しい書類で戻る): `HiddenCandidate_IsSharedAcrossSessions_AndComesBackWithANewShare` (同じ共有を渡した 2 つの `CompositionController` で、一方で外した候補が他方でも外れる。共有を作り直すと戻る。共有を渡さないものには漏れない)、`HiddenConversions_IsSafeToUseFromManyThreads` (並行に足しても上限を守る)。`CreateDefault_SessionsShareTheHiddenConversions` (本体が組む `MeltypeSession.CreateDefault` の 2 つのセッションが同じ `HiddenConversions.Shared` を見る。一方で外した候補が他方でも外れる。保存場所はテストの起動時に一時フォルダーにして、利用者の本物のデータに触らない)。`CreateDefault` の `HiddenConversions = HiddenConversions.Shared,` の 1 行を消すと、このテストが赤になる (確認済み)。
 - [ ] 回帰なし: `dotnet run -c Release --project src/Meltype.Core.Tests` 全件通過 (基点は実装前に数えて記録)。`tools/eval-compare.sh` の broken 0。
 - [ ] Swift は変えないので、`swift build -c release --package-path mac` と `MeltypeIME --self-test` が基点と同じ件数で通る (回帰の確認だけ)。
 - [ ] 文書: `docs/USAGE.md` の Delete の行 (29 行目) に「学習が無く辞書にだけある候補は、続けて押すと IME が動いている間だけ外れる (学習があるときは 1 回目は学習だけ忘れる)」を足す。`docs/KNOWN_LIMITS.md` に 1 行 (K94 と同じ形): 再起動で戻る・連続で押すと次々外れる (上限 30)・予測とは別の集合・外すのは (読み, 文字) だけ。
@@ -147,3 +147,4 @@ scope: core     # core (C#) | dictionary | swift (実機必須) | docs
 - `eval-compare` (基準木 bac5d95 と比較): broken 0 / fixed 0。Swift・Native は変えていないので、Swift の build と `--self-test` は実行していない。
 - 実機は未確認 (チェックリストのとおり)。
 - 実機 (TextEdit) で、非表示にした語が、新しい書類で戻ると分かった: 外した組を入力セッションごとに持っていたため。共有の `HiddenConversions` (プロセスで 1 つ) に移し、複数セッションのテストを足した。
+- 査読で、`CreateDefault` の共有の 1 行を消してもテストが緑のままと分かった。`CreateDefault` を通すテストを足し、1 行を消して赤を確認。テストの保存場所を一時フォルダーにする設定を `Program.Main` に足した (指定済みならそれに従う)。
