@@ -481,6 +481,14 @@ public sealed class MeltypeSession
             _host.MarkToggle();
             return _host.Result(consumed: true);
         }
+        // 確定した直後の Ctrl+Z (設定 ToggleLastWordCtrlKeys が ON のときだけ。要件 073): その確定の語を消し、学習を残さない。直せなければ素通し (学習は残る)。
+        if (!_controller.IsComposing && control && !alt && !command && !shift && vk == 0x5A && _options.ToggleLastWordCtrlKeys()
+            && _controller.TryUndoLastCommit(before))
+        {
+            _controller.Pump();
+            _host.MarkToggle();
+            return _host.Result(consumed: true);
+        }
         // 設定「英語で確定した直後の Space をもう一度で日本語に」(本家 #1029): 英語の語を空白つきで確定した直後の Space は、空白にせず、直前の語を日本語として読み直す。
         // 直せなければ (OFF・直前が英語でない・時間切れ・読めない語) 何もせず、Space は今までどおり通る。
         if (vk == VirtualKeys.Space && !shift && !modifier && !_controller.IsComposing && _controller.TryDoubleSpaceToJapanese(before))
@@ -557,6 +565,7 @@ public sealed class MeltypeSession
     public SessionResult SelectPrediction(int index) => Safely(() =>
     {
         _host.Begin(null, false, null, null);
+        _controller.FlushPendingLearning();
         _controller.SelectPrediction(index);
         return _host.Result(consumed: true);
     });
@@ -574,6 +583,7 @@ public sealed class MeltypeSession
     public SessionResult SelectCandidate(int index) => Safely(() =>
     {
         _host.Begin(null, false, null, null);
+        _controller.FlushPendingLearning();
         _controller.SelectCandidate(index);
         return _host.Result(consumed: true);
     });

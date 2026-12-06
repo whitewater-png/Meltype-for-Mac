@@ -1014,8 +1014,11 @@ public sealed class CompositionController
     /// <summary>無効化・フォーカス喪失などで、未確定の内容をそのまま確定する。</summary>
     public void CommitPending()
     {
+        FlushPendingLearning();
         if (_heldLetters.Length > 0) ReleaseHeldAsEnglish();
         CommitIfAny();
+        // 暗黙の確定は取り消せない (_lastWord を捨てる) ので、この確定の学習もすぐ確定済みにする (要件 073)
+        FlushPendingLearning();
         // フォーカス外れ・英数キーなどの暗黙の確定は、確定後の F10 / F6 の対象にしない (打った語を自分で確定したわけではない)
         _lastWord = null;
         UpdateView();
@@ -1093,6 +1096,7 @@ public sealed class CompositionController
     {
         // クリックで別の場所に移る前に、今の位置へ確定しておく。
         CommitPending();
+        FlushPendingLearning();
         ClearCorrectable();
         _lastWord = null;
         _host.Replay(e);
@@ -1111,6 +1115,8 @@ public sealed class CompositionController
             return;
         }
         _capturedDown.Add(vk);
+        // 前の確定の学習を確定済みにする (キー押下だけ。離しと修飾キーでは呼ばない。要件 073)
+        if (!VirtualKeys.IsModifier(vk)) FlushPendingLearning();
 
         if (_heldLetters.Length > 0)
         {
@@ -3319,7 +3325,7 @@ public sealed class CompositionController
         // 1 音確定 (Shift+↓) をしたあとの残りでは学習しない (LearnLanguage と同じ。R46 任意 1)
         if (toggle is not null && !implicitly && !_firstSoundCommitted)
         {
-            foreach (var word in toggle.Previous.Raws.English) _options.Languages?.Remember(word, english: false, explicitChoice: true);
+            foreach (var word in toggle.Previous.Raws.English) RememberLanguage(word, english: false, explicitChoice: true);
         }
         // 文の終わりの to (Where to): 前が英単語なら英語のまま (W12-1 a)。変換中・Space で始めた変換・固定した文節・F6 の変換ボックスは対象外
         if (!converting && !fixedOnly && !implicitly && !chosen && toggle is null && suffix.Length == 0 && !english && !_spaceStartedConversion && _text.Mode == DisplayMode.Auto && PreferEnglishAtSentenceEnd(_text.Raw))
@@ -3492,7 +3498,7 @@ public sealed class CompositionController
         var automatic = _text.Segments(final: true);
         // 学習の単位は、判定と同じ区間の語 (sushi)。打った英字まるごと (kyouhasushidesu) では、判定で引かれず効かない。
         // 語として覚えられるか (2 文字以上の英字だけ) は Remember が確かめる (入力に「、」や数字が混ざっても、英語の区間 sushi は覚える。R46-4)
-        void RememberWord(string word, bool english) => memory.Remember(word, english, explicitChoice: true);
+        void RememberWord(string word, bool english) => RememberLanguage(word, english, explicitChoice: true);
         switch (_text.Mode)
         {
             case DisplayMode.HalfWidthAlphanumeric or DisplayMode.FullWidthAlphanumeric when !automatic.All(s => s.IsEnglish):
@@ -3586,6 +3592,7 @@ public sealed class CompositionController
     /// <summary>キャレットが動いたかもしれないとき (Meltype を通らなかったキー・クリック)。直前の語は確定し直さない。</summary>
     public void ForgetLastCommit()
     {
+        FlushPendingLearning();
         ClearCorrectable();
         _lastWord = null;
     }
@@ -4135,22 +4142,23 @@ public sealed class CompositionController
         // 変換の候補から打ったままの英字 (api) を選んで確定したら、その語は次から英字にする (F10 と同じ)。
         foreach (var clause in _clauses.Where(c => !IsClipboardChoice(c) && !c.IsEnglish && c.Changed && c.Raw is { } raw && c.Text == raw))
         {
-            _options.Languages?.Remember(clause.Raw!, english: true);
+            RememberLanguage(clause.Raw!, english: true, explicitChoice: false);
         }
         // 英語と判定した語で日本語の候補 (go → 語) を選んだら、その語は次から日本語にする (F6 と同じ)。
         foreach (var clause in _clauses.Where(c => !IsClipboardChoice(c) && c.IsEnglish && IsJapaneseText(c.Text) && c.Reading.All(char.IsAsciiLetter)))
         {
-            _options.Languages?.Remember(clause.Reading, english: false);
+            RememberLanguage(clause.Reading, english: false, explicitChoice: false);
         }
         // 英訳を選んだら、英訳の記録に (普通の変換の学習より弱く効く)。
         foreach (var clause in _clauses.Where(c => !IsClipboardChoice(c) && c.Translations.Contains(c.Text)))
         {
-            _options.TranslationHistory?.Remember(clause.Reading, clause.Text);
+            RememberTranslation(clause.Reading, clause.Text);
         }
         LearnConversion();
         RecordSuggestions(_clauses);
         TouchUsed(_clauses);
         if (_options.History is not { } history) return;
+        var hold = HoldLearning;
         // 1 文字の読み (き → 記) を覚えると、関係ない変換 (き + ごうとう) まで巻き込むので 2 文字以上だけ。
         // ただし数字・記号の 1 文字 (1 → ①、( → （) は、かなの途中に巻き込まれないので覚える (本家 #801)。
         foreach (var clause in _clauses.Where(c => !IsClipboardChoice(c) && !c.IsEnglish && c.Changed &&
@@ -4164,7 +4172,8 @@ public sealed class CompositionController
             if (clause.Translations.Contains(clause.Text)) continue;
             // 計算の記号 (かける → ×)・日付と時刻 (いま → 17:22) も覚えない
             if (IsMathSymbolChoice(clause) || IsDateTimeChoice(clause) || IsNumberChoice(clause) || IsUnitChoice(clause) || IsSeasonalChoice(clause)) continue;
-            history.Remember(clause.Reading, clause.Text);
+            if (hold && history.RememberUndoable(clause.Reading, clause.Text) is { } undo) _undoLearning.Add(() => history.Undo(undo));
+            else history.Remember(clause.Reading, clause.Text);
         }
     }
 
@@ -4214,18 +4223,13 @@ public sealed class CompositionController
             if (run.Count == 0) return;
             var clauses = run.ToList();
             run.Clear();
-            // 変換エンジンが学習すると同じかなの変換結果が変わりうるので、変換結果のキャッシュを捨てる
-            // (Swift 側の azooKey の結果キャッシュも学習のたびに捨てている。合わせないと、学習した語が次の変換に出ない)。
-            // 学習は裏で後から終わるので、今捨てるのに加え、終わったときにも世代を進めて、その間に入った学習前の結果も捨てる
-            _conversionCache.Clear();
-            _liveCache.Clear();
-            ThreadPool.QueueUserWorkItem(_ =>
+            // 確定直後の Ctrl+Z (要件 073) で捨てられるよう、設定が ON のときは次のキー・マウス・フォーカス移動まで投入を保留する
+            if (HoldLearning)
             {
-                // 裏のスレッドの例外はプロセスごと落とすので、学習の失敗はログに残すだけにする
-                try { learner.Learn(context, clauses); }
-                catch (Exception ex) { Diagnostics.Log.Warn($"変換エンジンの学習に失敗しました: {ex.Message}"); }
-                finally { Interlocked.Increment(ref _learnGeneration); }
-            });
+                _pendingEngine.Add((learner, context, clauses));
+                return;
+            }
+            DispatchEngineLearning(learner, context, clauses);
         }
         foreach (var clause in _clauses)
         {
@@ -4237,6 +4241,96 @@ public sealed class CompositionController
             run.Add(new ConversionClause(clause.Reading, clause.Text));
         }
         Flush();
+    }
+
+    /// <summary>変換エンジンへの学習を裏で投入する (LearnConversion と FlushPendingLearning の共通部分)。</summary>
+    private void DispatchEngineLearning(ILearningConverter learner, string? context, List<ConversionClause> clauses)
+    {
+        // 変換エンジンが学習すると同じかなの変換結果が変わりうるので、変換結果のキャッシュを捨てる
+        // (Swift 側の azooKey の結果キャッシュも学習のたびに捨てている。合わせないと、学習した語が次の変換に出ない)。
+        // 学習は裏で後から終わるので、今捨てるのに加え、終わったときにも世代を進めて、その間に入った学習前の結果も捨てる
+        _conversionCache.Clear();
+        _liveCache.Clear();
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            // 裏のスレッドの例外はプロセスごと落とすので、学習の失敗はログに残すだけにする
+            try { learner.Learn(context, clauses); }
+            catch (Exception ex) { Diagnostics.Log.Warn($"変換エンジンの学習に失敗しました: {ex.Message}"); }
+            finally { Interlocked.Increment(ref _learnGeneration); }
+        });
+    }
+
+    // ---- 確定直後の Ctrl+Z (要件 073) ----
+
+    /// <summary>
+    /// 確定の学習を保留して、確定直後の Ctrl+Z で残さないようにできるか。設定 ToggleLastWordCtrlKeys が ON のときだけ
+    /// (OFF の人には何も変えない: 変換エンジンへの学習も今までどおり確定のたびに投入する)。
+    /// </summary>
+    private bool HoldLearning => _options.ToggleLastWordCtrlKeys();
+
+    /// <summary>取り消し用の動作 (確定した順)。履歴・日英・英訳を覚える前に戻す。次のキー押下などで捨てる (<see cref="FlushPendingLearning"/>)。</summary>
+    private readonly List<Action> _undoLearning = [];
+
+    /// <summary>投入を保留した変換エンジンへの学習 (確定した順)。</summary>
+    private readonly List<(ILearningConverter Learner, string? Context, List<ConversionClause> Clauses)> _pendingEngine = [];
+
+    /// <summary>日英の学習。保留中 (HoldLearning) は、あとで戻せる形で覚える。</summary>
+    private void RememberLanguage(string word, bool english, bool explicitChoice)
+    {
+        if (_options.Languages is not { } memory) return;
+        // 設定は 1 回だけ読む (読む間に切り替わっても、覚え方と控えが食い違わないように)
+        var hold = HoldLearning;
+        if (!hold) memory.Remember(word, english, explicitChoice);
+        else if (memory.RememberUndoable(word, english, explicitChoice) is { } undo) _undoLearning.Add(() => memory.Undo(undo));
+    }
+
+    private void RememberTranslation(string reading, string word)
+    {
+        if (_options.TranslationHistory is not { } history) return;
+        if (HoldLearning) _undoLearning.Add(history.RememberUndoable(reading, word));
+        else history.Remember(reading, word);
+    }
+
+    /// <summary>
+    /// 保留していた学習を確定済みにする: 変換エンジンへの学習を投入し、取り消し用の動作は捨てる。控えが無ければ何もしない。
+    /// 呼ぶのは、キー押下 (修飾キーのみは除く。離しでは呼ばない: Enter の離しで確定直後の控えが消える)・マウス・フォーカス移動・
+    /// 候補のクリックの入口だけ。**Commit / Learn の中では呼ばない** (今の確定の控えを自分で空にする)。
+    /// </summary>
+    public void FlushPendingLearning()
+    {
+        _undoLearning.Clear();
+        if (_pendingEngine.Count == 0) return;
+        var batches = _pendingEngine.ToList();
+        _pendingEngine.Clear();
+        foreach (var (learner, context, clauses) in batches) DispatchEngineLearning(learner, context, clauses);
+    }
+
+    /// <summary>
+    /// 確定した直後 (3 秒以内・次のキーの前) の Ctrl+Z (設定 ToggleLastWordCtrlKeys が ON のときだけ。MeltypeSession が呼ぶ): その確定の語を入力欄から消し、
+    /// 履歴・日英・英訳の学習を確定前に戻し、変換エンジンへの学習 (保留中) を捨てる。直したら true (キーは使う)。
+    /// 次のどれかなら何もせず false で、学習は残り、キーはアプリに渡る: 変換中・直せる確定の記録が無い・取り消す学習が無い・3 秒を過ぎた・
+    /// キャレットの前の文字が読めない (precedingText が null) か、確定した文字列と末尾が一致しない。
+    /// 入力欄の文字を消す道は確定後の F10 / F6 (TryToggleLastWord) と同じ (消す文字と元の文字を添える。Swift が中身を確かめてから消す)。
+    /// </summary>
+    public bool TryUndoLastCommit(string? precedingText)
+    {
+        if (!_options.ToggleLastWordCtrlKeys() || IsComposing || _lastWord is not { } word) return false;
+        if (_undoLearning.Count == 0 && _pendingEngine.Count == 0) return false;
+        if (precedingText is null || Environment.TickCount64 - word.Time >= LastWordTrustMs) return false;
+        var preceding = NoBreakToSpace(precedingText);
+        var recorded = NoBreakToSpace(word.Text);
+        if (recorded.Length == 0 || !preceding.EndsWith(recorded, StringComparison.Ordinal)) return false;
+        var onScreen = precedingText[^word.Text.Length..];
+        var beforeWord = preceding[..^recorded.Length];
+        Diagnostics.Log.Decision("確定した直後の取り消し (Ctrl+Z) なので、その確定の学習を残しませんでした");
+        _host.DeleteBackward(word.Text.Length, onScreen);
+        for (var i = _undoLearning.Count - 1; i >= 0; i--) _undoLearning[i]();
+        _undoLearning.Clear();
+        _pendingEngine.Clear();
+        ClearCorrectable();
+        _lastWord = null;
+        SetOwnContext(beforeWord.Length == 0 ? null : beforeWord, beforeWord.Length == 0 ? null : LanguageOf(beforeWord));
+        return true;
     }
 
     /// <summary>確定して入力する。英語だったか日本語だったか・確定した文字列を、次の入力の文脈として覚えておく。</summary>
