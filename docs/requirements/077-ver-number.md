@@ -62,4 +62,12 @@ docs/voice/2026-11-21.md 候補 1 (`verdeha` の `r` が確定で消える) の�
 - 守る行・既存の正解表の行が 1 件でも崩れ、辞書の 1 語では直らない (判定のコードを変える必要が出る)。
 
 ## 記録 (ループが書く)
-- (実装後に書く)
+- 定期タスクによる自動実行 (2026-12-07)。実装 1 周、査読 1 周 (実装者とは別のエージェント)。**止めた (PR は作らない)。**
+- 先に赤: 5dad87f で直す 10 行とあわせて変わる 3 行が外れ、守る 15 行は当たった。`Req077_VerFollowedByNumber_StaysEnglish` は赤。
+- 数字 (c6d81da): Core のテスト 1419 / 1419。eval-compare (base origin/main c842b4d) は 942/1056 → 955/1056、broken 0 / fixed 13。`--eval` は base と同じ。境界例の一括比較 (full、684,127 入力) は日本語の損失 0・英語の損失 0・その他 5 (`ver`・`verwo`・`verga`・`verno`・`verdesu`。受け入れる形)。`docs/KNOWN_LIMITS.md` に単語としての `ver` の記載は無い (grep で確認)。
+- **止めた理由 (この要件の止める条件に当たった)**: 査読員が自分で作った境界例 1,984 件で、base では英字のままだった英語が `ver` + かなに崩れる形が見つかった。`ver` が辞書の語になり、先頭の `ver` だけが英語の区間として切り出されるため (`--segments Verbose` は base `EN:Verbose`、new `EN:Ver | JA:bose`)。
+  - 頭が大文字の同梱の英単語: `Verbose` → `Verぼせ`、`Vermin` → `Verみん`、`Versatile` → `Verさちぇ`、`Verbiage` → `Verびあげ`、`Vertigo` → `Verちご` (小文字の `verbose` などは変わらない)
+  - 同梱の一覧に無い実在の語: `versa` → `verさ` (`vice versa` も)、`vertex` → `verてx`、`vernal` → `verなl`、`verdant` → `verだんt`、`verso` → `verそ`、`versioning` → `verしおにんg`、`Vermont` → `Verもんt`、`Versace` → `Verさせ`、`Verde` → `Verで` など
+  - full の境界例は小文字の同梱の語しか打たないので、この損失を拾えなかった。同じ型の弱さは base の `vol` にもある (`Volcano` → `Volかの`)。
+  - 辞書の 1 語では直らず、守るには判定のコード (先頭の短い既知語で区間を切る所) を変える必要がある。上の損失を受け入れて辞書の 1 語で進めるか、判定のコードを変えるかは、人が決める。
+- 作業はブランチ `req/077-ver-number` に残した (PR なし)。
