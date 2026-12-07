@@ -1468,7 +1468,8 @@ internal static class UpstreamP46Tests
             // 守り: ドットファイルは今までどおり (打ち間違いの直しにも、英字の部分は触られない)
             (".gitignore", ".gitignore"), (".env", ".env"), (".exe", ".exe"), (".dotfilesdesu", ".dotfilesです"),
             // 守り: 表示が日本語になる入力 (最後の e で日本語に変わる) は、打ち間違いが今までどおり直る (r が消える)
-            (".zovermade", "。ぞゔぇまで"));
+            // 要件 077 で ver を英単語にしたので、前の例 .zovermade は表示が 。ぞvermade (英字) になり、この守りを測れなくなった。同じ形の .zomermade (表示 。ぞめrまで) に替えた。
+            (".zomermade", "。ぞめまで"));
     }
 
     [Test]
@@ -1478,7 +1479,7 @@ internal static class UpstreamP46Tests
         // (1) 出力の英字の連続が、必ず打った文字の一部になる (打った英字が消えたり、別の字に化けたりしない)。直す前は 111 通りで崩れた。
         // (2) 表示で英字に見えている入力 (表示が . で始まる) は、確定してもその表示のまま。(1) だけだと、r が消えただけの崩れ
         //     (.zoverdesu → .zoveです。zove は打った文字の一部) を見逃す (5 回目の査読 RL-02。直す前に表示と確定が食い違った 140 通りのうち 42 通り)。
-        //     表示が日本語になる入力 (.zovermade → 。ぞゔぇまで。最後の e で表示が日本語に変わる) は、打ち間違いの直しが今までどおり効くので、(2) の対象にしない。
+        //     表示が日本語になる入力 (.zomermade → 。ぞめまで。最後の e で表示が日本語に変わる。要件 077 の前の例は .zovermade) は、打ち間違いの直しが今までどおり効くので、(2) の対象にしない。
         var stems = new[]
         {
             "zover", "rever", "mover", "hover", "cover", "lover", "kyoumolink", "doumolist", "kinoumolast", "kyoumolike", "doumolink", "sorehalist",
