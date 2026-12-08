@@ -1,0 +1,18 @@
+# 要件 078: 語の頭の - + 英単語 (検索の除外 -sale・-tag) の - を、長音 ー にしない (docs/requirements/078-leading-hyphen-english.md)。
+# 出どころ: docs/voice/2026-12-07.md 候補 1 (本家 #2900 の確かめの途中で、この fork の Core で見つけた形)。打鍵と期待だけ。
+# 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打って Enter した結果を測る。実機の記録ではない。
+# カテゴリ: 直した
+-sale	-sale	full	要件 078 (検索の除外)
+-tag	-tag	full	要件 078 (検索の除外)
+-hello	-hello	full	要件 078
+-salewo	-saleを	full	要件 078 (後ろの助詞は日本語)
+# カテゴリ: 守る (今の値)
+- ringo	- りんご	full	要件 078 (箇条書き。K09)
+sa-ba-	さーばー	full	要件 078 (長音)
+-10	-10	full	要件 078 (マイナス)
+-filter	-filter	full	要件 078 (ローマ字で読めないオプション)
+-rf	-rf	full	要件 078 (短いオプション)
+kion-10do	きおんー10ど	full	要件 078 (今の値。数字の前の - は対象外)
+-ringo	ーりんご	full	要件 078 (後ろが日本語なら長音のまま)
+-muted	ーむted	full	要件 078 (今の値。語の一部が日本語の区間に入る形は非目標)
+kyou-sale	きょうーsale	full	要件 078 (語の頭でない - は対象外)
