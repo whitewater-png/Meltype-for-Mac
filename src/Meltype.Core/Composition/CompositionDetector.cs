@@ -279,6 +279,7 @@ public sealed class CompositionDetector
         {
             segments = FindSpans(units, pending, precedingEnglish, followingEnglish, level, englishSentence && precedingEnglish == true, kanaInput, final, japanesePunctuation, startsWord, precedingOpener, afterNewline);
         }
+        if (level != DetectionLevel.Manual) segments = HyphenBeforeEnglish(units, segments, startsWord);
         // 辞書にない英単語 (stackoverflow など) を最初から打っているなら全体を英語にする (カスタム表でしか読めない綴りは除く)。
         // 途中の区間 (… flow) だけを英語にすると「sたcこvえrflow」のようになってしまう。
         // ただし先頭が辞書の英単語として区切れている (github に push) ならその区切りを使う。
@@ -304,6 +305,41 @@ public sealed class CompositionDetector
 
     private static readonly System.Text.RegularExpressions.Regex DottedLetters = new(@"^(?:[A-Za-z]\.)+[A-Za-z]\.?\z");
     private static readonly System.Text.RegularExpressions.Regex DollarName = new(@"^[A-Za-z]+(?:\$[A-Za-z]+)+\z");
+
+    /// <summary>
+    /// 要件 078: 語の頭 (入力の先頭で <paramref name="startsWord"/>、または空白・開きの記号の直後) の - 1 本が日本語の区間の最後にあり、
+    /// すぐ後ろの区間が英字で始まる英語の区間なら、- を英語の区間の頭に移す (検索の除外 -sale が ーsale になっていた)。
+    /// 語の判定は変えない (後ろが日本語の -ringo は ーりんご のまま)。-- (K78) と、語の途中の - (kyou-sale) は対象外。
+    /// </summary>
+    private static List<CompositionSegment> HyphenBeforeEnglish(IReadOnlyList<CompositionUnit> units, List<CompositionSegment> segments, bool startsWord)
+    {
+        List<CompositionSegment>? changed = null;
+        var unit = 0;
+        for (var s = 0; s < segments.Count; s++)
+        {
+            var remaining = segments[s].Raw.Length;
+            while (unit < units.Count && remaining > 0)
+            {
+                remaining -= units[unit].Raw.Length;
+                unit++;
+            }
+            // unit は区間 s の次の単位。区間 s の最後の単位 (unit - 1) が - で、区間 s がその単位で終わっているか
+            var last = unit - 1;
+            if (remaining != 0 || last < 0 || units[last].Raw != "-" || segments[s].IsEnglish || s + 1 >= segments.Count) continue;
+            var next = segments[s + 1];
+            if (!next.IsEnglish || next.Raw.Length == 0 || !char.IsAsciiLetter(next.Raw[0])) continue;
+            if (!(last == 0 ? startsWord : IsWordBoundaryRaw(units[last - 1].Raw))) continue;
+            var japanese = segments[s];
+            var kana = units[last].Kana;
+            if (!japanese.Raw.EndsWith('-') || !japanese.Kana.EndsWith(kana, StringComparison.Ordinal)) continue;
+            changed ??= [.. segments];
+            var at = s + (changed.Count - segments.Count);
+            changed[at + 1] = next with { Raw = "-" + next.Raw };
+            if (japanese.Raw.Length == 1) changed.RemoveAt(at);
+            else changed[at] = japanese with { Raw = japanese.Raw[..^1], Kana = japanese.Kana[..^kana.Length] };
+        }
+        return changed ?? segments;
+    }
 
     private List<CompositionSegment>? UnknownWordThenJapanese(IReadOnlyList<CompositionUnit> units, string pending, List<CompositionSegment> segments, DetectionLevel level, string whole)
     {

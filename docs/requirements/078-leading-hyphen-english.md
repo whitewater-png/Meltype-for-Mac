@@ -64,7 +64,20 @@ scope: core
 - [ ] 境界例: 語の頭の `-` + 日本語・英語の語 (約 100 入力。Enter・Space・確定なし) を base と比べ、変わった形を下の「受け入れる変化」に表で書く。
 
 ## 受け入れる変化 (実装後に base と並べて書く)
-(実装後に記入)
+2026-12-08、クラウドの Core、`--repro` で、語の頭の `-` を含む 104 入力 × 最後のキー 3 種 (Enter・Space・なし) を base (origin/main `c842b4d`) と作業ツリーで打って並べた。変わったのは次の形だけ (Space・なしの列も同じ向きに変わった)。
+
+| 打鍵 (Enter) | base の表示 / 確定 | 変更後の表示 / 確定 |
+|---|---|---|
+| `-sale`・`-tag`・`-hello`・`-mail`・`-line` | `ーsale` / `ーsale` など | `-sale` / `-sale` など |
+| `-salewo`・`-saleha`・`-hellowo`・`-hellono`・`-hellodesu` | `ーsaleを` / `ーsaleを` など | `-saleを` / `-saleを` など |
+| `-sale wo`・`-hello desu` | `を` / `ーsale を` など | `を` / `-sale を` など |
+| `(-sale)` | `(ーsale)` / `(ーsale)` | `(-sale)` / `(-sale)` |
+| `「-sale」` | `ーsale` / `ーsale` | `-sale` / `-sale` |
+| `-sale-tag`・`-sale-`・`-hello-` | `ーsale-tag` / `ーsale-tag` など | `-sale-tag` / `-sale-tag` など |
+| `-sale -tag` | `-tag` / `ーsale -tag` | `-tag` / `-sale -tag` |
+| `-gate` | `ーgate` / `ーがて` | `-gate` / `ーがて` (表示と確定のずれは base からある。確定は変わらない) |
+
+変わらなかった形 (抜粋): `-muted` (`ーむted`)・`--muted`・`--sale`・`-ringo`・`-kyou`・`-game` (`ーがめ`)・`-sake`・`-code`・`-name`・`-time`・`-tokyo`・`- ringo`・`- hello`・`sa-ba-`・`-10`・`kion-10do`・`kyou-sale`・`ringo-hello`・`kensaku -sale` (`けんさくーsale`。日本語の後ろの Space が変換になり、`-` の前の空白が残らないので語の頭にならない。非目標)・`a -sale`・`kore -hello`・`-hel`・`-sal` (打ちかけ)。
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 - [ ] Safari の検索欄 (Google など): `-sale` + Enter → `-sale`
@@ -79,3 +92,4 @@ scope: core
 
 ## 記録 (ループが書く)
 - 2026-12-08 定期タスクが `docs/voice/2026-12-07.md` の候補 1 から作った (自動承認)。
+- 2026-12-08 `CompositionDetector.HyphenBeforeEnglish` を足した (区間分けの後で、語の頭の `-` だけを後ろの英語の区間に移す。判定の強さ「手動」では使わない)。正解表とテストを先に足し、直す 4 行・テスト 3 件が赤になることを確かめてから直した。Core のテスト 1421/1421、回帰ゲート broken 0 / fixed 4 (936/1041 → 940/1041)、境界例の一括比較 (light、35,862 入力) は違い 0 (一括比較の入力に語の頭の `-` は無いので、上の 104 入力の比較で見た)。Mac 実機は未確認。
