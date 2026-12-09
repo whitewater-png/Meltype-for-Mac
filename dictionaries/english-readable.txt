@@ -39,3 +39,5 @@ japanese
 dice
 # 要件 038 (2026-11-25): cache・code (かちぇ・こで)。入力の先頭と英語の後ろでは英語。日本語のすぐ後ろでは今までどおりかな (tacodesu = たこです、chocodesu = ちょこです。NotAfterJapanese)
 cache code
+# 要件 085 (本家 #2495・#2540): showauto・undefine・wiki (ローマ字として最後まで読めるので、english.txt だけでは日本語側が勝つ (wiki は それはwikiに が それはうぃきに になる)。english.txt にも置く)
+showauto undefine wiki
