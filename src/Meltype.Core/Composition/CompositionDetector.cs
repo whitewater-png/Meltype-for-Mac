@@ -309,7 +309,8 @@ public sealed class CompositionDetector
     /// <summary>
     /// 要件 079: 日本語の区間の中の \ のすぐ後ろに続く英字 (LaTeX のコマンド \sin・\to・\mu・\frac) を、ローマ字として読めても英字の区間に分ける
     /// (\しん・\と・\fらc になっていた)。範囲は英字だけの単位が続く所まで (区間の最後まで英字なら、打ちかけの英字も含む: \sin の n、\n)。
-    /// ほかの区間 (前から英語の \alpha、後ろの記号・数字・空白) には手を入れない。区間分けの後で分けるので、後ろの記号の幅は今までどおり。
+    /// 前から英語の区間 (\alpha) と、後ろの記号・数字・空白には手を入れない。英語の語の後ろに続く英字 (\right|arrow、\alpha|wo) は同じ並びなので英字にする。
+    /// 区間分けの後で分けるので、後ろの記号の幅は今までどおり。
     /// </summary>
     private static List<CompositionSegment> LettersAfterBackslash(IReadOnlyList<CompositionUnit> units, string pending, List<CompositionSegment> segments)
     {
@@ -340,10 +341,11 @@ public sealed class CompositionDetector
             }
             var pieces = new List<CompositionSegment>();
             var start = first;
-            // k は \ のすぐ後ろの位置 (\ は、この区間の中か、前の区間の最後: 英文の中の \ は英語の区間に入る)。k == unit は、打ちかけの英字だけが続く形
+            // k は \ の後ろの英字の並びの中の位置 (\ のすぐ後ろか、その続き。前の区間が英語の語でも続きとみなす: \right|arrow、\math|bb)。
+            // k == unit は、打ちかけの英字だけが続く形
             for (var k = first; k <= unit; k++)
             {
-                if (k == 0 || units[k - 1].Raw != "\\") continue;
+                if (!InCommand(units, k)) continue;
                 var end = k;
                 while (end < unit && IsLetters(units[end].Raw)) end++;
                 var withTail = end == unit && IsLetters(tail);
@@ -364,6 +366,18 @@ public sealed class CompositionDetector
             result.AddRange(pieces);
         }
         return result ?? segments;
+    }
+
+    /// <summary>単位の位置 k が、\ の後ろに続く英字の並びの中か (\ のすぐ後ろか、そこから英字だけの単位が k の手前まで続いている)。要件 079。</summary>
+    internal static bool InCommand(IReadOnlyList<CompositionUnit> units, int k)
+    {
+        for (var i = k - 1; i >= 0; i--)
+        {
+            var raw = units[i].Raw;
+            if (raw == "\\") return true;
+            if (raw.Length == 0 || !raw.All(char.IsAsciiLetter)) return false;
+        }
+        return false;
     }
 
     private List<CompositionSegment>? UnknownWordThenJapanese(IReadOnlyList<CompositionUnit> units, string pending, List<CompositionSegment> segments, DetectionLevel level, string whole)
