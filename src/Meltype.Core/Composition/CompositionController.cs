@@ -4151,11 +4151,8 @@ public sealed class CompositionController
         RecordSuggestions(_clauses);
         TouchUsed(_clauses);
         if (_options.History is not { } history) return;
-        // 1 文字の読み (き → 記) を覚えると、関係ない変換 (き + ごうとう) まで巻き込むので 2 文字以上だけ。
-        // ただし数字・記号の 1 文字 (1 → ①、( → （) は、かなの途中に巻き込まれないので覚える (本家 #801)。
-        foreach (var clause in _clauses.Where(c => !IsClipboardChoice(c) && !c.IsEnglish && c.Changed &&
-            (c.Reading.Length >= 2 ||
-             c.Reading.Length == 1 && (c.Reading[0] < 'ぁ' || c.Reading[0] > 'ヿ') && !char.IsAsciiLetter(c.Reading[0]))))
+        // 覚える読みの条件は ConversionHistory.IsLearnableReading (読み込みと同じ。1 文字のかな・英字は覚えない)。
+        foreach (var clause in _clauses.Where(c => !IsClipboardChoice(c) && !c.IsEnglish && c.Changed && ConversionHistory.IsLearnableReading(c.Reading)))
         {
             // かな・カタカナのまま確定したのは、その場限りのことが多いので覚えない。
             // 打ったままの英字を選んだのは、上で英語として覚えた。
