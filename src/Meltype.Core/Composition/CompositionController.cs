@@ -4158,8 +4158,16 @@ public sealed class CompositionController
              c.Reading.Length == 1 && (c.Reading[0] < 'ぁ' || c.Reading[0] > 'ヿ') && !char.IsAsciiLetter(c.Reading[0]))))
         {
             // かな・カタカナのまま確定したのは、その場限りのことが多いので覚えない。
+            // ただし候補を選び直して (Changed) かなにしたなら、その読みで前に覚えた語は忘れる (本家 #2213。
+            // 覚えた語が最初の候補に出続け、かなを選んで確定しても直らなかった)。変換せず Enter で確定しただけ (Changed でない) では忘れない。
+            // 半角カナは対象外 (覚えないだけ)。
+            if (clause.Text == clause.Reading || clause.Text == CompositionText.ToKatakana(clause.Reading))
+            {
+                history.Forget(clause.Reading);
+                continue;
+            }
             // 打ったままの英字を選んだのは、上で英語として覚えた。
-            if (clause.Text == clause.Reading || clause.Text == CompositionText.ToKatakana(clause.Reading) || clause.Text == CompositionText.ToHalfWidthKatakana(clause.Reading) || clause.Text == clause.Raw) continue;
+            if (clause.Text == CompositionText.ToHalfWidthKatakana(clause.Reading) || clause.Text == clause.Raw) continue;
             // 英訳は上で英訳の記録に入れた (ここで覚えると次から 1 番目に出てしまう)。
             if (clause.Translations.Contains(clause.Text)) continue;
             // 計算の記号 (かける → ×)・日付と時刻 (いま → 17:22) も覚えない
