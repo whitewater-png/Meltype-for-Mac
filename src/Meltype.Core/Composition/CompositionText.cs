@@ -273,7 +273,8 @@ public sealed class CompositionText
             Normalize(final: true);
         }
         else FixTypos();
-        // 数字の後の . と , は小数点・桁区切り (GPL3.0、1,000)。句点・読点にしない。
+        // 数字の後の . と , は小数点・桁区切り (GPL3.0、1,000)。ここでは句点・読点にしない。
+        // 末尾に残った , は、表示するとき (Display) に読点にする (100、)。
         if (c is ',' or '.' && _units.Count > 0 && _units[^1].Raw is [var previous] && char.IsAsciiDigit(previous))
         {
             _units.Add(new CompositionUnit(c.ToString(), c.ToString()));
@@ -1517,8 +1518,21 @@ public sealed class CompositionText
         DisplayMode.Hiragana => AllKana(final),
         DisplayMode.Katakana => ToKatakana(AllKana(final)),
         DisplayMode.HalfWidthKatakana => ToHalfWidthKatakana(AllKana(final)),
-        _ => IsNumeric ? Raw : RenderSegments(final, convert),
+        _ => WithTrailingNumberComma(IsNumeric ? Raw : RenderSegments(final, convert)),
     };
+
+    /// <summary>
+    /// 数字のすぐ後ろで打ち終えた , (100,) か。桁区切り (1,000) は次に数字が来るので、末尾に残った , は読点 (100、。要件 081)。
+    /// 小数点 (.) と、数字以外の後ろの , は対象外 (今までどおり)。英文の続き (In 2020,) も対象外。
+    /// </summary>
+    private bool EndsWithNumberComma =>
+        _pending.Length == 0 && _units.Count >= 2 && _units[^1] is { Raw: ",", Kana: "," } && _units[^2].Raw is [var digit] && char.IsAsciiDigit(digit) &&
+        // 英文の続き (In 2020, we ...) は半角のまま。キャレットの前が空白で終わる英語のとき。
+        !(PrecedingEnglish == true && PrecedingTail is [.., ' ']);
+
+    /// <summary>末尾の , (EndsWithNumberComma) を読点にする。表示が , で終わっていなければそのまま。</summary>
+    private string WithTrailingNumberComma(string text) =>
+        EndsWithNumberComma && text.EndsWith(',') ? text[..^1] + Symbol(',') : text;
 
     public static string ApplyCase(string text, LetterCase letterCase) => letterCase switch
     {
