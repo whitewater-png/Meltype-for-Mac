@@ -62,4 +62,36 @@ internal static class Upstream180PUNCTTests
         // Space で英文を続けても、英語の途中で変換にならない
         Assert.Equal("In 2020, we", Committed("In 2020, we"), "In 2020, we");
     }
+
+    /// <summary>要件 082: 3 つ以上続けた , は打ったまま入る (今までは . になっていた)。</summary>
+    [Test]
+    public static void RepeatedCommas_AreKeptAsTyped()
+    {
+        foreach (var (typed, expected) in new[]
+        {
+            (",,,", ",,,"), (",,,,", ",,,,"), (",,,,,,", ",,,,,,"), (",,", "、、"), (",", "、"),
+            ("...", "..."), ("....", "...."), ("..", "。。"),
+        })
+            Assert.Equal(expected, Committed(typed), typed);
+    }
+
+    /// <summary>要件 082: 続けた , の後ろの日本語は今までの . と同じ扱い。</summary>
+    [Test]
+    public static void RepeatedCommas_ThenJapanese()
+    {
+        Assert.Equal(",,,か", Committed(",,,ka"), ",,,ka");
+    }
+
+    /// <summary>要件 082: Space で、打った数の読点・… が候補に出る。</summary>
+    [Test]
+    public static void RepeatedCommas_OfferTouten()
+    {
+        foreach (var (typed, want) in new[] { (",,, ", "、、、"), (",,,, ", ",,,,") })
+        {
+            var k = new CompositionTests.Keyboard();
+            k.Type(typed);
+            var candidates = k.Host.View!.Candidates;
+            Assert.True(candidates.Contains(want), typed + ": " + string.Join("|", candidates));
+        }
+    }
 }

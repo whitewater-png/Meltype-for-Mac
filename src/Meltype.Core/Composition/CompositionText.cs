@@ -280,15 +280,16 @@ public sealed class CompositionText
             _units.Add(new CompositionUnit(c.ToString(), c.ToString()));
             return;
         }
-        // 、 や 。 を 3 つ続けたら ... にする (、、、 → ...)。
+        // , や . を 3 つ続けたら打ったまま入れる (,,, ... 要件 082)。打った数の 、、、 ・ 。。。 は変換の候補に出す。
+        // 2 つまでは句読点 (、、 。。)。3 つ目で、先に打った 2 つも打ったままに戻す。
         if (c is ',' or '.')
         {
             var run = 0;
             while (run < _units.Count && _units[^(run + 1)].Raw is "," or ".") run++;
             if (run >= 2)
             {
-                for (var k = _units.Count - run; k < _units.Count; k++) _units[k] = _units[k] with { Kana = "." };
-                _units.Add(new CompositionUnit(".", c.ToString()));
+                for (var k = _units.Count - run; k < _units.Count; k++) _units[k] = _units[k] with { Kana = _units[k].Raw };
+                _units.Add(new CompositionUnit(c.ToString(), c.ToString()));
                 return;
             }
         }
