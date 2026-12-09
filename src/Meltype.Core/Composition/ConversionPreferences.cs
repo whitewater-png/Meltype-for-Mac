@@ -173,6 +173,14 @@ public sealed class ConversionHistory
         }
     }
 
+    /// <summary>
+    /// 覚える読みか。1 文字のかな・英字 (き → 記) を覚えると、関係ない変換 (き + ごうとう) まで巻き込むので 2 文字以上だけ。
+    /// ただし数字・記号の 1 文字 (1 → ①、( → （) は、かなの途中に巻き込まれないので覚える (本家 #801)。
+    /// 覚えるときも読み込むときも同じ条件で選ぶ (違うと、覚えた 1 → ① が再起動で消える: 本家 #2267)。
+    /// </summary>
+    internal static bool IsLearnableReading(string reading) =>
+        reading.Length >= 2 || reading.Length == 1 && reading[0] is < 'ぁ' or > 'ヿ' && !char.IsAsciiLetter(reading[0]);
+
     public ConversionHistory(string? path)
     {
         _path = path;
@@ -181,13 +189,14 @@ public sealed class ConversionHistory
         {
             if (Config.SafeFile.ReadAllText(path) is not { } json) return;
             var loaded = JsonSerializer.Deserialize(json, Config.LearningJsonContext.Default.ConversionEntries);
-            // 1 文字の読み (き → 記) は、以前の版で覚えてしまったものも使わない (関係ない変換を巻き込むため)。
+            // 1 文字のかな・英字の読み (き → 記) は、以前の版で覚えてしまったものも使わない (関係ない変換を巻き込むため)。
+            // 1 文字の数字・記号 (1 → ①) は覚える側と同じ条件で読む (IsLearnableReading)。
             // 壊れた項目 (値が null・Text が null か空) は読み飛ばす (後の Score / Get で落ちないように)。
             if (loaded is not null)
             {
                 foreach (var (reading, entry) in loaded)
                 {
-                    if (reading is { Length: >= 2 } && entry is { Text.Length: > 0 }) _entries[reading] = entry;
+                    if (reading is not null && IsLearnableReading(reading) && entry is { Text.Length: > 0 }) _entries[reading] = entry;
                 }
             }
         }
