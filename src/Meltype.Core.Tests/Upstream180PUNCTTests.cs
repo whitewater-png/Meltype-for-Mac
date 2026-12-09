@@ -114,7 +114,7 @@ internal static class Upstream180PUNCTTests
     [Test]
     public static void RepeatedCommas_OfferTouten()
     {
-        foreach (var (typed, want) in new[] { (",,, ", "、、、"), (",,,, ", ",,,,") })
+        foreach (var (typed, want) in new[] { (",,, ", "、、、"), (",,, ", "..."), (",,, ", "…"), (",,,, ", ",,,,") })
         {
             var k = new CompositionTests.Keyboard();
             k.Type(typed);
