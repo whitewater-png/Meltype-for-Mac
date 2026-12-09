@@ -80,6 +80,8 @@ internal static class Backslash079Tests
             [@"\ddots"] = @"\ddots",
             [@"\displaystyle"] = @"\displaystyle",
             [@"kyou\sinh"] = @"きょう\sinh",
+            // 英語の区間のすぐ後ろの \ でも同じ (区間をまたいで見る)
+            [@"meeting\sinh"] = @"meeting\sinh",
             // \ の無い語は今までどおり (今の値)
             ["sinh"] = "しん",
         });
