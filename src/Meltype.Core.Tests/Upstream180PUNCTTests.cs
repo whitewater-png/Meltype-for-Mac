@@ -63,6 +63,34 @@ internal static class Upstream180PUNCTTests
         Assert.Equal("In 2020, we", Committed("In 2020, we"), "In 2020, we");
     }
 
+    /// <summary>
+    /// 要件 081: 表示 (showing) と確定 (committed) が、Enter・Space→Enter・F6 のどれでも一致する (査読の例)。
+    /// F6 はかなへの切替なので、読点は設定に従う読点のまま。
+    /// </summary>
+    [Test]
+    public static void CommaAfterNumber_ShowingMatchesCommitted()
+    {
+        foreach (var typed in new[] { "kyouha100,", "v1.2,", "x64,", "a1,", "Tokyo,2020,", "No.5,", "Q1,", "iPhone15,", "Windows11,", "1.5,", "100,", "1,000," })
+        {
+            foreach (var tail in new[] { "\n", " \n" })
+            {
+                var k = new CompositionTests.Keyboard();
+                k.Type(typed);
+                var showing = k.Showing ?? "";
+                Assert.True(showing.EndsWith('、'), typed + ": 表示が読点で終わる " + showing);
+                k.Type(tail);
+                var committed = k.Host.Document.TrimEnd();
+                Assert.True(committed.EndsWith('、'), typed + (tail == "\n" ? " Enter" : " Space→Enter") + ": 確定が読点で終わる: " + committed);
+            }
+            var f6 = new CompositionTests.Keyboard();
+            f6.Type(typed);
+            f6.Press(0x75);
+            var shown = f6.Showing ?? "";
+            f6.Type("\n");
+            Assert.Equal(shown, f6.Host.Document, typed + " F6: 表示と確定");
+        }
+    }
+
     /// <summary>要件 082: 3 つ以上続けた , は打ったまま入る (今までは . になっていた)。</summary>
     [Test]
     public static void RepeatedCommas_AreKeptAsTyped()

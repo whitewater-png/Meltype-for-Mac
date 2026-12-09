@@ -137,6 +137,7 @@ public sealed class CompositionText
             return;
         }
         // 数字の後の , は、次も数字なら桁区切り (1,000) のまま、それ以外なら読点 (x64、arm64)。
+        // 末尾の , (100,) は、単位は桁区切りのままにして、区間にするときに読点にする (TrailingNumberComma)。
         if (!char.IsAsciiDigit(c) && _pending.Length == 0 && _units.Count >= 2 && _units[^1] is { Raw: ",", Kana: "," } &&
             _units[^2].Raw is [var digit] && char.IsAsciiDigit(digit))
         {
@@ -274,7 +275,6 @@ public sealed class CompositionText
         }
         else FixTypos();
         // 数字の後の . と , は小数点・桁区切り (GPL3.0、1,000)。ここでは句点・読点にしない。
-        // 末尾に残った , は、表示するとき (Display) に読点にする (100、)。
         if (c is ',' or '.' && _units.Count > 0 && _units[^1].Raw is [var previous] && char.IsAsciiDigit(previous))
         {
             _units.Add(new CompositionUnit(c.ToString(), c.ToString()));
@@ -1283,7 +1283,7 @@ public sealed class CompositionText
         key.Append('\u0003').Append(_pending).Append('\u0003')
             .Append(PrecedingEnglish switch { true => 'E', false => 'J', null => '-' })
             .Append(FollowingEnglish switch { true => 'E', false => 'J', null => '-' })
-            .Append(PrecedingEnglishSentence ? 'S' : '-').Append(PrecedingWordStart ? 'W' : '-').Append(CompositionDetector.IsNewlineAfter(PrecedingTail) ? 'N' : '-').Append(PrecedingOpener ?? "-").Append(KanaInput ? 'K' : '-').Append(CodeApp() ? 'C' : '-').Append(final ? 'F' : '-').Append(LaughterAfterKana ? 'L' : '-')
+            .Append(PrecedingEnglishSentence ? 'S' : '-').Append(PrecedingWordStart ? 'W' : '-').Append(CompositionDetector.IsNewlineAfter(PrecedingTail) ? 'N' : '-').Append(PrecedingOpener ?? "-").Append(KanaInput ? 'K' : '-').Append(CodeApp() ? 'C' : '-').Append(final ? 'F' : '-').Append(LaughterAfterKana ? 'L' : '-').Append(EnglishContinuation ? 'P' : '-')
             .Append((int)EffectiveLevel).Append(':').Append(_detector.Memory?.Version ?? -1);
         return key.ToString();
     }
@@ -1291,7 +1291,30 @@ public sealed class CompositionText
     private IReadOnlyList<CompositionSegment> ComputeSegments(bool final)
     {
         var segments = SegmentUnits(_units, final);
-        return HalfWidthOpeners(segments) is { } adjusted ? SegmentUnits(adjusted, final) : segments;
+        return TrailingNumberComma(HalfWidthOpeners(segments) is { } adjusted ? SegmentUnits(adjusted, final) : segments);
+    }
+
+    /// <summary>
+    /// 数字のすぐ後ろで打ち終えた , (100,) を、英語の区間から切り離して日本語の区間の読点にする (要件 081)。
+    /// 区間にしておくので、Enter・Space→確定・F6・変換のどの経路でも表示と同じ読点になる。対象でなければそのまま。
+    /// </summary>
+    private IReadOnlyList<CompositionSegment> TrailingNumberComma(IReadOnlyList<CompositionSegment> segments)
+    {
+        if (!EndsWithNumberComma || segments.Count == 0 || segments[^1] is not { Raw: [.., ','] } last) return segments;
+        var result = segments.Take(segments.Count - 1).ToList();
+        if (last.IsEnglish)
+        {
+            // 英語の区間 (100, や x64,): , だけを日本語の区間にする
+            if (last.Raw.Length > 1) result.Add(last with { Raw = last.Raw[..^1] });
+            result.Add(new CompositionSegment(false, Symbol(',').ToString(), ","));
+        }
+        else if (last.Kana.EndsWith(','))
+        {
+            // 日本語の区間の中の数字 (きょうは100,): 読みの末尾の , を読点にする
+            result.Add(last with { Kana = last.Kana[..^1] + Symbol(',') });
+        }
+        else return segments;
+        return result;
     }
 
     /// <summary>区間分け。1 音確定で固定した先頭の単位 (<see cref="_frozen"/>) はそのままの英語 / 日本語にし、残りだけを判定する。</summary>
@@ -1519,19 +1542,16 @@ public sealed class CompositionText
         DisplayMode.Hiragana => AllKana(final),
         DisplayMode.Katakana => ToKatakana(AllKana(final)),
         DisplayMode.HalfWidthKatakana => ToHalfWidthKatakana(AllKana(final)),
-        _ => WithTrailingNumberComma(IsNumeric ? Raw : RenderSegments(final, convert)),
+        _ => IsNumeric ? WithTrailingNumberComma(Raw) : RenderSegments(final, convert),
     };
 
-    /// <summary>
-    /// 数字のすぐ後ろで打ち終えた , (100,) か。桁区切り (1,000) は次に数字が来るので、末尾に残った , は読点 (100、。要件 081)。
-    /// 小数点 (.) と、数字以外の後ろの , は対象外 (今までどおり)。英文の続き (In 2020,) も対象外。
-    /// </summary>
-    private bool EndsWithNumberComma =>
-        _pending.Length == 0 && _units.Count >= 2 && _units[^1] is { Raw: ",", Kana: "," } && _units[^2].Raw is [var digit] && char.IsAsciiDigit(digit) &&
-        // 英文の続き (In 2020, we ...) は半角のまま。キャレットの前が空白で終わる英語のとき。
-        !(PrecedingEnglish == true && PrecedingTail is [.., ' ']);
+    /// <summary>英文の続き (キャレットの前が空白で終わる英語。In 2020,) か。数字の後の , は半角のままにする (要件 081)。</summary>
+    private bool EnglishContinuation => PrecedingEnglish == true && PrecedingTail is [.., ' '];
 
-    /// <summary>末尾の , (EndsWithNumberComma) を読点にする。表示が , で終わっていなければそのまま。</summary>
+    /// <summary>数字のすぐ後ろで打ち終えた , (100,) か。桁区切り (1,000) は次に数字が来るので、末尾に残った , は読点 (要件 081)。小数点・英文の続きは対象外。</summary>
+    private bool EndsWithNumberComma =>
+        _pending.Length == 0 && _units.Count >= 2 && _units[^1] is { Raw: ",", Kana: "," } && _units[^2].Raw is [var digit] && char.IsAsciiDigit(digit) && !EnglishContinuation;
+
     private string WithTrailingNumberComma(string text) =>
         EndsWithNumberComma && text.EndsWith(',') ? text[..^1] + Symbol(',') : text;
 
