@@ -139,4 +139,60 @@ internal static class Upstream180LEARN2Tests
         }
         finally { Directory.Delete(dir, true); }
     }
+
+    /// <summary>「たんいをとる」を たんい|を...ではなく たんいを | とる に区切る偽のエンジン。</summary>
+    private sealed class TwoClauseConverter : IKanjiConverter
+    {
+        public string? Convert(string hiragana) => hiragana == "たんいを" ? "単位を" : hiragana == "とる" ? "撮る" : null;
+
+        public IReadOnlyList<ConversionClause>? ConvertClauses(string hiragana, string? context = null) =>
+            hiragana == "たんいをとる" ? [new("たんいを", "単位を"), new("とる", "撮る")] : null;
+    }
+
+    private static CompositionTests.Keyboard TwoClauses(ConversionHistory history) =>
+        new(history: history, converter: new TwoClauseConverter(),
+            moreCandidates: r => r == "たんいを" ? ["単位を", "たんいを", "タンイヲ"] : r == "とる" ? ["撮る", "取る", "とる"] : []);
+
+    [Test]
+    public static void OtherClausesAreKept()
+    {
+        var history = new ConversionHistory(null);
+        history.Remember("たんいを", "単位を");
+        history.Remember("とる", "撮る");
+        var k = TwoClauses(history);
+        k.Type("tanniwotoru ");
+        Assert.True(k.Host.View?.Converting == true, "変換中");
+        for (var i = 0; i < 10 && k.Showing is { } t && !t.StartsWith("たんいを"); i++) k.Press(VirtualKeys.Space);
+        k.Type("\n");
+        Assert.Equal(null, history.Get("たんいを"), "かなを選んだ文節は忘れる");
+        Assert.Equal("撮る", history.Get("とる"), "選んでいない他の文節の学習は残る");
+    }
+
+    [Test]
+    public static void MovedAndReturnedToKanjiKeepsLearning()
+    {
+        var history = Learned();
+        var k = new CompositionTests.Keyboard(history: history);
+        k.Type("deha ");
+        k.Press(VirtualKeys.Space);
+        k.Press(VirtualKeys.Up);
+        Assert.Equal("出端", k.Showing, "先頭の漢字に戻した");
+        k.Type("\n");
+        Assert.Equal("出端", history.Get("では"), "動かして漢字に戻して確定しても残る");
+    }
+
+    [Test]
+    public static void ResizedClauseKeepsLearning()
+    {
+        var history = new ConversionHistory(null);
+        history.Remember("たんいを", "単位を");
+        var k = TwoClauses(history);
+        k.Type("tanniwotoru ");
+        k.Key(VirtualKeys.LShift);
+        k.Press(VirtualKeys.Right);
+        k.Press(VirtualKeys.Left);
+        k.Key(VirtualKeys.LShift, up: true);
+        k.Type("\n");
+        Assert.Equal("単位を", history.Get("たんいを"), "文節を伸縮して確定しても残る (伸縮で Changed は戻る)");
+    }
 }
