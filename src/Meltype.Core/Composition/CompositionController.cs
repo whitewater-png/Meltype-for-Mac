@@ -2048,6 +2048,12 @@ public sealed class CompositionController
             var more = segments.Skip(s + 1).Any(x => x.IsEnglish ? x.Raw.Length > 0 : x.Kana.Length > 0);
             try { japanese = WithoutRightContext(more, () => ConvertJapanese(segment.Kana)); }
             finally { _offerEngineClause = false; }
+            // 数字のすぐ後ろの , (きょうは100,) は、変換エンジンに渡さず , のまま残した文節を、表示と同じ読点にする (要件 081)
+            if (s == segments.Count - 1 && japanese.Count > 0 && _text.TrailingNumberCommaMark is { } mark && japanese[^1].Reading.EndsWith(','))
+            {
+                var tail = japanese[^1];
+                tail.Candidates = Distinct([.. tail.Candidates.Select(c => c.EndsWith(',') ? c[..^1] + mark : c)]);
+            }
             // 英単語 + する (push|した、deploy|しよう): 変換エンジンは英語の後ろの「した」だけを見て 下・死体・使用 にしてしまう。かなのまま
             if (s > 0 && segments[s - 1].IsEnglish && japanese.Count > 0 && IsSuruAfterEnglish(japanese[0])) Prefer(japanese[0], japanese[0].Reading);
             // 候補の最後に、打ったままの英字 (あぴ → api) と全角の英字も出す (Space を連打して英字に戻せる)。

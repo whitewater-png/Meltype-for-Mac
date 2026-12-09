@@ -1488,6 +1488,10 @@ public sealed class CompositionText
         if (segments.Count > 0 && !segments[^1].IsEnglish)
         {
             segments[^1] = segments[^1] with { Kana = segments[^1].Kana + PendingText(final: true) };
+            // 数字の後ろの末尾の読点 (きょうは100、) は、変換に渡す読みでは , に戻す (数字と , は変換エンジンに渡さず、そのまま残すため。
+            // 今日は100 が出る)。読点にするのは、変換した後 (CompositionController.StartConversion の TrailingNumberCommaMark)。
+            if (EndsWithNumberComma && segments[^1].Kana.Length > Symbol(',').ToString().Length && segments[^1].Kana.EndsWith(Symbol(',')))
+                segments[^1] = segments[^1] with { Kana = segments[^1].Kana[..^1] + "," };
         }
         return segments;
     }
@@ -1551,6 +1555,9 @@ public sealed class CompositionText
     /// <summary>数字のすぐ後ろで打ち終えた , (100,) か。桁区切り (1,000) は次に数字が来るので、末尾に残った , は読点 (要件 081)。小数点・英文の続きは対象外。</summary>
     private bool EndsWithNumberComma =>
         _pending.Length == 0 && _units.Count >= 2 && _units[^1] is { Raw: ",", Kana: "," } && _units[^2].Raw is [var digit] && char.IsAsciiDigit(digit) && !EnglishContinuation;
+
+    /// <summary>変換の最後の文節の , (数字のすぐ後ろ) を置き換える読点。数字のすぐ後ろの , で終わっていなければ null (要件 081)。</summary>
+    internal string? TrailingNumberCommaMark => EndsWithNumberComma ? Symbol(',').ToString() : null;
 
     private string WithTrailingNumberComma(string text) =>
         EndsWithNumberComma && text.EndsWith(',') ? text[..^1] + Symbol(',') : text;

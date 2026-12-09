@@ -65,7 +65,7 @@ internal static class Upstream180PUNCTTests
 
     /// <summary>
     /// 要件 081: 表示 (showing) と確定 (committed) が、Enter・Space→Enter・F6 のどれでも一致する (査読の例)。
-    /// F6 はかなへの切替なので、読点は設定に従う読点のまま。
+    /// F6 は打鍵そのまま・かなへの切替なので , に戻る。
     /// </summary>
     [Test]
     public static void CommaAfterNumber_ShowingMatchesCommitted()
@@ -82,12 +82,34 @@ internal static class Upstream180PUNCTTests
                 var committed = k.Host.Document.TrimEnd();
                 Assert.True(committed.EndsWith('、'), typed + (tail == "\n" ? " Enter" : " Space→Enter") + ": 確定が読点で終わる: " + committed);
             }
+            // F6 は打鍵そのまま・かなへの切替なので、読点は , に戻る (基準もそう)。押した後の表示と確定は一致する。
             var f6 = new CompositionTests.Keyboard();
             f6.Type(typed);
+            var before = f6.Showing ?? "";
             f6.Press(0x75);
-            var shown = f6.Showing ?? "";
+            var after = f6.Showing ?? "";
+            Assert.True(before.EndsWith('、'), typed + " F6 前: " + before);
+            Assert.True(after.EndsWith(','), typed + " F6 後は , に戻る: " + after);
             f6.Type("\n");
-            Assert.Equal(shown, f6.Host.Document, typed + " F6: 表示と確定");
+            Assert.Equal(after, f6.Host.Document, typed + " F6: 押した後の表示と確定");
+        }
+    }
+
+    /// <summary>
+    /// 要件 081: 数字のすぐ後ろの , の直前に漢字になる語があるとき (kyouha100,)、Space の変換で 今日は が先頭に出て、
+    /// 確定は 今日は100、 になる (読みの末尾の 、 を変換エンジンに渡さない。査読の指摘)。
+    /// </summary>
+    [Test]
+    public static void CommaAfterNumber_SpaceConvertsTheWordBefore()
+    {
+        foreach (var (typed, expected) in new[] { ("kyouha100,", "今日は100、"), ("kyou100,", "今日100、"), ("kyouha3,", "今日は3、"), ("kyouha1,000,", "今日は1,000、") })
+        {
+            var k = new CompositionTests.Keyboard();
+            k.Type(typed + " ");
+            var view = k.Host.View!;
+            Assert.True(view.Text.StartsWith(expected[..^1]) || view.Text == expected, typed + ": 変換の表示 " + view.Text);
+            k.Type("\n");
+            Assert.Equal(expected, k.Host.Document, typed + " Space→Enter");
         }
     }
 
