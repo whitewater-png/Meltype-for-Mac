@@ -213,7 +213,8 @@ public sealed class CompositionText
             RereadSmallTsuAfterEnglishL();
             return;
         }
-        if (_pending.Length > 0 && char.ToLowerInvariant(_pending[^1]) == 'z' && ZSymbol(c) is { } z)
+        // 大文字の Z は英字。Z. Z, Z/ Z- Z[ Z] を z の記号 (… ‥ ・ ～ 『 』) にしない (本家 #2725)。小文字の z は今までどおり。
+        if (_pending.Length > 0 && _pending[^1] == 'z' && ZSymbol(c) is { } z)
         {
             // 設定で OFF にできる (本家 #1008)。OFF のときは記号を変換せず、直前の英字 (jazz の zz) も
             // 打ったまま残す (1000Hz. → 1000H… ではなく 1000Hz.)。z + h j k l の矢印はこの設定を使わない。
