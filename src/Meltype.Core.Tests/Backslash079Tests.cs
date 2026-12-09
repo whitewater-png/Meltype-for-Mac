@@ -53,6 +53,39 @@ internal static class Backslash079Tests
     }
 
     [Test]
+    public static void Req079_LettersAfterKnownWord_StayAscii()
+    {
+        // \ の後ろの英字の並びは、頭が英語の語 (right・math・arc・up) でも最後まで英字のまま (\righたっrow・\mathっb になっていた)
+        Check(new()
+        {
+            [@"\rightarrow"] = @"\rightarrow",
+            [@"\leftrightarrow"] = @"\leftrightarrow",
+            [@"\mathbb"] = @"\mathbb",
+            [@"\texttt"] = @"\texttt",
+            [@"\arccos"] = @"\arccos",
+            [@"\upsilon"] = @"\upsilon",
+            [@"\nabla"] = @"\nabla",
+            [@"\subseteq"] = @"\subseteq",
+        });
+    }
+
+    [Test]
+    public static void Req079_TypoFix_DoesNotRewriteTheCommand()
+    {
+        // 確定の直前の打ち間違いの直しが、\ の後ろの英字を書き換えない (\sinh → \sin、\ddots → \ddote、\displaystyle → \displaystyぇ になっていた)
+        Check(new()
+        {
+            [@"\sinh"] = @"\sinh",
+            [@"\tanh"] = @"\tanh",
+            [@"\ddots"] = @"\ddots",
+            [@"\displaystyle"] = @"\displaystyle",
+            [@"kyou\sinh"] = @"きょう\sinh",
+            // \ の無い語は今までどおり (今の値)
+            ["sinh"] = "しん",
+        });
+    }
+
+    [Test]
     public static void Req079_ShowsAsciiWhileTyping()
     {
         // Enter の前の表示も英字のまま (確定と表示がずれない)
