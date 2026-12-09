@@ -279,6 +279,7 @@ public sealed class CompositionDetector
         {
             segments = FindSpans(units, pending, precedingEnglish, followingEnglish, level, englishSentence && precedingEnglish == true, kanaInput, final, japanesePunctuation, startsWord, precedingOpener, afterNewline);
         }
+        if (level != DetectionLevel.Manual) segments = LettersAfterBackslash(units, pending, segments);
         // 辞書にない英単語 (stackoverflow など) を最初から打っているなら全体を英語にする (カスタム表でしか読めない綴りは除く)。
         // 途中の区間 (… flow) だけを英語にすると「sたcこvえrflow」のようになってしまう。
         // ただし先頭が辞書の英単語として区切れている (github に push) ならその区切りを使う。
@@ -304,6 +305,66 @@ public sealed class CompositionDetector
 
     private static readonly System.Text.RegularExpressions.Regex DottedLetters = new(@"^(?:[A-Za-z]\.)+[A-Za-z]\.?\z");
     private static readonly System.Text.RegularExpressions.Regex DollarName = new(@"^[A-Za-z]+(?:\$[A-Za-z]+)+\z");
+
+    /// <summary>
+    /// 要件 079: 日本語の区間の中の \ のすぐ後ろに続く英字 (LaTeX のコマンド \sin・\to・\mu・\frac) を、ローマ字として読めても英字の区間に分ける
+    /// (\しん・\と・\fらc になっていた)。範囲は英字だけの単位が続く所まで (区間の最後まで英字なら、打ちかけの英字も含む: \sin の n、\n)。
+    /// ほかの区間 (前から英語の \alpha、後ろの記号・数字・空白) には手を入れない。区間分けの後で分けるので、後ろの記号の幅は今までどおり。
+    /// </summary>
+    private static List<CompositionSegment> LettersAfterBackslash(IReadOnlyList<CompositionUnit> units, string pending, List<CompositionSegment> segments)
+    {
+        static bool IsLetters(string raw) => raw.Length > 0 && raw.All(char.IsAsciiLetter);
+        // 1 キーごとに呼ばれるので、\ が無い入力はここで除く
+        var any = false;
+        for (var k = 0; k < units.Count && !any; k++) any = units[k].Raw == "\\";
+        if (!any) return segments;
+        List<CompositionSegment>? result = null;
+        var unit = 0;
+        for (var s = 0; s < segments.Count; s++)
+        {
+            var segment = segments[s];
+            var first = unit;
+            var remaining = segment.Raw.Length;
+            while (unit < units.Count && remaining > 0)
+            {
+                remaining -= units[unit].Raw.Length;
+                unit++;
+            }
+            // 区間が単位の切れ目に合わない (残りが打ちかけの英字と同じでない) ときは、何も変えない
+            var tail = remaining == 0 ? "" : unit == units.Count && s == segments.Count - 1 && remaining == pending.Length ? pending : null;
+            if (tail is null) return segments;
+            if (segment.IsEnglish)
+            {
+                result?.Add(segment);
+                continue;
+            }
+            var pieces = new List<CompositionSegment>();
+            var start = first;
+            // k は \ のすぐ後ろの位置 (\ は、この区間の中か、前の区間の最後: 英文の中の \ は英語の区間に入る)。k == unit は、打ちかけの英字だけが続く形
+            for (var k = first; k <= unit; k++)
+            {
+                if (k == 0 || units[k - 1].Raw != "\\") continue;
+                var end = k;
+                while (end < unit && IsLetters(units[end].Raw)) end++;
+                var withTail = end == unit && IsLetters(tail);
+                if (end == k && !withTail) continue;
+                if (k > start) pieces.Add(Japanese(units, start, k, ""));
+                pieces.Add(new CompositionSegment(true, "", Raw(units, k, end) + (withTail ? tail : "")));
+                if (withTail) tail = "";
+                start = end;
+                k = end;
+            }
+            if (pieces.Count == 0)
+            {
+                result?.Add(segment);
+                continue;
+            }
+            if (start < unit || tail.Length > 0) pieces.Add(Japanese(units, start, unit, tail));
+            result ??= [.. segments.Take(s)];
+            result.AddRange(pieces);
+        }
+        return result ?? segments;
+    }
 
     private List<CompositionSegment>? UnknownWordThenJapanese(IReadOnlyList<CompositionUnit> units, string pending, List<CompositionSegment> segments, DetectionLevel level, string whole)
     {
