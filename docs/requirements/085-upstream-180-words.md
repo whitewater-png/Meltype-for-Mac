@@ -9,7 +9,7 @@ scope: dictionary   # dictionaries/*.txt と正解のテストだけ。製品の
 
 ## 背景 (誰が、何に困っているか)
 - 本家が 2026-12-08 に v1.8.0 を出した。辞書の追加 PR の語のうち、Mac 版で外れて本家で当たるものがある。
-- 例 (Mac `--repro`、取り込み前): `cos` → `こs`、`zenz` → `ぜんz`、`zenzwotukau` → `ぜんじをつかう`、`korehangrok` → `これはんgrok`、`opswo` → `おぺを`、`autoremove` → `あうとremove`、`sorehawikininotteru` → `それはうぃきにのってる`。
+- 例 (Mac `--repro`、取り込み前): `cos` → `こs`、`zenz` → `ぜんz`、`zenzwotukau` → `ぜんじをつかう`、`korehangrok` → `これはんgrok`、`autoremove` → `あうとremove`、`sorehawikininotteru` → `それはうぃきにのってる`。
 - 本家は Mozc + 新しい Core、Mac 版は azooKey + 分岐した古い Core。差分はそのまま当たらないので、語ごとに Mac で打って確かめ、安全だと測れたものだけを足した。
 
 ## 今の動き (既に分かっていること)
@@ -25,14 +25,16 @@ scope: dictionary   # dictionaries/*.txt と正解のテストだけ。製品の
 | #2495 | apt・rpm のサブコマンド・オプション 24 語 (`autoremove autopurge autoclean dep gencaches rdepends madison unhold showauto unmarkauto del checksig delsign setugids nodeps nosignature nodigest docfiles noscripts notriggers noplugins nofiledigest nobuild undefine`) | english.txt。`showauto`・`undefine` は読み切れるので english-readable.txt にも | 本家の逆向きテスト 21 入力 (`autoninaru` など) は取り込み前後で同じ |
 | #2770 | `zenz` | english.txt | `zenz`・`zenzwotukau` が英字。`zenzenn`・`zenzai` は日本語のまま |
 | #2791 | `ngrok`、`ぷるりく`・`ぷるりくえすと` → `PR` | english.txt、brands.txt | `korehangrok` → `これはngrok` |
-| #2540 | `ops addon infra wiki` | english.txt。`wiki` は english-readable.txt にも (`それはwikiに` が `それはうぃきに` になるため) | `appuru`・`kappa`・`kuron`・`uiki` など逆向きは今までどおり |
-| #2622 | `uBlock` | propernouns.txt (変換中の候補の正しい形) | 確定は `github` と同じく打ったとおりの `ublockを` のまま (本家は確定で直す。Mac は直さない) |
+| #2540 | `addon wiki` (`ops`・`infra` は入れない) | english.txt。`wiki` は english-readable.txt にも (`それはwikiに` が `それはうぃきに` になるため) | `appuru`・`kappa`・`kuron`・`uiki` など逆向きは今までどおり |
+| #2622 (Issue #2621) | `uBlock` | propernouns.txt (変換中の候補の正しい形) | 確定は `github` と同じく打ったとおりの `ublockを` のまま (本家は確定で直す。Mac は直さない) |
 | #2846 | `VIVANT`・`brainux`・`chokudai`・`yukicoder`、`imos法`・`二分探索`(にぶたんさく)・`セグ木`・`セグメント木`・`Union-Find`、`ビッグカメラ`→`ビックカメラ` | brands.txt・candidates.txt・misspellings.txt | `keke`・`baba`・`jiji`・`joi` などは入れない |
 | #2873 | `メスガキ口調` | phrases.txt (2 列) | `UserDictionary.Split` で 1 文節 |
-| #2773 | `歯厚`・`弦歯厚`・`またぎ歯厚`・`歯たけ` | candidates.txt | 小原歯車工業「歯車技術資料」の 2 ページで表記を確認した語だけ |
+| #2773 | `歯厚`・`弦歯厚`・`またぎ歯厚` | candidates.txt | 小原歯車工業「歯車技術資料」の 2 ページで表記を確認した語だけ |
 
 ## 入れなかったもの (理由)
 - **`sin`・`tan`** (#2497): 辞書だけでは変化なし (単独では `しん`・`たん` のまま、ローマ字として読み切れる)。本家は `sin(30)` の「関数名 + 開き括弧」の規則 (`WordJudge.MathFunctionNameEnd`・`ReadingLattice` の新規則) で英字にしている。Mac にはその仕組みが無く、コードの変更になる。また `sin` を english.txt に足すと、今は `れーしんぐかー` の `re-singuka-` が `re-sinぐかー` に崩れる (本家も同じ。測定済み、悪化 3 入力)。→ **別の要件 (コードの規則) で `sin(` だけ英字にするかを決める。辞書だけでは足さない。**
+- **`ops`・`infra`** (#2540): `opsyon(n)` (オプション) が `おぷしょん` → `おpしょん`、`infra` (u を落とした いんふら) が `infra` に悪化する (母音を 1 つ落とした日本語の補正が効かなくなる。`app` と同じ理由。english.txt の「入れない」に記載)。
+- **`歯たけ`** (#2773): `はたけ` は畑の読みで、畑を変換するたびに候補に出るので入れない。
 - **`app`**: `english.txt` の「入れない」の行 (`appwo` → `あっぷを` の打ち間違いの補正を守る) に従う。`cron` は取り込み前から `cronを` で、足す必要がない。
 - **`efibootmgr`**: fork の別の要件 (064、#60) が扱う。**VRChat・`ぶいちゃ`**: 別の要件 (067、#63) が扱う。
 - **`keke`・`baba`・`jiji`・`joi`・`fofo`・`codon`** (#2846): 日本語と同じ綴りの短い語は入れない方針 (brands.txt・propernouns.txt)。`keke` は `けけ` (笑い) を潰す。
@@ -48,7 +50,8 @@ scope: dictionary   # dictionaries/*.txt と正解のテストだけ。製品の
   - `zenzwo` が `ぜんじを` (`zenzi` の 1 文字落としの補正) から `zenzを` に変わる。`zenz` は Zenzai の語で、`zenzi` と打つ人はほぼいないと見て受け入れた (本家も同じ)。
   - `cosmo` が `こすも` から `cosも` に変わる (`cos` + `mo`。`cosmo` は日本語のローマ字としては標準の綴りでない)。
   - `cosha` は Mac では `こしゃ` のまま (`cosは` にならない。本家は `cosは`)。`s` + `ha` が `しゃ` と読めるため。辞書では直せない。
-  - `opsii` が `おしい` から `おpしい` に変わる (語として意味のない入力)。
+  - 母音を 1 つ落とすなどの珍しい打ち間違いが変わる: `depna` → `depな` (でんぱ)、`zenzha` → `zenzは` (ぜんしゃ)、`zenzs` → `ぜんzs` (ぜんぜ)。
+  - `ビッグカメラ` → `ビックカメラ` は「もしかして」の提案が出るだけで、自動では直らない (`びっぐかめら` をカタカナにしたときだけ)。
 - 日本語のローマ字 (readings・loanwords・brands・candidates・phrases・terms-it の読み、7,122 入力 + 語 + ha/wo/mo・de・ni 等) を取り込み前後で打ち比べ、日本語が英字になった入力は 0 件。
 
 ## minimum の要件 (これだけは満たす)

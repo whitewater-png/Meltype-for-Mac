@@ -7,7 +7,7 @@ using Meltype.Detection;
 namespace Meltype.Tests;
 
 /// <summary>
-/// 要件 085: 本家 v1.8.0 の辞書追加の取り込み (#2497 cos・#2495 apt/rpm・#2770 zenz・#2791 ngrok・#2540 ops 等・#2621 uBlock・#2846・#2873・#2773)。
+/// 要件 085: 本家 v1.8.0 の辞書追加の取り込み (#2497 cos・#2495 apt/rpm・#2770 zenz・#2791 ngrok・#2540 addon・wiki・本家 Issue #2621 (PR #2622) uBlock・#2846・#2873・#2773)。
 /// 直る入力と、綴りの似た日本語が今までどおりの入力を同じ場所に置く。文書: docs/requirements/085-upstream-180-words.md
 /// </summary>
 internal static class Upstream180DICTTests
@@ -70,8 +70,8 @@ internal static class Upstream180DICTTests
     [Test]
     public static void OpsAddonInfraWiki_AreEnglish_AppAndCronAreNotTouched()
     {
-        // ops・addon・infra・wiki (#2540)。app は appwo → あっぷを の打ち間違いの補正を守るため入れない (english.txt の「入れない」の行)。cron は元から英字
-        Check(("opswo", "opsを"), ("addonwo", "addonを"), ("infranikansuru", "infraにかんする"), ("sorehawikininotteru", "それはwikiにのってる"), ("wiki", "wiki"),
+        // addon・wiki (#2540)。ops・infra は母音を落とした日本語 (opsyon・infra) の補正を壊すので入れない。app は appwo → あっぷを の打ち間違いの補正を守るため入れない (english.txt の「入れない」の行)。cron は元から英字
+        Check(("addonwo", "addonを"), ("opsyon", "おぷしょん"), ("opsyonn", "おぷしょん"), ("opsyonwo", "おぷしょんを"), ("infra", "いんふら"), ("infrawo", "いんふらを"), ("sorehawikininotteru", "それはwikiにのってる"), ("wiki", "wiki"),
             ("appwo", "あっぷを"), ("cronwo", "cronを"),
             // 逆向き: 綴りの似たかなの語は今までどおり
             ("appuru", "あっぷる"), ("kappa", "かっぱ"), ("appare", "あっぱれ"), ("kuron", "くろん"), ("oppusu", "おっぷす"),
@@ -106,7 +106,7 @@ internal static class Upstream180DICTTests
         Assert.True(candidates.Lookup("はあつ").Contains("歯厚"), "歯厚");
         Assert.True(candidates.Lookup("げんはあつ").Contains("弦歯厚"), "弦歯厚");
         Assert.True(candidates.Lookup("またぎはあつ").Contains("またぎ歯厚"), "またぎ歯厚");
-        Assert.True(candidates.Lookup("はたけ").Contains("歯たけ"), "歯たけ");
+        Assert.True(!candidates.Lookup("はたけ").Contains("歯たけ"), "はたけ (畑) の候補に 歯たけ を出さない");
     }
 
     [Test]

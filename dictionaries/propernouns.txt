@@ -96,5 +96,5 @@ DeVito
 # holoX (ホロライブの運営会社)。pedia は単独だと protopedia が proとpedia になるので、一組で足す (worldpedia は pedia だけで英字になるので入れない)。Meta は裸形だけ直る半端な修正なので入れない
 holoX
 pedia protopedia protopedias wikipedias conservapedia
-# 要件 085 (本家 #2621): uBlock。ublockwo が ublockを (大文字小文字が変わらない) だったので、正しい形で出す
+# 要件 085 (本家 Issue #2621、PR #2622): uBlock。ublockwo が ublockを (大文字小文字が変わらない) だったので、正しい形で出す
 uBlock
