@@ -181,6 +181,8 @@ internal static class Upstream180LEARN2Tests
         Assert.Equal("出端", history.Get("では"), "動かして漢字に戻して確定しても残る");
     }
 
+    // 伸縮後に学習が残ることを確かめる。Reconvert の Changed リセット自体は守っていない
+    // (履歴のある読みは伸縮後も履歴の語が先頭に来るので、リセットを消しても赤にならない)。
     [Test]
     public static void ResizedClauseKeepsLearning()
     {
