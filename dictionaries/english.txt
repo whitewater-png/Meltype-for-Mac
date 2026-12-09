@@ -256,3 +256,10 @@ obsidian
 # --- 本家 #2312 (vuln): 打っている間は英字なのに、確定直前の打ち間違いの補正が l を o と読み直し、Enter で ゔおん になる (要件 032) ---
 # 入れない: alma (本家 #1487。maalmae → まあおまえ・kinoualmamewoyonda → きのうあおまめをよんだ のような、母音の後の あおま の o を l と打った 1 打鍵の打ち間違いの補正が効かなくなる。査読 032 R1)
 vuln
+# --- 本家 v1.8.0 追従 (要件 085) ---
+# 余弦 cos (#2497。sin・tan は日本語 (しん・たん) と重なり、レーシング (re-singu) が崩れるので入れない)・apt・rpm のサブコマンド・オプション (#2495)・zenz (#2770)・ngrok (#2791)・ops addon infra wiki (#2540)
+cos
+autoremove autopurge autoclean dep gencaches rdepends madison unhold showauto unmarkauto del
+checksig delsign setugids nodeps nosignature nodigest docfiles noscripts notriggers noplugins nofiledigest nobuild undefine
+zenz ngrok
+ops addon infra wiki
