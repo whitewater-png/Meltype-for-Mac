@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Yukishiro
 
+using Meltype.Composition;
 using Meltype.Config;
+using Meltype.Input;
 
 namespace Meltype.Tests;
 
@@ -110,6 +112,97 @@ internal static class Upstream180PUNCTTests
             Assert.True(view.Text.StartsWith(expected[..^1]) || view.Text == expected, typed + ": 変換の表示 " + view.Text);
             k.Type("\n");
             Assert.Equal(expected, k.Host.Document, typed + " Space→Enter");
+        }
+    }
+
+    private static string Joined(CompositionTests.Keyboard k) => string.Join("|", k.Host.View!.Clauses!);
+
+    /// <summary>要件 081: 文節を Shift+←/→ で伸縮しても、最後の文節の読点は , に戻らない (伸縮して戻した後・伸縮したまま確定)。</summary>
+    [Test]
+    public static void CommaAfterNumber_SurvivesResizingClauses()
+    {
+        var k = new CompositionTests.Keyboard();
+        k.Type("kyouha100, ");
+        Assert.Equal("今日は|100、", Joined(k), "変換の開始");
+        k.Press(VirtualKeys.Right);
+        k.Key(VirtualKeys.LShift);
+        k.Press(VirtualKeys.Left);
+        Assert.True(Joined(k).EndsWith('、'), "縮めた直後: " + Joined(k));
+        k.Press(VirtualKeys.Right);
+        Assert.Equal("今日は|100、", Joined(k), "伸縮して戻した後");
+        k.Press(VirtualKeys.Left);
+        k.Key(VirtualKeys.LShift, up: true);
+        k.Type("\n");
+        var committed = k.Host.Output.Single();
+        Assert.True(committed.EndsWith('、') && !committed.EndsWith(','), "伸縮したまま確定: " + committed);
+
+        var again = new CompositionTests.Keyboard();
+        again.Type("kyouha100, ");
+        again.Key(VirtualKeys.LShift);
+        again.Press(VirtualKeys.Left);
+        again.Press(VirtualKeys.Right);
+        again.Key(VirtualKeys.LShift, up: true);
+        again.Type("\n");
+        Assert.Equal("今日は100、", again.Host.Output.Single(), "先頭の文節を伸縮して戻して確定");
+    }
+
+    /// <summary>
+    /// 要件 081: 最後の文節で候補を回して 100、 に戻して確定しても、履歴に 100, → 100、 を覚えない
+    /// (読点は設定で変わる。覚えると、設定を変えたあとも古い読点が出る)。
+    /// </summary>
+    [Test]
+    public static void CommaAfterNumber_ChoiceIsNotLearned()
+    {
+        var history = new ConversionHistory(null);
+        var k = new CompositionTests.Keyboard(history: history);
+        k.Type("kyouha100, ");
+        k.Press(VirtualKeys.Right);
+        for (var i = 0; i < 12; i++)
+        {
+            k.Type(" ");
+            var view = k.Host.View!;
+            if (i > 0 && view.Candidates[view.SelectedIndex] == "100、") break;
+        }
+        Assert.Equal("100、", k.Host.View!.Candidates[k.Host.View.SelectedIndex], "候補を回して 100、 に戻した");
+        k.Type("\n");
+        Assert.Equal("今日は100、", k.Host.Output.Single());
+        Assert.Equal(null, history.Get("100,"), "履歴に 100, → 100、 を覚えない");
+        Assert.True(!history.StartingWith("100,").Any(), "予測にも入らない");
+
+        // 設定を「，．」に変えたあとも、古い読点は出ない (伸縮で読みを引き直しても)
+        var other = new CompositionTests.Keyboard(history: history) { Punctuation = PunctuationStyle.Comma };
+        other.Type("kyouha100, ");
+        other.Key(VirtualKeys.LShift);
+        other.Press(VirtualKeys.Left);
+        other.Press(VirtualKeys.Right);
+        other.Key(VirtualKeys.LShift, up: true);
+        other.Type("\n");
+        Assert.Equal("今日は100，", other.Host.Output.Single(), "設定を変えた後");
+    }
+
+    /// <summary>要件 081: 最後の文節の候補一覧。先頭が読点、全角、打ったままの半角 (Space の周回が 1 つ増える)。</summary>
+    [Test]
+    public static void CommaAfterNumber_CandidateList()
+    {
+        var k = new CompositionTests.Keyboard();
+        k.Type("kyouha100, ");
+        k.Press(VirtualKeys.Right);
+        var candidates = k.Host.View!.Candidates;
+        Assert.Equal("100、", candidates[0], "先頭は読点: " + string.Join("|", candidates));
+        Assert.True(candidates.Contains("100,"), "打ったままの 100, に戻れる: " + string.Join("|", candidates));
+        Assert.True(candidates.Contains("１００，"), "全角: " + string.Join("|", candidates));
+    }
+
+    /// <summary>要件 081: 読点の後に続けて打っても (kyouha100, nihongo) 読点のまま。</summary>
+    [Test]
+    public static void CommaAfterNumber_FollowedByMoreTyping()
+    {
+        foreach (var typed in new[] { "kyouha100, nihongo", "kyouha100,nihongo" })
+        {
+            var k = new CompositionTests.Keyboard();
+            k.Type(typed + "\n");
+            var text = k.Host.Document;
+            Assert.True(text.Contains("100、") && !text.Contains("100,"), typed + " → " + text);
         }
     }
 
