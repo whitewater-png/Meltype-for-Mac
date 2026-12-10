@@ -44,14 +44,14 @@ scope: core
 - 設定の文・既定値・利用者向けの文書は変えない。
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [x] テスト: `src/Meltype.Core.Tests/CompositionTests.cs` に `SpaceAroundEnglish_IterationMarkCountsAsJapanese` を足す (関数を直接呼ぶ。直す 11 行と守る 10 行)。実装前は直す 11 行が外れ、守る行は当たる
+- [x] テスト: `src/Meltype.Core.Tests/CompositionTests.cs` に `SpaceAroundEnglish_IterationMarkCountsAsJapanese` を足す (関数を直接呼ぶ。直す 11 行と守る 11 行)。実装前は直す 11 行が外れ、守る行は当たる
   ```
   直す: 日々GitHubを使う → 日々 GitHub を使う / 色々APIを試す → 色々 API を試す / 色々API → 色々 API
         前「日々」+ GitHub → " GitHub" / GitHub + 後ろ「々」→ "GitHub " / 前「GitHub」+ 々 → " 々" / 日々 + 後ろ「GitHub」→ "日々 "
         Mac〆切 → Mac 〆切 / 〆API → 〆 API / 一〇Mac → 一〇 Mac / iPhone〇台 → iPhone 〇台
   守る: 〆切はFridayです → 〆切は Friday です / 二〇二六年はMacの年 → 二〇二六年は Mac の年
         GitHubで、pushした。 → GitHub で、push した。 / 3時に行く / 日々3時に行く / 日々 GitHub を使う (二重にしない)
-        「GitHub」と〃API / 〈Mac〉〒API〓API (記号の隣は今のまま) / 日々 + 後ろ「、」/ I want to go
+        「GitHub」と〃API / 〈Mac〉〒API〓API / 〄API (記号の隣は今のまま) / 日々 + 後ろ「、」/ I want to go
   ```
 - [x] テスト: 同じファイルに `SpaceAroundEnglish_IterationMarkBeforeCaret_WhenTyping` を足す (打つ経路。キャレットの前が `日々` で `GitHub` + Enter → ` GitHub`。対照: 前が `今日`、前が `日々、`、設定 OFF)。実装前は 1 行目が外れる
 - [x] 正解表: 足さない。偽の変換エンジンでは `々` が出ないので、正解表の行ではこの形を測れない (上の「今の挙動」)
@@ -74,3 +74,4 @@ scope: core
 ## 記録 (ループが書く)
 - 2026-12-10 定期タスクが `docs/voice/2026-12-09.md` の候補 1 から作った (自動承認)。`voice/2026-12-10` のブランチは無かったので、PR がまだ無い最新の `voice/2026-12-09` を対象にした。候補 2 (ユーザー辞書の語の前後の空白) は辞書ファイルの読み方 (データの形式) に及び人の判断が要る、候補 3 (変換中のクリック) は scope が swift で実機でしか確かめられないので選ばなかった。
 - 2026-12-10 テスト 2 件を先に足し、origin/main `c842b4d` の実装のまま赤を確かめた (1 件目は直す 11 行が外れ、守る 10 行は当たる。2 件目は `日々|GitHub` の 1 行が外れる)。そのあと `IsJapanese` に U+3005〜3007 を足した (1 行)。
+- 2026-12-10 査読 1 周目 (別のエージェント。境界例 14,532 入力を base と比べ、変わったのは `々`・`〆`・`〇` を含む 341 入力だけで、どれも空白が足されただけ。実装だけを戻した写しで 2 件が赤になることも確かめた): 止める 0・直す 0・任意 2。任意 1: 範囲を U+3004 から始める改造ではテストが落ちない → 守る行に `〄API` を足した (守る行は 10 → 11 行)。任意 2: テストのコメントの言い方 (〒・〓 は 〆 の前後ではない) → 直した。Core のテスト 1419/1419 (スキップ 8 件)、回帰ゲート broken 0 / fixed 0 / added 0 (927/1028 のまま)。Mac 実機は未確認。
