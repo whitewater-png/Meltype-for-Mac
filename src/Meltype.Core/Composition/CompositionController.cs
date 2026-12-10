@@ -2048,6 +2048,8 @@ public sealed class CompositionController
             var more = segments.Skip(s + 1).Any(x => x.IsEnglish ? x.Raw.Length > 0 : x.Kana.Length > 0);
             try { japanese = WithoutRightContext(more, () => ConvertJapanese(segment.Kana)); }
             finally { _offerEngineClause = false; }
+            // 数字のすぐ後ろの , (きょうは100,) は、変換エンジンに渡さず , のまま残した文節を、表示と同じ読点にする (要件 081)
+            if (s == segments.Count - 1 && japanese.Count > 0) ApplyTrailingNumberCommaMark(japanese[^1]);
             // 英単語 + する (push|した、deploy|しよう): 変換エンジンは英語の後ろの「した」だけを見て 下・死体・使用 にしてしまう。かなのまま
             if (s > 0 && segments[s - 1].IsEnglish && japanese.Count > 0 && IsSuruAfterEnglish(japanese[0])) Prefer(japanese[0], japanese[0].Reading);
             // 候補の最後に、打ったままの英字 (あぴ → api) と全角の英字も出す (Space を連打して英字に戻せる)。
@@ -3146,6 +3148,21 @@ public sealed class CompositionController
         Reconvert(current);
     }
 
+    /// <summary>
+    /// 数字のすぐ後ろの , (きょうは100,) で終わる入力の最後の文節の候補の末尾 , を、設定に従う読点にする (要件 081)。
+    /// 候補を作るすべての経路 (変換の開始・文節の伸縮・引き直し) から呼ぶ。最後の文節でなければ呼ばない。
+    /// </summary>
+    private void ApplyTrailingNumberCommaMark(Clause clause)
+    {
+        if (clause.IsEnglish || _text.TrailingNumberCommaMark is not { } mark || !clause.Reading.EndsWith(',')) return;
+        clause.Candidates = Distinct([.. clause.Candidates.Select(c => c.EndsWith(',') ? c[..^1] + mark : c)]);
+    }
+
+    /// <summary>読みが , で終わり、語がその , を読点 (、 ，) に置き換えただけのもの (100, → 100、)。読点は設定で変わるので、覚えない。</summary>
+    private static bool IsTrailingCommaMarkChoice(Clause clause) =>
+        clause.Reading.EndsWith(',') && clause.Text.Length == clause.Reading.Length && clause.Text[^1] is '、' or '，' &&
+        clause.Text.AsSpan(0, clause.Text.Length - 1).SequenceEqual(clause.Reading.AsSpan(0, clause.Reading.Length - 1));
+
     private void Reconvert(Clause clause)
     {
         clause.Candidates = JapaneseCandidates(clause.Reading, null);
@@ -3158,6 +3175,7 @@ public sealed class CompositionController
         clause.ClipboardText = null;
         MarkClipboardChoice(clause);
         if (_options.History?.Get(clause.Reading) is { } learned) Prefer(clause, learned);
+        if (_clauses.Count > 0 && ReferenceEquals(clause, _clauses[^1])) ApplyTrailingNumberCommaMark(clause);
     }
 
     /// <summary>
@@ -4164,6 +4182,7 @@ public sealed class CompositionController
                 continue;
             }
             // 打ったままの英字を選んだのは、上で英語として覚えた。
+            if (IsTrailingCommaMarkChoice(clause)) continue;
             if (clause.Text == CompositionText.ToHalfWidthKatakana(clause.Reading) || clause.Text == clause.Raw) continue;
             // 英訳は上で英訳の記録に入れた (ここで覚えると次から 1 番目に出てしまう)。
             if (clause.Translations.Contains(clause.Text)) continue;
@@ -4194,7 +4213,7 @@ public sealed class CompositionController
         if (_options.Suggestions is not { } suggestions || !_options.DictionarySuggest()) return;
         var threshold = _options.DictionarySuggestThreshold();
         // 日付・時刻 (きょう → 金曜日) も数えない (学習しないのと同じ理由。登録すると、次から古い日付が出る)
-        foreach (var clause in clauses.Where(c => !IsClipboardChoice(c) && !c.IsEnglish && c.Text != c.Raw && !IsDateTimeChoice(c) && !IsNumberChoice(c) && !IsUnitChoice(c) && !IsSeasonalChoice(c)))
+        foreach (var clause in clauses.Where(c => !IsClipboardChoice(c) && !c.IsEnglish && c.Text != c.Raw && !IsTrailingCommaMarkChoice(c) && !IsDateTimeChoice(c) && !IsNumberChoice(c) && !IsUnitChoice(c) && !IsSeasonalChoice(c)))
         {
             // 学習済みの語を最初の候補としてそのまま確定した場合 (History はこの後の Remember で更新されるので、ここで先に見る)。
             if (clause.Changed || _options.History?.Get(clause.Reading) == clause.Text)
