@@ -22,9 +22,9 @@ internal static class Upstream180CTXCOMMATests
     }
 
     // 前が数字で終わり英文でない: , は日本語の読点になる (,, → 、、 / ,,, Space は候補が出る)
-    private static readonly string?[] NumberBefores = ["1,000", "100", "今日は100", "Z。 … 100", "今日は\n100", "今日は 100 ", "東京2"];
+    private static readonly string?[] NumberBefores = ["1,000", "100", "今日は100", "Z。 … 100", "今日は\n100", "今日は 100 ", "東京2", "今日は、100", "今日は“100”", "今日は… 100"];
     // 前が英文・英単語: 今までどおり半角
-    private static readonly string?[] EnglishBefores = ["Hello", "I want ", "今日は GitHub ", "I have 2", "GitHub 100", "In 2020", "abc2"];
+    private static readonly string?[] EnglishBefores = ["Hello", "I want ", "今日は GitHub ", "I have 2", "GitHub 100", "In 2020", "abc2", "“Hello” 100", "Hello — 100", "Hello… 100", "café 100", "Привет 100", "Zürich 2026"];
     // 数字ではない前: 今までどおり (日本語は読点、空・改行は読点)
     private static readonly string?[] OtherBefores = [null, "", "今日は晴れ。", "今日は", "今日は\n", "東京", "今日は、", " "];
 
@@ -37,7 +37,8 @@ internal static class Upstream180CTXCOMMATests
                 Assert.Equal("、", Run(before, ",", "\n").doc, $"{before} , Enter");
                 Assert.Equal("、、", Run(before, ",,", "\n").doc, $"{before} ,, Enter");
                 var (doc, cand) = Run(before, ",,,", tail);
-                Assert.True(cand.Length > 0 || tail == "\n", $"{before} ,,, {(tail == " " ? "Space" : "Enter")} は候補が出る: [{doc}]");
+                if (tail == " ") Assert.True(cand.Length > 0, $"{before} ,,, Space は候補が出る: [{doc}]");
+                else Assert.Equal(",,,", doc, $"{before} ,,, Enter は打ったまま (082)");
             }
     }
 

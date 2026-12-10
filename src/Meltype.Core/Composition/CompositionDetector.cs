@@ -1251,7 +1251,7 @@ public sealed class CompositionDetector
     }
 
     /// <summary>
-    /// キャレットの前が数字で終わり、英文の続きではないか (100・1,000・今日は100)。最後の改行・日本語の文字より後ろに英字が無く、空白を除いた最後が数字。
+    /// キャレットの前が数字で終わり、英文の続きではないか (100・1,000・今日は100)。最後の改行・日本語の文字より後ろに英字 (é・キリル文字など ASCII 以外の英字も含む) が無く、空白を除いた最後が数字。
     /// (I have 2・GitHub 100・abc2 は英字があるので false。先頭の , を半角に固定するかの判断に使う。要件 081 の 100, → 100、 と考え方をそろえる)
     /// </summary>
     public static bool IsNumberAfter(string? preceding)
@@ -1265,7 +1265,8 @@ public sealed class CompositionDetector
             var c = preceding[i];
             if (c is '\n' or '\r' or '\u2028' or '\u2029' or '\u0085') break;
             if (char.IsAsciiLetter(c)) return false;
-            if (c >= 0x80 && !char.IsWhiteSpace(c)) break;
+            if (c >= 0x2E80) break; // かな・漢字・全角記号など (日本語の文): ここで遡りをやめる
+            if (c >= 0x80 && char.IsLetter(c)) return false; // é・キリル文字など ASCII 以外の英字は英語とみなす。引用符・ダッシュ・… などの記号は飛ばして遡る
         }
         return true;
     }
