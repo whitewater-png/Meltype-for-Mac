@@ -406,6 +406,8 @@ public sealed class CompositionController
     /// <summary>この入力でクリップボードから出した候補 (1 つ)。選んで確定しても学習しないために使う。</summary>
     private string? _clipboardCandidate;
     private bool? _lastCommitEnglish;
+    /// <summary>入力を始めたとき、キャレットが行頭 (改行の直後・文書の先頭) か。数字だけの Space の判断にだけ使う (要件 087)。</summary>
+    private bool _atLineStart;
     private string? _lastCommitText;
     private string? _precedingText;
     private string? _followingText;
@@ -1233,7 +1235,7 @@ public sealed class CompositionController
                 // 英語と判定した語で終わっているなら、変換ではなく確定して空白を入れる
                 // (日本語の部分は、ライブ変換が ON なら漢字にして、OFF なら見えているかなのまま確定)。
                 // 数字だけ (1、12) は、前が英文なら確定して空白 (I have 2 cats)。それ以外は変換して ① 一 Ⅰ などの候補を出す。
-                if (_text.IsAlphanumericAt(final: true) && !(_text.Mode == DisplayMode.Auto && _text.IsNumeric && _text.Raw.All(char.IsAsciiDigit) && _text.PrecedingEnglish != true))
+                if (_text.IsAlphanumericAt(final: true) && !DigitsStartConversion())
                 {
                     Commit(suffix: " ", fixEnglish: true);
                 }
@@ -1421,6 +1423,7 @@ public sealed class CompositionController
         _precedingText = _lastCommitEnglish is null ? null : _lastCommitText;
         _followingText = null;
         _text.PrecedingEnglish = _lastCommitEnglish;
+        _atLineStart = _precedingText is { Length: > 0 } && EndsAtLineStart(_precedingText);
         UpdateLearningContext();
         _text.PrecedingEnglishSentence = _lastCommitEnglish == true && IsEnglishSentence(_lastCommitText);
         // 保護区間 (/tmp/foo) を始めてよいか: 自分の確定の末尾で決める (日本語を確定した直後の /fuka は守らない)。確定が無い・分からなければ語の頭
@@ -1433,7 +1436,9 @@ public sealed class CompositionController
             if (!recentOwnCommit && before is not null)
             {
                 _precedingText = before;
-                if (LanguageOf(before) is { } english) _text.PrecedingEnglish = english;
+                // 読めた前の文字を正とする (要件 087)。英語でも日本語でもない (空・先頭・空白だけ) ときも、前に確定した英語の記憶を持ち越さない。
+                _text.PrecedingEnglish = LanguageOf(before);
+                _atLineStart = before.Length == 0 || EndsAtLineStart(before);
                 UpdateLearningContext();
                 _text.PrecedingEnglishSentence = IsEnglishSentence(before);
                 _text.PrecedingTail = before;
@@ -1443,6 +1448,20 @@ public sealed class CompositionController
             UpdateView();
         });
     }
+
+    /// <summary>前の文字が行頭か (改行で終わる。その後ろが空白だけでもよい)。</summary>
+    private static bool EndsAtLineStart(string before)
+    {
+        var i = before.LastIndexOfAny(['\n', '\r']);
+        return i >= 0 && before.AsSpan(i + 1).Trim().IsEmpty;
+    }
+
+    /// <summary>
+    /// 数字だけ (1、12) の Space を変換にするか。前が英文なら確定して空白 (I have 2 cats)。
+    /// ただし行頭・文書の先頭は英文の続きではないので変換する (要件 087。前の行が英語で終わっていても)。
+    /// </summary>
+    private bool DigitsStartConversion() =>
+        _text.Mode == DisplayMode.Auto && _text.IsNumeric && _text.Raw.All(char.IsAsciiDigit) && (_text.PrecedingEnglish != true || _atLineStart);
 
     /// <summary>
     /// 英文の途中か: 最後の行の日本語の文字より後ろが、空白で区切った英単語 2 語以上で、空白で終わる ("I want ", "Thanks, see ")。
@@ -1784,7 +1803,7 @@ public sealed class CompositionController
         if (_headCount == 0 && _text.Mode == DisplayMode.Auto && _text.KeepLoneHyphen()) return false;
         if (_headCount == 0 && _text.Mode == DisplayMode.Auto && _text.KeepSymbolsOnly()) return false; // 記号だけ (要件 055)。Space と同じく変換を始めない
         _text.FixTypos();
-        var commitsAlphanumeric = _text.IsAlphanumericAt(final: true) && !(_text.Mode == DisplayMode.Auto && _text.IsNumeric && _text.Raw.All(char.IsAsciiDigit) && _text.PrecedingEnglish != true);
+        var commitsAlphanumeric = _text.IsAlphanumericAt(final: true) && !DigitsStartConversion();
         return !commitsAlphanumeric && !EndsWithEnglish(final: true) && !(_text.Mode == DisplayMode.Auto && _detector.IsEnglishAtWordEnd(_text.Raw, _options.Level()));
     }
 

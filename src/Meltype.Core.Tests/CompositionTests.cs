@@ -98,7 +98,10 @@ internal static class CompositionTests
         /// <summary>クリップボードの文字 (テスト用)。</summary>
         public string? ClipboardText { get; set; }
 
-        public void RequestSurroundingText(Action<string?, string?> callback) => callback(PrecedingText ?? (Document.Length > 0 ? Document : null), FollowingText);
+        /// <summary>true なら、キャレットの前の文字列を読めない欄 (null を返す) のふりをする。</summary>
+        public bool NilBefore { get; set; }
+
+        public void RequestSurroundingText(Action<string?, string?> callback) => callback(NilBefore ? null : PrecedingText ?? (Document.Length > 0 ? Document : null), FollowingText);
 
         /// <summary>入力欄の中身 (確定した文字列と、確定し直すときの削除を反映したもの)。</summary>
         public string Document { get; private set; } = "";
