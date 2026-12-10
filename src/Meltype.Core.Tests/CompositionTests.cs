@@ -2715,6 +2715,75 @@ internal static class CompositionTests
     }
 
     [Test]
+    public static void SpaceAroundEnglish_IterationMarkCountsAsJapanese()
+    {
+        // 要件 080: 々 (U+3005)・〆 (U+3006)・〇 (U+3007) は漢字と同じに扱い、隣の英単語との間に空白を入れる (日々GitHub → 日々 GitHub)
+        // 外れた行を全部まとめて出す (どの行が外れたかを 1 回で見る)
+        var failures = new List<string>();
+        foreach (var (text, before, after, expected) in new (string, string?, string?, string)[]
+        {
+            // 直す形
+            ("日々GitHubを使う", null, null, "日々 GitHub を使う"),
+            ("色々APIを試す", null, null, "色々 API を試す"),
+            ("色々API", null, null, "色々 API"),
+            ("GitHub", "日々", null, " GitHub"),                     // キャレットの前が 々
+            ("GitHub", null, "々", "GitHub "),                       // キャレットの後ろが 々
+            ("々", "GitHub", null, " 々"),                           // 前に確定した英単語に 々 で始まる文字が続く
+            ("日々", null, "GitHub", "日々 "),                       // 々 で終わる確定のすぐ後ろが英単語
+            ("Mac〆切", null, null, "Mac 〆切"),
+            ("〆API", null, null, "〆 API"),
+            ("一〇Mac", null, null, "一〇 Mac"),
+            ("iPhone〇台", null, null, "iPhone 〇台"),
+            // 守る形 (今と同じ)
+            ("〆切はFridayです", null, null, "〆切は Friday です"),   // 〆・〇 が英単語の隣に無い文
+            ("二〇二六年はMacの年", null, null, "二〇二六年は Mac の年"),
+            ("GitHubで、pushした。", null, null, "GitHub で、push した。"), // 、。の隣には入れない
+            ("3時に行く", null, null, "3時に行く"),                  // 数字だけには入れない
+            ("日々3時に行く", null, null, "日々3時に行く"),          // 々 の隣でも数字だけには入れない
+            ("日々 GitHub を使う", null, null, "日々 GitHub を使う"), // 空白は二重にしない
+            ("「GitHub」と〃API", null, null, "「GitHub」と〃API"),  // 々 の隣の記号 (〃 U+3003・「」) は今のまま
+            ("〈Mac〉〒API〓API", null, null, "〈Mac〉〒API〓API"),   // 〆 の前後の記号 (〈〉 U+3008・U+3009、〒 U+3012、〓 U+3013) も今のまま
+            ("日々", null, "、", "日々"),
+            ("I want to go", null, null, "I want to go"),
+        })
+        {
+            var actual = CompositionController.AddSpacesAroundEnglish(text, before, after);
+            if (actual != expected) failures.Add($"[{before}|{text}|{after}] 期待「{expected}」実際「{actual}」");
+        }
+        Assert.Equal("", string.Join(" / ", failures), "外れた行");
+    }
+
+    [Test]
+    public static void SpaceAroundEnglish_IterationMarkBeforeCaret_WhenTyping()
+    {
+        // 要件 080: 入力欄のキャレットの前が 々 のとき、打って確定した英単語の前に空白が入る (設定 OFF では入らない)
+        var savedChecker = Detector.SpellChecker;
+        Detector.SpellChecker = Detection.BuiltInWordChecker.Shared;
+        try
+        {
+            var failures = new List<string>();
+            foreach (var (on, before, typed, expected) in new[]
+            {
+                (true, "日々", "GitHub\n", " GitHub"),
+                (true, "今日", "GitHub\n", " GitHub"),   // 対照: ほかの漢字 (今と同じ)
+                (true, "日々、", "GitHub\n", "GitHub"),  // 対照: 記号の後ろには入れない
+                (false, "日々", "GitHub\n", "GitHub"),   // 設定 OFF
+            })
+            {
+                var k = new Keyboard { SpaceAroundEnglish = on };
+                k.Host.PrecedingText = before;
+                k.Type(typed);
+                if (k.Host.Document != expected) failures.Add($"[on={on} {before}|{typed.TrimEnd()}] 期待「{expected}」実際「{k.Host.Document}」");
+            }
+            Assert.Equal("", string.Join(" / ", failures), "外れた行");
+        }
+        finally
+        {
+            Detector.SpellChecker = savedChecker;
+        }
+    }
+
+    [Test]
     public static void SpaceAroundEnglish_WhenTypingInTheCompositionBox()
     {
         // #248: 英数を使わず、変換ボックスの中で英語と日本語を判定して打っても、設定「英単語の前後に半角スペース」が効く
