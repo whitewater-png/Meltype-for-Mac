@@ -4318,12 +4318,13 @@ public sealed class CompositionController
 
     /// <summary>
     /// 日本語 (かな・漢字) と英単語の間に半角スペースを入れる (今日はGitHubにpush → 今日は GitHub に push)。
-    /// 英字を 1 つ以上含む英数字の並び (iPhone15、C++) を英単語とみなす。数字だけ (3時) と記号 (、。「」) の隣には入れない。
+    /// 英字を 1 つ以上含む英数字の並び (iPhone15、C++) を英単語とみなす。数字だけ (3時) と記号 (、。「」) の隣には入れない。々・〆・〇 は漢字と同じに扱う。
     /// 確定する文字列の端は、入力欄のキャレットの前後の文字 (before・after) との間も見る。
     /// </summary>
     internal static string AddSpacesAroundEnglish(string text, string? before, string? after)
     {
-        static bool IsJapanese(char c) => c is (>= '\u3040' and <= '\u30FF') or (>= '\u3400' and <= '\u4DBF') or (>= '\u4E00' and <= '\u9FFF') or (>= '\uF900' and <= '\uFAFF');
+        // 々 (U+3005)・〆 (U+3006)・〇 (U+3007) は漢字と同じに扱う (日々GitHub → 日々 GitHub)。同じ区画の記号 (、。「」〃) は入れない
+        static bool IsJapanese(char c) => c is (>= '\u3005' and <= '\u3007') or (>= '\u3040' and <= '\u30FF') or (>= '\u3400' and <= '\u4DBF') or (>= '\u4E00' and <= '\u9FFF') or (>= '\uF900' and <= '\uFAFF');
         static bool IsWordChar(char c) => char.IsAsciiLetterOrDigit(c) || c is '_' or '-' or '+' or '#' or '.' or '\'' or '@';
         var previous = string.IsNullOrEmpty(before) ? '\0' : before[^1];
         var next = string.IsNullOrEmpty(after) ? '\0' : after[0];
