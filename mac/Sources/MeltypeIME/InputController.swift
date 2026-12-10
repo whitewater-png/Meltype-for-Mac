@@ -1046,8 +1046,7 @@ final class MeltypeInputController: IMKInputController {
         let selection = client.selectedRange()
         guard selection.location != NSNotFound else { return (nil, nil) }
         let start = max(0, selection.location - 20)
-        // 文書の先頭 (location == 0) は、長さ 0 の範囲を読めずに nil になる欄がある。nil (読めない) と区別して空文字 (先頭) を返す (要件 087)。
-        let before = selection.location == 0 ? "" : client.attributedSubstring(from: NSRange(location: start, length: selection.location - start))?.string
+        let before = client.attributedSubstring(from: NSRange(location: start, length: selection.location - start))?.string
         let after = client.attributedSubstring(from: NSRange(location: selection.location + selection.length, length: 20))?.string
         return (before, after)
     }
