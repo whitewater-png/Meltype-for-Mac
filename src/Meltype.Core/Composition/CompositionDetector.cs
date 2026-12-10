@@ -1265,11 +1265,15 @@ public sealed class CompositionDetector
             var c = preceding[i];
             if (c is '\n' or '\r' or '\u2028' or '\u2029' or '\u0085') break;
             if (char.IsAsciiLetter(c)) return false;
-            if (c >= 0x2E80) break; // かな・漢字・全角記号など (日本語の文): ここで遡りをやめる
-            if (c >= 0x80 && char.IsLetter(c)) return false; // é・キリル文字など ASCII 以外の英字は英語とみなす。引用符・ダッシュ・… などの記号は飛ばして遡る
+            if (IsJapaneseStop(c)) break; // かな・漢字・日本語の句読点・全角形 (日本語の文): ここで遡りをやめる
+            if (c >= 0x80 && char.IsLetter(c)) return false; // é・キリル文字など ASCII 以外の英字は英語とみなす。全角空白・引用符・ダッシュ・…・絵文字 (サロゲート) は飛ばして遡る
         }
         return true;
     }
+
+    /// <summary>IsNumberAfter が遡りをやめる日本語の文字: かな (長音 ー を含む) U+3040–30FF、CJK 漢字 U+3400–9FFF・U+F900–FAFF、CJK の句読点・括弧 U+3001–303F (全角空白 U+3000 は除く)、全角形・半角カナ U+FF01–FFEF。</summary>
+    private static bool IsJapaneseStop(char c) =>
+        c is >= '\u3001' and <= '\u303F' or >= '\u3040' and <= '\u30FF' or >= '\u3400' and <= '\u9FFF' or >= '\uF900' and <= '\uFAFF' or >= '\uFF01' and <= '\uFFEF';
 
     /// <summary>キャレットの前が改行のあとか (最後の改行 \n・\r・U+2028・U+2029・U+0085 より後ろが空白 (半角・タブ・全角) だけ。空も含む)。オプション (-name) の「直前が英語」は同じ行の英語だけ。</summary>
     public static bool IsNewlineAfter(string? preceding)
