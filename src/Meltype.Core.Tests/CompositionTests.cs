@@ -2742,7 +2742,8 @@ internal static class CompositionTests
             ("日々3時に行く", null, null, "日々3時に行く"),          // 々 の隣でも数字だけには入れない
             ("日々 GitHub を使う", null, null, "日々 GitHub を使う"), // 空白は二重にしない
             ("「GitHub」と〃API", null, null, "「GitHub」と〃API"),  // 々 の隣の記号 (〃 U+3003・「」) は今のまま
-            ("〈Mac〉〒API〓API", null, null, "〈Mac〉〒API〓API"),   // 〆 の前後の記号 (〈〉 U+3008・U+3009、〒 U+3012、〓 U+3013) も今のまま
+            ("〈Mac〉〒API〓API", null, null, "〈Mac〉〒API〓API"),   // 同じ区画 (U+3000〜303F) の記号 (〈〉 U+3008・U+3009、〒 U+3012、〓 U+3013) も今のまま
+            ("〄API", null, null, "〄API"),                          // 々 のすぐ前の記号 (〄 U+3004) も今のまま
             ("日々", null, "、", "日々"),
             ("I want to go", null, null, "I want to go"),
         })
