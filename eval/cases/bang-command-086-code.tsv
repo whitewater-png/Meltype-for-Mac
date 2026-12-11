@@ -1,0 +1,27 @@
+# 要件 086: 入力の頭の ! のすぐ後ろが英語なら、! を半角のまま確定する (本家 #2954。docs/requirements/086-bang-command-halfwidth.md)。
+# 表ごとの指定: コード系アプリ (ターミナル・エディター) として打つ。
+# app: code
+# 直す行
+!git status	!git status	full	要件 086 Core 2026-12-11 (本家 #2954)
+!ls	!ls	full	要件 086 Core 2026-12-11 (本家 #2954)
+!pip install	!pip install	full	要件 086 Core 2026-12-11 (本家 #2954)
+!git	!git	full	要件 086 Core 2026-12-11 (本家 #2954)
+!wget https://example.com	!wget https://example.com	full	要件 086 Core 2026-12-11 (本家 #2954)
+# 受け入れる変化 (! のすぐ後ろが英語なら、その後ろに日本語が続いても半角)
+!gitwotukau	!gitをつかう	full	要件 086 Core 2026-12-11 (受け入れる変化)
+!stopsite	!stopして	full	要件 086 Core 2026-12-11 (受け入れる変化)
+!ok desu	!ok です	full	要件 086 Core 2026-12-11 (受け入れる変化)
+!Oh no	!Oh no	full	要件 086 Core 2026-12-11 (受け入れる変化。後ろの no は今までどおり英字)
+# 守る行 (今までどおり全角)
+!chuui	！ちゅうい	full	要件 086 Core 2026-12-11 (守る: 後ろが日本語。本家 #2954)
+sugoi!	すごい！	full	要件 086 Core 2026-12-11 (守る: 文の終わり。本家 #2954)
+yatta! google	やった！google	full	要件 086 Core 2026-12-11 (守る: 語の途中。本家 #2954)
+!!	！！	full	要件 086 Core 2026-12-11 (守る: ! の続き)
+!sugoi	！すごい	full	要件 086 Core 2026-12-11 (守る: 後ろが日本語)
+!nihongo	！にほんご	full	要件 086 Core 2026-12-11 (守る: 後ろが日本語)
+!a	！あ	full	要件 086 Core 2026-12-11 (守る: 後ろが日本語)
+!1	！1	full	要件 086 Core 2026-12-11 (守る: 後ろが数字)
+!=	！＝	full	要件 086 Core 2026-12-11 (守る: 後ろが記号)
+!www	！www	full	要件 086 Core 2026-12-11 (守る: w だけの並び)
+kore !ls	これ！ls	full	要件 086 Core 2026-12-11 (守る: 入力の途中の ! は範囲外)
+(!ls)	(！ls)	full	要件 086 Core 2026-12-11 (守る: 入力の途中の ! は範囲外)
