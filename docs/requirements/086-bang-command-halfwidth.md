@@ -132,4 +132,4 @@ scope: core
 - 査読 3 周目: 止める・直す指摘なし。任意 5 件のうち、非目標の例のアプリの種類・`'` で縮めた形・テストのコメントは対応。区間の切れ方で分かれる形 (`!Ithink` → `!Ithink`、`!Ihello` → `！Ihello`) は、区間分けを変えない範囲なので書くだけにした。
 - 手戻りの原因: 実装者の最初の境界例 (約 6.1 万入力) が小文字の辞書の語と正解表の打鍵だけで、笑いの www + 日本語・大文字 1 文字・キャレットの前の文字・Space の変換を含んでいなかった。
 - 数字 (HEAD、クラウド Linux): Core 1464/1464 (base 1456/1456。出力の「スキップ」の行は 8)、`tools/eval-compare.sh` broken 0 / fixed 19 / added 0 / removed 0 (964/1084 → 983/1084)、品質テスト 1295/1296 (base と同じ)、`tools/boundary-sweep.sh` light 35,867 入力で違い 0。
-- PR の URL: (PR を作ったあとに書く)
+- PR の URL: https://github.com/whitewater-png/Meltype-for-Mac/pull/80 (下書き。ブランチ req/086-bang-command-halfwidth)
