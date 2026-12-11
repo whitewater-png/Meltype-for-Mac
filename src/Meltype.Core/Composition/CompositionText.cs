@@ -1401,7 +1401,9 @@ public sealed class CompositionText
         {
             // ! の次の文字 (打った並びの 2 文字目) を含む区間
             // 英語の区間でも、w だけ (笑いの www。後ろに日本語が続く !wwwnani も) なら変えない
-            if (offset + segment.Raw.Length > 1) return segment.IsEnglish && !IsLaughterOnly(segment.Raw.TrimStart('!'));
+            // 英字 1 文字だけの区間 (!A・!Iga の I) も変えない (かなに読めない英字と同じく 2 文字以上)
+            if (offset + segment.Raw.Length > 1)
+                return segment.IsEnglish && segment.Raw.TrimStart('!') is { Length: >= 2 } word && char.IsAsciiLetter(word[1]) && !IsLaughterOnly(word);
             offset += segment.Raw.Length;
         }
         return false;

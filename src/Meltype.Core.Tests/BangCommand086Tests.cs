@@ -59,6 +59,9 @@ internal static class BangCommand086Tests
             ["!wwwnani"] = "！wwwなに", // 笑いの www の後ろに日本語が続いても全角
             ["!l"] = "！l", // 英字 1 文字は変えない
             ["!k"] = "！k",
+            ["!A"] = "！A", // 大文字でも 1 文字は変えない
+            ["!Iga"] = "！Iが",
+            ["!I am"] = "！I am",
             ["kore !ls"] = "これ！ls",
             ["(!ls)"] = "(！ls)",
         });
@@ -138,6 +141,7 @@ internal static class BangCommand086Tests
         half.Type("!Oh no\n");
         Assert.Equal("!Oh no", half.Host.Document, "記号を半角にする設定の !Oh no");
         Assert.Equal("no", Typed("no\n", false, "!oh "), "キャレットの前が !oh ");
+        Assert.Equal("no", Typed("no\n", false, "すごい!oh "), "キャレットの前が すごい!oh  (全角の すごい！oh  と同じ)");
         // ! が 2 つ以上・感動詞でない語は今までどおり
         Assert.Equal("の", Typed("no\n", false, "!!oh "), "! が 2 つ");
         Assert.Equal("の", Typed("no\n", false, "!git "), "感動詞でない語");
