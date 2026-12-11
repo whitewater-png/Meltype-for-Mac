@@ -56,6 +56,9 @@ internal static class BangCommand086Tests
             ["!1"] = "！1",
             ["!="] = "！＝",
             ["!www"] = "！www",
+            ["!wwwnani"] = "！wwwなに", // 笑いの www の後ろに日本語が続いても全角
+            ["!l"] = "！l", // 英字 1 文字は変えない
+            ["!k"] = "！k",
             ["kore !ls"] = "これ！ls",
             ["(!ls)"] = "(！ls)",
         });
@@ -128,18 +131,36 @@ internal static class BangCommand086Tests
     }
 
     [Test]
-    public static void Req086_OtherKeys_FollowTheDisplay()
+    public static void Req086_Interjection_AfterHalfWidthBang()
     {
-        // Space で確定 (英語の後ろ) しても ! は半角のまま
-        var k = new CompositionTests.Keyboard();
-        k.Type("!git status\n");
-        Assert.Equal("!git status", k.Host.Document, "空白をはさんでも ! は半角");
+        // 受け入れる変化: 記号を半角にする設定や、キャレットの前が半角の !oh のときも、感動詞の後ろの no は英字 (base は の)
+        var half = new CompositionTests.Keyboard { FullWidthSymbols = false };
+        half.Type("!Oh no\n");
+        Assert.Equal("!Oh no", half.Host.Document, "記号を半角にする設定の !Oh no");
+        Assert.Equal("no", Typed("no\n", false, "!oh "), "キャレットの前が !oh ");
+        // ! が 2 つ以上・感動詞でない語は今までどおり
+        Assert.Equal("の", Typed("no\n", false, "!!oh "), "! が 2 つ");
+        Assert.Equal("の", Typed("no\n", false, "!git "), "感動詞でない語");
+    }
 
-        // F10 (英字にする) は打ったまま
+    [Test]
+    public static void Req086_OtherKeys()
+    {
+        // F10 (英字にする) は打ったまま (守り)
         var f = new CompositionTests.Keyboard();
         f.Type("!chuui");
         f.TypeKeys((VirtualKeys.F10, false));
         f.Type("\n");
         Assert.Equal("!chuui", f.Host.Document, "F10 は今までどおり打ったまま");
+
+        // 1 音確定 (Shift+↓) で前の ( を確定したあとの !git は、入力の頭ではないので全角のまま (守り)
+        foreach (var codeApp in new[] { false, true })
+        {
+            var k = new CompositionTests.Keyboard { TokMode = true, CodeApp = codeApp };
+            k.Type("(!git");
+            k.Key(VirtualKeys.LShift); k.Press(VirtualKeys.Down); k.Key(VirtualKeys.LShift, up: true);
+            k.Type("\n");
+            Assert.Equal("(！git", k.Host.Document, "1 音確定のあと" + (codeApp ? " (コード系アプリ)" : ""));
+        }
     }
 }

@@ -1378,16 +1378,13 @@ public sealed class CompositionText
 
     /// <summary>
     /// 入力の頭 (語の頭) の ! のすぐ後ろが英語 (!git status・!ls。Claude Code・Jupyter の ! コマンド。本家 #2954) なら、! を半角にした単位の並びを返す。変えなければ null (要件 086)。
-    /// 「すぐ後ろが英語」は、英字で始まる英語の区間か、かなに読めない英字だけが 2 文字以上、空白か入力の終わりまで続く形 (ls・cd)。! の後ろの英字が w だけ (笑いの www) なら変えない。
+    /// 「すぐ後ろが英語」は、英字で始まる英語の区間か、かなに読めない英字だけが 2 文字以上、空白か入力の終わりまで続く形 (ls・cd)。後ろの英語が w だけ (笑いの www・!wwwnani) なら変えない。
     /// 後ろが日本語 (!chuui)・数字・記号、文の終わり (sugoi!)、語の途中 (yatta! google)、入力の途中の ! は今までどおり。
     /// </summary>
     private List<CompositionUnit>? HalfWidthLeadingBang(IReadOnlyList<CompositionUnit> units, IReadOnlyList<CompositionSegment> segments, bool final)
     {
         if (KanaInput || EffectiveLevel == DetectionLevel.Manual || !PrecedingWordStart || FrozenCount(units) > 0) return null;
         if (units.Count == 0 || units[0].Raw != "!" || units[0].Kana == "!") return null;
-        // ! のすぐ後ろの英字の並びが w だけ (笑いの www) なら、英語でも変えない
-        var word = new string([.. (string.Concat(units.Skip(1).Select(u => u.Raw)) + Pending).TakeWhile(char.IsAsciiLetter)]);
-        if (word.All(c => c is 'w' or 'W')) return null;
         if (!BangBeforeEnglishSegment(units, segments) && !BangBeforeUnreadableLetters(units, final)) return null;
         var adjusted = units.ToList();
         adjusted[0] = units[0] with { Kana = "!" };
@@ -1403,7 +1400,8 @@ public sealed class CompositionText
         foreach (var segment in segments)
         {
             // ! の次の文字 (打った並びの 2 文字目) を含む区間
-            if (offset + segment.Raw.Length > 1) return segment.IsEnglish;
+            // 英語の区間でも、w だけ (笑いの www。後ろに日本語が続く !wwwnani も) なら変えない
+            if (offset + segment.Raw.Length > 1) return segment.IsEnglish && !IsLaughterOnly(segment.Raw.TrimStart('!'));
             offset += segment.Raw.Length;
         }
         return false;
@@ -1424,8 +1422,10 @@ public sealed class CompositionText
             if (!final || !Pending.All(char.IsAsciiLetter) || PendingText(final: true) != Pending) return false;
             letters.Append(Pending);
         }
-        return letters.Length >= 2;
+        return letters.Length >= 2 && !IsLaughterOnly(letters.ToString());
     }
+
+    private static bool IsLaughterOnly(string letters) => letters.All(c => c is 'w' or 'W');
 
     /// <summary>
     /// [[ と、あとに続く ]] (Obsidian のウィキリンク [[ノート名]]。本家 #1676) は、4 つとも半角にした単位の並びを返す。変えなければ null (要件 013)。
