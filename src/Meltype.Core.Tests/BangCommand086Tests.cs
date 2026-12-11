@@ -122,7 +122,7 @@ internal static class BangCommand086Tests
     [Test]
     public static void Req086_OtherSettings_Unchanged()
     {
-        // 判定の強さ「手動」・かな入力では変えない
+        // 判定の強さ「手動」では変えない
         var manual = new CompositionTests.Keyboard { Level = Meltype.Config.DetectionLevel.Manual };
         manual.Type("!ls\n");
         Assert.Equal("！ls", manual.Host.Document, "手動では今までどおり");
