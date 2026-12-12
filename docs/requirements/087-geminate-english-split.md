@@ -41,23 +41,27 @@ scope: core
   sins	sins	full	守る行
   spa	spa	full	守る行
   ittesports	いってsports	full	守る行 (促音の後ろの、別の子音で始まる英単語)
+  pushhash / pushhook / githubbranch / gitlabbranch / dockerrun / matchhash → 打ったまま (守る行。英単語 + 英単語のつなぎ目の子音が重なる形。1 周目の査読で足した)
   ```
 - [ ] テスト: `src/Meltype.Core.Tests/GeminateEnglishTests.cs` を足す (要点: 上の直す行の確定と、変換中の表示 (`--repro` の showing と同じ) に `sins`・`shins` が出ないこと。守る行が今と同じこと)。実装前は赤。
 - [ ] 回帰なし: `tools/eval-compare.sh` (base = origin/main) の broken 0、Core のテスト全件通過。
 - [ ] 境界例: 査読員が、促音 + 英単語の境界例 (`sin`/`shin` + `s` で始まる英単語、`tt`・`kk`・`pp` + 英単語など) を自分で作り、base と比べる。悪化があれば理由を書いて受け入れるか直す。
 
 ## 得と損 (2026-12-12 に測った。偽の変換エンジン・同梱の英単語の一覧)
-- 変えたのは `CompositionDetector.FindSpans` の 1 か所: 単位 i の直前が促音の単位 (`Kana` が `っ`、`Raw` が小文字の子音 1 文字) で、単位 i が同じ文字で始まるなら、i からの英語の区間を探さない (保護区間・ドメイン・大文字の名前などの先の判定は変えない)。
-- 境界例の一括比較 (`tools/boundary-sweep.sh` full、base = origin/main `94b0e69`): 684,267 入力のうち、英語の損失 0、日本語の損失 2、その他の変化 444。
+- 変えたのは `CompositionDetector.FindSpans` の 1 か所: 単位 i の直前が促音の単位 (`Kana` が `っ`、`Raw` が小文字の子音 1 文字) で、単位 i が同じ文字で始まり、i の前が英語の区間でないなら、i からの英語の区間を探さない (保護区間・ドメイン・大文字の名前などの先の判定は変えない)。
+- 境界例の一括比較 (`tools/boundary-sweep.sh` full、base = origin/main `94b0e69`): 684,267 入力のうち、英語の損失 0、日本語の損失 2、その他の変化 397。**測った範囲は、単独の英単語 (e) と日本語の語・打ち間違い・連結 (j1〜j3) だけ**で、英単語 + 英単語の連結はこの道具に入っていない。
   - 日本語の損失 2 件は、どちらも余計な 1 文字を足した打ち間違い (j2): `ippoutfsuukou` `いっぽうつうこう` → `いっぽutfすうこう`、`yoppartai` `よっぱらい` → `よっぱrtai`。受け入れる (正しく打った `ippoutsuukou`・`yopparai` は変わらない)。
-  - その他の変化 444 件のうち 435 件は、英字が減ってかなに寄った (`asatted` `あさっted` → `あさって`、`inputtop` `いんぷっtop` → `いんぷっと`、`issendersuru` `いっsenderする` → `いっせんでrする`)。英字が増えたのは 9 件で、どれも語の連結のつなぎ目に余計な 1 キーを足した形 (j3) の、前後とも崩れていた入力 (`ippondertabeta` `いっponderたべた` → `いっぽんでrtabeta`)。
-- 既知の限界 K88 (2) の `adtechhanami`・`adtechhaha` が `adtechはなみ`・`adtechはは` に直った (`tech` の `h` と `ha` の `h` を `っ` と読む形)。`UpstreamP46Tests.P46_41` の期待をテストの注記どおりに書き換えた。`adtechmade` は残る。
+  - その他の変化 397 件のうち 388 件は、英字が減ってかなに寄った (`asatted` `あさっted` → `あさって`、`inputtop` `いんぷっtop` → `いんぷっと`、`issendersuru` `いっsenderする` → `いっせんでrする`)。英字が増えたのは 9 件で、どれも語の連結のつなぎ目に余計な 1 キーを足した形 (j3) の、前後とも崩れていた入力 (`ippondertabeta` `いっponderたべた` → `いっぽんでrtabeta`)。
+- 英単語 + 英単語 (つなぎ目の文字が重なる形、`english-words.txt` の 3〜7 文字から無作為に 1,500 個。査読員の自作): 英字のまま確定するのは base・変更後とも 1221/1500 (変化なし)。1 周目の実装 (前の英語の区間を見ない条件) では 138/1500 に崩れていた。
+- 受け入れる悪化 (査読員の境界例): `kyouhawebbrowser` `きょうはうぇっbrowser` → `きょうはうぇっべrowせr`。`web` を英語と取れていない時点で base も崩れている形。
+- 既知の限界 K88 (2) の `adtechhanami`・`adtechhaha` は変わらない (1 周目では直っていたが、上の連結の崩れと同じ仕組みだったので戻した)。
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 - [ ] TextEdit: `nissinspaou` を打っている間に `sins` が英字の塊に見えない。Enter で `にっしんspaおう`、Space で `日清spa王` などの候補が出る (漢字は azooKey 次第)
 - [ ] TextEdit: `nisshinspaou` も同じ
 - [ ] TextEdit: `nissinnspaou`・`ittesports`・`sins` + Enter が今までどおり
 - [ ] Safari のフォーム: `nissinspaou` + Enter
+- [ ] ターミナル (zsh): `githubbranch`・`dockerrun` + Enter が打ったまま
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - 直すために、英単語の一覧 (`english-words.txt`) から `sins` を外すなど、辞書の形・範囲を変える必要が出たら止める。
