@@ -46,6 +46,13 @@ scope: core
 - [ ] 回帰なし: `tools/eval-compare.sh` (base = origin/main) の broken 0、Core のテスト全件通過。
 - [ ] 境界例: 査読員が、促音 + 英単語の境界例 (`sin`/`shin` + `s` で始まる英単語、`tt`・`kk`・`pp` + 英単語など) を自分で作り、base と比べる。悪化があれば理由を書いて受け入れるか直す。
 
+## 得と損 (2026-12-12 に測った。偽の変換エンジン・同梱の英単語の一覧)
+- 変えたのは `CompositionDetector.FindSpans` の 1 か所: 単位 i の直前が促音の単位 (`Kana` が `っ`、`Raw` が小文字の子音 1 文字) で、単位 i が同じ文字で始まるなら、i からの英語の区間を探さない (保護区間・ドメイン・大文字の名前などの先の判定は変えない)。
+- 境界例の一括比較 (`tools/boundary-sweep.sh` full、base = origin/main `94b0e69`): 684,267 入力のうち、英語の損失 0、日本語の損失 2、その他の変化 444。
+  - 日本語の損失 2 件は、どちらも余計な 1 文字を足した打ち間違い (j2): `ippoutfsuukou` `いっぽうつうこう` → `いっぽutfすうこう`、`yoppartai` `よっぱらい` → `よっぱrtai`。受け入れる (正しく打った `ippoutsuukou`・`yopparai` は変わらない)。
+  - その他の変化 444 件のうち 435 件は、英字が減ってかなに寄った (`asatted` `あさっted` → `あさって`、`inputtop` `いんぷっtop` → `いんぷっと`、`issendersuru` `いっsenderする` → `いっせんでrする`)。英字が増えたのは 9 件で、どれも語の連結のつなぎ目に余計な 1 キーを足した形 (j3) の、前後とも崩れていた入力 (`ippondertabeta` `いっponderたべた` → `いっぽんでrtabeta`)。
+- 既知の限界 K88 (2) の `adtechhanami`・`adtechhaha` が `adtechはなみ`・`adtechはは` に直った (`tech` の `h` と `ha` の `h` を `っ` と読む形)。`UpstreamP46Tests.P46_41` の期待をテストの注記どおりに書き換えた。`adtechmade` は残る。
+
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 - [ ] TextEdit: `nissinspaou` を打っている間に `sins` が英字の塊に見えない。Enter で `にっしんspaおう`、Space で `日清spa王` などの候補が出る (漢字は azooKey 次第)
 - [ ] TextEdit: `nisshinspaou` も同じ
