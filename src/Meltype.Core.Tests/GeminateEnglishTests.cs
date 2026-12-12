@@ -43,6 +43,9 @@ internal static class GeminateEnglishTests
                  {
                      ("nissinnspaou", "にっしんspaおう"), ("nissinsupa", "にっしんすぱ"), ("issinsuru", "いっしんする"),
                      ("sins", "sins"), ("spa", "spa"), ("ittesports", "いってsports"),
+                     // 英単語 + 英単語で、つなぎ目の子音が重なる形 (査読で見つけた。前の英語の区間の っ の後ろは止めない)
+                     ("pushhash", "pushhash"), ("pushhook", "pushhook"), ("githubbranch", "githubbranch"),
+                     ("gitlabbranch", "gitlabbranch"), ("dockerrun", "dockerrun"), ("matchhash", "matchhash"),
                  })
         {
             Assert.Equal(expected, Typed(typed).Committed, typed);

@@ -12,3 +12,10 @@ issinsuru	いっしんする	full	要件 087
 sins	sins	full	要件 087 (語の頭からの英単語)
 spa	spa	full	要件 087
 ittesports	いってsports	full	要件 087 (促音の後ろの、別の子音で始まる英単語)
+# カテゴリ: 守る (英単語 + 英単語で、つなぎ目の子音が重なる形。査読で見つけた: 前の英語の区間の っ の後ろを止めて pushはsh になっていた)
+pushhash	pushhash	full	要件 087 の査読
+pushhook	pushhook	full	要件 087 の査読
+githubbranch	githubbranch	full	要件 087 の査読
+gitlabbranch	gitlabbranch	full	要件 087 の査読
+dockerrun	dockerrun	full	要件 087 の査読
+matchhash	matchhash	full	要件 087 の査読
