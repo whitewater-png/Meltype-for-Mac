@@ -413,7 +413,8 @@ public sealed class CompositionDetector
             var lengthLimit = Math.Max(MaxEnglishSpanLength, Memory?.MaxWordLength ?? 0);
             // 促音 (ss → っ) の 2 文字目から始まる英語の区間は取らない (要件 087。nis|sins|paou の sins で にっsinsぱおう に崩れていた)。
             // 重ねた子音の 1 文字目を っ に読んだのは日本語の語の途中だから。英単語はその前 (っ の単位) からなら今までどおり探す。
-            var splitsGeminate = !kanaInput && SplitsGeminate(units, i);
+            // っ の単位が前の英語の区間の最後の文字 (push|hash の h、github|branch の b) なら、英単語の境目なので止めない (査読で見つけた)。
+            var splitsGeminate = !kanaInput && SplitsGeminate(units, i) && PrecededByEnglish(i) != true;
             for (var j = splitsGeminate ? i : ReferenceMode ? n : kanaInput ? table.LastLetterEnd(i) : table.LastEnglishEnd(i); j > i && found < 0; j--)
             {
                 if (!ReferenceMode && table.Length(i, j, pending) > lengthLimit && !(j == n && upperStart) && !table.HasApostrophe(i, j)) continue;

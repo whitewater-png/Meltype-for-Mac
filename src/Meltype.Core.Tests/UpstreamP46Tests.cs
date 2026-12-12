@@ -509,9 +509,8 @@ internal static class UpstreamP46Tests
         // 既知の限界 (KNOWN_LIMITS K88): adtech の直後に、英語の語に読める続きが来ると、続きまで英字になる (P46-7 の前は adtechまで・adtechはなみ・adtechはは)。
         // 無作為の読み 1,218 形のうち 3 形 (NS・BI とも)。単独の adtech や、日本語の後ろ・助詞つきの形は直っているので、辞書には入れたままにしている。
         // 直ったら、この期待値を adtechまで・adtechはなみ・adtechはは に変える。
-        // adtechhanami・adtechhaha は要件 087 で直った (tech の h と ha の h を っ と読んだあと、ha から英語の区間を始めない)。adtechmade は残る。
         foreach (var checker in new Detection.IWordChecker[] { Detection.BuiltInWordChecker.Shared, new NsLikeChecker() })
-            ExpectCommitted(checker, ("adtechmade", "adtechmade"), ("adtechhanami", "adtechはなみ"), ("adtechhaha", "adtechはは"));
+            ExpectCommitted(checker, ("adtechmade", "adtechmade"), ("adtechhanami", "adtechhanami"), ("adtechhaha", "adtechhaha"));
     }
 
     [Test]
