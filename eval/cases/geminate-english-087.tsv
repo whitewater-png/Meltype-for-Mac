@@ -1,0 +1,21 @@
+# 要件 087: 促音 (ss → っ) の 2 文字目から英単語を取らない (docs/requirements/087-geminate-english-split.md)。
+# 元: docs/voice/2026-12-11.md 候補 1 (本家 yksr-melt/Meltype #3038 の確認から。docs/voice/<日付>.md はブランチ voice/<日付> にある)。
+# 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打って Enter した結果を測る。実機の記録ではない。漢字の形 (日清) は測れない。
+# カテゴリ: 直した (促音の 2 文字目から英単語 sins・shins を取って にっsinsぱおう になっていた)
+nissinspaou	にっしんspaおう	full	要件 087 (本家 #3038。前は にっsinsぱおう)
+nissinspa	にっしんspa	full	要件 087 (前は にっsinsぱ)
+nisshinspaou	にっしんspaおう	full	要件 087 (前は にっshinsぱおう)
+# カテゴリ: 守る (今と同じ)
+nissinnspaou	にっしんspaおう	full	要件 087 (n を 2 つ打った形)
+nissinsupa	にっしんすぱ	full	要件 087
+issinsuru	いっしんする	full	要件 087
+sins	sins	full	要件 087 (語の頭からの英単語)
+spa	spa	full	要件 087
+ittesports	いってsports	full	要件 087 (促音の後ろの、別の子音で始まる英単語)
+# カテゴリ: 守る (英単語 + 英単語で、つなぎ目の子音が重なる形。査読で見つけた: 前の英語の区間の っ の後ろを止めて pushはsh になっていた)
+pushhash	pushhash	full	要件 087 の査読
+pushhook	pushhook	full	要件 087 の査読
+githubbranch	githubbranch	full	要件 087 の査読
+gitlabbranch	gitlabbranch	full	要件 087 の査読
+dockerrun	dockerrun	full	要件 087 の査読
+matchhash	matchhash	full	要件 087 の査読

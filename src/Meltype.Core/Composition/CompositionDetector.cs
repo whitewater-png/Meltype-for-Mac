@@ -411,7 +411,11 @@ public sealed class CompositionDetector
             var upperStart = table.StartsWithUpper(i);
             // 学習した語 (Memory) は、長くても今までどおり調べる
             var lengthLimit = Math.Max(MaxEnglishSpanLength, Memory?.MaxWordLength ?? 0);
-            for (var j = ReferenceMode ? n : kanaInput ? table.LastLetterEnd(i) : table.LastEnglishEnd(i); j > i && found < 0; j--)
+            // 促音 (ss → っ) の 2 文字目から始まる英語の区間は取らない (要件 087。nis|sins|paou の sins で にっsinsぱおう に崩れていた)。
+            // 重ねた子音の 1 文字目を っ に読んだのは日本語の語の途中だから。英単語はその前 (っ の単位) からなら今までどおり探す。
+            // っ の単位が前の英語の区間の最後の文字 (push|hash の h、github|branch の b) なら、英単語の境目なので止めない (査読で見つけた)。
+            var splitsGeminate = !kanaInput && SplitsGeminate(units, i) && PrecededByEnglish(i) != true;
+            for (var j = splitsGeminate ? i : ReferenceMode ? n : kanaInput ? table.LastLetterEnd(i) : table.LastEnglishEnd(i); j > i && found < 0; j--)
             {
                 if (!ReferenceMode && table.Length(i, j, pending) > lengthLimit && !(j == n && upperStart) && !table.HasApostrophe(i, j)) continue;
                 // 区間の後ろ: 末尾まで打っているならキャレットの後ろの文字、途中なら続きの日本語。
@@ -508,6 +512,13 @@ public sealed class CompositionDetector
         }
         return segments;
     }
+
+    /// <summary>
+    /// 単位 i が、直前の促音の単位 (重ねた子音の 1 文字目を っ と読んだもの: nissin の 2 つ目の s) と同じ小文字の子音で始まるか (要件 087)。
+    /// </summary>
+    private static bool SplitsGeminate(IReadOnlyList<CompositionUnit> units, int i) =>
+        i > 0 && units[i - 1] is { Kana: "っ", Raw: [var doubled] } && char.IsAsciiLetterLower(doubled) &&
+        units[i].Raw is [var first, ..] && first == doubled;
 
     /// <summary>
     /// . の後ろが拡張子・ドメインの名前 (DotSuffixEnd) で、記号・数字を含むか、一覧の拡張子・ドメインでローマ字として最後まで読めないか (co.jp・toml・com・md)。
