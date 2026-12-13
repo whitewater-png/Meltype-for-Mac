@@ -13,9 +13,9 @@ namespace Meltype.Tests;
 /// </summary>
 internal static class ArrowCandidates088Tests
 {
-    private static IReadOnlyList<string> SpaceCandidates(string keys, bool fullWidthSymbols)
+    private static IReadOnlyList<string> SpaceCandidates(string keys)
     {
-        var k = new CompositionTests.Keyboard { FullWidthSymbols = fullWidthSymbols };
+        var k = new CompositionTests.Keyboard { FullWidthSymbols = true };
         k.Type(keys);
         k.TypeKeys((VirtualKeys.Space, false));
         var view = k.Host.View;
@@ -35,10 +35,10 @@ internal static class ArrowCandidates088Tests
     public static void Req088_ArrowThenSpace_OffersArrow()
     {
         // 設定「全角の記号」が ON (既定) のときだけ。OFF では > ・ < が半角のまま別の文節になる (ー | >) ので対象外 (要件の非目標)
-        var right = SpaceCandidates("->", fullWidthSymbols: true);
+        var right = SpaceCandidates("->");
         Assert.True(right.Contains("→"), "-> + Space の候補に →: " + string.Join(" ", right));
         Assert.Equal("ー＞", right[0], "-> + Space の最初の候補は今までどおり");
-        var left = SpaceCandidates("<-", fullWidthSymbols: true);
+        var left = SpaceCandidates("<-");
         Assert.True(left.Contains("←"), "<- + Space の候補に ←: " + string.Join(" ", left));
         Assert.Equal("＜ー", left[0], "<- + Space の最初の候補は今までどおり");
     }
