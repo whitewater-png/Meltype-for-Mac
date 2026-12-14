@@ -70,6 +70,20 @@ function tabbed(min, max, check) {
   };
 }
 
+/**
+ * 文字化けの印を返す (無ければ null)。line はコメントを除いた行。
+ * U+FFFD は壊れた UTF-8 のバイトも含む (readFileSync の 'utf8' が置き換えて読む)。
+ * ?? は、環境依存の字が ? に化けた形 (本家 #3126)。顔文字に入りうる絵文字の辞書では見ない。〓 や 1 文字の ? は対象外。
+ */
+export function garbled(line, file) {
+  if (line.includes('\uFFFD')) return '文字化け (置換文字 U+FFFD。壊れた UTF-8 のバイトを含む)';
+  if (!file.startsWith('emoji') && line.includes('??')) return '文字化け (?? が入っている。元の字に直す)';
+  return null;
+}
+
+/** 行頭の # だけをコメントにする辞書 (語に # が入る: 顔文字、C# など)。 */
+const lineHeadComment = file => file.startsWith('emoji') || file.startsWith('terms-');
+
 /** root の下の辞書 (names) を検査する。names を省略すると root の下の .txt をすべて。 */
 export function checkDictionaries(root, names) {
   const files = names ?? fs.readdirSync(root).filter(f => f.endsWith('.txt'));
@@ -78,10 +92,17 @@ export function checkDictionaries(root, names) {
   for (const file of files) {
     const full = path.join(root, file);
     if (!fs.existsSync(full)) { report.push(`::error file=dictionaries/${file}::見つかりません`); errors++; continue; }
-    if (file.startsWith('terms-')) continue; // 専門用語集は tools/check-terms.mjs で確かめる
+    const text = fs.readFileSync(full, 'utf8');
+    // 文字化けは、どの辞書でも行ごとに見る (専門用語集も)
+    text.split('\n').forEach((raw, i) => {
+      const line = raw.replace(/\r$/, '');
+      const hash = lineHeadComment(file) ? (line.trimStart().startsWith('#') ? 0 : -1) : line.indexOf('#');
+      const problem = garbled(hash >= 0 ? line.slice(0, hash) : line, file);
+      if (problem) { report.push(`::error file=dictionaries/${file},line=${i + 1}::${problem}`); errors++; }
+    });
+    if (file.startsWith('terms-')) continue; // 専門用語集の形式は tools/check-terms.mjs で確かめる
     checked++;
     const format = formats[file];
-    const text = fs.readFileSync(full, 'utf8');
     if (text.charCodeAt(0) === 0xfeff) { report.push(`::warning file=dictionaries/${file}::先頭に BOM がある`); warnings++; }
     if (!format) { report.push(`::warning file=dictionaries/${file}::形式を確かめる決まりが無い辞書 (tools/check-dictionaries.mjs に足してください)`); warnings++; continue; }
     const seen = new Map();
@@ -158,7 +179,7 @@ if (isDirectRun()) {
     const names = args.length > 0 ? args.map(f => path.basename(f)).filter(f => f.endsWith('.txt')) : undefined;
     const { report, errors, warnings, checked } = checkDictionaries(defaultRoot, names);
     console.log(report.join('\n'));
-    console.log(`辞書の形式: ${checked} ファイル (terms-*.txt は check-terms.mjs で確かめる)、エラー ${errors}、警告 ${warnings}`);
+    console.log(`辞書の形式: ${checked} ファイル (terms-*.txt は文字化けだけ。形式は check-terms.mjs で確かめる)、エラー ${errors}、警告 ${warnings}`);
     process.exitCode = errors > 0 ? 1 : 0;
   }
 }
