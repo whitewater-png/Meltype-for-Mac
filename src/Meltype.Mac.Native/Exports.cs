@@ -762,7 +762,8 @@ public static unsafe class Exports
     public static void SetWordChecker(delegate* unmanaged<byte*, int> isWord) => Guard("英単語を調べる関数の登録", () =>
     {
         s_isWord = isWord;
-        DictionaryManagement.ExternalWordChecker = isWord == null ? null : new CallbackWordChecker();
+        s_wordChecker.Clear();
+        DictionaryManagement.ExternalWordChecker = isWord == null ? null : s_wordChecker;
     });
 
     /// <summary>
@@ -1215,6 +1216,8 @@ public static unsafe class Exports
     private sealed class CallbackWordChecker : IWordChecker
     {
         private readonly ConcurrentDictionary<string, bool> _cache = new(StringComparer.Ordinal);
+
+        public void Clear() => _cache.Clear();
 
         public bool IsAvailable => s_isWord != null;
 

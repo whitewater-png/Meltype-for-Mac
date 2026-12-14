@@ -19,16 +19,14 @@ public sealed record RomajiAnalysis(
     int Sokuon,
     int LongVowels)
 {
-    private string? _kana;
+    public string Kana { get; } = BuildKana(Tokens);
 
-    public string Kana => _kana ??= BuildKana();
-
-    private string BuildKana()
+    private static string BuildKana(IReadOnlyList<RomajiToken> tokens)
     {
-        if (Tokens.Count == 0) return "";
-        if (Tokens.Count == 1) return Tokens[0].Kana;
-        var sb = new StringBuilder(Tokens.Count * 2);
-        for (var i = 0; i < Tokens.Count; i++) sb.Append(Tokens[i].Kana);
+        if (tokens.Count == 0) return "";
+        if (tokens.Count == 1) return tokens[0].Kana;
+        var sb = new StringBuilder(tokens.Count * 2);
+        for (var i = 0; i < tokens.Count; i++) sb.Append(tokens[i].Kana);
         return sb.ToString();
     }
 }

@@ -86,6 +86,15 @@ internal static class PerformanceOptimizationTests
         var t2 = RomajiTypoCorrector.Load(d2.Romaji);
         Assert.Equal(t1.Count, t2.Count);
         Assert.True(t1.IsWord("ありがとう") && t2.IsWord("ありがとう"), "共有 WordBank で判定できる");
+
+        // RomajiAnalysis の Kana はキャッシュされ、record の値等価性を壊さない
+        RomajiToken[] tokens = [new RomajiToken("ka", "か"), new RomajiToken("na", "な")];
+        var a1 = new RomajiAnalysis(true, tokens, "", null, 0, 0, 0, 0);
+        var a2 = new RomajiAnalysis(true, tokens, "", null, 0, 0, 0, 0);
+        Assert.Equal("かな", a1.Kana);
+        Assert.True(ReferenceEquals(a1.Kana, a1.Kana), "RomajiAnalysis.Kana は毎回作り直されない");
+        Assert.Equal(a1, a2, "Kana 参照前後で record の値等価性が保たれる");
+        Assert.Equal(a1.GetHashCode(), a2.GetHashCode(), "Kana 参照前後で record のハッシュ値が変わらない");
     }
 
     private sealed class CountingConverter : IKanjiConverter
