@@ -17,7 +17,9 @@ public sealed class TranslationDictionary
 
     public int Count => _entries.Count;
 
-    public static TranslationDictionary Load() => Parse(Detection.DictionarySource.ReadEmbedded("translations.txt"));
+    private static readonly Lazy<TranslationDictionary> SharedInstance = new(() => Parse(Detection.DictionarySource.ReadEmbedded("translations.txt")));
+
+    public static TranslationDictionary Load() => SharedInstance.Value;
 
     public static TranslationDictionary Parse(string text)
     {
@@ -36,8 +38,10 @@ public sealed class TranslationDictionary
     }
 
     // 語の後ろに付いていてよい、助詞・「だ」など (複雑|な、会議|に、食べる|の)。これ以外が続くなら (食べ|ます) 英訳は出さない。
-    private static readonly HashSet<string> Endings =
-        ["", "な", "に", "だ", "です", "の", "を", "が", "は", "も", "と", "で", "へ", "や", "から", "まで", "より", "って", "とか", "さ"];
+    private static readonly HashSet<string> Endings = new(StringComparer.Ordinal)
+    {
+        "", "な", "に", "だ", "です", "の", "を", "が", "は", "も", "と", "で", "へ", "や", "から", "まで", "より", "って", "とか", "さ",
+    };
 
     /// <summary>
     /// 文節の英訳。text は変換した文字列 (複雑な)、reading はその読み (かなだけの語 ゆっくり を引くのに使う)。
@@ -45,13 +49,18 @@ public sealed class TranslationDictionary
     /// </summary>
     public IReadOnlyList<string> Lookup(string text, string reading)
     {
-        foreach (var key in new[] { text, reading })
+        var entries = _entries.GetAlternateLookup<ReadOnlySpan<char>>();
+        var endings = Endings.GetAlternateLookup<ReadOnlySpan<char>>();
+        for (var pass = 0; pass < 2; pass++)
         {
+            var key = pass == 0 ? text : reading;
+            var span = key.AsSpan();
             for (var length = Math.Min(_maxLength, key.Length); length >= 1; length--)
             {
-                if (!_entries.TryGetValue(key[..length], out var list)) continue;
-                var ending = key[length..];
-                if (!Endings.Contains(ending)) break;
+                if (!entries.TryGetValue(span[..length], out var list)) continue;
+                var endingSpan = span[length..];
+                if (!endings.Contains(endingSpan)) break;
+                var ending = endingSpan.Length == 0 ? "" : key[length..];
                 string[] order = ending switch
                 {
                     "な" => ["na", "i", "n", "adv", "v"],
@@ -81,11 +90,13 @@ public sealed class TranslationDictionary
     /// </summary>
     public string? Meaning(string text)
     {
-        if (!text.Any(c => IsKanji(c) || c is >= 'ァ' and <= 'ヶ')) return null;
+        if (!HasKanjiOrKatakana(text, 0)) return null;
+        var entries = _entries.GetAlternateLookup<ReadOnlySpan<char>>();
+        var span = text.AsSpan();
         for (var length = Math.Min(_maxLength, text.Length); length >= 1; length--)
         {
-            if (!_entries.TryGetValue(text[..length], out var list)) continue;
-            if (text[length..].Any(c => IsKanji(c) || c is >= 'ァ' and <= 'ヶ')) return null;
+            if (!entries.TryGetValue(span[..length], out var list)) continue;
+            if (HasKanjiOrKatakana(text, length)) return null;
             var words = new List<string>();
             foreach (var (_, entryWords) in list)
             {
@@ -94,6 +105,13 @@ public sealed class TranslationDictionary
             return words.Count == 0 ? null : string.Join(", ", words);
         }
         return null;
+    }
+
+    private static bool HasKanjiOrKatakana(string text, int start)
+    {
+        for (var i = start; i < text.Length; i++)
+            if (IsKanji(text[i]) || text[i] is >= 'ァ' and <= 'ヶ') return true;
+        return false;
     }
 
     private static bool IsKanji(char c) => c is >= '㐀' and <= '䶿' or >= '一' and <= '鿿' or '々';
