@@ -19,7 +19,9 @@ public sealed class CandidateDictionary
     private readonly HashSet<(string Reading, string Word)> _emojiPairs = [];
     private readonly HashSet<(string Reading, string Word)> _plainPairs = [];
 
-    public static CandidateDictionary Load(string? userDirectory)
+    private static readonly Lazy<CandidateDictionary> EmbeddedInstance = new(LoadEmbedded);
+
+    private static CandidateDictionary LoadEmbedded()
     {
         var dictionary = new CandidateDictionary();
         dictionary.AddText(Detection.DictionarySource.ReadEmbedded("candidates.txt"));
@@ -30,21 +32,34 @@ public sealed class CandidateDictionary
         dictionary.AddText(Detection.DictionarySource.ReadEmbedded("loanwords.txt"));
         // JMdict に無い社名・サービス名 (しゃおみ → Xiaomi)。手で書いたもの
         dictionary.AddText(Detection.DictionarySource.ReadEmbedded("brands.txt"));
-        if (userDirectory is not null)
+        return dictionary;
+    }
+
+    public static CandidateDictionary Load(string? userDirectory)
+    {
+        if (userDirectory is null) return EmbeddedInstance.Value;
+        var emoji = Path.Combine(userDirectory, "emoji.txt");
+        var path = Path.Combine(userDirectory, "candidates.txt");
+        var hasEmoji = File.Exists(emoji);
+        var hasCandidates = File.Exists(path);
+        if (!hasEmoji && !hasCandidates) return EmbeddedInstance.Value;
+        var dictionary = LoadEmbedded();
+        if (hasEmoji)
         {
-            var emoji = Path.Combine(userDirectory, "emoji.txt");
             try
             {
-                if (File.Exists(emoji)) dictionary.AddTabText(Config.SafeFile.ReadAllText(emoji) ?? "");
+                dictionary.AddTabText(Config.SafeFile.ReadAllText(emoji) ?? "");
             }
             catch (Exception ex)
             {
                 Diagnostics.Log.Warn($"ユーザーの絵文字辞書を読めませんでした: {ex.Message}");
             }
-            var path = Path.Combine(userDirectory, "candidates.txt");
+        }
+        if (hasCandidates)
+        {
             try
             {
-                if (File.Exists(path)) dictionary.AddText(Config.SafeFile.ReadAllText(path) ?? "");
+                dictionary.AddText(Config.SafeFile.ReadAllText(path) ?? "");
             }
             catch (Exception ex)
             {

@@ -19,7 +19,16 @@ public sealed record RomajiAnalysis(
     int Sokuon,
     int LongVowels)
 {
-    public string Kana => string.Concat(Tokens.Select(t => t.Kana));
+    public string Kana { get; } = BuildKana(Tokens);
+
+    private static string BuildKana(IReadOnlyList<RomajiToken> tokens)
+    {
+        if (tokens.Count == 0) return "";
+        if (tokens.Count == 1) return tokens[0].Kana;
+        var sb = new StringBuilder(tokens.Count * 2);
+        for (var i = 0; i < tokens.Count; i++) sb.Append(tokens[i].Kana);
+        return sb.ToString();
+    }
 }
 
 /// <summary>
@@ -164,11 +173,11 @@ public sealed class RomajiDetector
         return result;
     }
 
-    /// <summary>覚えておく解析結果の数 (超えたら捨てて覚え直す)。</summary>
+    /// <summary>覚えておく解析結果の数 (超えたら捨てて覚え直す)。標準のローマ字表は不変なので、セッション間で共有する。</summary>
     private const int CacheLimit = 50000;
-    private readonly ConcurrentDictionary<string, RomajiAnalysis> _strictCache = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, RomajiAnalysis> _looseCache = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, RomajiAnalysis> _compositionCache = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, RomajiAnalysis> _strictCache = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, RomajiAnalysis> _looseCache = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, RomajiAnalysis> _compositionCache = new(StringComparer.Ordinal);
 
     /// <summary>
     /// カスタムローマ字表 (本家 #979)。null なら従来どおり。変換ボックスの表示と単位の作成だけに使い、
