@@ -3,13 +3,15 @@
 //
 // dictionaries/*.txt の形式を確かめる。手元で実行する (CI (.github/workflows/ci.yml) でも Pull Request ごとに流す)。
 //   node tools/check-dictionaries.mjs [ファイル …]   … 省略するとすべての辞書
+//   node tools/check-dictionaries.mjs --self-test    … この検査自身の自己テスト (一時の辞書で確かめる)
 // 読み込めない行 (エラー) があれば終了コード 1。直した方がよい行 (警告) は表示だけ。
 // 指定したファイルが dictionaries/ に無いときもエラー (終了コード 1)。
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = fileURLToPath(new URL('../dictionaries/', import.meta.url));
+const defaultRoot = fileURLToPath(new URL('../dictionaries/', import.meta.url));
 const hiragana = /^[ぁ-ゖー゛゜ゔ]+$/;
 const kana = /^[ぁ-ゖァ-ヺー・ゔヴ]+$/;
 const ascii = /^[\x21-\x7e]+$/;
@@ -68,38 +70,95 @@ function tabbed(min, max, check) {
   };
 }
 
-const files = process.argv.slice(2).length > 0
-  ? process.argv.slice(2).map(f => path.basename(f)).filter(f => f.endsWith('.txt'))
-  : fs.readdirSync(root).filter(f => f.endsWith('.txt'));
-let errors = 0, warnings = 0, checked = 0;
-const report = [];
-for (const file of files) {
-  const full = path.join(root, file);
-  if (!fs.existsSync(full)) { report.push(`::error file=dictionaries/${file}::見つかりません`); errors++; continue; }
-  if (file.startsWith('terms-')) continue; // 専門用語集は tools/check-terms.mjs で確かめる
-  checked++;
-  const format = formats[file];
-  const text = fs.readFileSync(full, 'utf8');
-  if (text.charCodeAt(0) === 0xfeff) { report.push(`::warning file=dictionaries/${file}::先頭に BOM がある`); warnings++; }
-  if (!format) { report.push(`::warning file=dictionaries/${file}::形式を確かめる決まりが無い辞書 (tools/check-dictionaries.mjs に足してください)`); warnings++; continue; }
-  const seen = new Map();
-  text.split('\n').forEach((raw, i) => {
-    const lineNo = i + 1;
-    let line = raw.replace(/\r$/, '');
-    // 絵文字の辞書は顔文字に # が入るので、行頭の # だけがコメント
-    const hash = file.startsWith('emoji') ? (line.trimStart().startsWith('#') ? 0 : -1) : line.indexOf('#');
-    if (hash >= 0) line = line.slice(0, hash);
-    if (line.trim() === '') return;
-    if (/[ \t]$/.test(raw.replace(/\r$/, '')) && hash < 0) { report.push(`::warning file=dictionaries/${file},line=${lineNo}::行の終わりに空白がある`); warnings++; }
-    for (const problem of format(line.trim() === line || file.startsWith('emoji') ? line : line.trim()).filter(Boolean)) {
-      report.push(`::error file=dictionaries/${file},line=${lineNo}::${problem}`);
-      errors++;
-    }
-    const key = line.trim();
-    if (seen.has(key)) { report.push(`::warning file=dictionaries/${file},line=${lineNo}::${seen.get(key)} 行目と同じ行`); warnings++; }
-    else seen.set(key, lineNo);
-  });
+/** root の下の辞書 (names) を検査する。names を省略すると root の下の .txt をすべて。 */
+export function checkDictionaries(root, names) {
+  const files = names ?? fs.readdirSync(root).filter(f => f.endsWith('.txt'));
+  let errors = 0, warnings = 0, checked = 0;
+  const report = [];
+  for (const file of files) {
+    const full = path.join(root, file);
+    if (!fs.existsSync(full)) { report.push(`::error file=dictionaries/${file}::見つかりません`); errors++; continue; }
+    if (file.startsWith('terms-')) continue; // 専門用語集は tools/check-terms.mjs で確かめる
+    checked++;
+    const format = formats[file];
+    const text = fs.readFileSync(full, 'utf8');
+    if (text.charCodeAt(0) === 0xfeff) { report.push(`::warning file=dictionaries/${file}::先頭に BOM がある`); warnings++; }
+    if (!format) { report.push(`::warning file=dictionaries/${file}::形式を確かめる決まりが無い辞書 (tools/check-dictionaries.mjs に足してください)`); warnings++; continue; }
+    const seen = new Map();
+    text.split('\n').forEach((raw, i) => {
+      const lineNo = i + 1;
+      let line = raw.replace(/\r$/, '');
+      // 絵文字の辞書は顔文字に # が入るので、行頭の # だけがコメント
+      const hash = file.startsWith('emoji') ? (line.trimStart().startsWith('#') ? 0 : -1) : line.indexOf('#');
+      if (hash >= 0) line = line.slice(0, hash);
+      if (line.trim() === '') return;
+      if (/[ \t]$/.test(raw.replace(/\r$/, '')) && hash < 0) { report.push(`::warning file=dictionaries/${file},line=${lineNo}::行の終わりに空白がある`); warnings++; }
+      for (const problem of format(line.trim() === line || file.startsWith('emoji') ? line : line.trim()).filter(Boolean)) {
+        report.push(`::error file=dictionaries/${file},line=${lineNo}::${problem}`);
+        errors++;
+      }
+      const key = line.trim();
+      if (seen.has(key)) { report.push(`::warning file=dictionaries/${file},line=${lineNo}::${seen.get(key)} 行目と同じ行`); warnings++; }
+      else seen.set(key, lineNo);
+    });
+  }
+  return { report, errors, warnings, checked };
 }
-console.log(report.join('\n'));
-console.log(`辞書の形式: ${checked} ファイル (terms-*.txt は check-terms.mjs で確かめる)、エラー ${errors}、警告 ${warnings}`);
-process.exitCode = errors > 0 ? 1 : 0;
+
+/** 一時の辞書で、この検査自身を確かめる。失敗が 1 つでもあれば 1 を返す。 */
+function selfTest() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'check-dictionaries-'));
+  const run = (name, content) => {
+    fs.writeFileSync(path.join(dir, name), content);
+    const result = checkDictionaries(dir, [name]);
+    fs.rmSync(path.join(dir, name));
+    return result;
+  };
+  const hasError = (result, word) => result.report.some(r => r.startsWith('::error') && r.includes(word));
+  const cases = [
+    ['propernouns.txt の ?? はエラー', () => hasError(run('propernouns.txt', 'GitHub\nFoo??\n'), '文字化け')],
+    ['phrases.txt の語の欄の ?? はエラー (漢字が化けた形)', () => hasError(run('phrases.txt', 'てすと\t??\n'), '文字化け')],
+    ['置換文字 U+FFFD はエラー', () => hasError(run('phrases.txt', 'てすと\t試\uFFFD\n'), '文字化け')],
+    ['壊れた UTF-8 のバイトはエラー (U+FFFD として読まれる)', () => hasError(run('phrases.txt', Buffer.concat([Buffer.from('てすと\t'), Buffer.from([0xe8, 0xa9]), Buffer.from('\n')])), '文字化け')],
+    ['terms-*.txt の ?? もエラー (形式は check-terms.mjs、文字化けはここ)', () => hasError(run('terms-test.txt', '# 名称: テスト\n# 出典: 自作\n# ライセンス: 自作\nぎょうれつしき\t行??\n'), '文字化け')],
+    ['絵文字の辞書の U+FFFD はエラー', () => hasError(run('emoji.txt', 'えがお\t\uFFFD\n'), '文字化け')],
+    ['絵文字の辞書の ?? はエラーにしない (顔文字に入りうる)', () => run('emoji.txt', 'はてな\t(・・??)\n').errors === 0],
+    ['コメントの中の ?? はエラーにしない', () => run('propernouns.txt', '# 化けた例: Foo??\nGitHub # ?? はここ\n').errors === 0],
+    ['〓 と 1 文字の ? はエラーにしない', () => run('phrases.txt', 'げた\t〓\nはてな\t?\n').errors === 0],
+    ['正常な辞書はエラー 0', () => run('propernouns.txt', 'GitHub\nVisualStudio\n').errors === 0],
+    ['terms-*.txt は文字化けのほかは見ない (形式は check-terms.mjs)', () => run('terms-test.txt', 'カタカナ\t語\n').errors === 0],
+  ];
+  let failed = 0;
+  try {
+    for (const [name, test] of cases) {
+      let ok = false;
+      try { ok = test(); } catch (e) { console.log(`  例外: ${e.message}`); }
+      console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}`);
+      if (!ok) failed++;
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  console.log(`自己テスト: ${cases.length - failed}/${cases.length}`);
+  return failed > 0 ? 1 : 0;
+}
+
+function isDirectRun() {
+  try {
+    return !!process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isDirectRun()) {
+  const args = process.argv.slice(2);
+  if (args[0] === '--self-test') process.exitCode = selfTest();
+  else {
+    const names = args.length > 0 ? args.map(f => path.basename(f)).filter(f => f.endsWith('.txt')) : undefined;
+    const { report, errors, warnings, checked } = checkDictionaries(defaultRoot, names);
+    console.log(report.join('\n'));
+    console.log(`辞書の形式: ${checked} ファイル (terms-*.txt は check-terms.mjs で確かめる)、エラー ${errors}、警告 ${warnings}`);
+    process.exitCode = errors > 0 ? 1 : 0;
+  }
+}
