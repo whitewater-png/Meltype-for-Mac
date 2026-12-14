@@ -14,11 +14,10 @@
     <AssemblyName>MeltypeNative</AssemblyName>
     <RootNamespace>Meltype.Mac</RootNamespace>
     <InvariantGlobalization>false</InvariantGlobalization>
-    <!-- 設定・学習データの JSON はソース生成 (SettingsJsonContext・LearningJsonContext・UserModelJsonContext) で読み書きする。
-         reflection だと NativeAOT で列挙型などが「metadata が無い」の例外になる (managed のテストでは見つからない)。
-         ここで reflection を有効にしているのは、ソース生成にしていない JSON が残っても動くようにするための保険。
-         JSON を足すときは、ソース生成にして、tools/check-mac-aot-settings.py で確かめる。 -->
-    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <!-- 設定・学習データの JSON はすべてソース生成 (SettingsJsonContext・LearningJsonContext・UserModelJsonContext) で読み書きする。
+         reflection を無効にして NativeAOT のバイナリサイズと起動時メモリを削減する (tools/check-mac-aot-settings.py で検証)。 -->
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <OptimizationPreference>Speed</OptimizationPreference>
   </PropertyGroup>
   <ItemGroup>
     <TrimmerRootAssembly Include="Meltype.Core" />

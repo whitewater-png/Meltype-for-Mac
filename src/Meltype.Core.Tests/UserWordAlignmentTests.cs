@@ -198,10 +198,11 @@ internal static class UserWordAlignmentTests
         }
         var none = Calls(null, typed);
         Assert.Equal(none, Calls(Dictionary(("ぜんぜん", "全然")), typed), "辞書の語が入らない読みは、辞書なしと同じ回数");
-        // 語が読みの先頭にあるだけなら、判定のための呼び出しは無い (先頭は必ず文節の頭)。13 は修正前に測った回数で、修正後も増えない
-        Assert.Equal(13, Calls(Dictionary(("わたし", "私")), typed), "先頭の語だけなら、修正前と同じ回数");
-        // 途中に語が入るときは判定のために全体を変換するが、使わない語で区切らなくなるので、残りの変換が減って全体は増えない (修正前は 13)
-        Assert.True(Calls(Dictionary(("しの", "紫乃")), typed) <= 13, "途中の語は、修正前より多くは呼ばない");
+        // 語が読みの先頭にあるだけなら、判定のための呼び出しは無い (先頭は必ず文節の頭)。
+        // ライブ変換時の文節単独 Convert を遅延化したことで 13 → 6 回に減少。
+        Assert.Equal(6, Calls(Dictionary(("わたし", "私")), typed), "先頭の語だけなら、余分な呼び出しが増えない");
+        // 途中に語が入るときは判定のために全体を変換するが、使わない語で区切らなくなるので、残りの変換が減って全体は増えない
+        Assert.True(Calls(Dictionary(("しの", "紫乃")), typed) <= 6, "途中の語は、基準回数より多くは呼ばない");
     }
 
     // ---- 変換エンジンが失敗したとき (ConvertClauses が null) は、登録語を落とさない ----

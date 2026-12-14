@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Yukishiro
 
 using System.Text;
+using System.Text.RegularExpressions;
 using Meltype.Config;
 using Meltype.Detection;
 
@@ -15,7 +16,7 @@ namespace Meltype.Composition;
 /// 未確定のうちは何度でも表示を作り直せるので、ここでの判定は IME 自動切替より積極的でよいが、
 /// 既定は日本語で、英語と判断できる根拠があるときだけ英字にする。
 /// </summary>
-public sealed class CompositionDetector
+public sealed partial class CompositionDetector
 {
     private readonly RomajiDetector _romaji;
     private readonly DictionaryDetector _japanese;
@@ -60,8 +61,41 @@ public sealed class CompositionDetector
         _proper = proper ?? new ProperNouns();
     }
 
+    private sealed record DefaultAssets(
+        DictionaryDetector Japanese,
+        ProperNouns Proper,
+        EnglishDetector English,
+        TypoDetector Typo,
+        KanaDetector Kana,
+        string[] JapaneseModeWords);
+
+    private static readonly Lazy<DefaultAssets> EmbeddedAssets = new(() =>
+    {
+        var romaji = new RomajiDetector();
+        var japaneseWords = DictionarySource.Load("japanese.txt", null).ToList();
+        var japanese = new DictionaryDetector(japaneseWords, romaji);
+        var proper = ProperNouns.Load(null);
+        var english = new EnglishDetector(DictionarySource.Load("english.txt", null).Concat(proper.LowercaseWords));
+        var modeWords = DictionarySource.Load("japanese-mode.txt", null).ToArray();
+        return new DefaultAssets(japanese, proper, english, new TypoDetector(japanese.Words), new KanaDetector(japaneseWords, romaji), modeWords);
+    });
+
+    private static bool HasAnyUserDictionary(string? userDictionaryDirectory) =>
+        userDictionaryDirectory is not null &&
+        (File.Exists(Path.Combine(userDictionaryDirectory, "japanese.txt")) ||
+         File.Exists(Path.Combine(userDictionaryDirectory, "english.txt")) ||
+         File.Exists(Path.Combine(userDictionaryDirectory, "propernouns.txt")) ||
+         File.Exists(Path.Combine(userDictionaryDirectory, "japanese-mode.txt")));
+
     public static CompositionDetector CreateDefault(string? userDictionaryDirectory = null)
     {
+        if (!HasAnyUserDictionary(userDictionaryDirectory))
+        {
+            var assets = EmbeddedAssets.Value;
+            var shared = new CompositionDetector(new RomajiDetector(), assets.Japanese, assets.English, assets.Typo, assets.Proper, assets.Kana);
+            foreach (var word in assets.JapaneseModeWords) shared.KanaInJapaneseModeWords.Add(word);
+            return shared;
+        }
         var romaji = new RomajiDetector();
         var japaneseWords = DictionarySource.Load("japanese.txt", userDictionaryDirectory).ToList();
         var japanese = new DictionaryDetector(japaneseWords, romaji);
@@ -299,11 +333,14 @@ public sealed class CompositionDetector
     /// </summary>
     private static bool IsStylizedName(string token) =>
         token.Length >= 3 && token.IndexOfAny(['.', '$']) > 0 && // 1 キーごとに呼ばれるので、記号が無い入力はここで除く
-        (token.Any(char.IsAsciiLetterUpper) && DottedLetters.IsMatch(token) ||
-         char.IsAsciiLetterUpper(token[0]) && DollarName.IsMatch(token));
+        (token.Any(char.IsAsciiLetterUpper) && DottedLetters().IsMatch(token) ||
+         char.IsAsciiLetterUpper(token[0]) && DollarName().IsMatch(token));
 
-    private static readonly System.Text.RegularExpressions.Regex DottedLetters = new(@"^(?:[A-Za-z]\.)+[A-Za-z]\.?\z");
-    private static readonly System.Text.RegularExpressions.Regex DollarName = new(@"^[A-Za-z]+(?:\$[A-Za-z]+)+\z");
+    [GeneratedRegex(@"^(?:[A-Za-z]\.)+[A-Za-z]\.?\z")]
+    private static partial Regex DottedLetters();
+
+    [GeneratedRegex(@"^[A-Za-z]+(?:\$[A-Za-z]+)+\z")]
+    private static partial Regex DollarName();
 
     private List<CompositionSegment>? UnknownWordThenJapanese(IReadOnlyList<CompositionUnit> units, string pending, List<CompositionSegment> segments, DetectionLevel level, string whole)
     {
@@ -362,8 +399,16 @@ public sealed class CompositionDetector
         // 前の文脈の点数: 英文の続きなら +2、英語なら +1、日本語なら -1、分からなければ 0。
         int BeforeScore(int start) => start == 0 && englishSentence ? 2 : Score(PrecededByEnglish(start));
         // 語の頭から始まる直前が英語の語 (オプション -name の根拠): 先頭なら入力欄の確定済みの文字、途中なら直前の英語の区間 (間は空白・記号だけ)
-        bool EnglishWordBefore(int start) => start == 0 ? precedingEnglish == true && !afterNewline
-            : segments.Count > 0 && segments[^1].IsEnglish && Enumerable.Range(japaneseStart, start - japaneseStart).All(k => IsAsciiSymbol(units[k]) || units[k].Raw.All(char.IsWhiteSpace));
+        bool EnglishWordBefore(int start)
+        {
+            if (start == 0) return precedingEnglish == true && !afterNewline;
+            if (segments.Count == 0 || !segments[^1].IsEnglish) return false;
+            for (var k = japaneseStart; k < start; k++)
+            {
+                if (!IsAsciiSymbol(units[k]) && !IsAllWhiteSpace(units[k].Raw)) return false;
+            }
+            return true;
+        }
         var i = 0;
         var bracketCloser = -1;
         while (i < n)
@@ -418,7 +463,7 @@ public sealed class CompositionDetector
                 // 後ろが記号だけ (let's go! の !) なら、語はそこで打ち終わっている: Enter で確定するときと同じく末尾の語として見る
                 // (記号を日本語の続きとみなして、英文の中の go・no を ご・の にしていた)。
                 // (入力が 1 語 + 記号だけのとき。途中の区間 (BE|kana|?) の後ろの記号は、今までどおり日本語の続きとみなす)
-                var symbolsAfter = i == 0 && j < n && pending.Length == 0 && Enumerable.Range(j, n - j).All(k => IsAsciiSymbol(units[k]));
+                var symbolsAfter = i == 0 && j < n && pending.Length == 0 && AllAsciiSymbols(units, j, n);
                 var after = j == n || symbolsAfter ? followingEnglish : false;
                 // 英単語のすぐ後ろの する の活用 (push + site = して、commit + sita = した) は、英単語 (site) でも日本語
                 // (末尾だと pushsite 全体が英字になっていた)。
@@ -1837,11 +1882,8 @@ public sealed class CompositionDetector
         return typo.Count == 0;
     }
 
-    private static CompositionSegment Japanese(IReadOnlyList<CompositionUnit> units, int start, int end, string pending)
-    {
-        var kana = string.Concat(Enumerable.Range(start, end - start).Select(k => units[k].Kana));
-        return new CompositionSegment(false, kana, Raw(units, start, end) + pending);
-    }
+    private static CompositionSegment Japanese(IReadOnlyList<CompositionUnit> units, int start, int end, string pending) =>
+        new(false, Kana(units, start, end), Raw(units, start, end) + pending);
 
     /// <summary>単位 [start, end) に、ローマ字として読めなかった英字 (かなにならなかった 1 文字) があるか。</summary>
     /// <summary>
@@ -1886,13 +1928,63 @@ public sealed class CompositionDetector
     {
         var i = k;
         while (i >= 0 && units[i].Raw is "w" or "W" && units[i].Kana == units[i].Raw) i--;
-        return i < k && i >= 0 && units[i].Kana is [var kana, ..] && kana is >= 'ぁ' and <= 'ヺ' &&
-               Enumerable.Range(k + 1, units.Count - k - 1).TakeWhile(j => units[j].Raw.Length > 0 && char.IsAsciiLetter(units[j].Raw[0])).All(j => units[j].Raw is "w" or "W");
+        if (!(i < k && i >= 0 && units[i].Kana is [var kana, ..] && kana is >= 'ぁ' and <= 'ヺ')) return false;
+        for (var j = k + 1; j < units.Count; j++)
+        {
+            var raw = units[j].Raw;
+            if (raw.Length == 0 || !char.IsAsciiLetter(raw[0])) break;
+            if (raw is not ("w" or "W")) return false;
+        }
+        return true;
     }
 
-    private static string Kana(IReadOnlyList<CompositionUnit> units, int start, int end) =>
-        string.Concat(Enumerable.Range(start, end - start).Select(k => units[k].Kana));
+    private static bool AllAsciiSymbols(IReadOnlyList<CompositionUnit> units, int start, int end)
+    {
+        for (var k = start; k < end; k++) if (!IsAsciiSymbol(units[k])) return false;
+        return true;
+    }
 
-    private static string Raw(IReadOnlyList<CompositionUnit> units, int start, int end) =>
-        string.Concat(Enumerable.Range(start, end - start).Select(k => units[k].Raw));
+    private static bool IsAllWhiteSpace(string text)
+    {
+        for (var i = 0; i < text.Length; i++) if (!char.IsWhiteSpace(text[i])) return false;
+        return true;
+    }
+
+    private static string Kana(IReadOnlyList<CompositionUnit> units, int start, int end)
+    {
+        var count = end - start;
+        if (count <= 0) return "";
+        if (count == 1) return units[start].Kana;
+        var length = 0;
+        for (var k = start; k < end; k++) length += units[k].Kana.Length;
+        return string.Create(length, (units, start, end), static (span, state) =>
+        {
+            var pos = 0;
+            for (var k = state.start; k < state.end; k++)
+            {
+                var s = state.units[k].Kana;
+                s.CopyTo(span[pos..]);
+                pos += s.Length;
+            }
+        });
+    }
+
+    private static string Raw(IReadOnlyList<CompositionUnit> units, int start, int end)
+    {
+        var count = end - start;
+        if (count <= 0) return "";
+        if (count == 1) return units[start].Raw;
+        var length = 0;
+        for (var k = start; k < end; k++) length += units[k].Raw.Length;
+        return string.Create(length, (units, start, end), static (span, state) =>
+        {
+            var pos = 0;
+            for (var k = state.start; k < state.end; k++)
+            {
+                var s = state.units[k].Raw;
+                s.CopyTo(span[pos..]);
+                pos += s.Length;
+            }
+        });
+    }
 }
