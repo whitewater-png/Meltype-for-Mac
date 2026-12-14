@@ -137,6 +137,7 @@ public sealed class CompositionText
             return;
         }
         // 数字の後の , は、次も数字なら桁区切り (1,000) のまま、それ以外なら読点 (x64、arm64)。
+        // 末尾の , (100,) は、単位は桁区切りのままにして、区間にするときに読点にする (TrailingNumberComma)。
         if (!char.IsAsciiDigit(c) && _pending.Length == 0 && _units.Count >= 2 && _units[^1] is { Raw: ",", Kana: "," } &&
             _units[^2].Raw is [var digit] && char.IsAsciiDigit(digit))
         {
@@ -213,7 +214,8 @@ public sealed class CompositionText
             RereadSmallTsuAfterEnglishL();
             return;
         }
-        if (_pending.Length > 0 && char.ToLowerInvariant(_pending[^1]) == 'z' && ZSymbol(c) is { } z)
+        // 大文字の Z は英字。Z. Z, Z/ Z- Z[ Z] を z の記号 (… ‥ ・ ～ 『 』) にしない (本家 #2725)。小文字の z は今までどおり。
+        if (_pending.Length > 0 && _pending[^1] == 'z' && ZSymbol(c) is { } z)
         {
             // 設定で OFF にできる (本家 #1008)。OFF のときは記号を変換せず、直前の英字 (jazz の zz) も
             // 打ったまま残す (1000Hz. → 1000H… ではなく 1000Hz.)。z + h j k l の矢印はこの設定を使わない。
@@ -273,21 +275,22 @@ public sealed class CompositionText
             Normalize(final: true);
         }
         else FixTypos();
-        // 数字の後の . と , は小数点・桁区切り (GPL3.0、1,000)。句点・読点にしない。
+        // 数字の後の . と , は小数点・桁区切り (GPL3.0、1,000)。ここでは句点・読点にしない。
         if (c is ',' or '.' && _units.Count > 0 && _units[^1].Raw is [var previous] && char.IsAsciiDigit(previous))
         {
             _units.Add(new CompositionUnit(c.ToString(), c.ToString()));
             return;
         }
-        // 、 や 。 を 3 つ続けたら ... にする (、、、 → ...)。
+        // , や . を 3 つ続けたら打ったまま入れる (,,, ... 要件 082)。打った数の 、、、 ・ 。。。 は変換の候補に出す。
+        // 2 つまでは句読点 (、、 。。)。3 つ目で、先に打った 2 つも打ったままに戻す。
         if (c is ',' or '.')
         {
             var run = 0;
             while (run < _units.Count && _units[^(run + 1)].Raw is "," or ".") run++;
             if (run >= 2)
             {
-                for (var k = _units.Count - run; k < _units.Count; k++) _units[k] = _units[k] with { Kana = "." };
-                _units.Add(new CompositionUnit(".", c.ToString()));
+                for (var k = _units.Count - run; k < _units.Count; k++) _units[k] = _units[k] with { Kana = _units[k].Raw };
+                _units.Add(new CompositionUnit(c.ToString(), c.ToString()));
                 return;
             }
         }
@@ -1281,7 +1284,7 @@ public sealed class CompositionText
         key.Append('\u0003').Append(_pending).Append('\u0003')
             .Append(PrecedingEnglish switch { true => 'E', false => 'J', null => '-' })
             .Append(FollowingEnglish switch { true => 'E', false => 'J', null => '-' })
-            .Append(PrecedingEnglishSentence ? 'S' : '-').Append(PrecedingWordStart ? 'W' : '-').Append(CompositionDetector.IsNewlineAfter(PrecedingTail) ? 'N' : '-').Append(PrecedingOpener ?? "-").Append(KanaInput ? 'K' : '-').Append(CodeApp() ? 'C' : '-').Append(final ? 'F' : '-').Append(LaughterAfterKana ? 'L' : '-')
+            .Append(PrecedingEnglishSentence ? 'S' : '-').Append(PrecedingWordStart ? 'W' : '-').Append(CompositionDetector.IsNewlineAfter(PrecedingTail) ? 'N' : '-').Append(PrecedingOpener ?? "-").Append(KanaInput ? 'K' : '-').Append(CodeApp() ? 'C' : '-').Append(final ? 'F' : '-').Append(LaughterAfterKana ? 'L' : '-').Append(EnglishContinuation ? 'P' : '-')
             .Append((int)EffectiveLevel).Append(':').Append(_detector.Memory?.Version ?? -1);
         return key.ToString();
     }
@@ -1289,7 +1292,30 @@ public sealed class CompositionText
     private IReadOnlyList<CompositionSegment> ComputeSegments(bool final)
     {
         var segments = SegmentUnits(_units, final);
-        return HalfWidthOpeners(segments) is { } adjusted ? SegmentUnits(adjusted, final) : segments;
+        return TrailingNumberComma(HalfWidthOpeners(segments) is { } adjusted ? SegmentUnits(adjusted, final) : segments);
+    }
+
+    /// <summary>
+    /// 数字のすぐ後ろで打ち終えた , (100,) を、英語の区間から切り離して日本語の区間の読点にする (要件 081)。
+    /// 区間にしておくので、Enter・Space→確定・F6・変換のどの経路でも表示と同じ読点になる。対象でなければそのまま。
+    /// </summary>
+    private IReadOnlyList<CompositionSegment> TrailingNumberComma(IReadOnlyList<CompositionSegment> segments)
+    {
+        if (!EndsWithNumberComma || segments.Count == 0 || segments[^1] is not { Raw: [.., ','] } last) return segments;
+        var result = segments.Take(segments.Count - 1).ToList();
+        if (last.IsEnglish)
+        {
+            // 英語の区間 (100, や x64,): , だけを日本語の区間にする
+            if (last.Raw.Length > 1) result.Add(last with { Raw = last.Raw[..^1] });
+            result.Add(new CompositionSegment(false, Symbol(',').ToString(), ","));
+        }
+        else if (last.Kana.EndsWith(','))
+        {
+            // 日本語の区間の中の数字 (きょうは100,): 読みの末尾の , を読点にする
+            result.Add(last with { Kana = last.Kana[..^1] + Symbol(',') });
+        }
+        else return segments;
+        return result;
     }
 
     /// <summary>区間分け。1 音確定で固定した先頭の単位 (<see cref="_frozen"/>) はそのままの英語 / 日本語にし、残りだけを判定する。</summary>
@@ -1300,7 +1326,7 @@ public sealed class CompositionText
         // コード系アプリの語の頭で、打った英字まるごとがコマンド名 (cd・ls・make) なら、打ち終わり (確定・Space・Tab・Enter) だけ英字にする (K79)。
         // 打っている間は今までの見え方。判定の強さ「手動」・かな入力・語の頭でない (日本語を確定した直後) ときは何も変えない。
         if (final && CommandNameInput(units, frozen, pendingFrozen) is { } command) return [new CompositionSegment(true, "", command)];
-        if (frozen == 0 && !pendingFrozen) return _detector.Segment(units, Pending, PrecedingEnglish, FollowingEnglish, EffectiveLevel, PrecedingEnglishSentence, KanaInput, final, PrecedingWordStart, PrecedingOpener, CompositionDetector.IsNewlineAfter(PrecedingTail));
+        if (frozen == 0 && !pendingFrozen) return _detector.Segment(units, Pending, PrecedingEnglish, FollowingEnglish, EffectiveLevel, PrecedingEnglishSentence, KanaInput, final, PrecedingWordStart, PrecedingOpener, CompositionDetector.IsNewlineAfter(PrecedingTail), CompositionDetector.IsNumberAfter(PrecedingTail));
         var result = new List<CompositionSegment>();
         void Add(CompositionSegment segment)
         {
@@ -1420,7 +1446,7 @@ public sealed class CompositionText
     public string? Suggestion()
     {
         if (Mode != DisplayMode.Auto || EffectiveLevel != DetectionLevel.Manual || IsNumeric) return null;
-        var suggested = _detector.Segment(_units, Pending, PrecedingEnglish, FollowingEnglish, DetectionLevel.Balanced, PrecedingEnglishSentence, KanaInput, startsWord: PrecedingWordStart, precedingOpener: PrecedingOpener, afterNewline: CompositionDetector.IsNewlineAfter(PrecedingTail));
+        var suggested = _detector.Segment(_units, Pending, PrecedingEnglish, FollowingEnglish, DetectionLevel.Balanced, PrecedingEnglishSentence, KanaInput, startsWord: PrecedingWordStart, precedingOpener: PrecedingOpener, afterNewline: CompositionDetector.IsNewlineAfter(PrecedingTail), afterNumber: CompositionDetector.IsNumberAfter(PrecedingTail));
         if (!suggested.Any(s => s.IsEnglish) || suggested.SequenceEqual(Segments())) return null;
         return string.Join(" ", suggested.Where(s => s.IsEnglish).Select(s => s.Raw));
     }
@@ -1463,6 +1489,10 @@ public sealed class CompositionText
         if (segments.Count > 0 && !segments[^1].IsEnglish)
         {
             segments[^1] = segments[^1] with { Kana = segments[^1].Kana + PendingText(final: true) };
+            // 数字の後ろの末尾の読点 (きょうは100、) は、変換に渡す読みでは , に戻す (数字と , は変換エンジンに渡さず、そのまま残すため。
+            // 今日は100 が出る)。読点にするのは、変換した後 (CompositionController.StartConversion の TrailingNumberCommaMark)。
+            if (EndsWithNumberComma && segments[^1].Kana.Length > Symbol(',').ToString().Length && segments[^1].Kana.EndsWith(Symbol(',')))
+                segments[^1] = segments[^1] with { Kana = segments[^1].Kana[..^1] + "," };
         }
         return segments;
     }
@@ -1517,8 +1547,21 @@ public sealed class CompositionText
         DisplayMode.Hiragana => AllKana(final),
         DisplayMode.Katakana => ToKatakana(AllKana(final)),
         DisplayMode.HalfWidthKatakana => ToHalfWidthKatakana(AllKana(final)),
-        _ => IsNumeric ? Raw : RenderSegments(final, convert),
+        _ => IsNumeric ? WithTrailingNumberComma(Raw) : RenderSegments(final, convert),
     };
+
+    /// <summary>英文の続き (キャレットの前が空白で終わる英語。In 2020,) か。数字の後の , は半角のままにする (要件 081)。</summary>
+    private bool EnglishContinuation => PrecedingEnglish == true && PrecedingTail is [.., ' '];
+
+    /// <summary>数字のすぐ後ろで打ち終えた , (100,) か。桁区切り (1,000) は次に数字が来るので、末尾に残った , は読点 (要件 081)。小数点・英文の続きは対象外。</summary>
+    private bool EndsWithNumberComma =>
+        _pending.Length == 0 && _units.Count >= 2 && _units[^1] is { Raw: ",", Kana: "," } && _units[^2].Raw is [var digit] && char.IsAsciiDigit(digit) && !EnglishContinuation;
+
+    /// <summary>変換の最後の文節の , (数字のすぐ後ろ) を置き換える読点。数字のすぐ後ろの , で終わっていなければ null (要件 081)。</summary>
+    internal string? TrailingNumberCommaMark => EndsWithNumberComma ? Symbol(',').ToString() : null;
+
+    private string WithTrailingNumberComma(string text) =>
+        EndsWithNumberComma && text.EndsWith(',') ? text[..^1] + Symbol(',') : text;
 
     public static string ApplyCase(string text, LetterCase letterCase) => letterCase switch
     {
@@ -1585,6 +1628,12 @@ public sealed class CompositionText
         }
         return result;
     }
+
+    /// <summary>
+    /// 打ち終えた単位のかなだけをつないだもの (入力途中の子音 (おうt の t) は含めない。クイック語句登録のダイアログの読みの既定値)。
+    /// 英字を含む読み (50cc) も、単位のかなのまま返す。
+    /// </summary>
+    public string CompletedKana() => string.Concat(_units.Select(u => u.Kana));
 
     /// <summary>英語判定を無視してすべてかなにしたもの (F6)。</summary>
     public string AllKana(bool final) => string.Concat(_units.Select(u => u.Kana)) + PendingText(final);

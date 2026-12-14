@@ -17,21 +17,28 @@ public sealed class ContextRules
 
     public int Count => _rules.Sum(r => r.Value.Count);
 
-    public static ContextRules Load(string? userDirectory)
+    private static readonly Lazy<ContextRules> EmbeddedInstance = new(LoadEmbedded);
+
+    private static ContextRules LoadEmbedded()
     {
         var rules = new ContextRules();
         rules.AddText(Detection.DictionarySource.ReadEmbedded("contexts.txt"));
-        if (userDirectory is not null)
+        return rules;
+    }
+
+    public static ContextRules Load(string? userDirectory)
+    {
+        if (userDirectory is null) return EmbeddedInstance.Value;
+        var path = Path.Combine(userDirectory, "contexts.txt");
+        if (!File.Exists(path)) return EmbeddedInstance.Value;
+        var rules = LoadEmbedded();
+        try
         {
-            var path = Path.Combine(userDirectory, "contexts.txt");
-            try
-            {
-                if (File.Exists(path)) rules.AddText(Config.SafeFile.ReadAllText(path) ?? "");
-            }
-            catch (Exception ex)
-            {
-                Diagnostics.Log.Warn($"ユーザーの文脈辞書を読めませんでした: {ex.Message}");
-            }
+            rules.AddText(Config.SafeFile.ReadAllText(path) ?? "");
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log.Warn($"ユーザーの文脈辞書を読めませんでした: {ex.Message}");
         }
         return rules;
     }
@@ -62,9 +69,11 @@ public sealed class ContextRules
     public string? Choose(string reading, string surrounding)
     {
         if (surrounding.Length == 0) return null;
+        var rules = _rules.GetAlternateLookup<ReadOnlySpan<char>>();
+        var span = reading.AsSpan();
         for (var length = reading.Length; length >= 1; length--)
         {
-            if (!_rules.TryGetValue(reading[..length], out var list)) continue;
+            if (!rules.TryGetValue(span[..length], out var list)) continue;
             var best = list
                 .Select(rule => (rule.Candidate, Hits: rule.Cues.Count(cue => surrounding.Contains(cue, StringComparison.Ordinal))))
                 .Where(r => r.Hits > 0)
@@ -173,6 +182,14 @@ public sealed class ConversionHistory
         }
     }
 
+    /// <summary>
+    /// 覚える読みか。1 文字のかな・英字 (き → 記) を覚えると、関係ない変換 (き + ごうとう) まで巻き込むので 2 文字以上だけ。
+    /// ただし数字・記号の 1 文字 (1 → ①、( → （) は、かなの途中に巻き込まれないので覚える (本家 #801。直した issue は #672)。
+    /// 覚えるときも読み込むときも同じ条件で選ぶ (違うと、覚えた 1 → ① が再起動で消える: 本家 #2267)。
+    /// </summary>
+    internal static bool IsLearnableReading(string reading) =>
+        reading.Length >= 2 || reading.Length == 1 && reading[0] is < 'ぁ' or > 'ヿ' && !char.IsAsciiLetter(reading[0]);
+
     public ConversionHistory(string? path)
     {
         _path = path;
@@ -181,13 +198,14 @@ public sealed class ConversionHistory
         {
             if (Config.SafeFile.ReadAllText(path) is not { } json) return;
             var loaded = JsonSerializer.Deserialize(json, Config.LearningJsonContext.Default.ConversionEntries);
-            // 1 文字の読み (き → 記) は、以前の版で覚えてしまったものも使わない (関係ない変換を巻き込むため)。
+            // 1 文字のかな・英字の読み (き → 記) は、以前の版で覚えてしまったものも使わない (関係ない変換を巻き込むため)。
+            // 1 文字の数字・記号 (1 → ①) は覚える側と同じ条件で読む (IsLearnableReading)。
             // 壊れた項目 (値が null・Text が null か空) は読み飛ばす (後の Score / Get で落ちないように)。
             if (loaded is not null)
             {
                 foreach (var (reading, entry) in loaded)
                 {
-                    if (reading is { Length: >= 2 } && entry is { Text.Length: > 0 }) _entries[reading] = entry;
+                    if (reading is not null && IsLearnableReading(reading) && entry is { Text.Length: > 0 }) _entries[reading] = entry;
                 }
             }
         }
@@ -230,17 +248,28 @@ public sealed class ConversionHistory
 
     /// <param name="fromPrediction">予測候補の確定から覚えるとき true。予測の並びには使うが、変換の最初の候補 (Get) にはしない (Q17)。
     /// 変換で学習済みの同じ語なら印を付けない (学習を消さない)。</param>
-    public void Remember(string reading, string text, bool fromPrediction = false)
+    public void Remember(string reading, string text, bool fromPrediction = false) => RememberUndoable(reading, text, fromPrediction);
+
+    /// <summary><see cref="RememberUndoable"/> の取り消し用 (覚える前の項目の複製。無かったら Previous は null)。要件 073。</summary>
+    internal sealed record RememberUndo(string Reading, Entry? Previous, Entry Written);
+
+    /// <summary>
+    /// <see cref="Remember"/> と同じ。あとで <see cref="Undo"/> で覚える前の項目に戻せるよう、覚える前の項目を返す (要件 073)。
+    /// 覚えなかったとき (空の読み・予測が学習済みの語を上書きしない) は null。
+    /// </summary>
+    internal RememberUndo? RememberUndoable(string reading, string text, bool fromPrediction = false)
     {
-        if (reading.Length == 0 || text.Length == 0) return;
+        if (reading.Length == 0 || text.Length == 0) return null;
         lock (_gate)
         {
             // 同じ読みで同じ語を選び続けているときだけ回数を足す (別の語に変えたら数え直し)。
             var same = _entries.TryGetValue(reading, out var previous) && previous.Text == text;
             // 予測の確定は、変換で学習済みの別の語を上書きしない (変換の学習を予測で消さない。Q17 の査読 F1-1)。
-            if (fromPrediction && previous is { Prediction: false } && !same) return;
+            if (fromPrediction && previous is { Prediction: false } && !same) return null;
             var count = same ? Math.Max(1, previous!.Count) + 1 : 1;
-            _entries[reading] = new Entry { Text = text, Used = Clock(), Count = count, Prediction = fromPrediction && (!same || previous!.Prediction) };
+            var copy = previous is null ? null : new Entry { Text = previous.Text, Used = previous.Used, Count = previous.Count, Prediction = previous.Prediction };
+            var written = new Entry { Text = text, Used = Clock(), Count = count, Prediction = fromPrediction && (!same || previous!.Prediction) };
+            _entries[reading] = written;
             if (_entries.Count > MaxEntries)
             {
                 foreach (var old in _entries.OrderBy(e => e.Value.Used).Take(_entries.Count - MaxEntries * 9 / 10).Select(e => e.Key).ToList())
@@ -248,6 +277,24 @@ public sealed class ConversionHistory
                     _entries.Remove(old);
                 }
             }
+            Version++;
+            Save();
+            return new RememberUndo(reading, copy, written);
+        }
+    }
+
+    /// <summary>
+    /// <see cref="RememberUndoable"/> で覚えたことを、覚える前の項目に戻す (要件 073)。その読みがあとで別の学習に変わっていたら何もしない。
+    /// 限界: 覚えたときに 5000 件の上限で削られた古い項目は戻らない。
+    /// </summary>
+    internal void Undo(RememberUndo undo)
+    {
+        lock (_gate)
+        {
+            if (!_entries.TryGetValue(undo.Reading, out var current) || !ReferenceEquals(current, undo.Written)) return;
+            if (undo.Previous is null) _entries.Remove(undo.Reading);
+            else _entries[undo.Reading] = undo.Previous;
+            _usageCache = null;
             Version++;
             Save();
         }

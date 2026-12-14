@@ -24,21 +24,28 @@ public sealed class MisspellingDictionary
 
     public int Count => _wrong.Count + _right.Count;
 
-    public static MisspellingDictionary Load(string? userDirectory)
+    private static readonly Lazy<MisspellingDictionary> EmbeddedInstance = new(LoadEmbedded);
+
+    private static MisspellingDictionary LoadEmbedded()
     {
         var dictionary = new MisspellingDictionary();
         dictionary.AddText(Detection.DictionarySource.ReadEmbedded("misspellings.txt"));
-        if (userDirectory is not null)
+        return dictionary;
+    }
+
+    public static MisspellingDictionary Load(string? userDirectory)
+    {
+        if (userDirectory is null) return EmbeddedInstance.Value;
+        var path = Path.Combine(userDirectory, "misspellings.txt");
+        if (!File.Exists(path)) return EmbeddedInstance.Value;
+        var dictionary = LoadEmbedded();
+        try
         {
-            var path = Path.Combine(userDirectory, "misspellings.txt");
-            try
-            {
-                if (File.Exists(path)) dictionary.AddText(Config.SafeFile.ReadAllText(path) ?? "");
-            }
-            catch (Exception ex)
-            {
-                Diagnostics.Log.Warn($"ユーザーの書き間違い辞書を読めませんでした: {ex.Message}");
-            }
+            dictionary.AddText(Config.SafeFile.ReadAllText(path) ?? "");
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log.Warn($"ユーザーの書き間違い辞書を読めませんでした: {ex.Message}");
         }
         return dictionary;
     }

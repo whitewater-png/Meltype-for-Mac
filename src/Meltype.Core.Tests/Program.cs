@@ -17,6 +17,10 @@ internal static class Program
 {
     public static int Main(string[] args)
     {
+        // 保存場所 (設定・学習・辞書) は、利用者の本物のフォルダーではなく一時フォルダーにする。MeltypeSession.CreateDefault を通すテスト (要件 072 の共有の確認) が、
+        // 本物の学習データに触らないため。AppPaths は最初に使われたときに環境変数を読むので、何よりも先に決める。すでに指定があればそれに従う。
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("MELTYPE_DATA_DIR")))
+            Environment.SetEnvironmentVariable("MELTYPE_DATA_DIR", Path.Combine(Path.GetTempPath(), "meltype-tests-data"));
         // 専門用語集の分野の設定は、利用者の本物の config.json を読まない (有効な分野があると、ほかのテストや --eval・--repro の結果が変わる)。全モード共通。
         Meltype.Composition.TermDomains.ConfigPath = () => Path.Combine(Path.GetTempPath(), "meltype-tests-no-config", "config.json");
         // 除外した専門用語 (terms-excluded.txt) も、利用者の本物のファイルを読まない。
