@@ -62,6 +62,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             SpaceAroundEnglish = () => _engine.Settings.SpaceAroundEnglish,
             Punctuation = () => _engine.Settings.Punctuation,
             FullWidthSymbols = () => _engine.Settings.FullWidthSymbols,
+            SymbolWidth = () => _engine.Settings.SymbolWidth,
             Parentheses = () => _engine.Settings.Parentheses,
             Braces = () => _engine.Settings.Braces,
             KanaInput = () => _engine.Settings.InputStyle == InputStyle.Kana,

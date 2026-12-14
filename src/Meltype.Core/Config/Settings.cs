@@ -65,6 +65,15 @@ public enum PunctuationStyle
     [Description("、。")] Japanese,
     [Description("，．")] Comma,
     [Description("，。")] CommaJapanese,
+    [Description("、．")] JapanesePeriod,
+}
+
+/// <summary>日本語の中で打った記号の幅 (要件 069)。Auto (未設定) は今までどおりで、記号ごとの決まりと「記号を全角にする」「丸括弧」「中括弧」の設定に従う。</summary>
+public enum SymbolWidthStyle
+{
+    [Description("未設定 (記号ごとの設定に従う)")] Auto,
+    [Description("すべて全角")] FullWidth,
+    [Description("すべて半角")] HalfWidth,
 }
 
 /// <summary>日本語の中で打った丸括弧 ( ) の幅。</summary>
@@ -312,6 +321,10 @@ public sealed class Settings
     [Category("1. 全般"), DisplayName("記号を全角にする"),
      Description("日本語の中で打った ! ? ~ などの記号を全角 (！？～) にします。OFF にすると、打ったままの半角で入ります (チャットで !? を半角にしたいとき)。")]
     public bool FullWidthSymbols { get; set; } = true;
+
+    [Category("1. 全般"), DisplayName("記号の幅"),
+     Description("日本語の中で打った記号 (! ? % @ # / : ( ) { } など) の幅をまとめて決めます。未設定のときは今までどおりで、「記号を全角にする」「丸括弧 ( ) の幅」「中括弧 { } の幅」に従います。すべて全角・すべて半角のときは、それらの設定より優先します。句読点 (, .)・「」 ([ ])・長音 (-) は変わりません。英語の中では、この設定にかかわらず半角です。すべて全角でも、英字・数字と隣り合う / : \\ @ # (URL・パス・時刻・日付) は半角のままです。")]
+    public SymbolWidthStyle SymbolWidth { get; set; } = SymbolWidthStyle.Auto;
 
     [Category("1. 全般"), DisplayName("丸括弧 ( ) の幅"),
      Description("日本語の中で打った ( ) を、半角 ( ) にするか全角 （ ） にするか。英語の中や、すぐ後ろが英語のときは、この設定にかかわらず半角です。[ ] は日本語と判定したときは「」、英語と判定したときは [ ] で、自動判定のままです。")]
