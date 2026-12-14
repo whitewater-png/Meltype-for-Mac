@@ -48,18 +48,28 @@ public sealed class MeaningDictionary
     /// </summary>
     public string? Lookup(string text, string? reading)
     {
-        if (!text.Any(c => IsKanji(c) || IsKatakana(c))) return null;
+        if (!HasKanjiOrKatakana(text, 0)) return null;
+        var entries = _entries.GetAlternateLookup<ReadOnlySpan<char>>();
+        var stems = _stems.GetAlternateLookup<ReadOnlySpan<char>>();
+        var span = text.AsSpan();
         for (var length = Math.Min(_maxLength, text.Length); length >= 1; length--)
         {
-            var head = text[..length];
-            if (!_entries.TryGetValue(head, out var senses))
+            var head = span[..length];
+            if (!entries.TryGetValue(head, out var senses))
             {
-                if (!_stems.TryGetValue(head, out var word) || !_entries.TryGetValue(word, out senses)) continue;
+                if (!stems.TryGetValue(head, out var word) || !_entries.TryGetValue(word, out senses)) continue;
             }
-            if (text[length..].Any(c => IsKanji(c) || IsKatakana(c))) return null;
+            if (HasKanjiOrKatakana(text, length)) return null;
             return Format(Choose(senses, reading));
         }
         return null;
+    }
+
+    private static bool HasKanjiOrKatakana(string text, int start)
+    {
+        for (var i = start; i < text.Length; i++)
+            if (IsKanji(text[i]) || IsKatakana(text[i])) return true;
+        return false;
     }
 
     /// <summary>書き方 (text) の読み。読みの付いた行のうち最初のもの (確定後の再変換で読みに戻すのに使う)。無ければ null。</summary>

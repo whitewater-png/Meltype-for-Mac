@@ -277,19 +277,23 @@ public sealed class RomajiTypoCorrector
     private (double Cost, bool Known) Segment(string kana, int at)
     {
         var n = kana.Length;
-        var cost = new double[n + 1];
-        var from = new int[n + 1];
-        var words = _bank.Words;
+        Span<double> cost = n < 128 ? stackalloc double[n + 1] : new double[n + 1];
+        Span<int> from = n < 128 ? stackalloc int[n + 1] : new int[n + 1];
+        cost[0] = 0;
+        from[0] = 0;
+        var words = _bank.Words.GetAlternateLookup<ReadOnlySpan<char>>();
+        var function = Function.GetAlternateLookup<ReadOnlySpan<char>>();
         var maxLength = _bank.MaxLength;
+        var kanaSpan = kana.AsSpan();
         for (var i = 1; i <= n; i++)
         {
             cost[i] = double.MaxValue;
             for (var length = Math.Min(i, maxLength); length >= 1; length--)
             {
-                var piece = kana.Substring(i - length, length);
+                var piece = kanaSpan.Slice(i - length, length);
                 double step;
-                if (words.Contains(piece)) step = Function.Contains(piece) ? 0.8 : length >= 2 ? 1 : 1.5;
-                else if (length == 1) step = piece is "ー" or "っ" ? 0.5 : 3;
+                if (words.Contains(piece)) step = function.Contains(piece) ? 0.8 : length >= 2 ? 1 : 1.5;
+                else if (length == 1) step = piece[0] is 'ー' or 'っ' ? 0.5 : 3;
                 else continue;
                 if (cost[i - length] + step < cost[i])
                 {
@@ -302,8 +306,8 @@ public sealed class RomajiTypoCorrector
         for (var i = n; i > 0 && !known; i = from[i])
         {
             if (from[i] > at || i <= at) continue;
-            var piece = kana[from[i]..i];
-            known = words.Contains(piece) && (piece.Length >= 2 || Function.Contains(piece));
+            var piece = kanaSpan[from[i]..i];
+            known = words.Contains(piece) && (piece.Length >= 2 || function.Contains(piece));
             break;
         }
         return (cost[n], known);

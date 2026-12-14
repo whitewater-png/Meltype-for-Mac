@@ -69,9 +69,11 @@ public sealed class ContextRules
     public string? Choose(string reading, string surrounding)
     {
         if (surrounding.Length == 0) return null;
+        var rules = _rules.GetAlternateLookup<ReadOnlySpan<char>>();
+        var span = reading.AsSpan();
         for (var length = reading.Length; length >= 1; length--)
         {
-            if (!_rules.TryGetValue(reading[..length], out var list)) continue;
+            if (!rules.TryGetValue(span[..length], out var list)) continue;
             var best = list
                 .Select(rule => (rule.Candidate, Hits: rule.Cues.Count(cue => surrounding.Contains(cue, StringComparison.Ordinal))))
                 .Where(r => r.Hits > 0)
