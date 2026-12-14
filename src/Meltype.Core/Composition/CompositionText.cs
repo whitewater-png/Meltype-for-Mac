@@ -1849,6 +1849,21 @@ public sealed class CompositionText
         return start;
     }
 
+    /// <summary>区間 s のすぐ前が、\ か、\ から英字だけで続いている並びか (要件 079)。</summary>
+    private static bool AfterBackslashLetters(IReadOnlyList<CompositionSegment> segments, int s)
+    {
+        for (var k = s - 1; k >= 0; k--)
+        {
+            var raw = segments[k].Raw;
+            for (var i = raw.Length - 1; i >= 0; i--)
+            {
+                if (raw[i] == '\\') return true;
+                if (!char.IsAsciiLetter(raw[i])) return false;
+            }
+        }
+        return false;
+    }
+
     /// <summary>
     /// 打った英字 (Raw) の 1 文字ずつが、今の表示で英単語 (5 文字以上の知っている語: meeting) の区間に入っているか。
     /// 短い語 (onegai|shim|su の shim) は、ローマ字の途中に偶然現れることが多いので含めない (打ち間違いとして直す)。
@@ -1863,6 +1878,12 @@ public sealed class CompositionText
             // メールアドレス (onegaishimsu@example.com) の @ の前後と、@ の後ろの名前 (@kuraido) の英字も、表示のまま英字にする
             // (@ の前の onegaishimsu を onegaishimasu に直して、打っていない a が足されていた: 本家 #2801、要件 071)
             if (segment.IsEnglish && (segment.Raw.Contains('@') || s >= 1 && segments[s - 1].Raw.EndsWith('@')))
+            {
+                for (var i = 0; i < segment.Raw.Length; i++) mask.Add(true);
+                continue;
+            }
+            // \ の後ろに続く英字の区間 (LaTeX のコマンド: \sinh、\dd|ots) も、表示のまま英字にする (要件 079。確定の直前の直しで \sin・\ddote になっていた)
+            if (segment.IsEnglish && segment.Raw.All(char.IsAsciiLetter) && AfterBackslashLetters(segments, s))
             {
                 for (var i = 0; i < segment.Raw.Length; i++) mask.Add(true);
                 continue;

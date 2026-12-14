@@ -1,0 +1,24 @@
+# 要件 079: \ のすぐ後ろの英字 (LaTeX のコマンド \sin・\to・\mu・\frac) を、かなにしない (docs/requirements/079-backslash-latex-command.md)。
+# 出どころ: docs/voice/2026-12-08.md 候補 1 (本家 #2916 と同じ形が、この fork の Core でも起きた)。打鍵と期待だけ。
+# 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打って Enter した結果を測る。実機の記録ではない。
+# カテゴリ: 直した
+\sin	\sin	full	要件 079 (LaTeX)
+\to	\to	full	要件 079 (LaTeX)
+\mu	\mu	full	要件 079 (LaTeX)
+\frac	\frac	full	要件 079 (LaTeX)
+\sum	\sum	full	要件 079 (LaTeX)
+\cdot	\cdot	full	要件 079 (LaTeX)
+\times	\times	full	要件 079 (LaTeX)
+kansuu\sin	かんすう\sin	full	要件 079 (日本語のすぐ後ろ)
+\sinh	\sinh	full	要件 079 (確定の直前の直しで h が消えていた)
+\rightarrow	\rightarrow	full	要件 079 (英語の語 right の後ろに続く英字)
+\mathbb	\mathbb	full	要件 079 (英語の語 math の後ろに続く英字)
+\displaystyle	\displaystyle	full	要件 079 (確定の直前の直しで le が ぇ になっていた)
+# カテゴリ: 守る (今の値)
+\alpha	\alpha	full	要件 079 (前から英字)
+\section	\section	full	要件 079 (前から英字)
+ritsu\%	りつ\％	full	要件 079 (今の値。\ の後ろが英字でない)
+C:\Windows\System32	C:\Windows\System32	full	要件 079 (前から英字)
+100\	100\	full	要件 079 (\ だけ)
+\100	\100	full	要件 079 (\ の後ろが数字)
+\item kyou	\item きょう	full	要件 079 (空白の後ろは日本語)
