@@ -70,6 +70,8 @@ public sealed record SessionResult(bool Consumed, IReadOnlyList<TextEdit> Commit
         if (view.Grid) builder.Append(",\"grid\":true");
         // 打ち直す位置 (本家 #972) を書くときだけ書く。Swift は無いキーを nil として読む (末尾)。
         if (view.Caret >= 0) builder.Append(",\"caret\":").AppendInt(view.Caret);
+        // 打っていた読み (クイック語句登録) は、あるときだけ書く。Swift は無いキーを nil として読む。
+        if (view.Reading is { } reading) { builder.Append(",\"reading\":"); AppendString(builder, reading); }
         AppendNotes(builder, view);
         builder.Append("}}");
         return builder.ToString();
@@ -217,6 +219,7 @@ public sealed class MeltypeSession
             Candidates = CandidateDictionary.Load(userDirectory),
             ContextRules = ContextRules.Load(userDirectory),
             History = ConversionHistory.Shared(AppPaths.ConversionHistoryFile),
+            HiddenConversions = HiddenConversions.Shared,
             UserDictionary = UserDictionary.Shared(AppPaths.UserDictionaryFile),
             MoreCandidates = moreCandidates,
             Predictions = predictions,
@@ -480,6 +483,14 @@ public sealed class MeltypeSession
             _host.MarkToggle();
             return _host.Result(consumed: true);
         }
+        // 確定した直後の Ctrl+Z (設定 ToggleLastWordCtrlKeys が ON のときだけ。要件 073): その確定の語を消し、学習を残さない。直せなければ素通し (学習は残る)。
+        if (!_controller.IsComposing && control && !alt && !command && !shift && vk == 0x5A && _options.ToggleLastWordCtrlKeys()
+            && _controller.TryUndoLastCommit(before))
+        {
+            _controller.Pump();
+            _host.MarkToggle();
+            return _host.Result(consumed: true);
+        }
         // 設定「英語で確定した直後の Space をもう一度で日本語に」(本家 #1029): 英語の語を空白つきで確定した直後の Space は、空白にせず、直前の語を日本語として読み直す。
         // 直せなければ (OFF・直前が英語でない・時間切れ・読めない語) 何もせず、Space は今までどおり通る。
         if (vk == VirtualKeys.Space && !shift && !modifier && !_controller.IsComposing && _controller.TryDoubleSpaceToJapanese(before))
@@ -556,6 +567,7 @@ public sealed class MeltypeSession
     public SessionResult SelectPrediction(int index) => Safely(() =>
     {
         _host.Begin(null, false, null, null);
+        _controller.FlushPendingLearning();
         _controller.SelectPrediction(index);
         return _host.Result(consumed: true);
     });
@@ -573,6 +585,7 @@ public sealed class MeltypeSession
     public SessionResult SelectCandidate(int index) => Safely(() =>
     {
         _host.Begin(null, false, null, null);
+        _controller.FlushPendingLearning();
         _controller.SelectCandidate(index);
         return _host.Result(consumed: true);
     });

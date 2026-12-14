@@ -137,6 +137,7 @@ public sealed class CompositionText
             return;
         }
         // 数字の後の , は、次も数字なら桁区切り (1,000) のまま、それ以外なら読点 (x64、arm64)。
+        // 末尾の , (100,) は、単位は桁区切りのままにして、区間にするときに読点にする (TrailingNumberComma)。
         if (!char.IsAsciiDigit(c) && _pending.Length == 0 && _units.Count >= 2 && _units[^1] is { Raw: ",", Kana: "," } &&
             _units[^2].Raw is [var digit] && char.IsAsciiDigit(digit))
         {
@@ -213,7 +214,8 @@ public sealed class CompositionText
             RereadSmallTsuAfterEnglishL();
             return;
         }
-        if (_pending.Length > 0 && char.ToLowerInvariant(_pending[^1]) == 'z' && ZSymbol(c) is { } z)
+        // 大文字の Z は英字。Z. Z, Z/ Z- Z[ Z] を z の記号 (… ‥ ・ ～ 『 』) にしない (本家 #2725)。小文字の z は今までどおり。
+        if (_pending.Length > 0 && _pending[^1] == 'z' && ZSymbol(c) is { } z)
         {
             // 設定で OFF にできる (本家 #1008)。OFF のときは記号を変換せず、直前の英字 (jazz の zz) も
             // 打ったまま残す (1000Hz. → 1000H… ではなく 1000Hz.)。z + h j k l の矢印はこの設定を使わない。
@@ -272,22 +274,23 @@ public sealed class CompositionText
             // (1.5kgto100MB → 1.5kg1と00MB)。数字を足す前に、残りを単位に戻す (要件 050)
             Normalize(final: true);
         }
-        else FixTypos();
-        // 数字の後の . と , は小数点・桁区切り (GPL3.0、1,000)。句点・読点にしない。
+        else FixTypos(correct: c != '@');
+        // 数字の後の . と , は小数点・桁区切り (GPL3.0、1,000)。ここでは句点・読点にしない。
         if (c is ',' or '.' && _units.Count > 0 && _units[^1].Raw is [var previous] && char.IsAsciiDigit(previous))
         {
             _units.Add(new CompositionUnit(c.ToString(), c.ToString()));
             return;
         }
-        // 、 や 。 を 3 つ続けたら ... にする (、、、 → ...)。
+        // , や . を 3 つ続けたら打ったまま入れる (,,, ... 要件 082)。打った数の 、、、 ・ 。。。 は変換の候補に出す。
+        // 2 つまでは句読点 (、、 。。)。3 つ目で、先に打った 2 つも打ったままに戻す。
         if (c is ',' or '.')
         {
             var run = 0;
             while (run < _units.Count && _units[^(run + 1)].Raw is "," or ".") run++;
             if (run >= 2)
             {
-                for (var k = _units.Count - run; k < _units.Count; k++) _units[k] = _units[k] with { Kana = "." };
-                _units.Add(new CompositionUnit(".", c.ToString()));
+                for (var k = _units.Count - run; k < _units.Count; k++) _units[k] = _units[k] with { Kana = _units[k].Raw };
+                _units.Add(new CompositionUnit(c.ToString(), c.ToString()));
                 return;
             }
         }
@@ -1281,7 +1284,7 @@ public sealed class CompositionText
         key.Append('\u0003').Append(_pending).Append('\u0003')
             .Append(PrecedingEnglish switch { true => 'E', false => 'J', null => '-' })
             .Append(FollowingEnglish switch { true => 'E', false => 'J', null => '-' })
-            .Append(PrecedingEnglishSentence ? 'S' : '-').Append(PrecedingWordStart ? 'W' : '-').Append(CompositionDetector.IsNewlineAfter(PrecedingTail) ? 'N' : '-').Append(PrecedingOpener ?? "-").Append(KanaInput ? 'K' : '-').Append(CodeApp() ? 'C' : '-').Append(final ? 'F' : '-').Append(LaughterAfterKana ? 'L' : '-')
+            .Append(PrecedingEnglishSentence ? 'S' : '-').Append(PrecedingWordStart ? 'W' : '-').Append(CompositionDetector.IsNewlineAfter(PrecedingTail) ? 'N' : '-').Append(PrecedingOpener ?? "-").Append(KanaInput ? 'K' : '-').Append(CodeApp() ? 'C' : '-').Append(final ? 'F' : '-').Append(LaughterAfterKana ? 'L' : '-').Append(EnglishContinuation ? 'P' : '-')
             .Append((int)EffectiveLevel).Append(':').Append(_detector.Memory?.Version ?? -1);
         return key.ToString();
     }
@@ -1289,7 +1292,30 @@ public sealed class CompositionText
     private IReadOnlyList<CompositionSegment> ComputeSegments(bool final)
     {
         var segments = SegmentUnits(_units, final);
-        return HalfWidthOpeners(segments) is { } adjusted ? SegmentUnits(adjusted, final) : segments;
+        return TrailingNumberComma(HalfWidthOpeners(segments, final) is { } adjusted ? SegmentUnits(adjusted, final) : segments);
+    }
+
+    /// <summary>
+    /// 数字のすぐ後ろで打ち終えた , (100,) を、英語の区間から切り離して日本語の区間の読点にする (要件 081)。
+    /// 区間にしておくので、Enter・Space→確定・F6・変換のどの経路でも表示と同じ読点になる。対象でなければそのまま。
+    /// </summary>
+    private IReadOnlyList<CompositionSegment> TrailingNumberComma(IReadOnlyList<CompositionSegment> segments)
+    {
+        if (!EndsWithNumberComma || segments.Count == 0 || segments[^1] is not { Raw: [.., ','] } last) return segments;
+        var result = segments.Take(segments.Count - 1).ToList();
+        if (last.IsEnglish)
+        {
+            // 英語の区間 (100, や x64,): , だけを日本語の区間にする
+            if (last.Raw.Length > 1) result.Add(last with { Raw = last.Raw[..^1] });
+            result.Add(new CompositionSegment(false, Symbol(',').ToString(), ","));
+        }
+        else if (last.Kana.EndsWith(','))
+        {
+            // 日本語の区間の中の数字 (きょうは100,): 読みの末尾の , を読点にする
+            result.Add(last with { Kana = last.Kana[..^1] + Symbol(',') });
+        }
+        else return segments;
+        return result;
     }
 
     /// <summary>区間分け。1 音確定で固定した先頭の単位 (<see cref="_frozen"/>) はそのままの英語 / 日本語にし、残りだけを判定する。</summary>
@@ -1300,7 +1326,7 @@ public sealed class CompositionText
         // コード系アプリの語の頭で、打った英字まるごとがコマンド名 (cd・ls・make) なら、打ち終わり (確定・Space・Tab・Enter) だけ英字にする (K79)。
         // 打っている間は今までの見え方。判定の強さ「手動」・かな入力・語の頭でない (日本語を確定した直後) ときは何も変えない。
         if (final && CommandNameInput(units, frozen, pendingFrozen) is { } command) return [new CompositionSegment(true, "", command)];
-        if (frozen == 0 && !pendingFrozen) return _detector.Segment(units, Pending, PrecedingEnglish, FollowingEnglish, EffectiveLevel, PrecedingEnglishSentence, KanaInput, final, PrecedingWordStart, PrecedingOpener, CompositionDetector.IsNewlineAfter(PrecedingTail));
+        if (frozen == 0 && !pendingFrozen) return _detector.Segment(units, Pending, PrecedingEnglish, FollowingEnglish, EffectiveLevel, PrecedingEnglishSentence, KanaInput, final, PrecedingWordStart, PrecedingOpener, CompositionDetector.IsNewlineAfter(PrecedingTail), CompositionDetector.IsNumberAfter(PrecedingTail));
         var result = new List<CompositionSegment>();
         void Add(CompositionSegment segment)
         {
@@ -1343,11 +1369,12 @@ public sealed class CompositionText
     /// すぐ後ろが英語 ((Ooh) か、対になる閉じの記号が半角 ("…Go Through!") なら、開きの記号も半角にした単位の並びを返す。変えなければ null。
     /// ("打ち上げ話はGo Through!" の最初の " だけ全角 ” になっていた、(Ooh … wow…) の ( だけ全角 （ になっていた)
     /// </summary>
-    private List<CompositionUnit>? HalfWidthOpeners(IReadOnlyList<CompositionSegment> segments)
+    private List<CompositionUnit>? HalfWidthOpeners(IReadOnlyList<CompositionSegment> segments, bool final = false)
     {
         var adjusted = HalfWidthOpenersCore(segments);
-        adjusted = HalfWidthWikiLinks(adjusted ?? _units) ?? adjusted;
-        return HalfWidthAddressSymbols(adjusted ?? _units, segments) ?? adjusted;
+        if (HalfWidthWikiLinks(adjusted ?? _units) is { } linked) adjusted = linked;
+        if (HalfWidthAddressSymbols(adjusted ?? _units, segments) is { } addressed) adjusted = addressed;
+        return HalfWidthLeadingBang(adjusted ?? _units, segments, final) is { } banged ? banged : adjusted;
     }
 
     /// <summary>URL・パス・時刻・日付で使う記号。「記号の幅」がすべて全角でも、英字・数字と隣り合うときは打ったままの半角にする (要件 069)。</summary>
@@ -1393,6 +1420,59 @@ public sealed class CompositionText
         }
         return adjusted;
     }
+
+    /// <summary>
+    /// 入力の頭 (語の頭) の ! のすぐ後ろが英語 (!git status・!ls。Claude Code・Jupyter の ! コマンド。本家 #2954) なら、! を半角にした単位の並びを返す。変えなければ null (要件 086)。
+    /// 「すぐ後ろが英語」は、英字で始まる英語の区間か、かなに読めない英字だけが 2 文字以上、空白か入力の終わりまで続く形 (ls・cd)。後ろの英語が w だけ (笑いの www・!wwwnani) なら変えない。
+    /// 後ろが日本語 (!chuui)・数字・記号、文の終わり (sugoi!)、語の途中 (yatta! google)、入力の途中の ! は今までどおり。
+    /// </summary>
+    private List<CompositionUnit>? HalfWidthLeadingBang(IReadOnlyList<CompositionUnit> units, IReadOnlyList<CompositionSegment> segments, bool final)
+    {
+        if (KanaInput || EffectiveLevel == DetectionLevel.Manual || !PrecedingWordStart || FrozenCount(units) > 0) return null;
+        if (units.Count == 0 || units[0].Raw != "!" || units[0].Kana == "!") return null;
+        if (!BangBeforeEnglishSegment(units, segments) && !BangBeforeUnreadableLetters(units, final)) return null;
+        var adjusted = units.ToList();
+        adjusted[0] = units[0] with { Kana = "!" };
+        return adjusted;
+    }
+
+    /// <summary>! (先頭の 1 文字) のすぐ後ろの英字が、英語の区間にあるか。</summary>
+    private bool BangBeforeEnglishSegment(IReadOnlyList<CompositionUnit> units, IReadOnlyList<CompositionSegment> segments)
+    {
+        var next = units.Count > 1 ? units[1].Raw : Pending;
+        if (next.Length == 0 || !char.IsAsciiLetter(next[0])) return false;
+        var offset = 0;
+        foreach (var segment in segments)
+        {
+            // ! の次の文字 (打った並びの 2 文字目) を含む区間
+            // 英語の区間でも、w だけ (笑いの www。後ろに日本語が続く !wwwnani も) なら変えない
+            // 英字 1 文字だけの区間 (!A・!Iga の I) も変えない (かなに読めない英字と同じく 2 文字以上)
+            if (offset + segment.Raw.Length > 1)
+                return segment.IsEnglish && segment.Raw.TrimStart('!') is { Length: >= 2 } word && char.IsAsciiLetter(word[1]) && !IsLaughterOnly(word);
+            offset += segment.Raw.Length;
+        }
+        return false;
+    }
+
+    /// <summary>! のすぐ後ろから空白か入力の終わりまでが、かなに読めない英字だけで 2 文字以上か (ls・cd)。打ちかけの子音は、打ち終わりで英字のまま残るときだけ数える。</summary>
+    private bool BangBeforeUnreadableLetters(IReadOnlyList<CompositionUnit> units, bool final)
+    {
+        var letters = new StringBuilder();
+        var i = 1;
+        for (; i < units.Count && !units[i].Raw.All(char.IsWhiteSpace); i++)
+        {
+            if (units[i].Kana != units[i].Raw || !units[i].Raw.All(char.IsAsciiLetter)) return false;
+            letters.Append(units[i].Raw);
+        }
+        if (i == units.Count && Pending.Length > 0)
+        {
+            if (!final || !Pending.All(char.IsAsciiLetter) || PendingText(final: true) != Pending) return false;
+            letters.Append(Pending);
+        }
+        return letters.Length >= 2 && !IsLaughterOnly(letters.ToString());
+    }
+
+    private static bool IsLaughterOnly(string letters) => letters.All(c => c is 'w' or 'W');
 
     /// <summary>
     /// [[ と、あとに続く ]] (Obsidian のウィキリンク [[ノート名]]。本家 #1676) は、4 つとも半角にした単位の並びを返す。変えなければ null (要件 013)。
@@ -1465,7 +1545,7 @@ public sealed class CompositionText
     public string? Suggestion()
     {
         if (Mode != DisplayMode.Auto || EffectiveLevel != DetectionLevel.Manual || IsNumeric) return null;
-        var suggested = _detector.Segment(_units, Pending, PrecedingEnglish, FollowingEnglish, DetectionLevel.Balanced, PrecedingEnglishSentence, KanaInput, startsWord: PrecedingWordStart, precedingOpener: PrecedingOpener, afterNewline: CompositionDetector.IsNewlineAfter(PrecedingTail));
+        var suggested = _detector.Segment(_units, Pending, PrecedingEnglish, FollowingEnglish, DetectionLevel.Balanced, PrecedingEnglishSentence, KanaInput, startsWord: PrecedingWordStart, precedingOpener: PrecedingOpener, afterNewline: CompositionDetector.IsNewlineAfter(PrecedingTail), afterNumber: CompositionDetector.IsNumberAfter(PrecedingTail));
         if (!suggested.Any(s => s.IsEnglish) || suggested.SequenceEqual(Segments())) return null;
         return string.Join(" ", suggested.Where(s => s.IsEnglish).Select(s => s.Raw));
     }
@@ -1508,6 +1588,10 @@ public sealed class CompositionText
         if (segments.Count > 0 && !segments[^1].IsEnglish)
         {
             segments[^1] = segments[^1] with { Kana = segments[^1].Kana + PendingText(final: true) };
+            // 数字の後ろの末尾の読点 (きょうは100、) は、変換に渡す読みでは , に戻す (数字と , は変換エンジンに渡さず、そのまま残すため。
+            // 今日は100 が出る)。読点にするのは、変換した後 (CompositionController.StartConversion の TrailingNumberCommaMark)。
+            if (EndsWithNumberComma && segments[^1].Kana.Length > Symbol(',').ToString().Length && segments[^1].Kana.EndsWith(Symbol(',')))
+                segments[^1] = segments[^1] with { Kana = segments[^1].Kana[..^1] + "," };
         }
         return segments;
     }
@@ -1562,8 +1646,21 @@ public sealed class CompositionText
         DisplayMode.Hiragana => AllKana(final),
         DisplayMode.Katakana => ToKatakana(AllKana(final)),
         DisplayMode.HalfWidthKatakana => ToHalfWidthKatakana(AllKana(final)),
-        _ => IsNumeric ? Raw : RenderSegments(final, convert),
+        _ => IsNumeric ? WithTrailingNumberComma(Raw) : RenderSegments(final, convert),
     };
+
+    /// <summary>英文の続き (キャレットの前が空白で終わる英語。In 2020,) か。数字の後の , は半角のままにする (要件 081)。</summary>
+    private bool EnglishContinuation => PrecedingEnglish == true && PrecedingTail is [.., ' '];
+
+    /// <summary>数字のすぐ後ろで打ち終えた , (100,) か。桁区切り (1,000) は次に数字が来るので、末尾に残った , は読点 (要件 081)。小数点・英文の続きは対象外。</summary>
+    private bool EndsWithNumberComma =>
+        _pending.Length == 0 && _units.Count >= 2 && _units[^1] is { Raw: ",", Kana: "," } && _units[^2].Raw is [var digit] && char.IsAsciiDigit(digit) && !EnglishContinuation;
+
+    /// <summary>変換の最後の文節の , (数字のすぐ後ろ) を置き換える読点。数字のすぐ後ろの , で終わっていなければ null (要件 081)。</summary>
+    internal string? TrailingNumberCommaMark => EndsWithNumberComma ? Symbol(',').ToString() : null;
+
+    private string WithTrailingNumberComma(string text) =>
+        EndsWithNumberComma && text.EndsWith(',') ? text[..^1] + Symbol(',') : text;
 
     public static string ApplyCase(string text, LetterCase letterCase) => letterCase switch
     {
@@ -1630,6 +1727,12 @@ public sealed class CompositionText
         }
         return result;
     }
+
+    /// <summary>
+    /// 打ち終えた単位のかなだけをつないだもの (入力途中の子音 (おうt の t) は含めない。クイック語句登録のダイアログの読みの既定値)。
+    /// 英字を含む読み (50cc) も、単位のかなのまま返す。
+    /// </summary>
+    public string CompletedKana() => string.Concat(_units.Select(u => u.Kana));
 
     /// <summary>英語判定を無視してすべてかなにしたもの (F6)。</summary>
     public string AllKana(bool final) => string.Concat(_units.Select(u => u.Kana)) + PendingText(final);
@@ -1763,6 +1866,14 @@ public sealed class CompositionText
                 Diagnostics.Log.Decision($"ローマ字の打ち間違いを直しました: {Diagnostics.Log.Text(fix.Wrong)}→{Diagnostics.Log.Text(fix.Right)}");
                 var analysis = _detector.Romaji.AnalyzeFragment(fix.Right);
                 var units = analysis.Tokens.Select(t => new CompositionUnit(t.Kana, t.Romaji)).ToList();
+                // 後ろに @ が続く並び (sumimsen|@) の最後の n・読めない子音は、捨てずに単位にする (ん、または英字のまま。Normalize(final) と同じ)。
+                // 入れないと sumimsen@ が すみませ@ になる (要件 071 で @ の直前では直さなくなり、確定のときに直すようになったため)。
+                // @ 以外 (数字の前の otsukaresmadesun|1 など) は今までどおり
+                if (!atEnd && analysis.Partial.Length > 0 && _units[end].Raw == "@")
+                {
+                    if (analysis.Partial is "n" or "N") units.Add(new CompositionUnit("ん", analysis.Partial));
+                    else units.AddRange(analysis.Partial.Select(p => new CompositionUnit(p.ToString(), p.ToString())));
+                }
                 _units.RemoveRange(start, end - start);
                 _units.InsertRange(start, units);
                 if (atEnd)
@@ -1840,6 +1951,21 @@ public sealed class CompositionText
         return start;
     }
 
+    /// <summary>区間 s のすぐ前が、\ か、\ から英字だけで続いている並びか (要件 079)。</summary>
+    private static bool AfterBackslashLetters(IReadOnlyList<CompositionSegment> segments, int s)
+    {
+        for (var k = s - 1; k >= 0; k--)
+        {
+            var raw = segments[k].Raw;
+            for (var i = raw.Length - 1; i >= 0; i--)
+            {
+                if (raw[i] == '\\') return true;
+                if (!char.IsAsciiLetter(raw[i])) return false;
+            }
+        }
+        return false;
+    }
+
     /// <summary>
     /// 打った英字 (Raw) の 1 文字ずつが、今の表示で英単語 (5 文字以上の知っている語: meeting) の区間に入っているか。
     /// 短い語 (onegai|shim|su の shim) は、ローマ字の途中に偶然現れることが多いので含めない (打ち間違いとして直す)。
@@ -1851,6 +1977,19 @@ public sealed class CompositionText
         for (var s = 0; s < segments.Count; s++)
         {
             var segment = segments[s];
+            // メールアドレス (onegaishimsu@example.com) の @ の前後と、@ の後ろの名前 (@kuraido) の英字も、表示のまま英字にする
+            // (@ の前の onegaishimsu を onegaishimasu に直して、打っていない a が足されていた: 本家 #2801、要件 071)
+            if (segment.IsEnglish && (segment.Raw.Contains('@') || s >= 1 && segments[s - 1].Raw.EndsWith('@')))
+            {
+                for (var i = 0; i < segment.Raw.Length; i++) mask.Add(true);
+                continue;
+            }
+            // \ の後ろに続く英字の区間 (LaTeX のコマンド: \sinh、\dd|ots) も、表示のまま英字にする (要件 079。確定の直前の直しで \sin・\ddote になっていた)
+            if (segment.IsEnglish && segment.Raw.All(char.IsAsciiLetter) && AfterBackslashLetters(segments, s))
+            {
+                for (var i = 0; i < segment.Raw.Length; i++) mask.Add(true);
+                continue;
+            }
             // 英語の語.の後ろの英字 (ドメイン・拡張子: Meltype.amr、MeltypeTip.dll) も、表示のまま英字にする (amr を あめ に直していた: 本家 issue #260)
             if (segment.IsEnglish && s >= 2 && segments[s - 1] is { IsEnglish: true, Raw: "." } && segments[s - 2].IsEnglish && segments[s - 2].Raw.Any(char.IsAsciiLetter))
             {

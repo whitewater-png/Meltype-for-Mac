@@ -1,0 +1,17 @@
+# 本家 (yksr-melt/Meltype) に 2026-11-29 に報告された誤判定の形のうち、この fork では起きないもの (かな + 大文字の名前.md が、かなと英字に分かれて確定する) を守る行。期待は今の Mac 版 Core の出力 (今も当たる行)。
+# 本家では、imanoAGENTS.md が全部英字のまま残る (期待 今のAGENTS.md) という形だった。漢字の形 (今の) はここでは測れない。
+# 名前で始まる形 (README.mdwo) は mac-protected-spans.tsv・english-particles-050.tsv・upstream-guards.tsv・mac-device.tsv にある。ここは、かなで始まり、すぐ後ろに名前が続く形を守る。
+# 確定 (Enter) だけを見る。打っている途中の表示は守らない。
+# 後の変更 (辞書への語の追加・判定ロジックの変更・本家への追従) で崩れたら、回帰ゲートで気付けるようにする。
+# 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打った結果を測る。実機の記録ではない。
+# 出典の docs/voice/<日付>.md は、ブランチ voice/<日付> にある (main には無い)。
+# 要件 019〜045 の守りの表と同じ考えの表 (日付ごとの別の表。まとめてよい)。
+# カテゴリ: 要件 061 (本家 2026-11-29 の報告。docs/requirements/061-kana-capital-md-guard.md。本家での形は出典の欄)
+imanoAGENTS.md	いまのAGENTS.md	full	本家 #2581 (本家では全部英字のまま imanoAGENTS.md。docs/voice/2026-11-29.md 候補 2)
+imanoREADME.md	いまのREADME.md	full	要件 061 (声の文書で打った同じ形)
+imanoCLAUDE.md	いまのCLAUDE.md	full	要件 061 (声の文書で打った同じ形)
+imanoagents.md	いまのagents.md	full	要件 061 (声の文書で打った同じ形。小文字の名前)
+imanoAGENTS	いまのAGENTS	full	要件 061 (声の文書で打った同じ形。拡張子なし)
+konoAGENTS.mdni	このAGENTS.mdに	full	要件 061 (声の文書で打った同じ形。後ろに助詞)
+kyouhaAGENTS.mdwoyomu	きょうはAGENTS.mdをよむ	full	要件 061 (声の文書で打った同じ形。後ろに助詞 + 動詞)
+imanoAGENTS.mdwoyomu	いまのAGENTS.mdをよむ	full	要件 061 (要件の書き手の作例: 本家の形の後ろに助詞 + 動詞)

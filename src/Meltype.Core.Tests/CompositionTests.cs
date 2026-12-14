@@ -98,7 +98,10 @@ internal static class CompositionTests
         /// <summary>クリップボードの文字 (テスト用)。</summary>
         public string? ClipboardText { get; set; }
 
-        public void RequestSurroundingText(Action<string?, string?> callback) => callback(PrecedingText ?? (Document.Length > 0 ? Document : null), FollowingText);
+        /// <summary>true なら、キャレットの前の文字列を読めない欄 (null を返す) のふりをする。</summary>
+        public bool NilBefore { get; set; }
+
+        public void RequestSurroundingText(Action<string?, string?> callback) => callback(NilBefore ? null : PrecedingText ?? (Document.Length > 0 ? Document : null), FollowingText);
 
         /// <summary>入力欄の中身 (確定した文字列と、確定し直すときの削除を反映したもの)。</summary>
         public string Document { get; private set; } = "";
@@ -248,6 +251,9 @@ internal static class CompositionTests
         /// <summary>変換中の Delete で呼ばれる、エンジンの学習から「読み → 文字」を消す関数 (CompositionOptions.ForgetConversion。要件 031)。</summary>
         public Action<string, string>? ForgetConversion { get; set; }
 
+        /// <summary>設定 ToggleLastWordCtrlKeys (要件 073: ON のとき確定の学習を保留する)。</summary>
+        public bool CtrlKeys { get; set; }
+
         /// <summary>かな入力で、仮想キーを順に打つ (shift: その打鍵で Shift を押す)。</summary>
         public void TypeKeys(params (int Vk, bool Shift)[] keys)
         {
@@ -282,7 +288,7 @@ internal static class CompositionTests
             Func<string, IReadOnlyList<string>>? moreCandidates = null, UserDictionary? userDictionary = null, LanguageMemory? languages = null,
             TranslationDictionary? translations = null, TranslationHistory? translationHistory = null,
             Func<string, IReadOnlyList<string>>? predictions = null, DictionarySuggestions? suggestions = null, int suggestThreshold = 3,
-            Func<DateTime>? now = null)
+            Func<DateTime>? now = null, HiddenConversions? hidden = null)
         {
             Direct = direct;
             Controller = new CompositionController(Gate, Detector, converter ?? Converter, Host, new CompositionOptions
@@ -320,6 +326,8 @@ internal static class CompositionTests
                 WideConversionContext = () => WideContext,
                 ForgetPrediction = text => ForgetPrediction?.Invoke(text),
                 ForgetConversion = (reading, text) => ForgetConversion?.Invoke(reading, text),
+                ToggleLastWordCtrlKeys = () => CtrlKeys,
+                HiddenConversions = hidden,
                 RomajiTypos = Typos,
                 CorrectTypos = () => CorrectTypos,
                 SpaceAroundEnglish = () => SpaceAroundEnglish,
@@ -1712,7 +1720,7 @@ internal static class CompositionTests
     public static void Symbols_StartComposition()
     {
         // 報告: かぎかっこが入力できない。
-        var cases = new Dictionary<string, string> { ["[kagi]"] = "「かぎ」", ["-"] = "ー", ["/"] = "/", ["z/"] = "・", ["#"] = "#", ["("] = "(", [")"] = ")", ["]"] = "」", ["@"] = "@", [",,,"] = "...", ["\\"] = "\\", [","] = "、",
+        var cases = new Dictionary<string, string> { ["[kagi]"] = "「かぎ」", ["-"] = "ー", ["/"] = "/", ["z/"] = "・", ["#"] = "#", ["("] = "(", [")"] = ")", ["]"] = "」", ["@"] = "@", [",,,"] = ",,,", ["\\"] = "\\", [","] = "、",
             // 報告: Shift で打つ記号が全角で打てない、/ が打てない。英語の中では半角のまま。
             ["$%&"] = "＄％＆", ["kyouha(tenki)"] = "きょうは(てんき)", ["hello@example"] = "hello@example",
             ["tetr.io"] = "tetr.io", ["Tetr.TV"] = "Tetr.TV", ["J-core"] = "J-core", ["p-hub"] = "p-hub", ["talk-admin"] = "talk-admin",
@@ -2713,6 +2721,76 @@ internal static class CompositionTests
         })
         {
             Assert.Equal(expected, CompositionController.AddSpacesAroundEnglish(text, before, after), text);
+        }
+    }
+
+    [Test]
+    public static void SpaceAroundEnglish_IterationMarkCountsAsJapanese()
+    {
+        // 要件 080: 々 (U+3005)・〆 (U+3006)・〇 (U+3007) は漢字と同じに扱い、隣の英単語との間に空白を入れる (日々GitHub → 日々 GitHub)
+        // 外れた行を全部まとめて出す (どの行が外れたかを 1 回で見る)
+        var failures = new List<string>();
+        foreach (var (text, before, after, expected) in new (string, string?, string?, string)[]
+        {
+            // 直す形
+            ("日々GitHubを使う", null, null, "日々 GitHub を使う"),
+            ("色々APIを試す", null, null, "色々 API を試す"),
+            ("色々API", null, null, "色々 API"),
+            ("GitHub", "日々", null, " GitHub"),                     // キャレットの前が 々
+            ("GitHub", null, "々", "GitHub "),                       // キャレットの後ろが 々
+            ("々", "GitHub", null, " 々"),                           // 前に確定した英単語に 々 で始まる文字が続く
+            ("日々", null, "GitHub", "日々 "),                       // 々 で終わる確定のすぐ後ろが英単語
+            ("Mac〆切", null, null, "Mac 〆切"),
+            ("〆API", null, null, "〆 API"),
+            ("一〇Mac", null, null, "一〇 Mac"),
+            ("iPhone〇台", null, null, "iPhone 〇台"),
+            // 守る形 (今と同じ)
+            ("〆切はFridayです", null, null, "〆切は Friday です"),   // 〆・〇 が英単語の隣に無い文
+            ("二〇二六年はMacの年", null, null, "二〇二六年は Mac の年"),
+            ("GitHubで、pushした。", null, null, "GitHub で、push した。"), // 、。の隣には入れない
+            ("3時に行く", null, null, "3時に行く"),                  // 数字だけには入れない
+            ("日々3時に行く", null, null, "日々3時に行く"),          // 々 の隣でも数字だけには入れない
+            ("日々 GitHub を使う", null, null, "日々 GitHub を使う"), // 空白は二重にしない
+            ("「GitHub」と〃API", null, null, "「GitHub」と〃API"),  // 々 の隣の記号 (〃 U+3003・「」) は今のまま
+            ("〈Mac〉〒API〓API", null, null, "〈Mac〉〒API〓API"),   // 同じ区画 (U+3000〜303F) の記号 (〈〉 U+3008・U+3009、〒 U+3012、〓 U+3013) も今のまま
+            ("〄API", null, null, "〄API"),                          // 々 のすぐ前の記号 (〄 U+3004) も今のまま
+            ("日々", null, "、", "日々"),
+            ("I want to go", null, null, "I want to go"),
+        })
+        {
+            var actual = CompositionController.AddSpacesAroundEnglish(text, before, after);
+            if (actual != expected) failures.Add($"[{before}|{text}|{after}] 期待「{expected}」実際「{actual}」");
+        }
+        Assert.Equal("", string.Join(" / ", failures), "外れた行");
+    }
+
+    [Test]
+    public static void SpaceAroundEnglish_IterationMarkBeforeCaret_WhenTyping()
+    {
+        // 要件 080: 入力欄のキャレットの前が 々 のとき、打って確定した英単語の前に空白が入る (設定 OFF では入らない)
+        var savedChecker = Detector.SpellChecker;
+        Detector.SpellChecker = Detection.BuiltInWordChecker.Shared;
+        try
+        {
+            var failures = new List<string>();
+            foreach (var (on, before, typed, expected) in new[]
+            {
+                (true, "日々", "GitHub\n", " GitHub"),
+                (true, "今日", "GitHub\n", " GitHub"),   // 対照: ほかの漢字 (今と同じ)
+                (true, "日々、", "GitHub\n", "GitHub"),  // 対照: 記号の後ろには入れない
+                (false, "日々", "GitHub\n", "GitHub"),   // 設定 OFF
+            })
+            {
+                var k = new Keyboard { SpaceAroundEnglish = on };
+                k.Host.PrecedingText = before;
+                k.Type(typed);
+                if (k.Host.Document != expected) failures.Add($"[on={on} {before}|{typed.TrimEnd()}] 期待「{expected}」実際「{k.Host.Document}」");
+            }
+            Assert.Equal("", string.Join(" / ", failures), "外れた行");
+        }
+        finally
+        {
+            Detector.SpellChecker = savedChecker;
         }
     }
 
