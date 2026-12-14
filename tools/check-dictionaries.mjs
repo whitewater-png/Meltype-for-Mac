@@ -142,6 +142,7 @@ function selfTest() {
     ['置換文字 U+FFFD はエラー', () => hasError(run('phrases.txt', 'てすと\t試\uFFFD\n'), '文字化け')],
     ['壊れた UTF-8 のバイトはエラー (U+FFFD として読まれる)', () => hasError(run('phrases.txt', Buffer.concat([Buffer.from('てすと\t'), Buffer.from([0xe8, 0xa9]), Buffer.from('\n')])), '文字化け')],
     ['terms-*.txt の ?? もエラー (形式は check-terms.mjs、文字化けはここ)', () => hasError(run('terms-test.txt', '# 名称: テスト\n# 出典: 自作\n# ライセンス: 自作\nぎょうれつしき\t行??\n'), '文字化け')],
+    ['terms-*.txt は行頭の # だけがコメント (C# の後ろの ?? はエラー)', () => hasError(run('terms-test.txt', '# 名称: テスト\n# 出典: 自作\n# ライセンス: 自作\nしーしゃーぷ\tC#??\n'), '文字化け')],
     ['絵文字の辞書の U+FFFD はエラー', () => hasError(run('emoji.txt', 'えがお\t\uFFFD\n'), '文字化け')],
     ['絵文字の辞書の ?? はエラーにしない (顔文字に入りうる)', () => run('emoji.txt', 'はてな\t(・・??)\n').errors === 0],
     ['コメントの中の ?? はエラーにしない', () => run('propernouns.txt', '# 化けた例: Foo??\nGitHub # ?? はここ\n').errors === 0],

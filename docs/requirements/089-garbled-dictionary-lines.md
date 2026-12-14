@@ -20,7 +20,7 @@ scope: dictionary
 - 本家の扱い: 本家に同じ検査があるかは分からない (クラウドからは本家に届かない)。本家のコードは写さない。
 
 ## minimum の要件 (これだけは満たす)
-1. `node tools/check-dictionaries.mjs` が、`dictionaries/` 直下の各 `.txt` (`terms-*.txt` を含む) の行のうち、コメント (`#` 以降) を除いた部分に U+FFFD か `??` があれば、その行をエラー (終了コード 1) にする。`terms-*.txt` はこの文字化けの検査だけで、形式の検査は今までどおり `check-terms.mjs`。
+1. `node tools/check-dictionaries.mjs` が、`dictionaries/` 直下の各 `.txt` (`terms-*.txt` を含む) の行のうち、コメント (`#` 以降。`terms-*.txt`・`emoji*.txt` は語に `#` が入る (`C#`・顔文字) ので、読み込む側と同じく行頭の `#` だけ) を除いた部分に U+FFFD か `??` があれば、その行をエラー (終了コード 1) にする。`terms-*.txt` はこの文字化けの検査だけで、形式の検査は今までどおり `check-terms.mjs`。
 2. 絵文字の辞書 (`emoji*.txt`) は顔文字に `??` が入りうるので、`??` は見ず U+FFFD だけを見る。
 3. 検査自身のテスト (`--self-test`) を足し、一時の辞書で次を確かめる: `??` の行・U+FFFD の行・壊れた UTF-8 の行がエラーになる、コメントの中の `??`・`〓`・1 文字の `?` はエラーにならない、正常な辞書はエラー 0 (コマンドの終了コードは、エラーが 1 件でもあれば 1)。自己テストは失敗があれば終了コード 1。CI の「辞書の検査」で流す。
 4. 辞書の中身は変えない。今の `dictionaries/` で `node tools/check-dictionaries.mjs` が通る。
