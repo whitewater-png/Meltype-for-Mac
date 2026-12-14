@@ -1,6 +1,6 @@
 ---
 title: Zenzai を GPU (Metal) で動かす (今のモデルのまま、azooKey を更新する)
-status: approved   # draft | approved | done。approved にするのは人
+status: done   # draft | approved | done。approved にするのは人
 source: 要件 062 の計測結果 (docs/ZENZAI_GPU_2026-12.md) と、リョウさんの判断 (2026-12-01「要件を下書きする」)
 scope: swift (実機必須)
 ---
@@ -85,3 +85,4 @@ scope: swift (実機必須)
 - 2026-12-01: リョウさんが承認 (「おすすめで進めて」)。Intel は CPU のまま (`#if arch(x86_64)`)、OFF の変換の変化は受け入れる、最低 OS は 13.3 のまま。
 - 2026-12-01: Mac で実装・計測 (6 コミット + 査読の直し)。完成条件の計測はすべて満たした (`docs/ZENZAI_GPU_2026-12.md` の末尾)。ただし Zenzai OFF の自作の表 (212 文) で 147 → 142 (悪化 5、改善 0) で、決定 2 で見た 062 の AJIMEE の 2 行より多いので、受け入れるかを改めてリョウさんに聞く。実機チェックリストは未確認。status は approved のまま。
 - 2026-12-01: 065 のビルドを入力メニューに入れ、実機チェックリストの 1〜7 をリョウさんが確認 (問題なし)。メモリは AI が測った: Zenzai ON・モデル読み込み済みで phys_footprint 291 MB (peak 428 MB)、RSS 519 MB。入れ替える前の 1.3.0 (Zenzai OFF、1 日動いた後) は 561〜607 MB。065 を入れた後のクラッシュレポートは 0 件。M1 (8 GB)・macOS 13 の Mac は未確認。Zenzai OFF の 5 文の悪化 (辞書の更新が原因と確認) の扱いは判断待ち。
+- 2026-12-03: リョウさんが「おすすめで対応して」と答え、status を done にした (1.4.0 のリリースの準備で)。Zenzai OFF の自作の表の 5 文の悪化 (azooKey の辞書の更新による) は、2026-12-01 に main にマージした時点で案 A (そのまま受け入れる) とした (リョウさんの選択。Claude の作業メモによる)。
