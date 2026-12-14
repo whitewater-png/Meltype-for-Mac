@@ -111,16 +111,21 @@ internal static class WideContextTests
     }
 
     [Test]
-    public static void ClauseRule_StillAppliesToWideContext()
+    public static void WideContext_CallsEngineOnceWithContext_WhileOffKeepsClauseRule()
     {
-        // 前の文に「記号等」があると、変換エンジンは き|ごうとう と区切りを変える。広い文脈でも、区切りが違えば文脈なしを採る
-        var k = new CompositionTests.Keyboard { WideContext = true };
-        k.Host.PrecedingText = "文章を「記号等」含め。";
-        k.Type("kigoutou ");
-        Assert.Equal("文章を「記号等」含め。", k.Converter.LastContext, "広い文脈で変換エンジンに問い合わせている (規則が働く場面)");
-        Assert.Equal("記号|等", string.Join("|", k.Host.View!.Clauses!), "区切りが変わるなら文脈なしの 記号|等");
-        // 区切りが変わらない語では、広い文脈が効く
-        Assert.Equal("この本は。", ContextAfterTyping("この本は。", true), "区切りが同じなら文脈つきで変換する");
+        // 広い文脈 (Mac の Zenzai ON) では文脈なしの 2 回比較を省き、文脈あり 1 回で返す
+        var converter = new RecordingConverter();
+        var k = new CompositionTests.Keyboard(converter: converter) { WideContext = true };
+        k.Host.PrecedingText = "大学の先生の話を聞いた。";
+        k.Type("atsui ");
+        Assert.Equal(1, converter.Calls.Count(c => c.Reading == "あつい"), "広い文脈 ON では変換エンジンを 1 回だけ呼ぶ");
+        Assert.True(converter.Calls.All(c => c.Context == "大学の先生の話を聞いた。"), "文脈なし (null) の 2 回目は呼ばない");
+
+        // 広い文脈 OFF (Windows / Mozc / Zenzai OFF) は従来どおり 2 回比較し、区切りが変わるなら文脈なしを採る
+        var off = new CompositionTests.Keyboard { WideContext = false };
+        off.Host.PrecedingText = "文章を「記号等」含め、";
+        off.Type("kigoutou ");
+        Assert.Equal("記号|等", string.Join("|", off.Host.View!.Clauses!), "OFF では従来どおり区切りが変わるなら文脈なしの 記号|等");
     }
 
     /// <summary>読みをカタカナにして返し、呼ばれた読みと文脈をすべて記録する変換エンジン。</summary>
