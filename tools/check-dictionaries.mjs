@@ -15,12 +15,14 @@ const defaultRoot = fileURLToPath(new URL('../dictionaries/', import.meta.url));
 const hiragana = /^[ぁ-ゖー゛゜ゔ]+$/;
 const kana = /^[ぁ-ゖァ-ヺー・ゔヴ]+$/;
 const ascii = /^[\x21-\x7e]+$/;
+// 全角の記号 (英数字は除く) と長音だけの読み。-> を打った読み ー＞ など (要件 088)
+const fullWidthSymbols = /^[ー\uFF01-\uFF0F\uFF1A-\uFF20\uFF3B-\uFF40\uFF5B-\uFF5E]+$/;
 
 /** 辞書ごとの形式。line は # 以降を除いた行。 */
 const formats = {
-  // 読み 候補 候補 … (空白区切り)。記号の行 (/ @ . ,) は読みが記号
+  // 読み 候補 候補 … (空白区切り)。記号の行 (/ @ . ,) は読みが記号、-> を打った読みは全角の記号 (ー＞)
   'candidates.txt': spaced((reading, rest) => [
-    hiragana.test(reading) || /^[\x21-\x7e]+$/.test(reading) ? null : `読み「${reading}」がひらがなでも記号でもない`,
+    hiragana.test(reading) || /^[\x21-\x7e]+$/.test(reading) || fullWidthSymbols.test(reading) ? null : `読み「${reading}」がひらがなでも記号でもない`,
     rest.length === 0 ? '候補が無い' : null,
   ]),
   'brands.txt': spaced((reading, rest) => [
