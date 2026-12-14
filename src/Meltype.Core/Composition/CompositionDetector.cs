@@ -60,8 +60,41 @@ public sealed class CompositionDetector
         _proper = proper ?? new ProperNouns();
     }
 
+    private sealed record DefaultAssets(
+        DictionaryDetector Japanese,
+        ProperNouns Proper,
+        EnglishDetector English,
+        TypoDetector Typo,
+        KanaDetector Kana,
+        string[] JapaneseModeWords);
+
+    private static readonly Lazy<DefaultAssets> EmbeddedAssets = new(() =>
+    {
+        var romaji = new RomajiDetector();
+        var japaneseWords = DictionarySource.Load("japanese.txt", null).ToList();
+        var japanese = new DictionaryDetector(japaneseWords, romaji);
+        var proper = ProperNouns.Load(null);
+        var english = new EnglishDetector(DictionarySource.Load("english.txt", null).Concat(proper.LowercaseWords));
+        var modeWords = DictionarySource.Load("japanese-mode.txt", null).ToArray();
+        return new DefaultAssets(japanese, proper, english, new TypoDetector(japanese.Words), new KanaDetector(japaneseWords, romaji), modeWords);
+    });
+
+    private static bool HasAnyUserDictionary(string? userDictionaryDirectory) =>
+        userDictionaryDirectory is not null &&
+        (File.Exists(Path.Combine(userDictionaryDirectory, "japanese.txt")) ||
+         File.Exists(Path.Combine(userDictionaryDirectory, "english.txt")) ||
+         File.Exists(Path.Combine(userDictionaryDirectory, "propernouns.txt")) ||
+         File.Exists(Path.Combine(userDictionaryDirectory, "japanese-mode.txt")));
+
     public static CompositionDetector CreateDefault(string? userDictionaryDirectory = null)
     {
+        if (!HasAnyUserDictionary(userDictionaryDirectory))
+        {
+            var assets = EmbeddedAssets.Value;
+            var shared = new CompositionDetector(new RomajiDetector(), assets.Japanese, assets.English, assets.Typo, assets.Proper, assets.Kana);
+            foreach (var word in assets.JapaneseModeWords) shared.KanaInJapaneseModeWords.Add(word);
+            return shared;
+        }
         var romaji = new RomajiDetector();
         var japaneseWords = DictionarySource.Load("japanese.txt", userDictionaryDirectory).ToList();
         var japanese = new DictionaryDetector(japaneseWords, romaji);

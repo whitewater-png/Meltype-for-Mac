@@ -164,11 +164,11 @@ public sealed class RomajiDetector
         return result;
     }
 
-    /// <summary>覚えておく解析結果の数 (超えたら捨てて覚え直す)。</summary>
+    /// <summary>覚えておく解析結果の数 (超えたら捨てて覚え直す)。標準のローマ字表は不変なので、セッション間で共有する。</summary>
     private const int CacheLimit = 50000;
-    private readonly ConcurrentDictionary<string, RomajiAnalysis> _strictCache = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, RomajiAnalysis> _looseCache = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, RomajiAnalysis> _compositionCache = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, RomajiAnalysis> _strictCache = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, RomajiAnalysis> _looseCache = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, RomajiAnalysis> _compositionCache = new(StringComparer.Ordinal);
 
     /// <summary>
     /// カスタムローマ字表 (本家 #979)。null なら従来どおり。変換ボックスの表示と単位の作成だけに使い、

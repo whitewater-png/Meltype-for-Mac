@@ -12,21 +12,28 @@ public sealed class ProperNouns
     private readonly Dictionary<string, string> _canonical = new(StringComparer.Ordinal);
     private readonly WordList _words = new();
 
-    public static ProperNouns Load(string? userDirectory)
+    private static readonly Lazy<ProperNouns> EmbeddedInstance = new(LoadEmbedded);
+
+    private static ProperNouns LoadEmbedded()
     {
         var nouns = new ProperNouns();
         nouns.AddText(DictionarySource.ReadEmbedded("propernouns.txt"));
-        if (userDirectory is not null)
+        return nouns;
+    }
+
+    public static ProperNouns Load(string? userDirectory)
+    {
+        if (userDirectory is null) return EmbeddedInstance.Value;
+        var path = Path.Combine(userDirectory, "propernouns.txt");
+        if (!File.Exists(path)) return EmbeddedInstance.Value;
+        var nouns = LoadEmbedded();
+        try
         {
-            var path = Path.Combine(userDirectory, "propernouns.txt");
-            try
-            {
-                if (File.Exists(path)) nouns.AddText(Config.SafeFile.ReadAllText(path) ?? "");
-            }
-            catch (Exception ex)
-            {
-                Diagnostics.Log.Warn($"ユーザーの固有名詞辞書を読めませんでした: {ex.Message}");
-            }
+            nouns.AddText(Config.SafeFile.ReadAllText(path) ?? "");
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log.Warn($"ユーザーの固有名詞辞書を読めませんでした: {ex.Message}");
         }
         return nouns;
     }

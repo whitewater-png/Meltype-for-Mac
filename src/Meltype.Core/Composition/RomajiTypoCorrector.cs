@@ -16,45 +16,64 @@ public readonly record struct RomajiFix(string Wrong, string Right, string Kana)
 /// </summary>
 public sealed class RomajiTypoCorrector
 {
-    private readonly RomajiDetector _romaji;
-    private readonly HashSet<string> _words = new(StringComparer.Ordinal);
-    private int _maxLength;
-    // 読みの前方一致 (2 文字以上)。t + s を つ にまとめるか決めるとき、よく使う語の頭になるかを見る (#594)。
-    // 使うときまで作らない (辞書アプリなど IsCommonJapanese だけを使うところで、約 3 MB の表を作らない)。
-    private readonly Lazy<HashSet<string>> _prefixes;
-
-    public RomajiTypoCorrector(RomajiDetector romaji, string readings)
+    private sealed class WordBank
     {
-        _romaji = romaji;
-        foreach (var word in FunctionWords) Add(word);
-        foreach (var rawLine in readings.Split('\n'))
+        public readonly HashSet<string> Words = new(StringComparer.Ordinal);
+        public readonly int MaxLength;
+        // 読みの前方一致 (2 文字以上)。t + s を つ にまとめるか決めるとき、よく使う語の頭になるかを見る (#594)。
+        // 使うときまで作らない (辞書アプリなど IsCommonJapanese だけを使うところで、約 3 MB の表を作らない)。
+        public readonly Lazy<HashSet<string>> Prefixes;
+
+        public WordBank(string readings)
         {
-            var line = rawLine.TrimEnd('\r');
-            if (line.Length == 0 || line[0] == '#') continue;
-            var parts = line.Split('\t');
-            Add(parts[0]);
-            if (parts.Length > 1) AddConjugations(parts[0], parts[1]);
+            var maxLength = 0;
+            void Add(string word)
+            {
+                if (word.Length == 0 || !Words.Add(word)) return;
+                if (word.Length > maxLength) maxLength = word.Length;
+            }
+            foreach (var word in FunctionWords) Add(word);
+            foreach (var rawLine in readings.Split('\n'))
+            {
+                var line = rawLine.TrimEnd('\r');
+                if (line.Length == 0 || line[0] == '#') continue;
+                var parts = line.Split('\t');
+                Add(parts[0]);
+                if (parts.Length > 1) AddConjugations(parts[0], parts[1], Add);
+            }
+            MaxLength = maxLength;
+            Prefixes = new Lazy<HashSet<string>>(() =>
+            {
+                var prefixes = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var word in Words)
+                    for (var length = 2; length <= word.Length; length++) prefixes.Add(word[..length]);
+                return prefixes;
+            });
         }
-        _prefixes = new Lazy<HashSet<string>>(BuildPrefixes);
     }
 
-    private HashSet<string> BuildPrefixes()
+    private static readonly Lazy<WordBank> SharedBank = new(() => new WordBank(DictionarySource.ReadEmbedded("readings.txt")));
+
+    private readonly RomajiDetector _romaji;
+    private readonly WordBank _bank;
+
+    public RomajiTypoCorrector(RomajiDetector romaji, string readings) : this(romaji, new WordBank(readings)) { }
+
+    private RomajiTypoCorrector(RomajiDetector romaji, WordBank bank)
     {
-        var prefixes = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var word in _words)
-            for (var length = 2; length <= word.Length; length++) prefixes.Add(word[..length]);
-        return prefixes;
+        _romaji = romaji;
+        _bank = bank;
     }
 
     /// <summary>読みが、よく使う語そのものか、その頭か (しゃつ、まほうつ)。</summary>
-    public bool IsReadingPrefix(string hiragana) => _prefixes.Value.Contains(hiragana);
+    public bool IsReadingPrefix(string hiragana) => _bank.Prefixes.Value.Contains(hiragana);
 
-    public static RomajiTypoCorrector Load(RomajiDetector romaji) => new(romaji, DictionarySource.ReadEmbedded("readings.txt"));
+    public static RomajiTypoCorrector Load(RomajiDetector romaji) => new(romaji, SharedBank.Value);
 
-    public int Count => _words.Count;
+    public int Count => _bank.Words.Count;
 
     /// <summary>読みがよく使う語 (または付属語・活用した形) か。</summary>
-    public bool IsWord(string hiragana) => _words.Contains(hiragana);
+    public bool IsWord(string hiragana) => _bank.Words.Contains(hiragana);
 
     // 助詞・助動詞・よく付く語。1 文字でも語として数える。
     private static readonly string[] FunctionWords =
@@ -72,36 +91,30 @@ public sealed class RomajiTypoCorrector
 
     private static readonly HashSet<string> Function = new(FunctionWords, StringComparer.Ordinal);
 
-    private void Add(string word)
-    {
-        if (word.Length == 0 || !_words.Add(word)) return;
-        _maxLength = Math.Max(_maxLength, word.Length);
-    }
-
     /// <summary>活用する語の、付属語が続く形 (たべ、かき・かか・かい、はやく・はやかっ …)。</summary>
-    private void AddConjugations(string word, string kind)
+    private static void AddConjugations(string word, string kind, Action<string> add)
     {
         if (word.Length < 2) return;
         var stem = word[..^1];
         switch (kind)
         {
             case "v1":
-                if (word[^1] == 'る') Add(stem);
+                if (word[^1] == 'る') add(stem);
                 break;
             case "i":
                 if (word[^1] != 'い') break;
-                foreach (var ending in (string[])["く", "かっ", "けれ", "さ", "そう"]) Add(stem + ending);
-                if (word == "いい") foreach (var ending in (string[])["よく", "よかっ", "よけれ"]) Add(ending);
+                foreach (var ending in (string[])["く", "かっ", "けれ", "さ", "そう"]) add(stem + ending);
+                if (word == "いい") foreach (var ending in (string[])["よく", "よかっ", "よけれ"]) add(ending);
                 break;
             case "vk":
-                if (word.EndsWith("くる")) foreach (var form in (string[])["き", "こ", "く", "くれ"]) Add(word[..^2] + form);
+                if (word.EndsWith("くる")) foreach (var form in (string[])["き", "こ", "く", "くれ"]) add(word[..^2] + form);
                 break;
             case "vs":
-                if (word.EndsWith("する")) foreach (var form in (string[])["し", "さ", "せ", "すれ", "しろ"]) Add(word[..^2] + form);
+                if (word.EndsWith("する")) foreach (var form in (string[])["し", "さ", "せ", "すれ", "しろ"]) add(word[..^2] + form);
                 break;
             default:
                 if (!kind.StartsWith("v5") || !Rows.TryGetValue(word[^1], out var row)) break;
-                foreach (var kana in row) Add(stem + kana);
+                foreach (var kana in row) add(stem + kana);
                 // 音便 (かい-た、およい-だ、かっ-た、よん-だ、いっ-た)
                 var onbin = kind switch
                 {
@@ -111,9 +124,9 @@ public sealed class RomajiTypoCorrector
                     "v5b" or "v5m" or "v5n" => "ん",
                     _ => null,
                 };
-                if (onbin is not null) Add(stem + onbin);
+                if (onbin is not null) add(stem + onbin);
                 // ござる・いらっしゃる・なさる は ます の前が い (ございます)
-                if (kind == "v5aru") Add(stem + "い");
+                if (kind == "v5aru") add(stem + "い");
                 break;
         }
     }
@@ -266,14 +279,16 @@ public sealed class RomajiTypoCorrector
         var n = kana.Length;
         var cost = new double[n + 1];
         var from = new int[n + 1];
+        var words = _bank.Words;
+        var maxLength = _bank.MaxLength;
         for (var i = 1; i <= n; i++)
         {
             cost[i] = double.MaxValue;
-            for (var length = Math.Min(i, _maxLength); length >= 1; length--)
+            for (var length = Math.Min(i, maxLength); length >= 1; length--)
             {
                 var piece = kana.Substring(i - length, length);
                 double step;
-                if (_words.Contains(piece)) step = Function.Contains(piece) ? 0.8 : length >= 2 ? 1 : 1.5;
+                if (words.Contains(piece)) step = Function.Contains(piece) ? 0.8 : length >= 2 ? 1 : 1.5;
                 else if (length == 1) step = piece is "ー" or "っ" ? 0.5 : 3;
                 else continue;
                 if (cost[i - length] + step < cost[i])
@@ -288,7 +303,7 @@ public sealed class RomajiTypoCorrector
         {
             if (from[i] > at || i <= at) continue;
             var piece = kana[from[i]..i];
-            known = _words.Contains(piece) && (piece.Length >= 2 || Function.Contains(piece));
+            known = words.Contains(piece) && (piece.Length >= 2 || Function.Contains(piece));
             break;
         }
         return (cost[n], known);

@@ -17,7 +17,9 @@ public sealed class TranslationDictionary
 
     public int Count => _entries.Count;
 
-    public static TranslationDictionary Load() => Parse(Detection.DictionarySource.ReadEmbedded("translations.txt"));
+    private static readonly Lazy<TranslationDictionary> SharedInstance = new(() => Parse(Detection.DictionarySource.ReadEmbedded("translations.txt")));
+
+    public static TranslationDictionary Load() => SharedInstance.Value;
 
     public static TranslationDictionary Parse(string text)
     {

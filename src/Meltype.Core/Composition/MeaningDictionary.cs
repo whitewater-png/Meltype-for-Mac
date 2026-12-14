@@ -19,7 +19,9 @@ public sealed class MeaningDictionary
 
     public int Count => _entries.Count;
 
-    public static MeaningDictionary Load() => Parse(Detection.DictionarySource.ReadEmbedded("meanings.txt"));
+    private static readonly Lazy<MeaningDictionary> SharedInstance = new(() => Parse(Detection.DictionarySource.ReadEmbedded("meanings.txt")));
+
+    public static MeaningDictionary Load() => SharedInstance.Value;
 
     public static MeaningDictionary Parse(string text)
     {

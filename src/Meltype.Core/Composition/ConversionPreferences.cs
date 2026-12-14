@@ -17,21 +17,28 @@ public sealed class ContextRules
 
     public int Count => _rules.Sum(r => r.Value.Count);
 
-    public static ContextRules Load(string? userDirectory)
+    private static readonly Lazy<ContextRules> EmbeddedInstance = new(LoadEmbedded);
+
+    private static ContextRules LoadEmbedded()
     {
         var rules = new ContextRules();
         rules.AddText(Detection.DictionarySource.ReadEmbedded("contexts.txt"));
-        if (userDirectory is not null)
+        return rules;
+    }
+
+    public static ContextRules Load(string? userDirectory)
+    {
+        if (userDirectory is null) return EmbeddedInstance.Value;
+        var path = Path.Combine(userDirectory, "contexts.txt");
+        if (!File.Exists(path)) return EmbeddedInstance.Value;
+        var rules = LoadEmbedded();
+        try
         {
-            var path = Path.Combine(userDirectory, "contexts.txt");
-            try
-            {
-                if (File.Exists(path)) rules.AddText(Config.SafeFile.ReadAllText(path) ?? "");
-            }
-            catch (Exception ex)
-            {
-                Diagnostics.Log.Warn($"ユーザーの文脈辞書を読めませんでした: {ex.Message}");
-            }
+            rules.AddText(Config.SafeFile.ReadAllText(path) ?? "");
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log.Warn($"ユーザーの文脈辞書を読めませんでした: {ex.Message}");
         }
         return rules;
     }
