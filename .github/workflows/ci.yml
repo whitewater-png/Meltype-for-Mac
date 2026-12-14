@@ -70,6 +70,7 @@ jobs:
       - name: 辞書の検査
         run: |
           node tools/check-dictionaries.mjs
+          node tools/check-dictionaries.mjs --self-test
           node tools/check-terms.mjs
 
       - name: スクリプトの自己テスト

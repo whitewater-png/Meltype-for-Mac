@@ -77,14 +77,14 @@ internal static class RightContextTests
     }
 
     [Test]
-    public static void RightContext_IsPassedToBothRequestsWithLeftContext()
+    public static void RightContext_IsPassedWithLeftContextInOneRequest()
     {
-        // 左文脈があるときは、左文脈ありとなしの 2 つを比べる。両方に同じ右文脈を付ける
+        // 広い文脈 (Zenzai ON) では左文脈ありの 1 回だけを要求し、左文脈なしの 2 回目は呼ばない
         var converter = Type("今日は", "でご飯を食べる");
         var calls = converter.Calls.Where(c => c.Kana == "はし" && c.Right is not null).ToList();
-        Assert.True(calls.Any(c => c.Context == "今日は"), "左文脈ありの要求に右文脈を付ける");
-        Assert.True(calls.Any(c => c.Context is null), "左文脈なしの要求にも右文脈を付ける");
-        Assert.True(calls.All(c => c.Right == "でご飯を食べる"), "どちらにも同じ右文脈を付ける");
+        Assert.Equal(1, calls.Count, "右文脈つきの要求は左文脈ありの 1 回だけ");
+        Assert.Equal("今日は", calls[0].Context, "左文脈ありの要求に右文脈を付ける");
+        Assert.Equal("でご飯を食べる", calls[0].Right, "右文脈が渡る");
     }
 
     [Test]
@@ -263,20 +263,16 @@ internal static class RightContextTests
     [Test]
     public static void RightContext_GateLooksAtTheFinalPlainAnswer_WithLeftContext()
     {
-        // 査読の指摘 (2026-12-01): 漢字の有無は、左文脈あり / なしの比べ合いが済んだ「右文脈なしの答え」で見る。
-        // A: 左文脈ありは 滑女、なしは ぬめ (区切りは同じ) → 右文脈なしの答えは 滑女。右文脈を使うと区切りが変わる (布|目) が、使わない
+        // 漢字の有無は、右文脈なしの答え (広い文脈 ON なので左文脈あり 1 回の答え) で見る。
+        // A: 左文脈ありは 滑女 → 右文脈なしの答えに漢字があるので右文脈を使わない
         var (a, convA) = TypeFour(new("ぬめ", "ぬめ", "滑女", "布|目", "布|目"), "今年も", "夏の日が続く");
         Assert.Equal("滑女", a, "A: 右文脈なしの答えに漢字があれば、右文脈を使わない");
         Assert.True(convA.Calls.All(c => c.Right is null), "A: 右文脈つきの要求はしない");
-        // B: 左文脈ありは ぬめ、なしは 滑|女 (区切りが違う) → 右文脈なしの答えは 滑|女
-        var (b, convB) = TypeFour(new("ぬめ", "滑|女", "ぬめ", "布|目", "布|目"), "今年も", "夏の日が続く");
-        Assert.Equal("滑女", b, "B: 右文脈なしの答えに漢字があれば、右文脈を使わない");
-        Assert.True(convB.Calls.All(c => c.Right is null), "B: 右文脈つきの要求はしない");
-        // C: 両方かな → 右文脈を左文脈あり / なしの両方の要求に付ける
-        var (c, convC) = TypeFour(new("ぬめ", "ぬめ", "ぬめ", "布目", "布目"), "今年も", "を数える");
-        Assert.Equal("布目", c, "C: 右文脈なしの答えがかなだけなら、右文脈を使う");
-        Assert.True(convC.Calls.Any(x => x.Context is not null && x.Right == "を数える") && convC.Calls.Any(x => x.Context is null && x.Right == "を数える"),
-            "C: 左文脈あり / なしの両方に同じ右文脈を付ける");
+        // B: 左文脈ありは ぬめ (かなだけ) → 右文脈あり (左文脈あり + 右文脈) で変え直す
+        var (b, convB) = TypeFour(new("ぬめ", "滑|女", "ぬめ", "布|目", "布|目"), "今年も", "を数える");
+        Assert.Equal("布目", b, "B: 左文脈ありの答えがかなだけなら、右文脈を使う");
+        Assert.True(convB.Calls.Any(x => x.Context == "今年も" && x.Right == "を数える") && convB.Calls.All(x => x.Context is not null),
+            "B: 左文脈ありの要求だけで、左文脈なしの 2 回目は呼ばない");
     }
 
     [Test]

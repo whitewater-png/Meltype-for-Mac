@@ -225,6 +225,9 @@ public static unsafe class Exports
     /// <summary>Mozc で変換するとき (Linux 版)。null なら登録された関数で変換する (Mac 版)。</summary>
     private static MozcConverter? s_mozc;
 
+    /// <summary>OS のスペルチェッカーの結果キャッシュをセッション間で共有する。</summary>
+    private static readonly CallbackWordChecker s_wordChecker = new();
+
     /// <summary>入力欄 (Input Method Kit のクライアント) ごとの入力の本体を作る。失敗したら NULL。</summary>
     [UnmanagedCallersOnly(EntryPoint = "meltype_create")]
     public static IntPtr Create()
@@ -232,8 +235,8 @@ public static unsafe class Exports
         try
         {
             var session = s_mozc is { } mozc
-                ? MeltypeSession.CreateDefault(mozc, mozc.Candidates, s_isWord == null ? null : new CallbackWordChecker())
-                : MeltypeSession.CreateDefault(new CallbackConverter(), MoreCandidates, s_isWord == null ? null : new CallbackWordChecker(), Predictions, s_reading == null ? null : ReadingOf, ClipboardText, ForgetPrediction, ForgetConversion);
+                ? MeltypeSession.CreateDefault(mozc, mozc.Candidates, s_isWord == null ? null : s_wordChecker)
+                : MeltypeSession.CreateDefault(new CallbackConverter(), MoreCandidates, s_isWord == null ? null : s_wordChecker, Predictions, s_reading == null ? null : ReadingOf, ClipboardText, ForgetPrediction, ForgetConversion);
             return GCHandle.ToIntPtr(GCHandle.Alloc(session));
         }
         catch (Exception ex)
@@ -759,7 +762,8 @@ public static unsafe class Exports
     public static void SetWordChecker(delegate* unmanaged<byte*, int> isWord) => Guard("英単語を調べる関数の登録", () =>
     {
         s_isWord = isWord;
-        DictionaryManagement.ExternalWordChecker = isWord == null ? null : new CallbackWordChecker();
+        s_wordChecker.Clear();
+        DictionaryManagement.ExternalWordChecker = isWord == null ? null : s_wordChecker;
     });
 
     /// <summary>
@@ -1212,6 +1216,8 @@ public static unsafe class Exports
     private sealed class CallbackWordChecker : IWordChecker
     {
         private readonly ConcurrentDictionary<string, bool> _cache = new(StringComparer.Ordinal);
+
+        public void Clear() => _cache.Clear();
 
         public bool IsAvailable => s_isWord != null;
 
