@@ -115,6 +115,8 @@ Meltype は GPL-3.0-or-later です。次を守ってください。
 node tools/check-terms.mjs                       # dictionaries/terms-*.txt をすべて検査
 node tools/check-terms.mjs dictionaries/terms-medical.txt   # 1 ファイルだけ
 node tools/check-terms.mjs --self-test           # 検査ツール自身のテスト
+node tools/check-dictionaries.mjs                # 文字化け (?? と置換文字 U+FFFD) の行を、terms-*.txt も含めて探す (エラーなら終了コード 1)
+node tools/check-dictionaries.mjs --self-test    # その検査自身のテスト
 ```
 
 - **エラー** (終了コード 1): 名称・出典・ライセンスの行が無い、欄の数が違う、読みがひらがな以外・2 文字未満・100 文字超、語が空・100 文字超。
@@ -123,7 +125,7 @@ node tools/check-terms.mjs --self-test           # 検査ツール自身のテ�
 - **エラー (追加)**: 4 つ目の欄が `強制` 以外。欄の数は 2〜4 個。
 - **情報**: 読みがちょうど 4 文字の語 (巻き込みに注意)、読みが 3 文字以下の語と ASCII だけの語は「候補追加型」になる件数 (日常語と衝突して候補追加型に落ちた語は、この件数に混ぜず別に数えます)。総語数・強制型の数。
 
-エラーが 0 になってから置いてください。なお、`tools/check-dictionaries.mjs` は `terms-*.txt` を対象にしません (こちらの検査ツールが担当します)。
+エラーが 0 になってから置いてください。なお、`tools/check-dictionaries.mjs` は `terms-*.txt` の形式を見ません (こちらの検査ツールが担当します)。文字化け (`??`・置換文字 U+FFFD) だけは `tools/check-dictionaries.mjs` が `terms-*.txt` も含めて見ます。
 
 ## 7. 読み込みの確認 (テスト)
 
