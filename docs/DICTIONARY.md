@@ -98,6 +98,7 @@ Meltype に、分野ごとの専門用語 (医学・法律・IT・数学など) 
 - 作るとすぐ有効になります (`config.json` の `EnabledTermDomains` に ID が入る)。消すと ID も外れます。
 - 利用者が移した語・足した語はユーザー自身のデータなので、同梱のサンプルとは違い、バックアップ (`.meltype-backup`) に `terms/` のファイルも入ります。
 - 書き出したファイルは、そのまま「取り込み」で新しい自作の分野にできます。ほかの人に配るサンプルの専門用語集 (`dictionaries/terms-*.txt`) を作るときの下書きにもできますが、同梱するには「5.」の出典・ライセンスの確認が必要です。
+- 取り込み用の語集 `dictionaries/sets/terms-work.txt` (動画編集と IT ヘルプデスクの製品名・用語 15 語) があります。「Meltype 辞書」の「ファイル」→「専門用語集を取り込む…」で入れると、DaVinci Resolve・Premiere Pro・Active Directory などが英字の表記で変換されます。アプリには同梱していません。読みが重なるまれな言い回し (プレミアプログラム → Premiere Proグラム など) も置き換わるので、困ったら分野ごと OFF にしてください。
 
 ## 5. 出典とライセンスの扱い (必ず守ること)
 
@@ -114,6 +115,8 @@ Meltype は GPL-3.0-or-later です。次を守ってください。
 node tools/check-terms.mjs                       # dictionaries/terms-*.txt をすべて検査
 node tools/check-terms.mjs dictionaries/terms-medical.txt   # 1 ファイルだけ
 node tools/check-terms.mjs --self-test           # 検査ツール自身のテスト
+node tools/check-dictionaries.mjs                # 文字化け (?? と置換文字 U+FFFD) の行を、terms-*.txt も含めて探す (エラーなら終了コード 1)
+node tools/check-dictionaries.mjs --self-test    # その検査自身のテスト
 ```
 
 - **エラー** (終了コード 1): 名称・出典・ライセンスの行が無い、欄の数が違う、読みがひらがな以外・2 文字未満・100 文字超、語が空・100 文字超。
@@ -122,7 +125,7 @@ node tools/check-terms.mjs --self-test           # 検査ツール自身のテ�
 - **エラー (追加)**: 4 つ目の欄が `強制` 以外。欄の数は 2〜4 個。
 - **情報**: 読みがちょうど 4 文字の語 (巻き込みに注意)、読みが 3 文字以下の語と ASCII だけの語は「候補追加型」になる件数 (日常語と衝突して候補追加型に落ちた語は、この件数に混ぜず別に数えます)。総語数・強制型の数。
 
-エラーが 0 になってから置いてください。なお、`tools/check-dictionaries.mjs` は `terms-*.txt` を対象にしません (こちらの検査ツールが担当します)。
+エラーが 0 になってから置いてください。なお、`tools/check-dictionaries.mjs` は `terms-*.txt` の形式を見ません (こちらの検査ツールが担当します)。文字化け (`??`・置換文字 U+FFFD) だけは `tools/check-dictionaries.mjs` が `terms-*.txt` も含めて見ます。
 
 ## 7. 読み込みの確認 (テスト)
 

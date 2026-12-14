@@ -37,6 +37,9 @@ final class MeltypeConverter {
         var used = 0
     }
     private var slots: [Slot] = []
+    /// 予測変換 (`predictions(for:)`) 専用のセッション。常に Zenzai OFF の要求だけを受けるため、
+    /// Zenzai の lattice が混入せず (要件 061)、本変換用スロット (`slots`) の差分変換キャッシュも圧迫しない。
+    private var predictionSlot: KanaKanjiConverter.ConversionSessionID?
     private var useClock = 0
     private static let sessionCount = 3
 
@@ -91,7 +94,10 @@ final class MeltypeConverter {
         self.incremental = incremental
         let engine = KanaKanjiConverter(dicdataStore: DicdataStore(dictionaryURL: dictionaryURL))
         converter = engine
-        if incremental { slots = (0..<MeltypeConverter.sessionCount).map { _ in Slot(id: engine.createSession()) } }
+        if incremental {
+            slots = (0..<MeltypeConverter.sessionCount).map { _ in Slot(id: engine.createSession()) }
+            predictionSlot = engine.createSession()
+        }
         // 学習データには打った語が入るので、本人だけが読める権限 (0700) にする。前の版が 0755 で作ったフォルダーも直す。
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
@@ -104,7 +110,7 @@ final class MeltypeConverter {
             sharedContainerURL: directory,
             textReplacer: TextReplacer(emojiDataProvider: { emojiDictionaryURL }),
             specialCandidateProviders: KanaKanjiConverter.defaultSpecialCandidateProviders,
-            metadata: .init(versionString: "Meltype 1.3.0")
+            metadata: .init(versionString: "Meltype 1.4.0")
         )
     }
 
@@ -131,19 +137,32 @@ final class MeltypeConverter {
     private var resultCacheOrder: [String] = []
     private static let resultCacheLimit = 16
 
+    /// 直近の予測結果のキャッシュ (同じ読みへ Backspace で戻ったときや繰り返し入力で azooKey / Zenzai を呼び直さない)。
+    /// 学習・忘却・リセットで結果が変わるので、そのときは捨てる。
+    private var predictionCache: [String: (list: [String], candidates: [String: Candidate])] = [:]
+    private var predictionCacheOrder: [String] = []
+    private static let predictionCacheLimit = 16
+
+    private func clearCaches() {
+        resultCache.removeAll()
+        resultCacheOrder.removeAll()
+        predictionCache.removeAll()
+        predictionCacheOrder.removeAll()
+    }
+
     /// ひらがな全体に対する変換結果 (入力をすべて使ったものだけ、よい順)。
     /// Zenzai を使うときは、結果が左文脈で変わるので、左文脈もキャッシュの鍵に入れる (同じ読みを文脈ありとなしで続けて変換して、
     /// 2 度目が 1 度目の結果に当たらないように)。Zenzai を使わないときの鍵は、今までどおり読みだけ。
-    private func results(for hiragana: String, context: String? = nil) -> [Candidate] {
+    private func results(for hiragana: String, context: String? = nil, rightContext: String? = nil) -> [Candidate] {
         let leftContext = zenzaiActive ? (context ?? "") : nil
         var key = leftContext.map { "Z\u{1}" + $0 + "\u{1}" + hiragana } ?? hiragana
-        // 計測用の右文脈 (下の measurementRightContext) があるときだけ、鍵に足す。製品は nil なので、鍵は今までどおり
-        if leftContext != nil, let right = measurementRightContext, !right.isEmpty { key += "\u{1}R" + right }
+        // 右文脈 (要件 051) があるときだけ、鍵に足す。無いとき (文の最後に打つとき) の鍵は今までどおり
+        if leftContext != nil, let right = rightContext, !right.isEmpty { key += "\u{1}R" + right }
         if let cached = resultCache[key] {
             remember(cached, for: hiragana)
             return cached
         }
-        let filtered = rawMainResults(for: hiragana, context: context)
+        let filtered = rawMainResults(for: hiragana, context: context, rightContext: rightContext)
         if resultCacheOrder.count >= MeltypeConverter.resultCacheLimit {
             resultCache.removeValue(forKey: resultCacheOrder.removeFirst())
         }
@@ -161,10 +180,16 @@ final class MeltypeConverter {
     /// azooKey に変換を要求する。Zenzai を使うときは、この要求の左文脈を入れたオプションにする (context が空なら左文脈なし)。
     /// ConvertRequestOptions は値型で、複製は軽い (重いのは辞書や学習データの参照ではなく、Zenzai のモデルを読む最初の 1 回だけ)。
     /// prediction が true なら、予測も要求する (通常の変換結果が変わらないよう、予測は予測変換のときだけ .manualMix で要求する)。
-    private func requestCandidates(_ composing: ComposingText, reading: String, context: String?, prediction: Bool = false) -> ConversionResult {
+    private func requestCandidates(_ composing: ComposingText, reading: String, context: String?, rightContext: String? = nil, prediction: Bool = false) -> ConversionResult {
         var request = options
-        if prediction { request.requireJapanesePrediction = .manualMix }
         lastRequestAt = Date()
+        if prediction {
+            request.requireJapanesePrediction = .manualMix
+            // 予測変換は常に Zenzai OFF とし、専用のセッション (predictionSlot) で実行する。
+            // Zenzai の lattice が predictionSlot に入らないため要件 061 のクラッシュが構造上起きず、
+            // 本変換の精度に影響せずに毎キーの予測変換を高速化できる。
+            return inPredictionSession { converter.requestCandidates(composing, options: request) }
+        }
         // 要件 061: Zenzai を使う / 使わないが前の要求 (どのスロットでも) と違えば、要求の前に全部のスロットの組版を捨てる。
         // azooKey は Zenzai の変換で作った lattice を session に残し、次の Zenzai なしの要求で入力が同じだと、
         // 差分変換 (kana2lattice_no_change) がそれを読んで落ちる (docs/CONVERTER_CRASH_2026-11-30.md)。
@@ -175,27 +200,23 @@ final class MeltypeConverter {
         guard useZenzai, let zenzai else {
             return inSession(for: reading) { converter.requestCandidates(composing, options: request) }
         }
-        request.zenzaiMode = zenzaiMode(weight: zenzai.weightURL, context: context)
+        request.zenzaiMode = zenzaiMode(weight: zenzai.weightURL, context: context, rightContext: rightContext)
         let start = Date()
         let result = inSession(for: reading) { converter.requestCandidates(composing, options: request) }
         noteZenzaiRequest(from: start)
         return result
     }
 
-    /// 計測だけで使う右文脈 (カーソルの後ろの文字。要件 049)。`--convert-eval` が行ごとに入れる。
-    /// 製品の経路 (IME) は入れない (nil のまま) ので、製品の変換は今までどおり左文脈だけ。製品に右文脈を渡すかは、測った後に別の要件で決める。
-    /// azooKey は右文脈が空ならプロンプトに何も足さないので、nil・空は今までと同じ要求になる。
-    var measurementRightContext: String?
-
     /// 計測だけで使う、Zenzai の `requestRichCandidates` (要件 057 の追加計測)。`--convert-eval --rich-candidates` が入れる。
     /// 製品の経路 (IME) は入れない (false のまま) ので、製品の変換は今までどおり `requestRichCandidates: false`。
     var measurementRichCandidates = false
 
     /// Zenzai の設定。personalizationMode は既定値が無いので明記する。profile も空 (個人の情報は渡さない)。
-    private func zenzaiMode(weight: URL, context: String?) -> ConvertRequestOptions.ZenzaiMode {
+    /// rightContext はキャレットの後ろの文字 (要件 051。Core が広い文脈 ON のときだけ渡す)。azooKey は右文脈が空ならプロンプトに何も足さないので、nil・空は今までと同じ要求になる。
+    private func zenzaiMode(weight: URL, context: String?, rightContext: String? = nil) -> ConvertRequestOptions.ZenzaiMode {
         .on(weight: weight, inferenceLimit: Self.zenzaiInferenceLimit, requestRichCandidates: measurementRichCandidates,
             personalizationMode: nil, versionDependentMode: .v3(.init(profile: "", leftSideContext: context ?? "",
-                                                                      rightSideContext: measurementRightContext ?? "")))
+                                                                      rightSideContext: rightContext ?? "")))
     }
 
     /// 前の azooKey への要求で Zenzai を使ったか (要件 061)。まだ要求していなければ nil。
@@ -258,6 +279,19 @@ final class MeltypeConverter {
         }
     }
 
+    /// 予測変換専用のセッションで body を実行する。従来モードは既定セッションで実行し都度 stopComposition する。
+    private func inPredictionSession<T>(_ body: () -> T) -> T {
+        guard incremental, let slot = predictionSlot else {
+            defer { converter.stopComposition() }
+            return body()
+        }
+        do {
+            return try converter.withSession(slot, operation: body)
+        } catch {
+            return body()
+        }
+    }
+
     /// 要求の読みに合うセッションを選んで body を実行する。読みの共通接頭辞が最長のセッション (同点は最近使った方)、
     /// 共通接頭辞が無ければ空のセッション、無ければ最も古く使ったセッション。従来モードは既定セッションで body を実行する。
     private func inSession<T>(for reading: String, _ body: () -> T) -> T {
@@ -295,10 +329,10 @@ final class MeltypeConverter {
     }
 
     /// キャッシュ (resultCache) を通さずに azooKey を呼んだ、入力をすべて使った変換結果 (よい順)。
-    func rawMainResults(for hiragana: String, context: String? = nil) -> [Candidate] {
+    func rawMainResults(for hiragana: String, context: String? = nil, rightContext: String? = nil) -> [Candidate] {
         var composing = ComposingText()
         composing.insertAtCursorPosition(hiragana, inputStyle: .direct)
-        let results = requestCandidates(composing, reading: hiragana, context: context)
+        let results = requestCandidates(composing, reading: hiragana, context: context, rightContext: rightContext)
         let count = hiragana.count
         // 入力 (ひらがな) をすべて使った候補だけ (.direct で入れたので、入力の文字数 = ひらがなの文字数)
         let filtered = results.mainResults.filter { $0.composingCount == .inputCount(count) || $0.composingCount == .surfaceCount(count) }
@@ -310,8 +344,8 @@ final class MeltypeConverter {
     func resetLearning() {
         converter.resetMemory()
         endComposition()
-        resultCache.removeAll()
-        resultCacheOrder.removeAll()
+        clearCaches()
+        predictionCandidates.removeAll()
         recentCandidates.removeAll()
         recentOrder.removeAll()
     }
@@ -329,9 +363,8 @@ final class MeltypeConverter {
         // commitUpdateLearningData を呼ぶまで保存されない。
         if learned {
             converter.commitUpdateLearningData()
-            // 学習で候補の並びが変わるので、覚えていた変換結果は捨てる。
-            resultCache.removeAll()
-            resultCacheOrder.removeAll()
+            // 学習で候補の並びが変わるので、覚えていた変換・予測結果は捨てる。
+            clearCaches()
         }
         // 学習で辞書側の重みが変わるので、覚えていた lattice も捨てる (直前の endComposition のあとなので通常は空)。
         endComposition()
@@ -349,11 +382,15 @@ final class MeltypeConverter {
             _ = try? converter.withSession(slots[index].id) { converter.stopComposition() }
             slots[index].lastReading = ""
         }
+        if let slot = predictionSlot {
+            _ = try? converter.withSession(slot) { converter.stopComposition() }
+        }
     }
 
     /// 文節に区切った変換結果 (読みをつなげると元のひらがなになる)。変換できなければ空。
-    func clauses(for hiragana: String, context: String?) -> [(reading: String, text: String)] {
-        guard let best = results(for: hiragana, context: context).first else { return [] }
+    /// rightContext はキャレットの後ろの文字 (要件 051)。Zenzai を使うときだけ効く。候補ウィンドウ・予測には渡さない。
+    func clauses(for hiragana: String, context: String?, rightContext: String? = nil) -> [(reading: String, text: String)] {
+        guard let best = results(for: hiragana, context: context, rightContext: rightContext).first else { return [] }
         var clauses: [(reading: String, text: String)] = []
         for element in best.data {
             let reading = element.ruby.applyingTransform(.hiraganaToKatakana, reverse: true) ?? element.ruby
@@ -373,18 +410,28 @@ final class MeltypeConverter {
 
     /// 読みに対する予測候補 (読みそのままのものは除き、重複なし、8 個まで)。
     func predictions(for hiragana: String) -> [String] {
+        // 予測は常に Zenzai OFF の専用セッションで実行するため、キャッシュ鍵は読みだけでよい。
+        if let cached = predictionCache[hiragana] {
+            predictionCandidates = cached.candidates
+            return cached.list
+        }
         var composing = ComposingText()
         composing.insertAtCursorPosition(hiragana, inputStyle: .direct)
-        // 予測は左文脈なしで要求する (実験と同じ。1 キーの 95% 61 ms は、この呼び方で測った値)
         let results = requestCandidates(composing, reading: hiragana, context: nil, prediction: true)
         var seen = Set<String>()
         var list: [String] = []
-        predictionCandidates.removeAll(keepingCapacity: true)
+        var candidates: [String: Candidate] = [:]
         for candidate in results.predictionResults where candidate.text != hiragana && seen.insert(candidate.text).inserted {
             list.append(candidate.text)
-            predictionCandidates[candidate.text] = candidate
+            candidates[candidate.text] = candidate
             if list.count >= 8 { break }
         }
+        predictionCandidates = candidates
+        if predictionCacheOrder.count >= MeltypeConverter.predictionCacheLimit {
+            predictionCache.removeValue(forKey: predictionCacheOrder.removeFirst())
+        }
+        predictionCacheOrder.append(hiragana)
+        predictionCache[hiragana] = (list, candidates)
         return list
     }
 
@@ -392,6 +439,8 @@ final class MeltypeConverter {
     func forgetMemory(for text: String) {
         guard let candidate = predictionCandidates[text] else { return }
         converter.forgetMemory(candidate)
+        clearCaches()
+        endComposition()
     }
 
     /// 変換中の文節の Delete (要件 031)。読み (reading) を変換した直近の候補のうち、文字 (text) が一致するものを azooKey の学習から消す
@@ -411,8 +460,7 @@ final class MeltypeConverter {
         if let candidate {
             converter.forgetMemory(candidate)
         }
-        resultCache.removeAll()
-        resultCacheOrder.removeAll()
+        clearCaches()
         // 忘れたので、覚えていた lattice も捨てる (次の変換は全計算から)。
         endComposition()
         return candidate != nil
@@ -426,8 +474,7 @@ final class MeltypeConverter {
                            cid: CIDData.固有名詞.cid, mid: MIDData.一般.mid, value: -10)
         }
         converter.importDynamicUserDictionary(elements)
-        resultCache.removeAll()
-        resultCacheOrder.removeAll()
+        clearCaches()
         endComposition()
     }
 
@@ -443,8 +490,7 @@ final class MeltypeConverter {
             converter.updateLearningData(candidate)
             converter.commitUpdateLearningData()
         }
-        resultCache.removeAll()
-        resultCacheOrder.removeAll()
+        clearCaches()
         endComposition()
         return candidate != nil
     }

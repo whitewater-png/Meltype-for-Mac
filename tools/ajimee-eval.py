@@ -293,6 +293,52 @@ def report(items: list, results: list, out_dir: str, binary: str, zenzai_label: 
     return summary
 
 
+def is_kana_only(text: str) -> bool:
+    """空でなく、ひらがな・カタカナ (半角を含む)・長音・濁点/半濁点だけか。Core の `CompositionController.IsKanaOnly` と同じ範囲。"""
+    return bool(text) and all(0x3041 <= ord(ch) <= 0x309F or 0x30A0 <= ord(ch) <= 0x30FF or 0xFF66 <= ord(ch) <= 0xFF9F for ch in text)
+
+
+def kana_gate(rows_plain: str, rows_right: str, out_dir: str) -> dict:
+    """製品の右文脈の使い方 (要件 051 の追加、2026-12-01) を、2 回の測定の結果から組み立てる。
+
+    Core は、右文脈なしの答えがかなだけのときだけ右文脈つきの答えを使い、それ以外 (漢字・記号・数字・英字を含む) は右文脈なしの答えを使う。
+    同じ表を `--ignore-right-context` あり (rows_plain) となし (rows_right) で測った `rows.tsv` から、行ごとにこの規則で選んだ
+    `rows.tsv` を out_dir に書く (`--compare` で読める形)。Zenzai は同じ要求に同じ答えを返す前提 (推論は貪欲法)。"""
+    def load(path: str):
+        header, rows = None, {}
+        with open(path, encoding="utf-8") as handle:
+            for line in handle:
+                if line.startswith("#"):
+                    continue
+                columns = line.rstrip("\n").split("\t")
+                if columns[0] == "id":
+                    header = line
+                    continue
+                if len(columns) >= 7:
+                    rows[columns[0]] = (columns, line)
+        return header, rows
+
+    header, plain = load(rows_plain)
+    _, right = load(rows_right)
+    if set(plain) != set(right):
+        raise SystemExit("2 つの結果の行 (id) が一致しません")
+    os.makedirs(out_dir, exist_ok=True)
+    used_right = hits = 0
+    with open(os.path.join(out_dir, "rows.tsv"), "w", encoding="utf-8") as handle:
+        if header:
+            handle.write(header)
+        for key in plain:
+            columns, line = plain[key]
+            if is_kana_only(columns[5]):
+                columns, line = right[key]
+                used_right += 1
+            hits += columns[1] == "1"
+            handle.write(line if line.endswith("\n") else line + "\n")
+    summary = {"n": len(plain), "hits": hits, "used_right": used_right}
+    print(f"かなの時だけ右文脈: {hits}/{len(plain)} (右文脈つきの答えを使った行 {used_right})。{os.path.join(out_dir, 'rows.tsv')}")
+    return summary
+
+
 def compare(rows_a: str, rows_b: str, out_dir: str, labels=("A", "B")) -> int:
     """2 回の測定の結果 (`rows.tsv`) を行ごとに突き合わせ、片方だけ正解だった数を McNemar の検定で出す。
 
@@ -379,7 +425,7 @@ def compare(rows_a: str, rows_b: str, out_dir: str, labels=("A", "B")) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="AJIMEE-Bench で Mac 版のかな → 漢字変換を測る")
-    parser.add_argument("--binary", default=None, help="MeltypeIME のバイナリ (swift build の出力。辞書バンドルが同じフォルダーに必要)。--compare を使うなら要らない")
+    parser.add_argument("--binary", default=None, help="MeltypeIME のバイナリ (swift build の出力。辞書バンドルが同じフォルダーに必要)。--compare・--kana-gate を使うなら要らない")
     parser.add_argument("--items", default=os.path.join(DEFAULT_CACHE, "evaluation_items.json"), help="正解表の JSON (無ければ取得する)")
     parser.add_argument("--out", default=os.path.join(DEFAULT_CACHE, "run"), help="結果の出力フォルダー (リポジトリの外を推奨)")
     parser.add_argument("--limit", type=int, default=0, help="測る件数 (0 = 全件 200)")
@@ -388,6 +434,8 @@ def main() -> int:
     parser.add_argument("--no-download", action="store_true", help="取得しない (正解表が既にあるときだけ)")
     parser.add_argument("--compare", nargs=2, default=None, metavar=("rows_a.tsv", "rows_b.tsv"),
                         help="2 回の測定の結果 (`rows.tsv`) を行ごとに突き合わせる (McNemar)。Zenzai ON/OFF の判定に使う")
+    parser.add_argument("--kana-gate", nargs=2, default=None, metavar=("rows_plain.tsv", "rows_right.tsv"),
+                        help="右文脈なし (--ignore-right-context) とありの `rows.tsv` から、製品の規則 (なしの答えがかなだけのときだけ右文脈を使う。要件 051) で選んだ rows.tsv を --out に書く")
     parser.add_argument("--labels", default="A,B", help="--compare のラベル 2 つ (例: --labels OFF,ON)")
     parser.add_argument("--ignore-right-context", action="store_true",
                         help="表に右文脈 (right_context) があっても使わずに測る (要件 049 の「なし」の基準。表は同じものを書く)")
@@ -399,6 +447,9 @@ def main() -> int:
     if not 0 <= args.top <= 100:
         raise SystemExit("--top は 0〜100 で指定してください (0 = 候補を出さない)")
 
+    if args.kana_gate:
+        kana_gate(args.kana_gate[0], args.kana_gate[1], args.out)
+        return 0
     if args.compare:
         labels = tuple(args.labels.split(","))
         if len(labels) != 2:

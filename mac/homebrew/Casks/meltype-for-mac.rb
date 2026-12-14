@@ -1,6 +1,6 @@
 cask "meltype-for-mac" do
-  version "1.3.0"
-  sha256 "6c7f37dad845de140a66731f33f20389a396ca0c54a29f228ec6a68519a37600"
+  version "1.4.0"
+  sha256 "925726b397973eb1efe838ce99b67aa5155cad283e6caf213d612f3095c19fe6"
 
   url "https://github.com/whitewater-png/Meltype-for-Mac/releases/download/v#{version}-mac/Meltype-mac-#{version}.zip"
   name "Meltype for Mac"
@@ -20,7 +20,7 @@ cask "meltype-for-mac" do
   end
 
   depends_on arch: :arm64
-  # 実際の最低 OS は 13.3 (llama.framework の minos)。cask は :ventura (13) 単位でしか書けないので、13.0〜13.2 は caveats で案内する。
+  # 実際の最低 OS は 13.3 (Info.plist の LSMinimumSystemVersion)。cask は :ventura (13) 単位でしか書けないので、13.0〜13.2 は caveats で案内する。
   depends_on macos: :ventura
 
   input_method "Meltype-mac/Meltype.app"

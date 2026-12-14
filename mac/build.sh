@@ -83,7 +83,7 @@ cp Resources/Meltype.icns "$HELPER/Contents/Resources/Meltype.icns"
 # 版は Meltype.app と同じにする (Info.plist は 1 か所で管理する)
 plutil -replace CFBundleShortVersionString -string "$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)" "$HELPER/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "$(plutil -extract CFBundleVersion raw Resources/Info.plist)" "$HELPER/Contents/Info.plist"
-# azooKey が使う llama.framework などの動的なフレームワークも同梱する。
+# azooKey が使う ZenzBackend.framework (Zenzai の推論。前の版の llama.framework) などの動的なフレームワークも同梱する。
 # 入れていなかったため、1.0.0 は起動できなかった (dyld: Library not loaded: @rpath/llama.framework、#13)。
 # $BIN にあるものを全部入れると、実行ファイルが使わないものまで配布物に入る (サイズが増え、検査の対象も増える)。
 # なので、実行ファイルを otool -L して @rpath/<名前>.framework/... で参照されているものだけを入れる。
@@ -91,7 +91,7 @@ while read -r name; do
     [[ -n "$name" ]] || continue
     if [[ ! -d "$BIN/$name.framework" ]]; then echo "実行ファイルが参照するフレームワークが見つかりません: $BIN/$name.framework" >&2; exit 1; fi
     cp -R "$BIN/$name.framework" "$APP/Contents/Frameworks/"
-    # azooKey の出来合いの llama.framework は arm64 と x86_64 の 2 つ入り (5.6 MB)。配布物は 1 つの CPU 用なので、使う方だけにする (約半分)。
+    # azooKey の出来合いの ZenzBackend.framework は arm64 と x86_64 の 2 つ入り (4.9 MB)。配布物は 1 つの CPU 用なので、使う方だけにする (約半分)。
     # 署名は後ろの codesign が付け直す (薄くすると、元の署名は無効になる)。
     framework_binary="$APP/Contents/Frameworks/$name.framework/Versions/A/$name"
     if [[ -f "$framework_binary" && "$(lipo -archs "$framework_binary")" == *" "* ]]; then
@@ -154,8 +154,8 @@ cp "$AZ_DICT_LICENSE" "$LICENSES/azooKey_dictionary_storage-LICENSE"
 # (native/mozc/MOZC_COMMIT の版から取ったもの) を mac/Resources/Licenses に置いてある
 [[ -f Resources/Licenses/Mozc-LICENSE.txt ]] || { echo "Mozc のライセンスファイル (mac/Resources/Licenses/Mozc-LICENSE.txt) が見つかりません。" >&2; exit 1; }
 cp Resources/Licenses/Mozc-LICENSE.txt "$LICENSES/Mozc-LICENSE.txt"
-# llama.cpp (MIT)。azooKey が配る出来合いの llama.framework (Contents/Frameworks) をそのまま同梱するので、MIT の条件どおり著作権表示と許諾文の全文を一緒に渡す
-# (xcframework には LICENSE が入っていないので、mac/Resources/Licenses に置いてある)
+# llama.cpp (MIT)。azooKey が配る出来合いの ZenzBackend.framework (Contents/Frameworks。llama.cpp を静的にリンクしたもの) をそのまま同梱するので、
+# MIT の条件どおり著作権表示と許諾文の全文を一緒に渡す (フレームワークの中の Resources/LLAMA-LICENSE と同じ文。Resources/Licenses にも置いて、許諾文の一覧に揃える)
 [[ -f Resources/Licenses/llama.cpp-LICENSE.txt ]] || { echo "llama.cpp のライセンスファイル (mac/Resources/Licenses/llama.cpp-LICENSE.txt) が見つかりません。" >&2; exit 1; }
 cp Resources/Licenses/llama.cpp-LICENSE.txt "$LICENSES/llama.cpp-LICENSE.txt"
 # marisa-trie (BSD 2-clause と LGPL のデュアル。Meltype は BSD 2-clause で使う)。SwiftyMarisa は marisa-trie のソースだけを写していて、

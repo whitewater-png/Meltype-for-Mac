@@ -1290,6 +1290,25 @@ internal static class RomajiTypoTests
     }
 
     [Test]
+    public static void Req076_AdjectiveI_IsNotSwallowedByIName()
+    {
+        // 本家 #2836: atarasiiOS が 新しiOS になる (形容詞の最後の い が iOS の頭の i に吸われる)。
+        // い を付けると日本語の語 (atarashii・kawaii) になるときだけ い にする。sugoii・yasuii・maii は語ではないので今のまま。正解表: eval/cases/adjective-i-before-iname-076.tsv。
+        foreach (var (typed, expected) in new[]
+        {
+            ("atarashiiOS", "あたらしいOS"), ("kawaiiOS", "かわいいOS"), ("ookiiOSde", "おおきいOSで"), ("atarashiiMac", "あたらしいMac"),
+            ("kawaiiPhone", "かわいいPhone"), ("atarashiiPad", "あたらしいPad"), ("iOSnoatarashiiOS", "iOSのあたらしいOS"),
+            ("iOSdesu", "iOSです"), ("atarashiiiOS", "あたらしいiOS"), ("atarashiiPC", "あたらしいPC"), ("sugoiiPhone", "すごいiPhone"),
+            ("yasuiiPadwokau", "やすいiPadをかう"), ("maiiPhone", "まいiPhone"), ("watashinoiPhone", "わたしのiPhone"),
+        })
+        {
+            var k = new CompositionTests.Keyboard();
+            k.Type(typed + "\n");
+            Assert.Equal(expected, k.Host.Document, typed);
+        }
+    }
+
+    [Test]
     public static void Req020_Upstream1118Shapes_StayAsTheyAre()
     {
         // 本家 #2015・#2016・#2017・#2024・#2029 (2026-11-18): itotekinagobyuu が 意図的なgobゆう、ronpa が ろんpa (onpa も)、
@@ -1423,6 +1442,40 @@ internal static class RomajiTypoTests
     }
 
     [Test]
+    public static void Req070_ObsIsNotListed_SoObaAndOnshaTyposStillCorrected()
+    {
+        // 本家 #2709: obs (配信ソフトの OBS の小文字) が Enter で おば になる。dictionaries/english.txt に obs を足せば英字のまま確定するが、
+        // 語頭の おば…・おべ…・おんし… を 1 打鍵だけ打ち間違えた形 (obske = おばけ、obsha = おんしゃ) の補正が効かなくなるので、入れない。
+        // obs を辞書に足すと、下の 1 つ目の組が外れる (要件 070。入れるかどうかは人が決める。決めたら期待を決め直す)。
+        // 正解表: eval/cases/obs-070.tsv。
+        var savedChecker = CompositionTests.Detector.SpellChecker;
+        CompositionTests.Detector.SpellChecker = Detection.BuiltInWordChecker.Shared;
+        try
+        {
+            foreach (var (typed, expected) in new[]
+            {
+                // obs を入れると直らなくなる形 (a → s、e → s、n → b の 1 打鍵の打ち間違い)
+                ("obske", "おばけ"), ("obskega", "おばけが"), ("kyouhaobske", "きょうはおばけ"), ("obsasan", "おばあさん"), ("obsachan", "おばあちゃん"),
+                ("obsntou", "おべんとう"), ("obsha", "おんしゃ"), ("obshawo", "おんしゃを"), ("obshitsu", "おんしつ"), ("obsei", "おんせい"),
+                ("obsenga", "おんせんが"), ("hyakutoobsnwo", "ひゃくとおばんを"),
+                // 語の途中の a → s (obs を入れても変わらない)
+                ("kotobswo", "ことばを"), ("tobsu", "とばす"), ("kobsnashi", "こばなし"),
+                // 大文字の OBS・obs を含む英単語は崩れない
+                ("OBS", "OBS"), ("OBSde", "OBSで"), ("OBSwotsukau", "OBSをつかう"), ("obsidianwo", "obsidianを"), ("jobs", "jobs"), ("observe", "observe"),
+                // 打ち間違いの無い日本語
+                ("oba", "おば"), ("obake", "おばけ"), ("obasan", "おばさん"), ("obaasan", "おばあさん"), ("obon", "おぼん"), ("obentou", "おべんとう"),
+                ("onsha", "おんしゃ"), ("onsen", "おんせん"),
+            })
+            {
+                var k = new CompositionTests.Keyboard();
+                k.Type(typed + "\n");
+                Assert.Equal(expected, k.Host.Document, typed);
+            }
+        }
+        finally { CompositionTests.Detector.SpellChecker = savedChecker; }
+    }
+
+    [Test]
     public static void Req019_Upstream1117Shapes_StayAsTheyAre()
     {
         // 本家 #1984・#1985・#1987・#1990・#1991 (2026-11-17): baguhoukoku が bag ウ報告、tunagarumademattekara が つながるまでmatteから、
@@ -1542,6 +1595,27 @@ internal static class RomajiTypoTests
             ("dai1dan", "だい1だん"), ("dai3dan", "だい3だん"), ("dai10dan", "だい10だん"), ("1dan", "1だん"), ("dai2kai", "だい2かい"),
             ("keihaitowagon", "けいはいとわごん"),
             ("101kenijouattara", "101けにじょうあったら"), ("101kennijouattara", "101けんいじょうあったら"),
+        })
+        {
+            var k = new CompositionTests.Keyboard();
+            k.Type(typed + "\n");
+            Assert.Equal(expected, k.Host.Document, typed);
+        }
+    }
+
+    [Test]
+    public static void Req061_KanaThenCapitalizedFileName_SplitsIntoKanaAndName()
+    {
+        // 本家 #2581 (2026-11-29): imanoAGENTS.md が全部英字のまま残る、という報告。この fork では今も いまのAGENTS.md と
+        // かなと名前に分かれて確定する (判定ロジック・辞書は変えていない)。
+        // かなで始まり、すぐ後ろに大文字の名前 (と拡張子・助詞) が続く形が、かなと英字に分かれて確定することを守る。
+        // 漢字の形 (今の) と、打っている途中の表示は守らない。正解表: eval/cases/upstream-guards-1129.tsv。
+        foreach (var (typed, expected) in new[]
+        {
+            ("imanoAGENTS.md", "いまのAGENTS.md"), ("imanoREADME.md", "いまのREADME.md"), ("imanoCLAUDE.md", "いまのCLAUDE.md"),
+            ("imanoagents.md", "いまのagents.md"), ("imanoAGENTS", "いまのAGENTS"),
+            ("konoAGENTS.mdni", "このAGENTS.mdに"), ("kyouhaAGENTS.mdwoyomu", "きょうはAGENTS.mdをよむ"),
+            ("imanoAGENTS.mdwoyomu", "いまのAGENTS.mdをよむ"),
         })
         {
             var k = new CompositionTests.Keyboard();
