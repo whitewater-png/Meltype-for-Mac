@@ -1551,6 +1551,27 @@ internal static class RomajiTypoTests
     }
 
     [Test]
+    public static void Req061_KanaThenCapitalizedFileName_SplitsIntoKanaAndName()
+    {
+        // 本家 #2581 (2026-11-29): imanoAGENTS.md が全部英字のまま残る、という報告。この fork では今も いまのAGENTS.md と
+        // かなと名前に分かれて確定する (判定ロジック・辞書は変えていない)。
+        // かなで始まり、すぐ後ろに大文字の名前 (と拡張子・助詞) が続く形が、かなと英字に分かれて確定することを守る。
+        // 漢字の形 (今の) と、打っている途中の表示は守らない。正解表: eval/cases/upstream-guards-1129.tsv。
+        foreach (var (typed, expected) in new[]
+        {
+            ("imanoAGENTS.md", "いまのAGENTS.md"), ("imanoREADME.md", "いまのREADME.md"), ("imanoCLAUDE.md", "いまのCLAUDE.md"),
+            ("imanoagents.md", "いまのagents.md"), ("imanoAGENTS", "いまのAGENTS"),
+            ("konoAGENTS.mdni", "このAGENTS.mdに"), ("kyouhaAGENTS.mdwoyomu", "きょうはAGENTS.mdをよむ"),
+            ("imanoAGENTS.mdwoyomu", "いまのAGENTS.mdをよむ"),
+        })
+        {
+            var k = new CompositionTests.Keyboard();
+            k.Type(typed + "\n");
+            Assert.Equal(expected, k.Host.Document, typed);
+        }
+    }
+
+    [Test]
     public static void Req041_Upstream1123Shapes_StayKanaOrEnglish()
     {
         // 本家 #2261・#2258・#2254 (2026-11-23): nonbirimiroyo が のんびりmiroよ、What are things made you happy? の途中が
