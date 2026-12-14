@@ -1290,6 +1290,25 @@ internal static class RomajiTypoTests
     }
 
     [Test]
+    public static void Req076_AdjectiveI_IsNotSwallowedByIName()
+    {
+        // 本家 #2836: atarasiiOS が 新しiOS になる (形容詞の最後の い が iOS の頭の i に吸われる)。
+        // い を付けると日本語の語 (atarashii・kawaii) になるときだけ い にする。sugoii・yasuii・maii は語ではないので今のまま。正解表: eval/cases/adjective-i-before-iname-076.tsv。
+        foreach (var (typed, expected) in new[]
+        {
+            ("atarashiiOS", "あたらしいOS"), ("kawaiiOS", "かわいいOS"), ("ookiiOSde", "おおきいOSで"), ("atarashiiMac", "あたらしいMac"),
+            ("kawaiiPhone", "かわいいPhone"), ("atarashiiPad", "あたらしいPad"), ("iOSnoatarashiiOS", "iOSのあたらしいOS"),
+            ("iOSdesu", "iOSです"), ("atarashiiiOS", "あたらしいiOS"), ("atarashiiPC", "あたらしいPC"), ("sugoiiPhone", "すごいiPhone"),
+            ("yasuiiPadwokau", "やすいiPadをかう"), ("maiiPhone", "まいiPhone"), ("watashinoiPhone", "わたしのiPhone"),
+        })
+        {
+            var k = new CompositionTests.Keyboard();
+            k.Type(typed + "\n");
+            Assert.Equal(expected, k.Host.Document, typed);
+        }
+    }
+
+    [Test]
     public static void Req020_Upstream1118Shapes_StayAsTheyAre()
     {
         // 本家 #2015・#2016・#2017・#2024・#2029 (2026-11-18): itotekinagobyuu が 意図的なgobゆう、ronpa が ろんpa (onpa も)、
