@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Yukishiro
 
 using System.Text;
+using System.Text.RegularExpressions;
 using Meltype.Config;
 using Meltype.Detection;
 using Meltype.Input;
@@ -335,7 +336,7 @@ public sealed class CompositionOptions
 /// 英数状態でも、打ち始めの数文字でローマ字 (日本語) かを判定し (打鍵は待たせずに送る)、日本語なら送った分を消して日本語入力に戻し、変換ボックスに入れる。
 /// UI スレッドだけで動く。フックからは CaptureGate 経由で入力が順番どおり届く。
 /// </summary>
-public sealed class CompositionController
+public sealed partial class CompositionController
 {
     /// <summary>
     /// ライブ変換は 4 文字以上のかなだけ。短い断片は変換エンジンが的外れな漢字を返しやすい
@@ -2564,8 +2565,8 @@ public sealed class CompositionController
     /// 計算の言葉 (かける・わる …) で始まる文節の読み。前に数字が付いていてもよい (3かける)。後ろには何が続いてもよい
     /// (azooKey は 3|かける4は12 のように、かけるの後ろの数字と助詞まで 1 つの文節にする)。
     /// </summary>
-    private static readonly System.Text.RegularExpressions.Regex MathOperator =
-        new(@"^(?<a>(?:[0-9０-９]+(?:[.．][0-9０-９]+)?)?)(?<op>かける|わる|たす|ひく|ぷらす|まいなす|いこーる)(?<rest>.*)$", System.Text.RegularExpressions.RegexOptions.Singleline);
+    [GeneratedRegex(@"^(?<a>(?:[0-9０-９]+(?:[.．][0-9０-９]+)?)?)(?<op>かける|わる|たす|ひく|ぷらす|まいなす|いこーる)(?<rest>.*)$", RegexOptions.Singleline)]
+    private static partial Regex MathOperator();
 
     private static bool IsDigit(char c) => char.IsAsciiDigit(c) || c is >= '０' and <= '９';
 
@@ -2582,7 +2583,7 @@ public sealed class CompositionController
     private string? AddMathSymbol(List<Clause> clauses, int i)
     {
         var clause = clauses[i];
-        if (clause.IsEnglish || clause.Candidates.Count == 0 || MathOperator.Match(clause.Reading) is not { Success: true } match) return null;
+        if (clause.IsEnglish || clause.Candidates.Count == 0 || MathOperator().Match(clause.Reading) is not { Success: true } match) return null;
         var digits = match.Groups["a"].Value;
         var rest = match.Groups["rest"].Value;
         var before = digits.Length > 0 ? digits : i > 0 ? clauses[i - 1].Text : PrecedingForConversion ?? "";
@@ -2624,7 +2625,7 @@ public sealed class CompositionController
 
     /// <summary>計算の言葉の文節で、記号の候補 (×、+) を選んだか。学習しない (覚えると 電話をかける まで × になる)。</summary>
     private static bool IsMathSymbolChoice(Clause clause) =>
-        MathOperator.Match(clause.Reading) is { Success: true } match && (match.Groups["rest"].Value is not [var head, ..] || IsDigit(head))
+        MathOperator().Match(clause.Reading) is { Success: true } match && (match.Groups["rest"].Value is not [var head, ..] || IsDigit(head))
         && clause.Text.IndexOfAny(MathSymbols) >= 0;
 
     /// <summary>する の活用 (した・して・しない・しよう・したい …) で始まる読み。</summary>
