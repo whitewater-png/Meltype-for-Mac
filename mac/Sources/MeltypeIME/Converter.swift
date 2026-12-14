@@ -131,6 +131,19 @@ final class MeltypeConverter {
     private var resultCacheOrder: [String] = []
     private static let resultCacheLimit = 16
 
+    /// 直近の予測結果のキャッシュ (同じ読みへ Backspace で戻ったときや繰り返し入力で azooKey / Zenzai を呼び直さない)。
+    /// 学習・忘却・リセットで結果が変わるので、そのときは捨てる。
+    private var predictionCache: [String: (list: [String], candidates: [String: Candidate])] = [:]
+    private var predictionCacheOrder: [String] = []
+    private static let predictionCacheLimit = 16
+
+    private func clearCaches() {
+        resultCache.removeAll()
+        resultCacheOrder.removeAll()
+        predictionCache.removeAll()
+        predictionCacheOrder.removeAll()
+    }
+
     /// ひらがな全体に対する変換結果 (入力をすべて使ったものだけ、よい順)。
     /// Zenzai を使うときは、結果が左文脈で変わるので、左文脈もキャッシュの鍵に入れる (同じ読みを文脈ありとなしで続けて変換して、
     /// 2 度目が 1 度目の結果に当たらないように)。Zenzai を使わないときの鍵は、今までどおり読みだけ。
@@ -306,8 +319,7 @@ final class MeltypeConverter {
     func resetLearning() {
         converter.resetMemory()
         endComposition()
-        resultCache.removeAll()
-        resultCacheOrder.removeAll()
+        clearCaches()
         recentCandidates.removeAll()
         recentOrder.removeAll()
     }
@@ -325,9 +337,8 @@ final class MeltypeConverter {
         // commitUpdateLearningData を呼ぶまで保存されない。
         if learned {
             converter.commitUpdateLearningData()
-            // 学習で候補の並びが変わるので、覚えていた変換結果は捨てる。
-            resultCache.removeAll()
-            resultCacheOrder.removeAll()
+            // 学習で候補の並びが変わるので、覚えていた変換・予測結果は捨てる。
+            clearCaches()
         }
         // 学習で辞書側の重みが変わるので、覚えていた lattice も捨てる (直前の endComposition のあとなので通常は空)。
         endComposition()
@@ -370,18 +381,29 @@ final class MeltypeConverter {
 
     /// 読みに対する予測候補 (読みそのままのものは除き、重複なし、8 個まで)。
     func predictions(for hiragana: String) -> [String] {
+        let key = zenzaiActive ? "Z\u{1}" + hiragana : hiragana
+        if let cached = predictionCache[key] {
+            predictionCandidates = cached.candidates
+            return cached.list
+        }
         var composing = ComposingText()
         composing.insertAtCursorPosition(hiragana, inputStyle: .direct)
         // 予測は左文脈なしで要求する (実験と同じ。1 キーの 95% 61 ms は、この呼び方で測った値)
         let results = requestCandidates(composing, reading: hiragana, context: nil, prediction: true)
         var seen = Set<String>()
         var list: [String] = []
-        predictionCandidates.removeAll(keepingCapacity: true)
+        var candidates: [String: Candidate] = [:]
         for candidate in results.predictionResults where candidate.text != hiragana && seen.insert(candidate.text).inserted {
             list.append(candidate.text)
-            predictionCandidates[candidate.text] = candidate
+            candidates[candidate.text] = candidate
             if list.count >= 8 { break }
         }
+        predictionCandidates = candidates
+        if predictionCacheOrder.count >= MeltypeConverter.predictionCacheLimit {
+            predictionCache.removeValue(forKey: predictionCacheOrder.removeFirst())
+        }
+        predictionCacheOrder.append(key)
+        predictionCache[key] = (list, candidates)
         return list
     }
 
@@ -389,6 +411,7 @@ final class MeltypeConverter {
     func forgetMemory(for text: String) {
         guard let candidate = predictionCandidates[text] else { return }
         converter.forgetMemory(candidate)
+        clearCaches()
     }
 
     /// 変換中の文節の Delete (要件 031)。読み (reading) を変換した直近の候補のうち、文字 (text) が一致するものを azooKey の学習から消す
@@ -408,8 +431,7 @@ final class MeltypeConverter {
         if let candidate {
             converter.forgetMemory(candidate)
         }
-        resultCache.removeAll()
-        resultCacheOrder.removeAll()
+        clearCaches()
         // 忘れたので、覚えていた lattice も捨てる (次の変換は全計算から)。
         endComposition()
         return candidate != nil
@@ -423,8 +445,7 @@ final class MeltypeConverter {
                            cid: CIDData.固有名詞.cid, mid: MIDData.一般.mid, value: -10)
         }
         converter.importDynamicUserDictionary(elements)
-        resultCache.removeAll()
-        resultCacheOrder.removeAll()
+        clearCaches()
         endComposition()
     }
 
@@ -440,8 +461,7 @@ final class MeltypeConverter {
             converter.updateLearningData(candidate)
             converter.commitUpdateLearningData()
         }
-        resultCache.removeAll()
-        resultCacheOrder.removeAll()
+        clearCaches()
         endComposition()
         return candidate != nil
     }
