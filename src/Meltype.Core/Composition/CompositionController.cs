@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Yukishiro
 
 using System.Text;
+using System.Text.RegularExpressions;
 using Meltype.Config;
 using Meltype.Detection;
 using Meltype.Input;
@@ -338,7 +339,7 @@ public sealed class CompositionOptions
 /// 英数状態でも、打ち始めの数文字でローマ字 (日本語) かを判定し (打鍵は待たせずに送る)、日本語なら送った分を消して日本語入力に戻し、変換ボックスに入れる。
 /// UI スレッドだけで動く。フックからは CaptureGate 経由で入力が順番どおり届く。
 /// </summary>
-public sealed class CompositionController
+public sealed partial class CompositionController
 {
     /// <summary>
     /// ライブ変換は 4 文字以上のかなだけ。短い断片は変換エンジンが的外れな漢字を返しやすい
@@ -412,6 +413,8 @@ public sealed class CompositionController
     /// <summary>この入力でクリップボードから出した候補 (1 つ)。選んで確定しても学習しないために使う。</summary>
     private string? _clipboardCandidate;
     private bool? _lastCommitEnglish;
+    /// <summary>入力を始めたとき、キャレットが行頭 (改行の直後・文書の先頭) か。数字だけの Space の判断にだけ使う (要件 087)。</summary>
+    private bool _atLineStart;
     private string? _lastCommitText;
     private string? _precedingText;
     private string? _followingText;
@@ -449,6 +452,13 @@ public sealed class CompositionController
 
         /// <summary>この文節の候補に、クリップボードから出した文字があればその文字。選んで確定しても学習しない。</summary>
         public string? ClipboardText { get; set; }
+
+        /// <summary>
+        /// この文節の候補のうち、日付・時刻の分岐 (TimeCandidates) が作って足した文字列 (要件 074)。選んで確定しても学習しない。
+        /// 文字の形ではなく完全一致で見る (通常語の「曜日」「日付」や、元号の年 (れいわ8ねん → 2026年) の学習を止めないため)。
+        /// 読みや候補を作り直すときは作り直す。null は「なし」。
+        /// </summary>
+        public HashSet<string>? DateTimeTexts { get; set; }
 
         /// <summary>候補のうち英訳 (複雑な → complex) のもの。</summary>
         public HashSet<string> Translations { get; } = new(StringComparer.Ordinal);
@@ -756,7 +766,7 @@ public sealed class CompositionController
         // 選んだ文字の前後の空白・改行・タブは、置き換えても残す
         var converted = lead
             // 再変換は、選んだ文字の後ろの文字を右文脈にしない (要件 051 の範囲外。今までどおり)
-            + JoinRomajiParts(parts, kana => DigitHyphens(string.Concat(WithoutRightContext(true, () => ConvertJapanese(kana)).Select(c => c.Text))))
+            + JoinRomajiParts(parts, kana => DigitHyphens(string.Concat(WithoutRightContext(true, () => ConvertJapaneseCore(kana, fullCandidates: false)).Select(c => c.Text))))
             + trail;
         if (converted.Trim().Length == 0 || converted == text)
         {
@@ -1239,7 +1249,7 @@ public sealed class CompositionController
                 // 英語と判定した語で終わっているなら、変換ではなく確定して空白を入れる
                 // (日本語の部分は、ライブ変換が ON なら漢字にして、OFF なら見えているかなのまま確定)。
                 // 数字だけ (1、12) は、前が英文なら確定して空白 (I have 2 cats)。それ以外は変換して ① 一 Ⅰ などの候補を出す。
-                if (_text.IsAlphanumericAt(final: true) && !(_text.Mode == DisplayMode.Auto && _text.IsNumeric && _text.Raw.All(char.IsAsciiDigit) && _text.PrecedingEnglish != true))
+                if (_text.IsAlphanumericAt(final: true) && !DigitsStartConversion())
                 {
                     Commit(suffix: " ", fixEnglish: true);
                 }
@@ -1427,6 +1437,7 @@ public sealed class CompositionController
         _precedingText = _lastCommitEnglish is null ? null : _lastCommitText;
         _followingText = null;
         _text.PrecedingEnglish = _lastCommitEnglish;
+        _atLineStart = _precedingText is { Length: > 0 } && EndsAtLineStart(_precedingText);
         UpdateLearningContext();
         _text.PrecedingEnglishSentence = _lastCommitEnglish == true && IsEnglishSentence(_lastCommitText);
         // 保護区間 (/tmp/foo) を始めてよいか: 自分の確定の末尾で決める (日本語を確定した直後の /fuka は守らない)。確定が無い・分からなければ語の頭
@@ -1439,7 +1450,9 @@ public sealed class CompositionController
             if (!recentOwnCommit && before is not null)
             {
                 _precedingText = before;
-                if (LanguageOf(before) is { } english) _text.PrecedingEnglish = english;
+                // 読めた前の文字を正とする (要件 087)。英語でも日本語でもない (空・先頭・空白だけ) ときも、前に確定した英語の記憶を持ち越さない。
+                _text.PrecedingEnglish = LanguageOf(before);
+                _atLineStart = before.Length == 0 || EndsAtLineStart(before);
                 UpdateLearningContext();
                 _text.PrecedingEnglishSentence = IsEnglishSentence(before);
                 _text.PrecedingTail = before;
@@ -1449,6 +1462,20 @@ public sealed class CompositionController
             UpdateView();
         });
     }
+
+    /// <summary>前の文字が行頭か (改行で終わる。その後ろが空白だけでもよい)。</summary>
+    private static bool EndsAtLineStart(string before)
+    {
+        var i = before.LastIndexOfAny(['\n', '\r']);
+        return i >= 0 && before.AsSpan(i + 1).Trim().IsEmpty;
+    }
+
+    /// <summary>
+    /// 数字だけ (1、12) の Space を変換にするか。前が英文なら確定して空白 (I have 2 cats)。
+    /// ただし行頭・文書の先頭は英文の続きではないので変換する (要件 087。前の行が英語で終わっていても)。
+    /// </summary>
+    private bool DigitsStartConversion() =>
+        _text.Mode == DisplayMode.Auto && _text.IsNumeric && _text.Raw.All(char.IsAsciiDigit) && (_text.PrecedingEnglish != true || _atLineStart);
 
     /// <summary>
     /// 英文の途中か: 最後の行の日本語の文字より後ろが、空白で区切った英単語 2 語以上で、空白で終わる ("I want ", "Thanks, see ")。
@@ -1790,7 +1817,7 @@ public sealed class CompositionController
         if (_headCount == 0 && _text.Mode == DisplayMode.Auto && _text.KeepLoneHyphen()) return false;
         if (_headCount == 0 && _text.Mode == DisplayMode.Auto && _text.KeepSymbolsOnly()) return false; // 記号だけ (要件 055)。Space と同じく変換を始めない
         _text.FixTypos();
-        var commitsAlphanumeric = _text.IsAlphanumericAt(final: true) && !(_text.Mode == DisplayMode.Auto && _text.IsNumeric && _text.Raw.All(char.IsAsciiDigit) && _text.PrecedingEnglish != true);
+        var commitsAlphanumeric = _text.IsAlphanumericAt(final: true) && !DigitsStartConversion();
         return !commitsAlphanumeric && !EndsWithEnglish(final: true) && !(_text.Mode == DisplayMode.Auto && _detector.IsEnglishAtWordEnd(_text.Raw, _options.Level()));
     }
 
@@ -2054,6 +2081,8 @@ public sealed class CompositionController
             var more = segments.Skip(s + 1).Any(x => x.IsEnglish ? x.Raw.Length > 0 : x.Kana.Length > 0);
             try { japanese = WithoutRightContext(more, () => ConvertJapanese(segment.Kana)); }
             finally { _offerEngineClause = false; }
+            // 数字のすぐ後ろの , (きょうは100,) は、変換エンジンに渡さず , のまま残した文節を、表示と同じ読点にする (要件 081)
+            if (s == segments.Count - 1 && japanese.Count > 0) ApplyTrailingNumberCommaMark(japanese[^1]);
             // 英単語 + する (push|した、deploy|しよう): 変換エンジンは英語の後ろの「した」だけを見て 下・死体・使用 にしてしまう。かなのまま
             if (s > 0 && segments[s - 1].IsEnglish && japanese.Count > 0 && IsSuruAfterEnglish(japanese[0])) Prefer(japanese[0], japanese[0].Reading);
             // 候補の最後に、打ったままの英字 (あぴ → api) と全角の英字も出す (Space を連打して英字に戻せる)。
@@ -2152,7 +2181,9 @@ public sealed class CompositionController
     /// (きごうとうふくめ → 記号等|含め)。含まれていなければ普通に変換する。
     /// ユーザーが登録した語のうち短い語が、変換エンジンの文節の途中から始まるときは、その語は使わない (<see cref="AlignUserWords"/>)。
     /// </summary>
-    private List<Clause> ConvertJapanese(string kana)
+    private List<Clause> ConvertJapanese(string kana) => ConvertJapaneseCore(kana, fullCandidates: true);
+
+    private List<Clause> ConvertJapaneseCore(string kana, bool fullCandidates)
     {
         // ローマ字として読めずに残った英字 (こほぃc の c) と半角の記号 (... @) は、変換エンジンに渡すと別の記号 (© ．．． ＠) にされるので、
         // そのままの文節にする。数字は、記号・英字とつながっていればそのまま (3.0 の 3 を 1 文字だけ渡すと ❸ にされる)、
@@ -2176,14 +2207,14 @@ public sealed class CompositionController
             {
                 if (i < kana.Length && keep[i] == keep[start]) continue;
                 var run = kana[start..i];
-                if (keep[start]) result.Add(new Clause(run, false, Distinct([run, .. _options.Candidates?.Lookup(run) ?? [], CompositionText.ToFullWidth(run)])));
-                else result.AddRange(WithoutRightContext(i < kana.Length, () => ConvertJapanese(run)));
+                if (keep[start]) result.Add(new Clause(run, false, fullCandidates ? Distinct([run, .. _options.Candidates?.Lookup(run) ?? [], CompositionText.ToFullWidth(run)]) : [run]));
+                else result.AddRange(WithoutRightContext(i < kana.Length, () => ConvertJapaneseCore(run, fullCandidates)));
                 start = i;
             }
             return result;
         }
-        if (_options.UserDictionary?.Split(kana) is not { } pieces) return ConvertWithEngine(kana);
-        pieces = AlignUserWords(kana, pieces, out var wholeByEngine, out var longerAt);
+        if (_options.UserDictionary?.Split(kana) is not { } pieces) return ConvertWithEngine(kana, fullCandidates);
+        pieces = AlignUserWords(kana, pieces, out var wholeByEngine, out var longerAt, fullCandidates);
         if (wholeByEngine is not null) return wholeByEngine;
         var clauses = new List<Clause>();
         var registered = new List<Clause>();
@@ -2195,11 +2226,13 @@ public sealed class CompositionController
             if (word is null)
             {
                 // 登録語で割った途中の部分の右は、続きの読み (入力欄の後ろの文字ではない)
-                clauses.AddRange(WithoutRightContext(at < kana.Length, () => ConvertWithEngine(reading)));
+                clauses.AddRange(WithoutRightContext(at < kana.Length, () => ConvertWithEngine(reading, fullCandidates)));
                 continue;
             }
-            var clause = new Clause(reading, false, JapaneseCandidates(reading, word));
-            if (longerAt.TryGetValue(start, out var longer))
+            var clause = fullCandidates || _hiddenConversions.Contains(reading, word)
+                ? JapaneseClause(reading, word)
+                : new Clause(reading, false, Distinct(word) is { Count: > 0 } single ? single : [reading]);
+            if (fullCandidates && longerAt.TryGetValue(start, out var longer))
             {
                 clause.Longer = longer;
                 clause.Candidates.Remove(longer.Text);
@@ -2269,7 +2302,7 @@ public sealed class CompositionController
     /// 使う語が 1 つも残らなければ、変換エンジンの結果 (wholeByEngine) をそのまま返す。
     /// </summary>
     private List<(string Reading, string? Word)> AlignUserWords(string kana, List<(string Reading, string? Word)> pieces, out List<Clause>? wholeByEngine,
-        out Dictionary<int, (string Reading, string Text)> longerAt)
+        out Dictionary<int, (string Reading, string Text)> longerAt, bool fullCandidates = true)
     {
         wholeByEngine = null;
         longerAt = [];
@@ -2284,7 +2317,7 @@ public sealed class CompositionController
             position += reading.Length;
         }
         if (!inside) return pieces;
-        var engine = ConvertWithEngine(kana, out var failed);
+        var engine = ConvertWithEngine(kana, out var failed, fullCandidates);
         // 失敗した変換は、読み全体を 1 文節にした結果 (文節の頭が位置 0 だけ) なので、使うと先頭以外の語が全部落ちる
         if (failed || string.Concat(engine.Select(c => c.Reading)) != kana) return pieces;
         var starts = new HashSet<int>();
@@ -2354,13 +2387,13 @@ public sealed class CompositionController
     ///   2. ユーザーが前に選び直した変換 (学習)
     ///   3. 変換エンジンの結果 (入力欄のキャレットの前の文字を文脈として渡している)
     /// </summary>
-    private List<Clause> ConvertWithEngine(string kana) => ConvertWithEngine(kana, out _);
+    private List<Clause> ConvertWithEngine(string kana, bool fullCandidates = true) => ConvertWithEngine(kana, out _, fullCandidates);
 
     /// <summary>failed は、変換エンジンが文節に区切れなかった (ConvertClauses が null を返した) ことがあったとき true。その結果は、読み全体を 1 文節にしたものになる。</summary>
-    private List<Clause> ConvertWithEngine(string kana, out bool failed)
+    private List<Clause> ConvertWithEngine(string kana, out bool failed, bool fullCandidates = true)
     {
         failed = false;
-        if (kana.Length <= ConvertChunkLength) return ConvertWithEngineOnce(kana, out failed);
+        if (kana.Length <= ConvertChunkLength) return ConvertWithEngineOnce(kana, out failed, fullCandidates);
         // 長い読みは区切って変換する (変換エンジンの時間は読みの長さに比例するので、1 文字打つたびに全体を変換し直すと、長くなるほど重くなる)。
         // 区切りは「読みの前の部分」だけで決まるので、続きを打っても前の区切りは変わらず、前の部分の変換結果は覚えてあるものを使える。
         var clauses = new List<Clause>();
@@ -2377,7 +2410,7 @@ public sealed class CompositionController
                 var chunkFailed = false;
                 var converted = WithoutRightContext(index < chunks.Count - 1, () =>
                 {
-                    var result = ConvertWithEngineOnce(chunk, out var f);
+                    var result = ConvertWithEngineOnce(chunk, out var f, fullCandidates);
                     chunkFailed = f;
                     return result;
                 });
@@ -2484,9 +2517,9 @@ public sealed class CompositionController
         _detector.ClearSpanCache();
     }
 
-    private List<Clause> ConvertWithEngineOnce(string kana) => ConvertWithEngineOnce(kana, out _);
+    private List<Clause> ConvertWithEngineOnce(string kana, bool fullCandidates = true) => ConvertWithEngineOnce(kana, out _, fullCandidates);
 
-    private List<Clause> ConvertWithEngineOnce(string kana, out bool failed)
+    private List<Clause> ConvertWithEngineOnce(string kana, out bool failed, bool fullCandidates = true)
     {
         // 文脈が無いまま「に」で始まる読みを変換すると、変換エンジンは「に」を語の頭と読む (になってしまう → 担ってしまう)。
         // 前の文脈が取れないときは、仮の文脈「これ」を付けて助詞として読ませる (これ + になってしまう → になってしまう)。
@@ -2511,7 +2544,13 @@ public sealed class CompositionController
             parts = [new ConversionClause(kana, string.Concat(parts.Select(p => p.Text)))];
         }
         parts = JoinSmallKana(parts);
-        var clauses = parts.Select(p => new Clause(p.Reading, false, JapaneseCandidates(p.Reading, NormalizeHalfWidth(p.Text, p.Reading)))).ToList();
+        var clauses = parts.Select(p =>
+        {
+            var normalized = NormalizeHalfWidth(p.Text, p.Reading);
+            return fullCandidates || _hiddenConversions.Contains(p.Reading, normalized)
+                ? JapaneseClause(p.Reading, normalized)
+                : new Clause(p.Reading, false, Distinct(normalized) is { Count: > 0 } single ? single : [p.Reading]);
+        }).ToList();
         for (var i = 0; i < clauses.Count; i++)
         {
             var others = string.Concat(clauses.Where((_, k) => k != i).Select(c => c.Text));
@@ -2540,8 +2579,8 @@ public sealed class CompositionController
     /// 計算の言葉 (かける・わる …) で始まる文節の読み。前に数字が付いていてもよい (3かける)。後ろには何が続いてもよい
     /// (azooKey は 3|かける4は12 のように、かけるの後ろの数字と助詞まで 1 つの文節にする)。
     /// </summary>
-    private static readonly System.Text.RegularExpressions.Regex MathOperator =
-        new(@"^(?<a>(?:[0-9０-９]+(?:[.．][0-9０-９]+)?)?)(?<op>かける|わる|たす|ひく|ぷらす|まいなす|いこーる)(?<rest>.*)$", System.Text.RegularExpressions.RegexOptions.Singleline);
+    [GeneratedRegex(@"^(?<a>(?:[0-9０-９]+(?:[.．][0-9０-９]+)?)?)(?<op>かける|わる|たす|ひく|ぷらす|まいなす|いこーる)(?<rest>.*)$", RegexOptions.Singleline)]
+    private static partial Regex MathOperator();
 
     private static bool IsDigit(char c) => char.IsAsciiDigit(c) || c is >= '０' and <= '９';
 
@@ -2558,7 +2597,7 @@ public sealed class CompositionController
     private string? AddMathSymbol(List<Clause> clauses, int i)
     {
         var clause = clauses[i];
-        if (clause.IsEnglish || clause.Candidates.Count == 0 || MathOperator.Match(clause.Reading) is not { Success: true } match) return null;
+        if (clause.IsEnglish || clause.Candidates.Count == 0 || MathOperator().Match(clause.Reading) is not { Success: true } match) return null;
         var digits = match.Groups["a"].Value;
         var rest = match.Groups["rest"].Value;
         var before = digits.Length > 0 ? digits : i > 0 ? clauses[i - 1].Text : PrecedingForConversion ?? "";
@@ -2600,7 +2639,7 @@ public sealed class CompositionController
 
     /// <summary>計算の言葉の文節で、記号の候補 (×、+) を選んだか。学習しない (覚えると 電話をかける まで × になる)。</summary>
     private static bool IsMathSymbolChoice(Clause clause) =>
-        MathOperator.Match(clause.Reading) is { Success: true } match && (match.Groups["rest"].Value is not [var head, ..] || IsDigit(head))
+        MathOperator().Match(clause.Reading) is { Success: true } match && (match.Groups["rest"].Value is not [var head, ..] || IsDigit(head))
         && clause.Text.IndexOfAny(MathSymbols) >= 0;
 
     /// <summary>する の活用 (した・して・しない・しよう・したい …) で始まる読み。</summary>
@@ -2656,13 +2695,15 @@ public sealed class CompositionController
 
     /// <summary>
     /// 文脈付きと文脈なしの両方で変換し、文節の区切りが同じなら文脈付き (漢字の選び方だけが文脈で変わる: この本は + あつい → 厚い)、
-    /// 区切りまで変わるなら文脈なしを使う。前に同じ語があると、変換エンジンは文脈に引きずられて区切りを変えてしまうため
+    /// 区切りまで変わるなら文脈なしを使う。前に同じ語があると、統計変換エンジンは文脈に引きずられて区切りを変えてしまうため
     /// (「記号等」含め、 + きごうとう → き|ごうとう → 気強盗)。
+    /// ただし広い文脈 (Mac の Zenzai ON) はニューラル変換で文脈による区切り崩れが起きないため、2 回比較を省いて文脈あり 1 回で返す (失敗時のみ文脈なしへフォールバック)。
     /// </summary>
     /// 右文脈 (right) は、比べる両方の要求に同じものを付ける (片方だけだと、右文脈で区切りが変わったときに右文脈なしの結果に落ちる)。
     private IReadOnlyList<ConversionClause>? ConvertWithContext(string kana, string context, string? right = null)
     {
         var withContext = EngineClauses(kana, context, right);
+        if (_options.WideConversionContext() && withContext is not null) return withContext;
         var plain = EngineClauses(kana, null, right);
         if (withContext is null || plain is null) return withContext ?? plain;
         return withContext.Select(c => c.Reading).SequenceEqual(plain.Select(c => c.Reading)) ? withContext : plain;
@@ -2748,8 +2789,18 @@ public sealed class CompositionController
     /// 文節の候補: 文の中での変換結果 → その文節だけでの変換結果 → 補助辞書の同音異義語 → ひらがな → カタカナ
     /// → 日付・時刻 (いま・なう・きょう)。
     /// </summary>
-    private List<string> JapaneseCandidates(string reading, string? inContext)
+    private Clause JapaneseClause(string reading, string? inContext)
     {
+        var candidates = JapaneseCandidates(reading, inContext, out var dateTexts);
+        return new Clause(reading, false, candidates) { DateTimeTexts = dateTexts };
+    }
+
+    private List<string> JapaneseCandidates(string reading, string? inContext) => JapaneseCandidates(reading, inContext, out _);
+
+    /// <param name="dateTexts">日付・時刻の分岐が作って、実際に候補へ足した文字列 (通常語として先にあったものは入れない)。なければ null。</param>
+    private List<string> JapaneseCandidates(string reading, string? inContext, out HashSet<string>? dateTexts)
+    {
+        dateTexts = null;
         // ユーザー辞書に登録した単語は、文の中での変換結果の次に出す (文節の区切りを変えて読みが一致したときなど)。
         var candidates = Distinct(inContext);
         foreach (var word in _options.UserDictionary?.Lookup(reading) ?? []) if (!candidates.Contains(word)) candidates.Add(word);
@@ -2765,9 +2816,12 @@ public sealed class CompositionController
             if (!candidates.Contains(kana)) candidates.Add(kana);
         }
         // 日付・時刻 (いま・なう・きょう) は、かなの後ろに出す (いつもの候補の並びは変えない)
-        foreach (var time in TimeCandidates(reading))
+        var times = TimeCandidates(reading, out var isDateTime);
+        foreach (var time in times)
         {
-            if (!candidates.Contains(time)) candidates.Add(time);
+            if (candidates.Contains(time)) continue;
+            candidates.Add(time);
+            if (isDateTime) (dateTexts ??= new HashSet<string>(StringComparer.Ordinal)).Add(time);
         }
         return FilterHidden(reading, candidates);
     }
@@ -2846,8 +2900,10 @@ public sealed class CompositionController
     /// きょう → 2026年10月9日 / 2026年10月9日(金) / 10月9日 / 10月9日(金) / 2026/10/09 / 2026/10/09(金) / 10/9(金) / 2026-10-09 / 金曜日 / 20261009
     /// 文節の読みがまるごとこの語のときだけ (いまから・きょうは では出さない)。
     /// </summary>
-    private IEnumerable<string> TimeCandidates(string reading)
+    /// <param name="isDateTime">返す候補が日付・時刻の分岐で作ったものか (クリップボード・元号の年・単位・時候の挨拶は false。学習の除外に使う)。</param>
+    private IEnumerable<string> TimeCandidates(string reading, out bool isDateTime)
     {
+        isDateTime = false;
         // クリップボードの文字 (設定「クリップボードの文字を候補に出す」: 本家 #807)。変換した瞬間に 1 回だけ読む。
         if (ClipboardReadings.Contains(reading) && _options.ClipboardCandidates() && ClipboardLine(_host.ClipboardText) is { } clip)
         {
@@ -2858,8 +2914,27 @@ public sealed class CompositionController
         if (TypedUnitCandidates(reading) is { } units) return units;
         if (reading is "じこう" or "じこうのあいさつ") return SeasonalGreetings(_options.Now().Month);
         var isNow = NowReadings.Contains(reading);
-        if (!isNow && reading != "きょう") return [];
+        var isToday = reading == "きょう";
+        var isWeekday = reading == "ようび";
+        if (!isNow && !isToday && !isWeekday && !DayOffsets.ContainsKey(reading)) return [];
+        isDateTime = true;
         var now = _options.Now();
+        if (isWeekday)
+        {
+            var w = WeekDays[(int)now.DayOfWeek];
+            return [$"{w}曜日", $"({w})", $"（{w}）"];
+        }
+        // ひづけ・あす・あした・きのう・あさって (要件 074): きょうの 10 個から、金曜日と 8 桁を除いた 8 個 + 全角括弧・和暦
+        if (!isNow && !isToday)
+        {
+            var t = now.Date.AddDays(DayOffsets[reading]);
+            var tw = WeekDays[(int)t.DayOfWeek];
+            var td = $"{t.Year}年{t.Month}月{t.Day}日";
+            var tm = $"{t.Month}月{t.Day}日";
+            var ts = $"{t.Year:D4}/{t.Month:D2}/{t.Day:D2}";
+            return [td, $"{td}({tw})", tm, $"{tm}({tw})", ts, $"{ts}({tw})", $"{t.Month}/{t.Day}({tw})", $"{t.Year:D4}-{t.Month:D2}-{t.Day:D2}",
+                .. FullWidthDateCandidates(t)];
+        }
         var day = WeekDays[(int)now.DayOfWeek];
         var date = $"{now.Year}年{now.Month}月{now.Day}日";
         var monthDay = $"{now.Month}月{now.Day}日";
@@ -2869,10 +2944,30 @@ public sealed class CompositionController
         // 本家 #1072 (f)・#1189: / 区切りの曜日つきと月日だけの曜日つき、8 桁 (yyyyMMdd)。既存の並びは変えず、/ 区切りの後ろ・日付の最後に足す。
         if (!isNow)
             return [date, $"{date}({day})", monthDay, $"{monthDay}({day})", slashDate, $"{slashDate}({day})", $"{now.Month}/{now.Day}({day})",
-                $"{now.Year:D4}-{now.Month:D2}-{now.Day:D2}", $"{day}曜日", $"{now.Year:D4}{now.Month:D2}{now.Day:D2}"];
+                $"{now.Year:D4}-{now.Month:D2}-{now.Day:D2}", $"{day}曜日", $"{now.Year:D4}{now.Month:D2}{now.Day:D2}",
+                .. FullWidthDateCandidates(now)];
         var time = $"{now.Hour}時{now.Minute}分";
         return [clock, time, $"{(now.Hour < 12 ? "午前" : "午後")}{now.Hour % 12}時{now.Minute}分",
             $"{date}({day}) {time}", $"{monthDay}({day}) {time}", $"{date}({day}) {clock}", $"{slashDate} {clock}"];
+    }
+
+    /// <summary>日付の読みから、今日を 0 とした日数のずれ (要件 074)。ひづけは今日。</summary>
+    private static readonly Dictionary<string, int> DayOffsets = new()
+    {
+        ["ひづけ"] = 0, ["あす"] = 1, ["あした"] = 1, ["きのう"] = -1, ["あさって"] = 2,
+    };
+
+    /// <summary>日本語表記の全角括弧つきの日付 (11月21日（土）・2026年11月21日（土）) と、令和 (2019/5/1 以降だけ。令和元年・令和8年)。</summary>
+    private static IEnumerable<string> FullWidthDateCandidates(DateTime t)
+    {
+        var w = WeekDays[(int)t.DayOfWeek];
+        yield return $"{t.Month}月{t.Day}日（{w}）";
+        yield return $"{t.Year}年{t.Month}月{t.Day}日（{w}）";
+        if (t.Date >= new DateTime(2019, 5, 1))
+        {
+            var n = t.Year - 2018;
+            yield return $"令和{(n == 1 ? "元" : n.ToString(System.Globalization.CultureInfo.InvariantCulture))}年{t.Month}月{t.Day}日（{w}）";
+        }
     }
 
     private static readonly System.Text.RegularExpressions.Regex EraReading =
@@ -2958,6 +3053,23 @@ public sealed class CompositionController
         return terms.Select(t => $"{t}の候").Concat([$"拝啓　{terms[0]}の候、"]);
     }
 
+    /// <summary>
+    /// 絵文字・顔文字の候補か (要件 075)。学習しない (覚えると、次から絵文字が第 1 候補に出る)。
+    /// 1 文字の記号 (★ ° €) は対象外で、今までどおり学習する。ユーザー辞書に同じ「読み → 表記」を登録してあれば、除外しない (読み全体、または助詞を外した形の一致)。
+    /// </summary>
+    private bool IsEmojiChoice(Clause clause)
+    {
+        if (_options.Candidates?.IsEmojiChoice(clause.Reading, clause.Text) != true) return false;
+        if (_options.UserDictionary is not { } user) return true;
+        if (user.Lookup(clause.Reading).Contains(clause.Text)) return false;
+        foreach (var ending in CandidateDictionary.Endings)
+        {
+            if (ending.Length == 0 || !clause.Reading.EndsWith(ending, StringComparison.Ordinal) || !clause.Text.EndsWith(ending, StringComparison.Ordinal)) continue;
+            if (user.Lookup(clause.Reading[..^ending.Length]).Contains(clause.Text[..^ending.Length])) return false;
+        }
+        return true;
+    }
+
     /// <summary>時候の挨拶の候補 (じこう → 秋冷の候) か。学習しない (次から古い挨拶が先頭に出ないように)。</summary>
     private static bool IsSeasonalChoice(Clause clause) => clause.Reading is "じこう" or "じこうのあいさつ";
 
@@ -2976,8 +3088,7 @@ public sealed class CompositionController
     /// 日付・時刻の候補 (いま → 17:22、きょう → 10月9日・金曜日) を選んだ文節か。
     /// 学習しない (覚えると、次に打ったときに古い日時・違う日付が最初に出る)。
     /// </summary>
-    private static bool IsDateTimeChoice(Clause clause) =>
-        (NowReadings.Contains(clause.Reading) || clause.Reading == "きょう") && (clause.Text.Any(char.IsAsciiDigit) || clause.Text.EndsWith("曜日", StringComparison.Ordinal));
+    private static bool IsDateTimeChoice(Clause clause) => clause.DateTimeTexts?.Contains(clause.Text) == true;
 
     /// <summary>英語の文節の候補: 打ったまま → 固有名詞の正しい形 (GitHub) → 先頭だけ大文字 → すべて大文字 → 全角。</summary>
     private List<string> EnglishCandidates(string raw)
@@ -3188,9 +3299,25 @@ public sealed class CompositionController
         Reconvert(current);
     }
 
+    /// <summary>
+    /// 数字のすぐ後ろの , (きょうは100,) で終わる入力の最後の文節の候補の末尾 , を、設定に従う読点にする (要件 081)。
+    /// 候補を作るすべての経路 (変換の開始・文節の伸縮・引き直し) から呼ぶ。最後の文節でなければ呼ばない。
+    /// </summary>
+    private void ApplyTrailingNumberCommaMark(Clause clause)
+    {
+        if (clause.IsEnglish || _text.TrailingNumberCommaMark is not { } mark || !clause.Reading.EndsWith(',')) return;
+        clause.Candidates = Distinct([.. clause.Candidates.Select(c => c.EndsWith(',') ? c[..^1] + mark : c)]);
+    }
+
+    /// <summary>読みが , で終わり、語がその , を読点 (、 ，) に置き換えただけのもの (100, → 100、)。読点は設定で変わるので、覚えない。</summary>
+    private static bool IsTrailingCommaMarkChoice(Clause clause) =>
+        clause.Reading.EndsWith(',') && clause.Text.Length == clause.Reading.Length && clause.Text[^1] is '、' or '，' &&
+        clause.Text.AsSpan(0, clause.Text.Length - 1).SequenceEqual(clause.Reading.AsSpan(0, clause.Reading.Length - 1));
+
     private void Reconvert(Clause clause)
     {
-        clause.Candidates = JapaneseCandidates(clause.Reading, null);
+        clause.Candidates = JapaneseCandidates(clause.Reading, null, out var dateTexts);
+        clause.DateTimeTexts = dateTexts;
         clause.Longer = null;
         // 読みが変わったので候補一覧は引き直す。選択中の文節は伸縮前に開いた印 (Expanded) が残っていて、
         // 以後 Expand が呼ばれず作り直した 3〜4 件に固定されていた (Q26)。
@@ -3200,6 +3327,7 @@ public sealed class CompositionController
         clause.ClipboardText = null;
         MarkClipboardChoice(clause);
         if (_options.History?.Get(clause.Reading) is { } learned) Prefer(clause, learned);
+        if (_clauses.Count > 0 && ReferenceEquals(clause, _clauses[^1])) ApplyTrailingNumberCommaMark(clause);
     }
 
     /// <summary>
@@ -3281,7 +3409,8 @@ public sealed class CompositionController
             _liveClauseSink?.AddRange(cached.Clauses);
             return cached.Text;
         }
-        var clauses = ConvertJapanese(kana);
+        // ライブ変換の表示では第 1 候補だけを使う。文節ごとの候補一覧 (JapaneseCandidates / 単独の Convert) は Space で変換に入るときに作る。
+        var clauses = ConvertJapaneseCore(kana, fullCandidates: false);
         var converted = string.Concat(clauses.Select(c => c.Text));
         if (_liveCache.Count > 256) _liveCache.Clear();
         _liveCache[key] = (converted, clauses);
@@ -4205,19 +4334,25 @@ public sealed class CompositionController
         RecordSuggestions(_clauses);
         TouchUsed(_clauses);
         if (_options.History is not { } history) return;
-        // 1 文字の読み (き → 記) を覚えると、関係ない変換 (き + ごうとう) まで巻き込むので 2 文字以上だけ。
-        // ただし数字・記号の 1 文字 (1 → ①、( → （) は、かなの途中に巻き込まれないので覚える (本家 #801)。
-        foreach (var clause in _clauses.Where(c => !IsClipboardChoice(c) && !c.IsEnglish && c.Changed &&
-            (c.Reading.Length >= 2 ||
-             c.Reading.Length == 1 && (c.Reading[0] < 'ぁ' || c.Reading[0] > 'ヿ') && !char.IsAsciiLetter(c.Reading[0]))))
+        // 覚える読みの条件は ConversionHistory.IsLearnableReading (読み込みと同じ。1 文字のかな・英字は覚えない)。
+        foreach (var clause in _clauses.Where(c => !IsClipboardChoice(c) && !c.IsEnglish && c.Changed && ConversionHistory.IsLearnableReading(c.Reading)))
         {
             // かな・カタカナのまま確定したのは、その場限りのことが多いので覚えない。
+            // ただし候補を選び直して (Changed) かなにしたなら、その読みで前に覚えた語は忘れる (本家 #2213。
+            // 覚えた語が最初の候補に出続け、かなを選んで確定しても直らなかった)。変換せず Enter で確定しただけ (Changed でない) では忘れない。
+            // 半角カナは対象外 (覚えないだけ)。
+            if (clause.Text == clause.Reading || clause.Text == CompositionText.ToKatakana(clause.Reading))
+            {
+                history.Forget(clause.Reading);
+                continue;
+            }
             // 打ったままの英字を選んだのは、上で英語として覚えた。
-            if (clause.Text == clause.Reading || clause.Text == CompositionText.ToKatakana(clause.Reading) || clause.Text == CompositionText.ToHalfWidthKatakana(clause.Reading) || clause.Text == clause.Raw) continue;
+            if (IsTrailingCommaMarkChoice(clause)) continue;
+            if (clause.Text == CompositionText.ToHalfWidthKatakana(clause.Reading) || clause.Text == clause.Raw) continue;
             // 英訳は上で英訳の記録に入れた (ここで覚えると次から 1 番目に出てしまう)。
             if (clause.Translations.Contains(clause.Text)) continue;
             // 計算の記号 (かける → ×)・日付と時刻 (いま → 17:22) も覚えない
-            if (IsMathSymbolChoice(clause) || IsDateTimeChoice(clause) || IsNumberChoice(clause) || IsUnitChoice(clause) || IsSeasonalChoice(clause)) continue;
+            if (IsMathSymbolChoice(clause) || IsDateTimeChoice(clause) || IsNumberChoice(clause) || IsUnitChoice(clause) || IsSeasonalChoice(clause) || IsEmojiChoice(clause)) continue;
             history.Remember(clause.Reading, clause.Text);
         }
     }
@@ -4243,7 +4378,7 @@ public sealed class CompositionController
         if (_options.Suggestions is not { } suggestions || !_options.DictionarySuggest()) return;
         var threshold = _options.DictionarySuggestThreshold();
         // 日付・時刻 (きょう → 金曜日) も数えない (学習しないのと同じ理由。登録すると、次から古い日付が出る)
-        foreach (var clause in clauses.Where(c => !IsClipboardChoice(c) && !c.IsEnglish && c.Text != c.Raw && !IsDateTimeChoice(c) && !IsNumberChoice(c) && !IsUnitChoice(c) && !IsSeasonalChoice(c)))
+        foreach (var clause in clauses.Where(c => !IsClipboardChoice(c) && !c.IsEnglish && c.Text != c.Raw && !IsTrailingCommaMarkChoice(c) && !IsDateTimeChoice(c) && !IsNumberChoice(c) && !IsUnitChoice(c) && !IsSeasonalChoice(c) && !IsEmojiChoice(c)))
         {
             // 学習済みの語を最初の候補としてそのまま確定した場合 (History はこの後の Remember で更新されるので、ここで先に見る)。
             if (clause.Changed || _options.History?.Get(clause.Reading) == clause.Text)
@@ -4283,7 +4418,7 @@ public sealed class CompositionController
         }
         foreach (var clause in _clauses)
         {
-            if (IsClipboardChoice(clause) || clause.IsEnglish || clause.Text == clause.Raw || clause.Translations.Contains(clause.Text) || clause.Reading.Any(char.IsAsciiLetterOrDigit) || IsMathSymbolChoice(clause) || IsDateTimeChoice(clause) || IsNumberChoice(clause) || IsUnitChoice(clause) || IsSeasonalChoice(clause))
+            if (IsClipboardChoice(clause) || clause.IsEnglish || clause.Text == clause.Raw || clause.Translations.Contains(clause.Text) || clause.Reading.Any(char.IsAsciiLetterOrDigit) || IsMathSymbolChoice(clause) || IsDateTimeChoice(clause) || IsNumberChoice(clause) || IsUnitChoice(clause) || IsSeasonalChoice(clause) || IsEmojiChoice(clause))
             {
                 Flush();
                 continue;
