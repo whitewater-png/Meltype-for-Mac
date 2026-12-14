@@ -700,8 +700,10 @@ internal static class LanguageLearningTests
     public static void SymbolCandidates_ShowHalfOrFullWidth()
     {
         // 変換の候補で、記号が半角か全角か分からなかった (@ と ＠)。両方あるときは右に「半角」「全角」と出す。
+        // @ だけの Space は「@ と空白」で確定する (要件 055) ので、記号の候補は Shift+Space で出す
         var k = new CompositionTests.Keyboard();
-        k.Type("@ ");
+        k.Type("@");
+        k.TypeKeys((VirtualKeys.Space, true));
         var view = k.Host.View!;
         Assert.True(view.Converting, "変換中");
         var notes = view.Notes ?? [];
@@ -1111,7 +1113,10 @@ internal static class RomajiTypoTests
                 ("qa", "qあ"), ("kazu", "かず"), ("bax", "ばx"), ("bak", "ばk"), ("bab", "ばb"),
                 // 前が 2 音以上の打ち間違いは今までどおり直す (余計な 1 文字・隣のキー・z の打ち間違い)
                 ("yorosikuy", "よろしく"), ("desuh", "です"), ("desuy", "です"), ("arigatpu", "ありがとう"), ("onegaishimsu", "おねがいします"),
-                ("kanb", "かん"), ("sanh", "さん"), ("bakz", "ばか"), ("hazkimeru", "はじめる"), ("mazjnoke", "まずのけ"), ("kozlsite", "こぞして"),
+                // 入力途中の n を 1 音と数える (kan は 2 音)。前は kanb → かん・sanh → さん で固定していたが、ん の後ろの子音は
+                // 要件 056 で消さなくなった (Req056_*)。同じ数え方を候補探索の枝 (q → a) で固定する
+                // (kanq → かな は表示 かんq と食い違う今の動きで、望ましい形としての固定ではない。候補探索の枝を直すときは置き換える)
+                ("kanq", "かな"), ("sanq", "さな"), ("bakz", "ばか"), ("hazkimeru", "はじめる"), ("mazjnoke", "まずのけ"), ("kozlsite", "こぞして"),
             })
             {
                 var k = new CompositionTests.Keyboard();
@@ -1288,6 +1293,25 @@ internal static class RomajiTypoTests
     }
 
     [Test]
+    public static void Req076_AdjectiveI_IsNotSwallowedByIName()
+    {
+        // 本家 #2836: atarasiiOS が 新しiOS になる (形容詞の最後の い が iOS の頭の i に吸われる)。
+        // い を付けると日本語の語 (atarashii・kawaii) になるときだけ い にする。sugoii・yasuii・maii は語ではないので今のまま。正解表: eval/cases/adjective-i-before-iname-076.tsv。
+        foreach (var (typed, expected) in new[]
+        {
+            ("atarashiiOS", "あたらしいOS"), ("kawaiiOS", "かわいいOS"), ("ookiiOSde", "おおきいOSで"), ("atarashiiMac", "あたらしいMac"),
+            ("kawaiiPhone", "かわいいPhone"), ("atarashiiPad", "あたらしいPad"), ("iOSnoatarashiiOS", "iOSのあたらしいOS"),
+            ("iOSdesu", "iOSです"), ("atarashiiiOS", "あたらしいiOS"), ("atarashiiPC", "あたらしいPC"), ("sugoiiPhone", "すごいiPhone"),
+            ("yasuiiPadwokau", "やすいiPadをかう"), ("maiiPhone", "まいiPhone"), ("watashinoiPhone", "わたしのiPhone"),
+        })
+        {
+            var k = new CompositionTests.Keyboard();
+            k.Type(typed + "\n");
+            Assert.Equal(expected, k.Host.Document, typed);
+        }
+    }
+
+    [Test]
     public static void Req020_Upstream1118Shapes_StayAsTheyAre()
     {
         // 本家 #2015・#2016・#2017・#2024・#2029 (2026-11-18): itotekinagobyuu が 意図的なgobゆう、ronpa が ろんpa (onpa も)、
@@ -1421,6 +1445,40 @@ internal static class RomajiTypoTests
     }
 
     [Test]
+    public static void Req070_ObsIsNotListed_SoObaAndOnshaTyposStillCorrected()
+    {
+        // 本家 #2709: obs (配信ソフトの OBS の小文字) が Enter で おば になる。dictionaries/english.txt に obs を足せば英字のまま確定するが、
+        // 語頭の おば…・おべ…・おんし… を 1 打鍵だけ打ち間違えた形 (obske = おばけ、obsha = おんしゃ) の補正が効かなくなるので、入れない。
+        // obs を辞書に足すと、下の 1 つ目の組が外れる (要件 070。入れるかどうかは人が決める。決めたら期待を決め直す)。
+        // 正解表: eval/cases/obs-070.tsv。
+        var savedChecker = CompositionTests.Detector.SpellChecker;
+        CompositionTests.Detector.SpellChecker = Detection.BuiltInWordChecker.Shared;
+        try
+        {
+            foreach (var (typed, expected) in new[]
+            {
+                // obs を入れると直らなくなる形 (a → s、e → s、n → b の 1 打鍵の打ち間違い)
+                ("obske", "おばけ"), ("obskega", "おばけが"), ("kyouhaobske", "きょうはおばけ"), ("obsasan", "おばあさん"), ("obsachan", "おばあちゃん"),
+                ("obsntou", "おべんとう"), ("obsha", "おんしゃ"), ("obshawo", "おんしゃを"), ("obshitsu", "おんしつ"), ("obsei", "おんせい"),
+                ("obsenga", "おんせんが"), ("hyakutoobsnwo", "ひゃくとおばんを"),
+                // 語の途中の a → s (obs を入れても変わらない)
+                ("kotobswo", "ことばを"), ("tobsu", "とばす"), ("kobsnashi", "こばなし"),
+                // 大文字の OBS・obs を含む英単語は崩れない
+                ("OBS", "OBS"), ("OBSde", "OBSで"), ("OBSwotsukau", "OBSをつかう"), ("obsidianwo", "obsidianを"), ("jobs", "jobs"), ("observe", "observe"),
+                // 打ち間違いの無い日本語
+                ("oba", "おば"), ("obake", "おばけ"), ("obasan", "おばさん"), ("obaasan", "おばあさん"), ("obon", "おぼん"), ("obentou", "おべんとう"),
+                ("onsha", "おんしゃ"), ("onsen", "おんせん"),
+            })
+            {
+                var k = new CompositionTests.Keyboard();
+                k.Type(typed + "\n");
+                Assert.Equal(expected, k.Host.Document, typed);
+            }
+        }
+        finally { CompositionTests.Detector.SpellChecker = savedChecker; }
+    }
+
+    [Test]
     public static void Req019_Upstream1117Shapes_StayAsTheyAre()
     {
         // 本家 #1984・#1985・#1987・#1990・#1991 (2026-11-17): baguhoukoku が bag ウ報告、tunagarumademattekara が つながるまでmatteから、
@@ -1540,6 +1598,27 @@ internal static class RomajiTypoTests
             ("dai1dan", "だい1だん"), ("dai3dan", "だい3だん"), ("dai10dan", "だい10だん"), ("1dan", "1だん"), ("dai2kai", "だい2かい"),
             ("keihaitowagon", "けいはいとわごん"),
             ("101kenijouattara", "101けにじょうあったら"), ("101kennijouattara", "101けんいじょうあったら"),
+        })
+        {
+            var k = new CompositionTests.Keyboard();
+            k.Type(typed + "\n");
+            Assert.Equal(expected, k.Host.Document, typed);
+        }
+    }
+
+    [Test]
+    public static void Req061_KanaThenCapitalizedFileName_SplitsIntoKanaAndName()
+    {
+        // 本家 #2581 (2026-11-29): imanoAGENTS.md が全部英字のまま残る、という報告。この fork では今も いまのAGENTS.md と
+        // かなと名前に分かれて確定する (判定ロジック・辞書は変えていない)。
+        // かなで始まり、すぐ後ろに大文字の名前 (と拡張子・助詞) が続く形が、かなと英字に分かれて確定することを守る。
+        // 漢字の形 (今の) と、打っている途中の表示は守らない。正解表: eval/cases/upstream-guards-1129.tsv。
+        foreach (var (typed, expected) in new[]
+        {
+            ("imanoAGENTS.md", "いまのAGENTS.md"), ("imanoREADME.md", "いまのREADME.md"), ("imanoCLAUDE.md", "いまのCLAUDE.md"),
+            ("imanoagents.md", "いまのagents.md"), ("imanoAGENTS", "いまのAGENTS"),
+            ("konoAGENTS.mdni", "このAGENTS.mdに"), ("kyouhaAGENTS.mdwoyomu", "きょうはAGENTS.mdをよむ"),
+            ("imanoAGENTS.mdwoyomu", "いまのAGENTS.mdをよむ"),
         })
         {
             var k = new CompositionTests.Keyboard();
@@ -1931,6 +2010,39 @@ internal static class RomajiTypoTests
                 Assert.Equal(expected, k.Host.Document, typed);
                 // 打っている間に見えていたもの (確定済みの部分 + 変換中の部分) と、Enter で入るものが同じ
                 if (typed is "vuln" or "--script vuln") Assert.Equal(shown, k.Host.Document, typed + " の表示");
+            }
+        }
+        finally { CompositionTests.Detector.SpellChecker = savedChecker; }
+    }
+
+    [Test]
+    public static void Req064_EfiCommands_StayEnglish_AndKanaSpellingsDoNot()
+    {
+        // 本家 #2607: efibootmgr が えふぃbootmgr になる (頭の efi が えふぃ と読めて、後ろの bootmgr だけ英字で残る)。efivar・efistub・efivars も同じ型。
+        // dictionaries/english.txt に 4 語を足した。efi・uefi 単独 (えふぃ・うえふぃ) と、efumi・efiwo などのかなは変わらない。
+        // 正解表: eval/cases/short-words-in-english.tsv。
+        var savedChecker = CompositionTests.Detector.SpellChecker;
+        CompositionTests.Detector.SpellChecker = Detection.BuiltInWordChecker.Shared;
+        try
+        {
+            foreach (var (typed, expected) in new[]
+            {
+                ("efibootmgr", "efibootmgr"), ("efivar", "efivar"), ("efistub", "efistub"), ("efivars", "efivars"),
+                ("efibootmgrwotsukau", "efibootmgrをつかう"), ("efibootmgrde", "efibootmgrで"), ("efivarwo", "efivarを"), ("efistubno", "efistubの"),
+                ("kyouhaefibootmgrwotsukau", "きょうはefibootmgrをつかう"), ("sudo efibootmgr -v", "sudo efibootmgr -v"),
+                // 今のまま: efi・uefi 単独をどうするかは人が決める (この要件では変えない)
+                ("efi", "えふぃ"), ("uefi", "うえふぃ"),
+                // 今のまま: 同じ綴りで始まる・似た綴りの日本語
+                ("efumi", "えふみ"), ("efiwo", "えふぃを"), ("fiewo", "ふぃえを"), ("efude", "えふで"), ("ebifurai", "えびふらい"),
+            })
+            {
+                var k = new CompositionTests.Keyboard();
+                k.Type(typed);
+                var shown = k.Host.Document + k.Showing;
+                k.Type("\n");
+                Assert.Equal(expected, k.Host.Document, typed);
+                // 打っている間に見えていたもの (確定済みの部分 + 変換中の部分) と、Enter で入るものが同じ
+                Assert.Equal(shown, k.Host.Document, typed + " の表示");
             }
         }
         finally { CompositionTests.Detector.SpellChecker = savedChecker; }
