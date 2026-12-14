@@ -2681,13 +2681,15 @@ public sealed partial class CompositionController
 
     /// <summary>
     /// 文脈付きと文脈なしの両方で変換し、文節の区切りが同じなら文脈付き (漢字の選び方だけが文脈で変わる: この本は + あつい → 厚い)、
-    /// 区切りまで変わるなら文脈なしを使う。前に同じ語があると、変換エンジンは文脈に引きずられて区切りを変えてしまうため
+    /// 区切りまで変わるなら文脈なしを使う。前に同じ語があると、統計変換エンジンは文脈に引きずられて区切りを変えてしまうため
     /// (「記号等」含め、 + きごうとう → き|ごうとう → 気強盗)。
+    /// ただし広い文脈 (Mac の Zenzai ON) はニューラル変換で文脈による区切り崩れが起きないため、2 回比較を省いて文脈あり 1 回で返す (失敗時のみ文脈なしへフォールバック)。
     /// </summary>
     /// 右文脈 (right) は、比べる両方の要求に同じものを付ける (片方だけだと、右文脈で区切りが変わったときに右文脈なしの結果に落ちる)。
     private IReadOnlyList<ConversionClause>? ConvertWithContext(string kana, string context, string? right = null)
     {
         var withContext = EngineClauses(kana, context, right);
+        if (_options.WideConversionContext() && withContext is not null) return withContext;
         var plain = EngineClauses(kana, null, right);
         if (withContext is null || plain is null) return withContext ?? plain;
         return withContext.Select(c => c.Reading).SequenceEqual(plain.Select(c => c.Reading)) ? withContext : plain;
