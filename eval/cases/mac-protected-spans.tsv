@@ -56,3 +56,18 @@ kyouha[[nikki]]	きょうは[[にっき]]	full	要件 013 (本家 #1676)
 [[kyouha	「「きょうは	full	要件 013: 閉じない [[ は今までどおり (守る)
 kyouha]]	きょうは」」	full	要件 013: 開かない ]] は今までどおり (守る)
 [kyouha]	「きょうは」	full	要件 013: [ が 1 つなら今までどおり (守る)
+# カテゴリ: メールアドレス・メンションの英字を、打ち間違いの直しで書き換えない (要件 071。本家 #2801。docs/requirements/071-email-local-part-typo.md)
+onegaishimsu@example.com	onegaishimsu@example.com	full	本家 #2801 (docs/voice/2026-12-04.md 候補 1)
+sumimsen@example.co.jp	sumimsen@example.co.jp	full	docs/voice/2026-12-04.md 候補 1
+kochirani:onegaishimsu@example.com	こちらに:onegaishimsu@example.com	full	docs/voice/2026-12-04.md 候補 1
+<onegaishimsu@example.com>	＜onegaishimsu@example.com>	full	要件 071 (作者の作例)
+kyouhasumimsen@example.com	kyouhasumimsen@example.com	full	要件 071 (作者の作例)
+user@onegaishimsu.com	user@onegaishimsu.com	full	要件 071 (作者の作例: ドメイン)
+@onegaishimsu	@onegaishimsu	full	要件 071 (作者の作例: メンション)
+# カテゴリ: 守るもの (要件 071: @ の無い打ち間違い・ドメインの無い @ は、今までどおり直す。今も当たる行)
+onegaishimsu	おねがいします	full	要件 071 の守り
+sumimasne	すみません	full	要件 071 の守り
+onegaishimsu@	おねがいします@	full	要件 071 の守り
+sumimsen@	すみません@	full	要件 071 の守り
+sumimsen@3nin	すみません@3nin	full	要件 071 の守り
+arigatou@example.com	arigatou@example.com	full	docs/voice/2026-12-04.md 候補 1 の守り

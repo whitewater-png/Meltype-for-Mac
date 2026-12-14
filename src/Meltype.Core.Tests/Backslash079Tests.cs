@@ -82,8 +82,8 @@ internal static class Backslash079Tests
             [@"kyou\sinh"] = @"きょう\sinh",
             // 英語の区間のすぐ後ろの \ でも同じ (区間をまたいで見る)
             [@"meeting\sinh"] = @"meeting\sinh",
-            // \ の無い語は今までどおり (今の値)
-            ["sinh"] = "しん",
+            // \ の無い語は今までどおり (要件 056 の後は ん の後ろの h を消さない)
+            ["sinh"] = "しんh",
         });
     }
 
