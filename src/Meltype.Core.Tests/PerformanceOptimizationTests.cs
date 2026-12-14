@@ -87,4 +87,62 @@ internal static class PerformanceOptimizationTests
         Assert.Equal(t1.Count, t2.Count);
         Assert.True(t1.IsWord("ありがとう") && t2.IsWord("ありがとう"), "共有 WordBank で判定できる");
     }
+
+    private sealed class CountingConverter : IKanjiConverter
+    {
+        public int ConvertCalls { get; private set; }
+        public int ConvertClausesCalls { get; private set; }
+
+        public string? Convert(string hiragana)
+        {
+            ConvertCalls++;
+            return hiragana switch
+            {
+                "きょうは" => "今日は",
+                "てんき" => "天気",
+                "きょうはてんき" => "今日は天気",
+                _ => hiragana,
+            };
+        }
+
+        public IReadOnlyList<ConversionClause>? ConvertClauses(string hiragana, string? context = null)
+        {
+            ConvertClausesCalls++;
+            if (hiragana == "きょうはてんき")
+                return [new ConversionClause("きょうは", "今日は"), new ConversionClause("てんき", "天気")];
+            return [new ConversionClause(hiragana, hiragana)];
+        }
+    }
+
+    [Test]
+    public static void LiveConversion_DoesNotCallPerClauseConvert_UntilSpaceConversion()
+    {
+        var converter = new CountingConverter();
+        var options = new CompositionOptions
+        {
+            LiveConversion = () => true,
+            Candidates = CandidateDictionary.Load(null),
+            ContextRules = ContextRules.Load(null),
+        };
+        var session = new MeltypeSession(CompositionDetector.CreateDefault(null), converter, options, () => new Config.Settings { LiveConversion = true });
+
+        SessionResult? last = null;
+        foreach (var ch in "kyouhatenki")
+        {
+            var vk = char.ToUpperInvariant(ch);
+            last = session.HandleKey(vk, ch, shift: false, control: false, alt: false, command: false);
+        }
+
+        Assert.Equal("今日は天気", last?.View?.Text);
+        Assert.True(converter.ConvertClausesCalls > 0, "ライブ変換で ConvertClauses は呼ばれる");
+        // ライブ変換中だけなら文節単独の Convert(...) は 1 回も呼ばれない
+        Assert.Equal(0, converter.ConvertCalls);
+
+        // Space で変換モードに入れば候補が展開され、カタカナ等の候補も選べる
+        var converted = session.HandleKey(0x20, ' ', shift: false, control: false, alt: false, command: false);
+        Assert.True(converted.View?.Converting == true, "Space で変換モードに入る");
+        Assert.Equal("今日は天気", converted.View?.Text);
+        Assert.True(converted.View?.Candidates.Contains("キョウハ") == true, "変換モードでは文節の候補が展開される");
+        Assert.True(converter.ConvertCalls > 0, "Space 変換では文節の候補展開のために Convert が呼ばれる");
+    }
 }
