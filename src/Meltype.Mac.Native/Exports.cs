@@ -24,6 +24,13 @@ public static unsafe class Exports
     /// <summary>(ひらがな, 文脈 or NULL) → 「読み\t変換結果」を改行でつないだ文字列 (文節ごと)。変換できなければ NULL。</summary>
     private static delegate* unmanaged<byte*, byte*, byte*> s_clauses;
 
+    /// <summary>(ひらがな, 文脈 or NULL, 右文脈) → s_clauses と同じ形 (要件 051)。meltype_set_right_clauses で登録する。無ければ右文脈を渡さない。</summary>
+    private static delegate* unmanaged<byte*, byte*, byte*, byte*> s_rightClauses;
+
+    /// <summary>右文脈 (キャレットの後ろの文字) も使う変換の Swift 側の関数を登録する (meltype_init の後、最初に 1 回)。meltype_init の引数を増やさず、FFI の版数も変えないよう別にした (要件 051)。</summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_set_right_clauses")]
+    public static void SetRightClauses(delegate* unmanaged<byte*, byte*, byte*, byte*> rightClauses) => s_rightClauses = rightClauses;
+
     /// <summary>読み → 候補を改行でつないだ文字列。</summary>
     private static delegate* unmanaged<byte*, byte*> s_candidates;
 
@@ -218,6 +225,9 @@ public static unsafe class Exports
     /// <summary>Mozc で変換するとき (Linux 版)。null なら登録された関数で変換する (Mac 版)。</summary>
     private static MozcConverter? s_mozc;
 
+    /// <summary>OS のスペルチェッカーの結果キャッシュをセッション間で共有する。</summary>
+    private static readonly CallbackWordChecker s_wordChecker = new();
+
     /// <summary>入力欄 (Input Method Kit のクライアント) ごとの入力の本体を作る。失敗したら NULL。</summary>
     [UnmanagedCallersOnly(EntryPoint = "meltype_create")]
     public static IntPtr Create()
@@ -225,8 +235,8 @@ public static unsafe class Exports
         try
         {
             var session = s_mozc is { } mozc
-                ? MeltypeSession.CreateDefault(mozc, mozc.Candidates, s_isWord == null ? null : new CallbackWordChecker())
-                : MeltypeSession.CreateDefault(new CallbackConverter(), MoreCandidates, s_isWord == null ? null : new CallbackWordChecker(), Predictions, s_reading == null ? null : ReadingOf, ClipboardText, ForgetPrediction, ForgetConversion);
+                ? MeltypeSession.CreateDefault(mozc, mozc.Candidates, s_isWord == null ? null : s_wordChecker)
+                : MeltypeSession.CreateDefault(new CallbackConverter(), MoreCandidates, s_isWord == null ? null : s_wordChecker, Predictions, s_reading == null ? null : ReadingOf, ClipboardText, ForgetPrediction, ForgetConversion);
             return GCHandle.ToIntPtr(GCHandle.Alloc(session));
         }
         catch (Exception ex)
@@ -752,7 +762,8 @@ public static unsafe class Exports
     public static void SetWordChecker(delegate* unmanaged<byte*, int> isWord) => Guard("英単語を調べる関数の登録", () =>
     {
         s_isWord = isWord;
-        DictionaryManagement.ExternalWordChecker = isWord == null ? null : new CallbackWordChecker();
+        s_wordChecker.Clear();
+        DictionaryManagement.ExternalWordChecker = isWord == null ? null : s_wordChecker;
     });
 
     /// <summary>
@@ -1138,7 +1149,7 @@ public static unsafe class Exports
         return text is null ? [] : text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
     }
 
-    private sealed class CallbackConverter : IKanjiConverter, ILearningConverter
+    private sealed class CallbackConverter : IKanjiConverter, ILearningConverter, IRightContextConverter
     {
         /// <summary>確定した文節を Swift 側に渡す。Core の確定処理から ThreadPool 経由で呼ばれる (メインスレッドではない)。</summary>
         public void Learn(string? context, IReadOnlyList<ConversionClause> clauses)
@@ -1160,14 +1171,22 @@ public static unsafe class Exports
         public string? Convert(string hiragana) =>
             ConvertClauses(hiragana) is { Count: > 0 } clauses ? string.Concat(clauses.Select(c => c.Text)) : null;
 
-        public IReadOnlyList<ConversionClause>? ConvertClauses(string hiragana, string? context = null)
+        public IReadOnlyList<ConversionClause>? ConvertClauses(string hiragana, string? context = null) => ConvertClauses(hiragana, context, null);
+
+        /// <summary>右文脈も渡す (要件 051)。Swift 側に右文脈の関数が無い (古い IME) ・右文脈が空なら、今までどおり s_clauses を呼ぶ。</summary>
+        IReadOnlyList<ConversionClause>? IRightContextConverter.ConvertClauses(string hiragana, string? context, string rightContext) =>
+            ConvertClauses(hiragana, context, rightContext);
+
+        private IReadOnlyList<ConversionClause>? ConvertClauses(string hiragana, string? context, string? rightContext)
         {
             if (s_clauses == null) return null;
+            var useRight = s_rightClauses != null && !string.IsNullOrEmpty(rightContext);
             var input = ToUtf8(hiragana, out var inputBuffer);
             var contextPointer = context is null ? null : ToUtf8(context, out var contextBuffer);
+            var rightPointer = useRight ? ToUtf8(rightContext!, out var rightBuffer) : null;
             try
             {
-                var text = TakeUtf8(s_clauses(input, contextPointer));
+                var text = TakeUtf8(useRight ? s_rightClauses(input, contextPointer, rightPointer) : s_clauses(input, contextPointer));
                 if (text is null) return null;
                 var clauses = new List<ConversionClause>();
                 foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries))
@@ -1183,6 +1202,7 @@ public static unsafe class Exports
             {
                 NativeMemory.Free(inputBuffer);
                 if (contextPointer != null) NativeMemory.Free(contextPointer);
+                if (rightPointer != null) NativeMemory.Free(rightPointer);
             }
         }
     }
@@ -1196,6 +1216,8 @@ public static unsafe class Exports
     private sealed class CallbackWordChecker : IWordChecker
     {
         private readonly ConcurrentDictionary<string, bool> _cache = new(StringComparer.Ordinal);
+
+        public void Clear() => _cache.Clear();
 
         public bool IsAvailable => s_isWord != null;
 

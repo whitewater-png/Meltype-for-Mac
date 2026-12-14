@@ -8,16 +8,25 @@
 
 import PackageDescription
 
+// Zenzai (ニューラル変換) の推論の場所。trait はビルド時に決まる (設定では切り替えない)。
+// Apple シリコンの Mac は GPU 版 (Zenzai。Metal)。Intel の Mac は GPU 版を確かめていないので CPU 版 (ZenzaiCPU) のまま (要件 065)。
+// この判定は Package.swift を読むマシン (ビルドするマシン) の CPU で決まる (Apple シリコンで x86_64 向けに作っても GPU 版になる。build.sh はその場の CPU 向けにしか作らない)。
+#if arch(x86_64)
+let zenzaiTrait = "ZenzaiCPU"
+#else
+let zenzaiTrait = "Zenzai"
+#endif
+
 let package = Package(
     name: "MeltypeIME",
-    // 最低 OS は 13.3。azooKey の出来合いの llama.framework (Zenzai 用) の minos が 13.3 で、起動時にリンクされるので、
-    // Zenzai を OFF にしている人も 13.0〜13.2 では起動できない。Info.plist (2 つ)・pkg の Distribution・README と揃えること。
+    // 最低 OS は 13.3 (前の版のまま)。azooKey の ZenzBackend.framework (Zenzai 用。起動時にリンクされる) の minos は 13.0 だが、
+    // 13.0〜13.2 に下げて確かめる手段が無いので下げない (macOS 13 の Mac での動作そのものも未確認。要件 065)。Info.plist (2 つ)・pkg の Distribution・README と揃えること。
     platforms: [.macOS("13.3")],
     dependencies: [
         // main は API がよく変わるので、確かめたコミットに固定する (更新するときは Converter.swift も合わせて直す)。
-        // trait は CPU 版 (ZenzaiCPU) だけを使う。GPU 版 (Zenzai) は llama.cpp b4846 の Metal 初期化 (bf16 カーネルの読み込み) で落ちる
-        // (docs/ZENZAI_EXPERIMENT_2026-10.md)。CPU 版でも 1 キー 95% 61 ms で、go の目安 (80 ms) に収まる。
-        .package(url: "https://github.com/azooKey/AzooKeyKanaKanjiConverter", revision: "d59a28e4c7ca049aef04f29a91eae9677a7753f2", traits: ["ZenzaiCPU"]),
+        // 6da8174 から、推論は azooKey が配る ZenzBackend.framework (llama.cpp b4846 に Metal のパッチを当てたもの) になった。
+        // 前の版の GPU 版は Metal の初期化で落ちたが、この版では落ちず、CPU 版と同じ正解数で約 2 倍速い (docs/ZENZAI_GPU_2026-12.md)。
+        .package(url: "https://github.com/azooKey/AzooKeyKanaKanjiConverter", revision: "6da817432df43103904332a237a424a1ff015d14", traits: [.init(name: zenzaiTrait)]),
     ],
     targets: [
         .executableTarget(

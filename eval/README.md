@@ -83,11 +83,20 @@ Zenzai (ニューラル変換) の計測用の、かな → 漢字の正解表�
 - `bench-baseline.json`: main 9ded846 の第一候補の記録 (OFF/ON、M4 Max)。
 - 測り方: `python3 tools/kanji-bench.py --binary mac/.build/release/MeltypeIME [--weights <gguf>] [--baseline eval/kanji/bench-baseline.json] [--save <記録.json>] [--fail-on-regression]`。OFF (必ず) と ON (`--weights` のとき) を流し、表ごとの件数 (行・文、厳密一致・許容あり) と、前回の記録との差 (当たり → 外れの行) を出します。自己テストは `python3 tools/test_kanji_bench.py`。基準値・許容を足した行と理由は [docs/requirements/034-kanji-bench-cases.md](../docs/requirements/034-kanji-bench-cases.md)。
 
+## 固有名詞の正解表 (`eval/kanji/proper-nouns.tsv`、要件 060)
+
+固有名詞・まれな語を、ユーザー辞書と学習で当てられるかを測るための表です (39 行)。文は要件 060 のために作りました。AJIMEE・ほかのプロジェクトの文、打った文字・利用者の辞書は使っていません。人名は歴史上の人物と架空の名前だけです。
+- 列は 7 つです: id / 読み / 正解 (`|` 区切りで複数許容) / 左文脈 / 右文脈 (この表では空) / 登録する語 (`読み=語`、`;` 区切りで複数) / 分野。1〜5 列目は `MeltypeIME --convert-eval` と同じ形なので、そのまま流せます (右文脈は空なので渡りません)。6・7 列目は、製品の経路を通る計測 (`--product-eval`) だけが読みます。
+- 分野は人名・地名・団体名・製品名・動画編集とデザインの用語です。目当ての語のほかは、表記ゆれが起きにくい平易な文にしてあります。読みはひらがなと長音だけです。
+- AJIMEE-Bench との重なりは、Mac で検査します。正解の表記どうしで、漢字かカタカナを含む 6 文字以上の同じ並びが無いことを確かめます。手順と結果は、計測の結果の文書 (`docs/PROPER_NOUNS_2026-11-29.md`、計測のあとに書く) に書きます。
+- 製品名と略語は、登録する語の表記 (英字は半角) だけを正解にしています。
+- 表は測る前に書き終えたもので、測った結果を見て書き換えません。
+
 ## 右文脈つきの正解表 (`eval/kanji/right-context-items.json`、要件 049)
 
 Zenzai にカーソルの後ろの文字 (右文脈) を渡すと精度が上がるかを測るための表です。新しい文は書かず、`kanji-cases.tsv` と `bench-homophones.tsv` の文を `tools/make-right-context-items.py` が決まった手順で「左・真ん中・右」に分けて作ります (真ん中 = 漢字を含む最初の文節で、後ろにまだ文節があるもの)。読みとの対応が 1 通りに決まらない文などは飛ばします。
 - 形は AJIMEE-Bench と同じ JSON (`index`・`input`・`expected_output`・`context_text`) に、`right_context`・`source` (出どころ: kanji-cases の人の 70 文 / LLM が作った文 / bench-homophones)・`original` (元の文) を足したもの。`bench-homophones.tsv` 由来の行は GPL-3.0 の派生物 (出典は `bench-homophones.tsv` の頭の注記)。
-- 測り方 (Mac): `python3 tools/ajimee-eval.py --binary mac/.build/release/MeltypeIME --items eval/kanji/right-context-items.json --weights <gguf> --ignore-right-context --out <なし>` と、`--ignore-right-context` を外した `--out <あり>` を流し、`--compare <なし>/rows.tsv <あり>/rows.tsv --labels なし,あり` で McNemar (出どころごとにも出る)。右文脈は Zenzai ON のときだけ効き、製品の変換には渡していません。
+- 測り方 (Mac): `python3 tools/ajimee-eval.py --binary mac/.build/release/MeltypeIME --items eval/kanji/right-context-items.json --weights <gguf> --ignore-right-context --out <なし>` と、`--ignore-right-context` を外した `--out <あり>` を流し、`--compare <なし>/rows.tsv <あり>/rows.tsv --labels なし,あり` で McNemar (出どころごとにも出る)。右文脈は Zenzai ON のときだけ効きます。製品の変換も、要件 051 から同じ口 (`clauses(for:context:rightContext:)`) で右文脈を渡します (広い文脈が ON のとき)。
 - 表は元の表から作り直せます。元の表を変えたら `python3 tools/make-right-context-items.py` で作り直す (自己テスト `python3 tools/test_right_context_items.py` が古い表を見つけます)。
 
 ## 前の文字つきの正解表 (`eval/context/`)

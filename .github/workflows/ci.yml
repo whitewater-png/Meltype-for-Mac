@@ -70,6 +70,7 @@ jobs:
       - name: 辞書の検査
         run: |
           node tools/check-dictionaries.mjs
+          node tools/check-dictionaries.mjs --self-test
           node tools/check-terms.mjs
 
       - name: スクリプトの自己テスト
@@ -80,4 +81,6 @@ jobs:
           python3 tools/test_eval_compare.py
           python3 tools/test_boundary_sweep.py
           python3 tools/test_kanji_bench.py
+          python3 tools/test_llm_rerank_eval.py
+          python3 tools/test_llm_correct_eval.py
           python3 tools/test_right_context_items.py

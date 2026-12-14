@@ -11,7 +11,7 @@ import Foundation
 /// - `reading`: ひらがなの読み (空の行は飛ばす)
 /// - `accepted`: 正解。複数許容は `|` 区切り
 /// - `left_context`: 左文脈 (無ければ空 → `context: nil`)
-/// - `right_context`: 任意。右文脈 (カーソルの後ろの文字)。Zenzai ON のときだけ効く (`MeltypeConverter.measurementRightContext`。要件 049)。
+/// - `right_context`: 任意。右文脈 (カーソルの後ろの文字)。Zenzai ON のときだけ効く (`MeltypeConverter.clauses(for:context:rightContext:)`。製品と同じ口。要件 049・051)。
 ///   列が無い・空の行は今までと同じ要求になる。`--ignore-right-context` を付けると、5 列目があっても使わない (同じ表で「なし」を測るため)
 ///
 /// 出力 (stdout): 1 行 1 件 `id<TAB>hit<TAB>top<TAB>ms` と、末尾に `# summary ...`。
@@ -26,6 +26,9 @@ import Foundation
 /// `--forget <読み>=<語>` (複数回指定できる) を付けると、測り始める前に、その読みを変換して候補を覚えさせてから
 /// `MeltypeConverter.forgetConversionMemory(reading:text:)` を呼びます (変換中の Delete が学習から忘れる動作の確認。要件 031)。
 /// 忘れた結果 (候補が見つかったか) は `# forget ...` の行で出します。
+/// `--user-word <読み>=<語>` (複数回指定できる。計測だけ。要件 058) は、その語を azooKey の動的ユーザー辞書に入れます (メモリの上だけ)。
+/// `--learn <読み>=<語>` (複数回指定できる。計測だけ。要件 058) は、読みを変換して語の候補を 1 回確定したのと同じく学習させます
+/// (一時の学習フォルダーだけ)。学習できたか (候補が見つかったか) は `# learn ...` の行で出します。
 ///
 /// `--weights <gguf>` を付けると Zenzai (ニューラル変換) を ON にして測ります。製品の `ZenzaiModel` と同じ検査
 /// (サイズ・SHA-256 をアプリに固定した値と比べる) を通したモデルだけ使い、検査が通らなければ測らずに終了します。
@@ -59,7 +62,7 @@ enum ConvertEval {
     /// `--weights` で渡した GGUF を、製品の `ZenzaiModel` と同じ検査 (サイズ・SHA-256) を通して使えるようにする。
     /// 一時フォルダーの `models/` に置いて `poll(enabled: true)` を呼ぶので、通信もアプリのデータフォルダーへの書き込みも起きません。
     /// CLI は RunLoop を回さないので、検査の結果 (メインキューに戻るブロック) は自分で回して待ちます。
-    private static func makeZenzai(weights: String) -> ZenzaiModel? {
+    static func makeZenzai(weights: String) -> ZenzaiModel? {
         let source = ZenzaiModel.Source.production
         // 通信しないための前検査: `ZenzaiModel.poll` は、置かれたファイルが検査に落ちると本物のモデルを取得し直してしまう。
         // それを避けるため、コピーの前に、`ZenzaiModel` と同じ検査 (サイズ・SHA-256) を自分で行い、合わなければ何も置かずに止める。
@@ -117,6 +120,7 @@ enum ConvertEval {
         }
         let productCandidates = arguments.contains("--product-candidates")
         let ignoreRightContext = arguments.contains("--ignore-right-context")
+        let richCandidates = arguments.contains("--rich-candidates")   // 計測だけ (要件 057)。Zenzai ON のときだけ効く
         var topCount = 0
         if let topFlag = arguments.firstIndex(of: "--top"), arguments.indices.contains(topFlag + 1),
            let value = Int(arguments[topFlag + 1]), value > 0 {
@@ -157,6 +161,7 @@ enum ConvertEval {
         let converter = MeltypeConverter(dictionaryURL: MeltypeConverter.resource("Dictionary"), emojiDictionaryURL: MeltypeConverter.emojiDictionary(),
                                          memoryDirectory: memory, incremental: true,
                                          zenzai: zenzai, zenzaiEnabled: { zenzai != nil })
+        converter.measurementRichCandidates = richCandidates
         _ = converter.clauses(for: "きょうはいいてんき", context: nil)   // ウォームアップ (辞書・モデルの読み込み)
         converter.endComposition()
         // `--forget <読み>=<語>`: 変換中の Delete と同じ、学習から忘れる動作。読みを変換して候補を覚えさせてから忘れさせる
@@ -173,7 +178,37 @@ enum ConvertEval {
             let found = converter.forgetConversionMemory(reading: pair[0], text: pair[1])
             print("# forget \(pair[0]) -> \(pair[1]): \(found ? "候補が見つかり、azooKey の学習から忘れさせた" : "その語の候補が見つからなかった (何もしていない)")")
         }
+        // `--user-word <読み>=<語>` / `--learn <読み>=<語>`: 計測だけ (要件 058)。一時の学習フォルダーとメモリの上だけで効く
+        var userWords: [(reading: String, word: String)] = []
+        var learnPairs: [(reading: String, word: String)] = []
+        var argIndex = 0
+        while argIndex < arguments.count {
+            defer { argIndex += 1 }
+            let flag = arguments[argIndex]
+            guard flag == "--user-word" || flag == "--learn" else { continue }
+            guard arguments.indices.contains(argIndex + 1) else {
+                print("\(flag) の後ろに <読み>=<語> がありません")
+                return false
+            }
+            let pair = arguments[argIndex + 1].split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+            guard pair.count == 2, !pair[0].isEmpty, !pair[1].isEmpty else {
+                print("\(flag) は <読み>=<語> の形です: \(arguments[argIndex + 1])")
+                return false
+            }
+            if flag == "--user-word" { userWords.append((pair[0], pair[1])) } else { learnPairs.append((pair[0], pair[1])) }
+        }
+        if !userWords.isEmpty {
+            converter.measurementImportUserWords(userWords)
+            print("# summary --user-word: \(userWords.count) 語を azooKey の動的ユーザー辞書に入れた (計測だけ)")
+        }
+        for pair in learnPairs {
+            let found = converter.measurementLearnOnce(reading: pair.reading, word: pair.word)
+            print("# learn \(pair.reading) -> \(pair.word): \(found ? "候補が見つかり、1 回確定したのと同じく学習させた" : "その語の候補が見つからなかった (学習していない)")")
+        }
         print("# summary Zenzai \(zenzai == nil ? "なし (AzooKeyKanaKanjiConverter の変換だけ)" : "ON (\(ZenzaiModel.Source.production.fileName))")")
+        if richCandidates {
+            print("# summary --rich-candidates: Zenzai の requestRichCandidates を true にする (計測だけ。\(zenzai == nil ? "Zenzai なしなので効かない" : "効く"))")
+        }
 
         var hits = 0
         var withContext = (0, 0)
@@ -184,9 +219,9 @@ enum ConvertEval {
         for row in rows {
             // 行ごとに組版を終えて、前の行の差分変換・学習が次の行に食い込まないようにする
             converter.endComposition()
-            converter.measurementRightContext = (ignoreRightContext || row.rightContext.isEmpty) ? nil : row.rightContext
+            let right = (ignoreRightContext || row.rightContext.isEmpty) ? nil : row.rightContext
             let start = Date()
-            let top = converter.clauses(for: row.reading, context: row.context.isEmpty ? nil : row.context).map(\.text).joined()
+            let top = converter.clauses(for: row.reading, context: row.context.isEmpty ? nil : row.context, rightContext: right).map(\.text).joined()
             let ms = Date().timeIntervalSince(start) * 1000
             times.append(ms)
             let hit = row.accepted.contains(top)
@@ -200,10 +235,9 @@ enum ConvertEval {
                 var list: [String] = []
                 let texts: [String]
                 if productCandidates {
-                    converter.measurementRightContext = nil   // 製品の候補ウィンドウには右文脈を渡さない
                     texts = converter.candidates(for: row.reading)   // 製品の候補ウィンドウの経路 (左文脈なし)
                 } else {
-                    texts = converter.rawMainResults(for: row.reading, context: row.context.isEmpty ? nil : row.context).map(\.text)
+                    texts = converter.rawMainResults(for: row.reading, context: row.context.isEmpty ? nil : row.context, rightContext: right).map(\.text)
                 }
                 for text in texts where seen.insert(text).inserted {
                     list.append(text.replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: "\n", with: " "))

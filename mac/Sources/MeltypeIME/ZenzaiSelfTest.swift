@@ -80,6 +80,23 @@ enum ZenzaiSelfTest {
         print("  変換 (\(rows.count) 文、第一候補の完全一致。1 回の変換の時間): Zenzai なし \(off.hits) 件 (p95 \(String(format: "%.1f", off.p95)) ms) → あり \(on.hits) 件 (p95 \(String(format: "%.1f", on.p95)) ms)")
         check(!rows.isEmpty && on.hits > off.hits, "(変換) Zenzai を ON にすると、第一候補の一致が増える (製品の経路で効いている)")
         check(model.isUsable, "(変換) 計測のあいだ、安全弁で止められていない")
+        // 要件 061: Zenzai を使えなくした直後に、同じ読みをもう一度変換しても落ちない (落ちるとこの自己テストごと止まる)。
+        // 上の「安全弁で止められていない」の確認の後に置き、止めるのは設定の側 (zenzaiEnabled) だけにする (model は止めない)。
+        var enabled = true
+        let switcher = MeltypeConverter(dictionaryURL: MeltypeConverter.resource("Dictionary"), emojiDictionaryURL: MeltypeConverter.emojiDictionary(),
+                                        memoryDirectory: root.appendingPathComponent("memory-switch", isDirectory: true), incremental: true,
+                                        zenzai: model, zenzaiEnabled: { enabled })
+        let switchRows = rows.prefix(40)
+        var answered = 0
+        for row in switchRows {
+            switcher.endComposition()
+            enabled = true
+            _ = switcher.clauses(for: row.reading, context: nil)
+            enabled = false
+            if !switcher.rawMainResults(for: row.reading).isEmpty { answered += 1 }
+            _ = switcher.predictions(for: row.reading)   // 予測の要求 (キャッシュを通らない) も同じ読みで
+        }
+        check(!switchRows.isEmpty && answered == switchRows.count, "(変換) Zenzai を使えなくした直後に同じ読みを変換しても落ちず、結果が出る (\(answered)/\(switchRows.count) 文。要件 061)")
     }
 
     static func run(network: Bool) -> Bool {
