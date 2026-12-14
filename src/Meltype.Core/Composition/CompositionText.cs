@@ -274,7 +274,7 @@ public sealed class CompositionText
             // (1.5kgto100MB → 1.5kg1と00MB)。数字を足す前に、残りを単位に戻す (要件 050)
             Normalize(final: true);
         }
-        else FixTypos();
+        else FixTypos(correct: c != '@');
         // 数字の後の . と , は小数点・桁区切り (GPL3.0、1,000)。ここでは句点・読点にしない。
         if (c is ',' or '.' && _units.Count > 0 && _units[^1].Raw is [var previous] && char.IsAsciiDigit(previous))
         {
@@ -1326,7 +1326,7 @@ public sealed class CompositionText
         // コード系アプリの語の頭で、打った英字まるごとがコマンド名 (cd・ls・make) なら、打ち終わり (確定・Space・Tab・Enter) だけ英字にする (K79)。
         // 打っている間は今までの見え方。判定の強さ「手動」・かな入力・語の頭でない (日本語を確定した直後) ときは何も変えない。
         if (final && CommandNameInput(units, frozen, pendingFrozen) is { } command) return [new CompositionSegment(true, "", command)];
-        if (frozen == 0 && !pendingFrozen) return _detector.Segment(units, Pending, PrecedingEnglish, FollowingEnglish, EffectiveLevel, PrecedingEnglishSentence, KanaInput, final, PrecedingWordStart, PrecedingOpener, CompositionDetector.IsNewlineAfter(PrecedingTail));
+        if (frozen == 0 && !pendingFrozen) return _detector.Segment(units, Pending, PrecedingEnglish, FollowingEnglish, EffectiveLevel, PrecedingEnglishSentence, KanaInput, final, PrecedingWordStart, PrecedingOpener, CompositionDetector.IsNewlineAfter(PrecedingTail), CompositionDetector.IsNumberAfter(PrecedingTail));
         var result = new List<CompositionSegment>();
         void Add(CompositionSegment segment)
         {
@@ -1500,7 +1500,7 @@ public sealed class CompositionText
     public string? Suggestion()
     {
         if (Mode != DisplayMode.Auto || EffectiveLevel != DetectionLevel.Manual || IsNumeric) return null;
-        var suggested = _detector.Segment(_units, Pending, PrecedingEnglish, FollowingEnglish, DetectionLevel.Balanced, PrecedingEnglishSentence, KanaInput, startsWord: PrecedingWordStart, precedingOpener: PrecedingOpener, afterNewline: CompositionDetector.IsNewlineAfter(PrecedingTail));
+        var suggested = _detector.Segment(_units, Pending, PrecedingEnglish, FollowingEnglish, DetectionLevel.Balanced, PrecedingEnglishSentence, KanaInput, startsWord: PrecedingWordStart, precedingOpener: PrecedingOpener, afterNewline: CompositionDetector.IsNewlineAfter(PrecedingTail), afterNumber: CompositionDetector.IsNumberAfter(PrecedingTail));
         if (!suggested.Any(s => s.IsEnglish) || suggested.SequenceEqual(Segments())) return null;
         return string.Join(" ", suggested.Where(s => s.IsEnglish).Select(s => s.Raw));
     }
@@ -1818,6 +1818,14 @@ public sealed class CompositionText
                 Diagnostics.Log.Decision($"ローマ字の打ち間違いを直しました: {Diagnostics.Log.Text(fix.Wrong)}→{Diagnostics.Log.Text(fix.Right)}");
                 var analysis = _detector.Romaji.AnalyzeFragment(fix.Right);
                 var units = analysis.Tokens.Select(t => new CompositionUnit(t.Kana, t.Romaji)).ToList();
+                // 後ろに @ が続く並び (sumimsen|@) の最後の n・読めない子音は、捨てずに単位にする (ん、または英字のまま。Normalize(final) と同じ)。
+                // 入れないと sumimsen@ が すみませ@ になる (要件 071 で @ の直前では直さなくなり、確定のときに直すようになったため)。
+                // @ 以外 (数字の前の otsukaresmadesun|1 など) は今までどおり
+                if (!atEnd && analysis.Partial.Length > 0 && _units[end].Raw == "@")
+                {
+                    if (analysis.Partial is "n" or "N") units.Add(new CompositionUnit("ん", analysis.Partial));
+                    else units.AddRange(analysis.Partial.Select(p => new CompositionUnit(p.ToString(), p.ToString())));
+                }
                 _units.RemoveRange(start, end - start);
                 _units.InsertRange(start, units);
                 if (atEnd)
@@ -1895,6 +1903,21 @@ public sealed class CompositionText
         return start;
     }
 
+    /// <summary>区間 s のすぐ前が、\ か、\ から英字だけで続いている並びか (要件 079)。</summary>
+    private static bool AfterBackslashLetters(IReadOnlyList<CompositionSegment> segments, int s)
+    {
+        for (var k = s - 1; k >= 0; k--)
+        {
+            var raw = segments[k].Raw;
+            for (var i = raw.Length - 1; i >= 0; i--)
+            {
+                if (raw[i] == '\\') return true;
+                if (!char.IsAsciiLetter(raw[i])) return false;
+            }
+        }
+        return false;
+    }
+
     /// <summary>
     /// 打った英字 (Raw) の 1 文字ずつが、今の表示で英単語 (5 文字以上の知っている語: meeting) の区間に入っているか。
     /// 短い語 (onegai|shim|su の shim) は、ローマ字の途中に偶然現れることが多いので含めない (打ち間違いとして直す)。
@@ -1906,6 +1929,19 @@ public sealed class CompositionText
         for (var s = 0; s < segments.Count; s++)
         {
             var segment = segments[s];
+            // メールアドレス (onegaishimsu@example.com) の @ の前後と、@ の後ろの名前 (@kuraido) の英字も、表示のまま英字にする
+            // (@ の前の onegaishimsu を onegaishimasu に直して、打っていない a が足されていた: 本家 #2801、要件 071)
+            if (segment.IsEnglish && (segment.Raw.Contains('@') || s >= 1 && segments[s - 1].Raw.EndsWith('@')))
+            {
+                for (var i = 0; i < segment.Raw.Length; i++) mask.Add(true);
+                continue;
+            }
+            // \ の後ろに続く英字の区間 (LaTeX のコマンド: \sinh、\dd|ots) も、表示のまま英字にする (要件 079。確定の直前の直しで \sin・\ddote になっていた)
+            if (segment.IsEnglish && segment.Raw.All(char.IsAsciiLetter) && AfterBackslashLetters(segments, s))
+            {
+                for (var i = 0; i < segment.Raw.Length; i++) mask.Add(true);
+                continue;
+            }
             // 英語の語.の後ろの英字 (ドメイン・拡張子: Meltype.amr、MeltypeTip.dll) も、表示のまま英字にする (amr を あめ に直していた: 本家 issue #260)
             if (segment.IsEnglish && s >= 2 && segments[s - 1] is { IsEnglish: true, Raw: "." } && segments[s - 2].IsEnglish && segments[s - 2].Raw.Any(char.IsAsciiLetter))
             {
