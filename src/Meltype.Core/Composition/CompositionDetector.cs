@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Yukishiro
 
 using System.Text;
+using System.Text.RegularExpressions;
 using Meltype.Config;
 using Meltype.Detection;
 
@@ -15,7 +16,7 @@ namespace Meltype.Composition;
 /// 未確定のうちは何度でも表示を作り直せるので、ここでの判定は IME 自動切替より積極的でよいが、
 /// 既定は日本語で、英語と判断できる根拠があるときだけ英字にする。
 /// </summary>
-public sealed class CompositionDetector
+public sealed partial class CompositionDetector
 {
     private readonly RomajiDetector _romaji;
     private readonly DictionaryDetector _japanese;
@@ -60,8 +61,41 @@ public sealed class CompositionDetector
         _proper = proper ?? new ProperNouns();
     }
 
+    private sealed record DefaultAssets(
+        DictionaryDetector Japanese,
+        ProperNouns Proper,
+        EnglishDetector English,
+        TypoDetector Typo,
+        KanaDetector Kana,
+        string[] JapaneseModeWords);
+
+    private static readonly Lazy<DefaultAssets> EmbeddedAssets = new(() =>
+    {
+        var romaji = new RomajiDetector();
+        var japaneseWords = DictionarySource.Load("japanese.txt", null).ToList();
+        var japanese = new DictionaryDetector(japaneseWords, romaji);
+        var proper = ProperNouns.Load(null);
+        var english = new EnglishDetector(DictionarySource.Load("english.txt", null).Concat(proper.LowercaseWords));
+        var modeWords = DictionarySource.Load("japanese-mode.txt", null).ToArray();
+        return new DefaultAssets(japanese, proper, english, new TypoDetector(japanese.Words), new KanaDetector(japaneseWords, romaji), modeWords);
+    });
+
+    private static bool HasAnyUserDictionary(string? userDictionaryDirectory) =>
+        userDictionaryDirectory is not null &&
+        (File.Exists(Path.Combine(userDictionaryDirectory, "japanese.txt")) ||
+         File.Exists(Path.Combine(userDictionaryDirectory, "english.txt")) ||
+         File.Exists(Path.Combine(userDictionaryDirectory, "propernouns.txt")) ||
+         File.Exists(Path.Combine(userDictionaryDirectory, "japanese-mode.txt")));
+
     public static CompositionDetector CreateDefault(string? userDictionaryDirectory = null)
     {
+        if (!HasAnyUserDictionary(userDictionaryDirectory))
+        {
+            var assets = EmbeddedAssets.Value;
+            var shared = new CompositionDetector(new RomajiDetector(), assets.Japanese, assets.English, assets.Typo, assets.Proper, assets.Kana);
+            foreach (var word in assets.JapaneseModeWords) shared.KanaInJapaneseModeWords.Add(word);
+            return shared;
+        }
         var romaji = new RomajiDetector();
         var japaneseWords = DictionarySource.Load("japanese.txt", userDictionaryDirectory).ToList();
         var japanese = new DictionaryDetector(japaneseWords, romaji);
@@ -253,7 +287,7 @@ public sealed class CompositionDetector
     /// <param name="precedingOpener">キャレットの前の文字が開きの記号ならその記号 (<see cref="OpenerBefore"/>)。保護区間の範囲を、対応する閉じの記号までにする。</param>
     /// <param name="afterNewline">キャレットの前が行頭か (最後の改行の後ろが空白・タブ・全角空白だけ。<see cref="IsNewlineAfter"/>)。前の行の英語は、オプションの「直前が英語」にしない。</param>
     public IReadOnlyList<CompositionSegment> Segment(IReadOnlyList<CompositionUnit> units, string pending, bool? precedingEnglish = null, bool? followingEnglish = null,
-        DetectionLevel level = DetectionLevel.Balanced, bool englishSentence = false, bool kanaInput = false, bool final = false, bool startsWord = true, string? precedingOpener = null, bool afterNewline = false)
+        DetectionLevel level = DetectionLevel.Balanced, bool englishSentence = false, bool kanaInput = false, bool final = false, bool startsWord = true, string? precedingOpener = null, bool afterNewline = false, bool afterNumber = false)
     {
         // 先頭の z + h/j/k/l の矢印 (zh = ←) は、英語かどうかを判定せず日本語の区間にする。
         // (macOS のスペルチェッカーは zh を英単語と答えるので、判定に回すと矢印が元の綴りに戻る。先頭の zhang・zlib は CompositionText が矢印を取り消して英字に戻す)
@@ -264,7 +298,7 @@ public sealed class CompositionDetector
             var arrowSegment = Japanese(units, 0, arrows, "");
             if (arrows == units.Count && pending.Length == 0) return [arrowSegment];
             // 矢印のあとは語の頭ではない (直前の単位が空白ではない)
-            return [arrowSegment, .. Segment([.. units.Skip(arrows)], pending, precedingEnglish, followingEnglish, level, englishSentence, kanaInput, final, startsWord: false)];
+            return [arrowSegment, .. Segment([.. units.Skip(arrows)], pending, precedingEnglish, followingEnglish, level, englishSentence, kanaInput, final, startsWord: false, afterNumber: afterNumber)];
         }
         // 記号を混ぜて書く名前・略語 (B.o.B、U.S.A.、Chri$tian、Ke$ha) は、入力全体がその形のときだけ英字のまま 1 語にする (本家 #303・PR #315)。
         // 英単語に見えないので、FindSpans (日本語の打ちかけとして B.お。B などに区切る) や P29 の DotSuffixEnd には回さない。
@@ -272,12 +306,12 @@ public sealed class CompositionDetector
         {
             return [new CompositionSegment(true, "", stylized)];
         }
-        var segments = FindSpans(units, pending, precedingEnglish, followingEnglish, level, englishSentence && precedingEnglish == true, kanaInput, final, startsWord: startsWord, precedingOpener: precedingOpener, afterNewline: afterNewline);
+        var segments = FindSpans(units, pending, precedingEnglish, followingEnglish, level, englishSentence && precedingEnglish == true, kanaInput, final, startsWord: startsWord, precedingOpener: precedingOpener, afterNewline: afterNewline, afterNumber: afterNumber);
         if (kanaInput) return segments;
         // 英語の後ろの , . は半角にしたが、すぐ後ろに日本語が続いた (Ok,konnna → Ok、こんな) なら、日本語の文の句読点にして分け直す。
         if (PunctuationBeforeJapanese(units, segments) is { } japanesePunctuation)
         {
-            segments = FindSpans(units, pending, precedingEnglish, followingEnglish, level, englishSentence && precedingEnglish == true, kanaInput, final, japanesePunctuation, startsWord, precedingOpener, afterNewline);
+            segments = FindSpans(units, pending, precedingEnglish, followingEnglish, level, englishSentence && precedingEnglish == true, kanaInput, final, japanesePunctuation, startsWord, precedingOpener, afterNewline, afterNumber);
         }
         // 辞書にない英単語 (stackoverflow など) を最初から打っているなら全体を英語にする (カスタム表でしか読めない綴りは除く)。
         // 途中の区間 (… flow) だけを英語にすると「sたcこvえrflow」のようになってしまう。
@@ -299,11 +333,14 @@ public sealed class CompositionDetector
     /// </summary>
     private static bool IsStylizedName(string token) =>
         token.Length >= 3 && token.IndexOfAny(['.', '$']) > 0 && // 1 キーごとに呼ばれるので、記号が無い入力はここで除く
-        (token.Any(char.IsAsciiLetterUpper) && DottedLetters.IsMatch(token) ||
-         char.IsAsciiLetterUpper(token[0]) && DollarName.IsMatch(token));
+        (token.Any(char.IsAsciiLetterUpper) && DottedLetters().IsMatch(token) ||
+         char.IsAsciiLetterUpper(token[0]) && DollarName().IsMatch(token));
 
-    private static readonly System.Text.RegularExpressions.Regex DottedLetters = new(@"^(?:[A-Za-z]\.)+[A-Za-z]\.?\z");
-    private static readonly System.Text.RegularExpressions.Regex DollarName = new(@"^[A-Za-z]+(?:\$[A-Za-z]+)+\z");
+    [GeneratedRegex(@"^(?:[A-Za-z]\.)+[A-Za-z]\.?\z")]
+    private static partial Regex DottedLetters();
+
+    [GeneratedRegex(@"^[A-Za-z]+(?:\$[A-Za-z]+)+\z")]
+    private static partial Regex DollarName();
 
     private List<CompositionSegment>? UnknownWordThenJapanese(IReadOnlyList<CompositionUnit> units, string pending, List<CompositionSegment> segments, DetectionLevel level, string whole)
     {
@@ -351,7 +388,7 @@ public sealed class CompositionDetector
     }
 
     private List<CompositionSegment> FindSpans(IReadOnlyList<CompositionUnit> units, string pending, bool? precedingEnglish, bool? followingEnglish, DetectionLevel level, bool englishSentence, bool kanaInput, bool final,
-        HashSet<int>? japanesePunctuation = null, bool startsWord = true, string? precedingOpener = null, bool afterNewline = false)
+        HashSet<int>? japanesePunctuation = null, bool startsWord = true, string? precedingOpener = null, bool afterNewline = false, bool afterNumber = false)
     {
         var n = units.Count;
         var segments = new List<CompositionSegment>();
@@ -362,8 +399,16 @@ public sealed class CompositionDetector
         // 前の文脈の点数: 英文の続きなら +2、英語なら +1、日本語なら -1、分からなければ 0。
         int BeforeScore(int start) => start == 0 && englishSentence ? 2 : Score(PrecededByEnglish(start));
         // 語の頭から始まる直前が英語の語 (オプション -name の根拠): 先頭なら入力欄の確定済みの文字、途中なら直前の英語の区間 (間は空白・記号だけ)
-        bool EnglishWordBefore(int start) => start == 0 ? precedingEnglish == true && !afterNewline
-            : segments.Count > 0 && segments[^1].IsEnglish && Enumerable.Range(japaneseStart, start - japaneseStart).All(k => IsAsciiSymbol(units[k]) || units[k].Raw.All(char.IsWhiteSpace));
+        bool EnglishWordBefore(int start)
+        {
+            if (start == 0) return precedingEnglish == true && !afterNewline;
+            if (segments.Count == 0 || !segments[^1].IsEnglish) return false;
+            for (var k = japaneseStart; k < start; k++)
+            {
+                if (!IsAsciiSymbol(units[k]) && !IsAllWhiteSpace(units[k].Raw)) return false;
+            }
+            return true;
+        }
         var i = 0;
         var bracketCloser = -1;
         while (i < n)
@@ -377,6 +422,13 @@ public sealed class CompositionDetector
                 // 日本語の 「 (確定済みの 「 も) に対応する ] は範囲に入れず、日本語の 」 のまま (下の「英語の後ろの記号は半角」に回さない)
                 if (protectedEnd < n && units[protectedEnd].Raw == "]" && (i > 0 ? units[i - 1].Raw == "[" && PrecededByEnglish(i) != true : precedingOpener == "「")) bracketCloser = protectedEnd;
             }
+            // 日本語の区間の途中の i + 大文字で始まる知っている名前 (atarashi|i|OS) は、i を前のかなに付けると日本語の語 (atarashii・kawaii) で
+            // 終わるなら、形容詞の い として日本語に残す (要件 076、本家 #2836。あたらしiOS になっていた)。すごい|iPhone (sugoii は語ではない) は今のまま。
+            if (found < 0 && protectedEnd < 0 && !kanaInput && level != DetectionLevel.Manual && i > japaneseStart && AdjectiveIBeforeIName(units, japaneseStart, i, pending))
+            {
+                i++;
+                continue;
+            }
             // ドメイン・拡張子の . の後ろは、ローマ字として読めても英字のままにする (tetr.io、Tetr.TV、MeltypeTip.dll)。
             // (本家 yksr-melt/Meltype の PR #267 / issue #260・#254 と同じ変更)
             if (found < 0 && !kanaInput && level != DetectionLevel.Manual && i > 0 && units[i - 1].Raw == "." && PrecededByEnglish(i) == true) found = DotSuffixEnd(units, i, pending, final);
@@ -389,7 +441,7 @@ public sealed class CompositionDetector
             }
             // 英文の中の記号 (, . ! ? -) は読点・句点にせず半角のまま。日本語の文の中の英単語の後 (今日はgoogle、) は日本語の記号。
             // (かな入力では 、。 も かなのキーなので対象外。改行の直後の - は前の行の英語の続きではない: --sorekara の「ーー」。A-5)
-            if (found < 0 && !kanaInput && i != bracketCloser && IsAsciiSymbol(units[i]) && PrecededByEnglish(i) == true && !(i == 0 && afterNewline && units[i].Raw == "-") && segments.All(s => s.IsEnglish || !s.Raw.Any(char.IsAsciiLetter)) &&
+            if (found < 0 && !kanaInput && i != bracketCloser && IsAsciiSymbol(units[i]) && PrecededByEnglish(i) == true && !(i == 0 && afterNewline && units[i].Raw == "-") && !(i == 0 && afterNumber && !englishSentence && units[i].Raw == ",") && segments.All(s => s.IsEnglish || !s.Raw.Any(char.IsAsciiLetter)) &&
                 japanesePunctuation?.Contains(i) != true) found = i + 1;
             // 前に日本語の区間があっても、英語の語のすぐ後ろの . に、拡張子・ドメイン (Cargo.toml、README.md) が空白なしで続くか、
             // 版の名前 (preview・beta・rc) の後ろの . に数字が続く (preview.4) なら、名前の中の . なので半角のまま
@@ -397,6 +449,10 @@ public sealed class CompositionDetector
             if (found < 0 && !kanaInput && level != DetectionLevel.Manual && units[i].Raw == "." && i > 0 && i + 1 < n && PrecededByEnglish(i) == true &&
                 char.IsAsciiLetter(units[i - 1].Raw[^1]) && japanesePunctuation?.Contains(i) != true &&
                 (units[i + 1].Raw is [var digitAfter, ..] && char.IsAsciiDigit(digitAfter) && VersionLabelBefore(units, i) || NameAfterDot(units, i + 1, pending, final))) found = i + 1;
+            // 日本語のすぐ後ろの .NET (imatukutteru.NETno、kore.NETno) は、. から名前なので半角のまま 1 つの英語の区間にする
+            // (要件 068。句点にすると いまつくってる。NETの になっていた)。大文字 3 文字の NET だけ (sore.Next・kore.Net は今までどおり句点)。
+            // . のすぐ前の単位がかな (れ・と) のときだけ。英字の語の後ろ (ASP.NET's・VB.NET_no) は、名前の続きを切ってしまうので今までどおり (査読 2 周目)
+            if (found < 0 && !kanaInput && level != DetectionLevel.Manual && i > 0 && units[i].Raw == "." && DotNetNameEnd(units, i, pending) is var dotNet and > 0) found = dotNet;
             if (!kanaInput && found < 0) found = UserNameEnd(units, i, pending);
             // 設定「英単語の後ろの英字の名前を英語にする」(本家 #1039): 前が英語の語 (Koki Ogawa の Ogawa) は、
             // 1 文字の大文字 + 助詞で始まる語 (O|gawa) に分けない。英語の文脈の続きなので、そのまま英語の区間として見る。
@@ -418,7 +474,7 @@ public sealed class CompositionDetector
                 // 後ろが記号だけ (let's go! の !) なら、語はそこで打ち終わっている: Enter で確定するときと同じく末尾の語として見る
                 // (記号を日本語の続きとみなして、英文の中の go・no を ご・の にしていた)。
                 // (入力が 1 語 + 記号だけのとき。途中の区間 (BE|kana|?) の後ろの記号は、今までどおり日本語の続きとみなす)
-                var symbolsAfter = i == 0 && j < n && pending.Length == 0 && Enumerable.Range(j, n - j).All(k => IsAsciiSymbol(units[k]));
+                var symbolsAfter = i == 0 && j < n && pending.Length == 0 && AllAsciiSymbols(units, j, n);
                 var after = j == n || symbolsAfter ? followingEnglish : false;
                 // 英単語のすぐ後ろの する の活用 (push + site = して、commit + sita = した) は、英単語 (site) でも日本語
                 // (末尾だと pushsite 全体が英字になっていた)。
@@ -507,6 +563,21 @@ public sealed class CompositionDetector
             segments.Add(Japanese(units, japaneseStart, n, pending));
         }
         return segments;
+    }
+
+    /// <summary>
+    /// 位置 dot (1 以上) の . のすぐ前の単位がかなで、すぐ後ろが大文字の N・E・T の 3 単位で、その後ろに大文字・' ・_ が続かないなら、T の次の位置。違えば -1 (要件 068)。
+    /// 後ろに大文字が続く形 (.NETWORK・.NETFramework) は別の語かもしれないので含めない。' と _ (.NET's・.NET_no) は英字の名前の続きなので含めない。
+    /// 数字 (.NET8) と小文字 (助詞: .NETno) は名前の後ろ。
+    /// </summary>
+    private static int DotNetNameEnd(IReadOnlyList<CompositionUnit> units, int dot, string pending)
+    {
+        var end = dot + 4;
+        static bool IsKana(char c) => c is >= 'ぁ' and <= 'ー';
+        if (units[dot - 1].Kana is not { Length: > 0 } before || !before.All(IsKana)) return -1;
+        if (end > units.Count || units[dot + 1].Raw != "N" || units[dot + 2].Raw != "E" || units[dot + 3].Raw != "T") return -1;
+        var next = end < units.Count ? units[end].Raw : pending;
+        return next is [var c, ..] && (char.IsAsciiLetterUpper(c) || c is '\'' or '_') ? -1 : end;
     }
 
     /// <summary>
@@ -1146,6 +1217,28 @@ public sealed class CompositionDetector
     }
 
     /// <summary>
+    /// 単位 i が小文字の i 1 つで、すぐ後ろが大文字で始まり、i から始まる知っている名前 (iOS・iMac・iPad・iPhone) が続き、
+    /// 日本語の区間 (japaneseStart〜i) の後ろに i を付けた綴りが、4 文字以上の日本語の辞書の語 (japanese.txt。利用者辞書を含む: atarashii・kawaii・ookii) で終わるか (要件 076)。
+    /// </summary>
+    private bool AdjectiveIBeforeIName(IReadOnlyList<CompositionUnit> units, int japaneseStart, int i, string pending)
+    {
+        if (units[i].Raw != "i" || i + 1 >= units.Count || units[i + 1].Raw is not [var capital, ..] || !char.IsAsciiLetterUpper(capital)) return false;
+        var before = Raw(units, japaneseStart, i);
+        if (before is not [.., 'i']) return false;
+        var end = i + 1;
+        while (end < units.Count && units[end].Raw.Length > 0 && units[end].Raw.All(char.IsAsciiLetter)) end++;
+        var name = false;
+        for (var e = end; e > i + 1 && !name; e--) name = IsKnownCapitalizedWord(Raw(units, i, e) + (e == units.Count ? pending : ""));
+        if (!name) return false;
+        var withI = before + "i";
+        for (var length = 4; length <= withI.Length; length++)
+        {
+            if (_japanese.Words.ContainsWord(withI[^length..])) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
     /// start から、助詞 1 つ (to・no・de・wo …、小文字だけ) のすぐ後ろに大文字で始まる単位が続くなら、その助詞の終わり (単位の位置)。無ければ -1 (要件 054)。
     /// </summary>
     private static int ParticleBeforeCapitalEnd(IReadOnlyList<CompositionUnit> units, int start)
@@ -1249,6 +1342,31 @@ public sealed class CompositionDetector
         while (end > 0 && char.IsAsciiDigit(preceding[end - 1])) end--;
         return end == 0 || char.IsWhiteSpace(preceding[end - 1]) || WordOpeners.ContainsKey(preceding[end - 1].ToString()) || char.IsAscii(preceding[end - 1]);
     }
+
+    /// <summary>
+    /// キャレットの前が数字で終わり、英文の続きではないか (100・1,000・今日は100)。最後の改行・日本語の文字より後ろに英字 (é・キリル文字など ASCII 以外の英字も含む) が無く、空白を除いた最後が数字。
+    /// (I have 2・GitHub 100・abc2 は英字があるので false。先頭の , を半角に固定するかの判断に使う。要件 081 の 100, → 100、 と考え方をそろえる)
+    /// </summary>
+    public static bool IsNumberAfter(string? preceding)
+    {
+        if (string.IsNullOrEmpty(preceding)) return false;
+        var end = preceding.Length;
+        while (end > 0 && char.IsWhiteSpace(preceding[end - 1])) end--;
+        if (end == 0 || !char.IsAsciiDigit(preceding[end - 1])) return false;
+        for (var i = end - 1; i >= 0; i--)
+        {
+            var c = preceding[i];
+            if (c is '\n' or '\r' or '\u2028' or '\u2029' or '\u0085') break;
+            if (char.IsAsciiLetter(c)) return false;
+            if (IsJapaneseStop(c)) break; // かな・漢字・日本語の句読点・全角形 (日本語の文): ここで遡りをやめる
+            if (c >= 0x80 && char.IsLetter(c)) return false; // é・キリル文字など ASCII 以外の英字は英語とみなす。全角空白・引用符・ダッシュ・…・絵文字 (サロゲート) は飛ばして遡る
+        }
+        return true;
+    }
+
+    /// <summary>IsNumberAfter が遡りをやめる日本語の文字: かな (長音 ー を含む) U+3040–30FF、CJK 漢字 U+3400–9FFF・U+F900–FAFF、CJK の句読点・括弧 U+3001–303F (全角空白 U+3000 は除く)、全角形・半角カナ U+FF01–FFEF。</summary>
+    private static bool IsJapaneseStop(char c) =>
+        c is >= '\u3001' and <= '\u303F' or >= '\u3040' and <= '\u30FF' or >= '\u3400' and <= '\u9FFF' or >= '\uF900' and <= '\uFAFF' or >= '\uFF01' and <= '\uFFEF';
 
     /// <summary>キャレットの前が改行のあとか (最後の改行 \n・\r・U+2028・U+2029・U+0085 より後ろが空白 (半角・タブ・全角) だけ。空も含む)。オプション (-name) の「直前が英語」は同じ行の英語だけ。</summary>
     public static bool IsNewlineAfter(string? preceding)
@@ -1364,6 +1482,18 @@ public sealed class CompositionDetector
                     || letters.Length <= 2 && letters.Length == word.Length - 1 || englishWordBefore(start);
             }
         }
+        if (HexColorLength(word, final || wordEnd < n) is var hexColor and > 0)
+        {
+            // カラーコード (#30b0e8) は # と 16 進の桁だけを英字のまま。後ろの記号 (; , )) は今までどおり判定する。桁の終わりが単位の途中なら守らない
+            var hexOffset = 0;
+            for (var k = start; k < wordEnd; k++)
+            {
+                if (hexOffset == hexColor) return k;
+                hexOffset += units[k].Raw.Length;
+                if (hexOffset > hexColor) return -1;
+            }
+            return Finish(wordEnd);
+        }
         if (!isPath && !isVariable && !isOption) return -1;
         if (isOption) return Finish(wordEnd);
         // 最後の要素が拡張子付き (最初の . が要素の先頭ではない) なら、拡張子の終わりまで。後ろの助詞は今までどおり判定する。
@@ -1382,6 +1512,38 @@ public sealed class CompositionDetector
             offset += units[k].Raw.Length;
         }
         return Finish(wordEnd);
+    }
+
+    /// <summary>
+    /// 語 (空白まで) が # + 16 進のカラーコード (#30b0e8・#fff・#30b0e8ff) で始まるなら、# と桁の文字数。違えば 0 (要件 053、本家 #2383)。
+    /// 桁は 3・4・6・8 で、後ろは語の終わりか英字・数字以外の記号 (; , ))。後ろに英字が続く形 (#30b0e8wo) は守らない。
+    /// 桁の終わりの de は、2 桁短くてもカラーコードなら助詞の で として残す (#beefde → #beef|で、#30b0e8de → #30b0e8|で)。
+    /// ハッシュタグと見分けられない形は守らない: 英字だけでローマ字として最後まで読める (#abe・#eee。c を か行に読む #cafe も)、
+    /// 数字の後ろに読める英字だけが続く (#1de・#10ba)。頭の っ も読める形に数える (#fffa っっふぁ・#bba っば)。数字だけ (#123) は今も英字のままなので扱わない。
+    /// 打っている途中 (語の後ろに空白も記号も無く、確定でもない) は、英字がローマ字の打ちかけとして読めるあいだはかなのまま
+    /// (#caf → #かf。ハッシュタグ #cafe を打つ途中で英字にちらつかないため)。--no-edit の判定と同じく、確定・空白・記号で英字にする (#fff は確定で英字)。
+    /// </summary>
+    private int HexColorLength(string word, bool wordClosed)
+    {
+        if (word.Length < 4 || word[0] != '#') return 0;
+        var digits = 0;
+        while (1 + digits < word.Length && char.IsAsciiHexDigit(word[1 + digits])) digits++;
+        if (1 + digits < word.Length && char.IsAsciiLetterOrDigit(word[1 + digits])) return 0;
+        var hex = word.Substring(1, digits).ToLowerInvariant();
+        var complete = wordClosed || 1 + digits < word.Length;
+        if (digits is 6 or 8 && hex.EndsWith("de", StringComparison.Ordinal)) return IsHexColor(hex[..^2], true) ? digits - 1 : 0;
+        return IsHexColor(hex, complete) ? 1 + digits : 0;
+    }
+
+    private bool IsHexColor(string hex, bool complete)
+    {
+        if (hex.Length is not (3 or 4 or 6 or 8) || !hex.Any(char.IsAsciiLetter)) return false;
+        static bool Full(RomajiAnalysis a) => a is { IsValid: true, Partial: "" or "n" };
+        var letters = hex.TrimStart("0123456789".ToCharArray());
+        if (!letters.All(char.IsAsciiLetter)) return true;
+        var cRow = RomajiDetector.ReadCRow(letters);
+        if (!complete && (_romaji.AnalyzeFragment(letters).IsValid || _romaji.AnalyzeFragment(cRow).IsValid)) return false;
+        return !(Full(_romaji.Analyze(letters)) || Full(_romaji.Analyze(cRow)) || Full(_romaji.AnalyzeFragment(letters)) || Full(_romaji.AnalyzeFragment(cRow)));
     }
 
     /// <summary>
@@ -1812,11 +1974,8 @@ public sealed class CompositionDetector
         return typo.Count == 0;
     }
 
-    private static CompositionSegment Japanese(IReadOnlyList<CompositionUnit> units, int start, int end, string pending)
-    {
-        var kana = string.Concat(Enumerable.Range(start, end - start).Select(k => units[k].Kana));
-        return new CompositionSegment(false, kana, Raw(units, start, end) + pending);
-    }
+    private static CompositionSegment Japanese(IReadOnlyList<CompositionUnit> units, int start, int end, string pending) =>
+        new(false, Kana(units, start, end), Raw(units, start, end) + pending);
 
     /// <summary>単位 [start, end) に、ローマ字として読めなかった英字 (かなにならなかった 1 文字) があるか。</summary>
     /// <summary>
@@ -1861,13 +2020,63 @@ public sealed class CompositionDetector
     {
         var i = k;
         while (i >= 0 && units[i].Raw is "w" or "W" && units[i].Kana == units[i].Raw) i--;
-        return i < k && i >= 0 && units[i].Kana is [var kana, ..] && kana is >= 'ぁ' and <= 'ヺ' &&
-               Enumerable.Range(k + 1, units.Count - k - 1).TakeWhile(j => units[j].Raw.Length > 0 && char.IsAsciiLetter(units[j].Raw[0])).All(j => units[j].Raw is "w" or "W");
+        if (!(i < k && i >= 0 && units[i].Kana is [var kana, ..] && kana is >= 'ぁ' and <= 'ヺ')) return false;
+        for (var j = k + 1; j < units.Count; j++)
+        {
+            var raw = units[j].Raw;
+            if (raw.Length == 0 || !char.IsAsciiLetter(raw[0])) break;
+            if (raw is not ("w" or "W")) return false;
+        }
+        return true;
     }
 
-    private static string Kana(IReadOnlyList<CompositionUnit> units, int start, int end) =>
-        string.Concat(Enumerable.Range(start, end - start).Select(k => units[k].Kana));
+    private static bool AllAsciiSymbols(IReadOnlyList<CompositionUnit> units, int start, int end)
+    {
+        for (var k = start; k < end; k++) if (!IsAsciiSymbol(units[k])) return false;
+        return true;
+    }
 
-    private static string Raw(IReadOnlyList<CompositionUnit> units, int start, int end) =>
-        string.Concat(Enumerable.Range(start, end - start).Select(k => units[k].Raw));
+    private static bool IsAllWhiteSpace(string text)
+    {
+        for (var i = 0; i < text.Length; i++) if (!char.IsWhiteSpace(text[i])) return false;
+        return true;
+    }
+
+    private static string Kana(IReadOnlyList<CompositionUnit> units, int start, int end)
+    {
+        var count = end - start;
+        if (count <= 0) return "";
+        if (count == 1) return units[start].Kana;
+        var length = 0;
+        for (var k = start; k < end; k++) length += units[k].Kana.Length;
+        return string.Create(length, (units, start, end), static (span, state) =>
+        {
+            var pos = 0;
+            for (var k = state.start; k < state.end; k++)
+            {
+                var s = state.units[k].Kana;
+                s.CopyTo(span[pos..]);
+                pos += s.Length;
+            }
+        });
+    }
+
+    private static string Raw(IReadOnlyList<CompositionUnit> units, int start, int end)
+    {
+        var count = end - start;
+        if (count <= 0) return "";
+        if (count == 1) return units[start].Raw;
+        var length = 0;
+        for (var k = start; k < end; k++) length += units[k].Raw.Length;
+        return string.Create(length, (units, start, end), static (span, state) =>
+        {
+            var pos = 0;
+            for (var k = state.start; k < state.end; k++)
+            {
+                var s = state.units[k].Raw;
+                s.CopyTo(span[pos..]);
+                pos += s.Length;
+            }
+        });
+    }
 }

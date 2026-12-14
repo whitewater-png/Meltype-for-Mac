@@ -1,0 +1,7 @@
+# 要件 088: -> ・ <- を打って Space を押すと、変換の候補に → ・ ← を出す (docs/requirements/088-arrow-candidates.md)。
+# 候補に足すだけで、Enter の確定は変えない。この表は確定の文字だけを見るので、全部が守る行。候補に出ることは ArrowCandidates088Tests で見る。
+# 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打って Enter した結果を測る。実機の記録ではない。
+->	ー＞	full	要件 088 Core 2026-12-13 (守る: Enter の確定は今までどおり)
+<-	＜ー	full	要件 088 Core 2026-12-13 (守る: Enter の確定は今までどおり)
+a->b	あー＞b	full	要件 088 Core 2026-12-13 (守る: Enter の確定は今までどおり)
+kore->sore	これー＞それ	full	要件 088 Core 2026-12-13 (守る: Enter の確定は今までどおり)
