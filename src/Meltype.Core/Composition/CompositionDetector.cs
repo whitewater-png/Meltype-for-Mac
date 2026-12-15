@@ -1224,6 +1224,9 @@ public sealed partial class CompositionDetector
             if (!exact && smallKanaSpelling) return false;
             // 日本語のすぐ後ろの 2 文字の語で、変換ボックスでは読める綴り (こ + we = こうぇ、wi = うぃ) は日本語。
             if (smallKanaSpelling && lower.Length <= 2 && before < 0) return false;
+            // 日本語のすぐ後ろの 2 文字以下で同梱辞書に無い語 (実機の NSSpellChecker が英単語と返す nm・np など) は英語にしない
+            // (anm → あnm、sanm → さnm、anp → あnp になっていた。要件 090。同梱辞書の ok・pc などは今までどおり)。
+            if (before < 0 && lower.Length <= 2 && !inDictionary) return false;
             // ローマ字として読めない英単語。途中の区間は 3 文字以上だけ (短い語の偶然の一致を避ける)。
             return (atEnd && (exact || !conservative)) || span.Length >= 3;
         }

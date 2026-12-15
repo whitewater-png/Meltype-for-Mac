@@ -1095,6 +1095,7 @@ public sealed partial class CompositionController
     {
         _lastCommitEnglish = null;
         _lastCommitText = null;
+        _lastCommitTime = long.MinValue / 2;
         ClearCorrectable();
         _lastWord = null;
     }
@@ -4037,16 +4038,30 @@ public sealed partial class CompositionController
     {
         // 間に Enter・Tab・Space・BackSpace が入ったら、「to do 」の取り消しはもう使わない (キャレット前の文字が変わるので、ユーザーが打った文字を消してしまう)
         _pairedRevert = null;
-        if (_lastCommitText is null) return;
-        // BackSpace で、記録の最後の改行・タブ・空白が消える (I want ⏎⌫to go)
+        if (_lastCommitText is null)
+        {
+            ResetContext();
+            return;
+        }
+        // BackSpace で、記録の最後の改行・タブ・空白が消える (I want ⏎⌫to go)。本文を消したときは前の確定の記録を捨て、
+        // アプリの入力欄を読む (空の入力欄で macOS の attributedSubstring が nil を返しても、消した前の語を持ち越さない。要件 090)。
         if (vk == VirtualKeys.Back)
         {
             // 確定済みの文字が 1 字消えるので、確定し直しの記録 (キャレット前の文字との照合に使う) はもう合わない
             ClearCorrectable();
             if (_lastCommitText.EndsWith('\n') || _lastCommitText.EndsWith('\t') || _lastCommitText.EndsWith(' ')) _lastCommitText = _lastCommitText[..^1];
+            else ResetContext();
             return;
         }
-        var joined = _lastCommitText + (vk == VirtualKeys.Return ? "\n" : vk == VirtualKeys.Tab && !shift ? "\t" : vk == VirtualKeys.Space ? " " : "");
+        // Shift+Tab はタブが入るとは限らないので足さず、直前の文脈も維持する (既存仕様)。
+        if (vk == VirtualKeys.Tab && shift) return;
+        var added = vk == VirtualKeys.Return ? "\n" : vk == VirtualKeys.Tab ? "\t" : vk == VirtualKeys.Space ? " " : null;
+        if (added is null)
+        {
+            ResetContext();
+            return;
+        }
+        var joined = _lastCommitText + added;
         _lastCommitText = joined.Length > 20 ? joined[^20..] : joined;
     }
 

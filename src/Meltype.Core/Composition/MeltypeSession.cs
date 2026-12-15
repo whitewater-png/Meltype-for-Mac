@@ -465,13 +465,16 @@ public sealed class MeltypeSession
         }
         var down = new KeyEvent(vk, ch ?? 0, false, false, false, Environment.TickCount64);
         // Ctrl・Option・Command と一緒のキーは、変換ボックスが空ならアプリの操作 (コピーなど) なので触らない。
-        var modifier = control || alt || command;
+        // ただし JIS の Option+¥ (\) のように Option 単独で印刷可能な ASCII 記号 (数字は除く) を打つときは文字入力として扱う (要件 090)。
+        var altSymbol = alt && !control && !command && ch is { } altChar && CompositionController.StartsWithSymbol(altChar) && !char.IsAsciiDigit(altChar);
+        var modifier = control || (alt && !altSymbol) || command;
         // 前のトグルの取消の控えは、次のキーを処理する前に捨てる (取消は書き換えの直後にだけ呼ぶ)
         _controller.DiscardToggleUndo();
         if (Direct || !AppEnabled || !_settings().Enabled)
         {
-            // アプリに渡したキーでキャレットが動くかもしれないので、確定し直しの記録は捨てる (Windows 版と同じ)。
+            // アプリに渡したキーでキャレットが動くかもしれないので、確定し直しの記録と直前の文脈を捨てる (要件 090)。
             _controller.ForgetLastCommit();
+            _controller.ResetContext();
             return _host.Result(consumed: false);
         }
         // 確定した直後の語を 1 キーで直す: F10 = 英字、F6 = かな (設定が ON なら Ctrl+' / Ctrl+J も)。
@@ -511,9 +514,11 @@ public sealed class MeltypeSession
         if (!consumed && !VirtualKeys.IsModifier(vk))
         {
             _controller.ForgetLastCommit();
-            // Cmd+Return・Ctrl+Return などは、アプリの操作で改行が入るとは限らないので足さない。
-            // Shift+Return は足す (チャットアプリは Enter が送信で、改行は Shift+Enter。Hermes の実機のトレースで見つかった)。Shift+Tab は足さない
+            // Cmd+Return・Ctrl+Return などは、アプリの操作で改行が入るとは限らないので足さない (既存仕様で文脈も維持)。
+            // Shift+Return は足す (チャットアプリは Enter が送信で、改行は Shift+Enter。Hermes の実機のトレースで見つかった)。Shift+Tab は足さない。
+            // Cmd+A・Cmd+X などの Return 以外の修飾キーをアプリに渡したときは、入力欄や選択が変わるかもしれないので直前の文脈を捨てる (要件 090)。
             if (!modifier) _controller.NoteBreakKeyPassedToApp(vk, shift);
+            else if (vk != VirtualKeys.Return) _controller.ResetContext();
         }
         Feed(down with { IsUp = true });
         if (modifier && _controller.IsComposing) Feed(new KeyEvent(control ? VirtualKeys.LControl : VirtualKeys.LMenu, 0, false, true, false, down.TimeMs));
@@ -548,8 +553,12 @@ public sealed class MeltypeSession
         _ => null,
     };
 
-    /// <summary>キャレットが動いたかもしれないとき (マウスのクリックなど)。直前の語は確定し直さない。変換中の文字には触らない。</summary>
-    public void ForgetLastCommit() => _controller.ForgetLastCommit();
+    /// <summary>キャレットが動いたかもしれないとき (マウスのクリックなど)。直前の語は確定し直さず、直前の文脈も捨てる (要件 090)。変換中の文字には触らない。</summary>
+    public void ForgetLastCommit()
+    {
+        _controller.ForgetLastCommit();
+        _controller.ResetContext();
+    }
 
     /// <summary>
     /// 確定後の F10 / F6 の結果 (Toggle) で、入力欄の書き換えを確かめられず飛ばしたとき。変換ボックス・記録・学習を直前に戻す (R41-3)。
