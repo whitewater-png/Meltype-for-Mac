@@ -1073,7 +1073,8 @@ public static unsafe class Exports
         {
             name = FromUtf8(platform) ?? "Mac";
             var settings = Config.Settings.Load(Config.AppPaths.ConfigFile);
-            return ToUtf8(Config.ProjectInfo.ReportUrl($"{name} (プレビュー版)", Config.ProjectInfo.CoreVersion, Config.ProjectInfo.Environment(settings, name)));
+            var osLabel = name == "Mac" ? name : $"{name} (プレビュー版)";
+            return ToUtf8(Config.ProjectInfo.ReportUrl(osLabel, Config.ProjectInfo.CoreVersion, Config.ProjectInfo.Environment(settings, name)));
         }
         catch (Exception ex)
         {
