@@ -15,6 +15,7 @@ import Carbon.HIToolbox
 ///   4. 本体の応答の読み取り (NativeCore): 結果の JSON・登録の提案・専門用語集の分野・設定の JSON
 ///   5. 入力モードの ID (InputSourceRegistration): 入力メニューの英数の辞書のキーを英数の ID にそろえる
 ///   6. クイック語句登録 (QuickAddWord): 登録キーの判定・読みの既定値の決め方 (要件 067)
+///   7. 登録提案パネル (SuggestionPanel): 表示語の省略・高さ・表示枠の計算と上端固定
 enum IMESelfTest {
     /// すべて通れば true。出力は辞書の管理画面の self-test と同じ (群ごとの件数・FAIL の行・最後に合計)。
     static func run(log: (String) -> Void) -> Bool {
@@ -31,6 +32,7 @@ enum IMESelfTest {
             ("本体の応答の読み取り", checkNativeCore),
             ("入力モードの ID", checkModeID),
             ("クイック語句登録", checkQuickAddWord),
+            ("登録提案パネル", checkSuggestionPanel),
         ]
         for (name, body) in groups {
             let before = checks
@@ -72,6 +74,36 @@ enum IMESelfTest {
         check(QuickAddWord.defaultWord(viewText: String(repeating: "あ", count: 101), maxLength: 100) == "" && QuickAddWord.defaultWord(viewText: "a\nb", maxLength: 100) == "", "長すぎる・改行を含む文字は語の既定値にしない")
         check(QuickAddWord.normalized("き\u{3053}\u{3099}う\n") == "きごう" && QuickAddWord.normalized("が\u{3099}") != "", "ダイアログから返った濁点が分かれた文字は合成した形にそろえる (実機の不具合)")
         check(QuickAddWord.isHiragana("あー") && !QuickAddWord.isHiragana("ア") && !QuickAddWord.isHiragana("a") && !QuickAddWord.isHiragana(""), "ひらがな判定")
+    }
+
+    // ---- 7. 登録提案パネル ----
+
+    static func checkSuggestionPanel(_ check: (Bool, String) -> Void) {
+        check(SuggestionPanel.displayWord("共有") == "共有", "20 文字以下はそのまま")
+        let twenty = String(repeating: "あ", count: 20)
+        check(SuggestionPanel.displayWord(twenty) == twenty, "ちょうど 20 文字は省略しない")
+        check(SuggestionPanel.displayWord(twenty + "い") == twenty + "…", "21 文字以上は先頭 20 文字 + …")
+
+        let h1 = SuggestionPanel.panelHeight(itemCount: 1, hasError: false)
+        let h3 = SuggestionPanel.panelHeight(itemCount: 3, hasError: false)
+        let h1Err = SuggestionPanel.panelHeight(itemCount: 1, hasError: true)
+        check(h3 > h1, "件数が増えるとパネルが高くなる")
+        check(h1Err > h1, "エラーがあるとパネルが高くなる")
+
+        let screen = NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let size3 = NSSize(width: SuggestionPanel.panelWidth, height: h3)
+        let first = SuggestionPanel.panelFrame(size: size3, anchor: NSPoint(x: 1380, y: 880), topRight: nil, visibleFrame: screen)
+        check(screen.contains(first), "画面右上のクリックでも画面内に収まる")
+
+        // 更新時は右上の位置 (maxX, maxY) を固定して下方向だけ縮む (連続クリックで次の行が同じ位置に来る)
+        let size2 = NSSize(width: SuggestionPanel.panelWidth, height: SuggestionPanel.panelHeight(itemCount: 2, hasError: false))
+        let topRight = NSPoint(x: first.maxX, y: first.maxY)
+        let next = SuggestionPanel.panelFrame(size: size2, anchor: NSPoint(x: 100, y: 100), topRight: topRight, visibleFrame: screen)
+        check(abs(next.maxX - topRight.x) < 0.01 && abs(next.maxY - topRight.y) < 0.01, "更新時は右上を固定する")
+        check(next.minY > first.minY, "件数が減ると下端だけ上がる")
+
+        let clamped = SuggestionPanel.panelFrame(size: size3, anchor: NSPoint(x: 10, y: 10), topRight: nil, visibleFrame: screen)
+        check(screen.contains(clamped), "画面左下端のクリックでも画面内に収まる")
     }
 
     // ---- 5. 入力モードの ID (入力メニューから来るモードの文字列。fork issue #22) ----
