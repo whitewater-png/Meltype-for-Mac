@@ -1,7 +1,7 @@
 ---
 title: 法律の略称の読みで Space を押すと、変換の候補に正式な題名を出す (補助辞書に 24 行)
 status: approved (定期タスクによる自動承認 (定期タスクを設定したリョウさんの指示)。元: docs/voice/2026-12-14.md 候補 1)
-source: docs/voice/2026-12-14.md 候補 1 (本家 yksr-melt/Meltype #3120 から)
+source: docs/voice/2026-12-14.md 候補 1 (ブランチ voice/2026-12-14。本家 yksr-melt/Meltype #3120 から)
 scope: dictionary
 ---
 
@@ -14,7 +14,7 @@ scope: dictionary
 
 ## 今の動き (既に分かっていること)
 - 関係する場所: `CompositionController.JapaneseCandidates` が、文節の読みで `CandidateDictionary.Lookup` を引き、候補の後ろ (変換エンジンの結果の次、かな・カタカナの前) に足す。`Lookup` は読みが丸ごと一致するか、残りが助詞など (`CandidateDictionary.Endings`: を・が・は・に・の …) のときだけ当たる。語の途中には当たらない。
-- 読み全体が補助辞書にあるときは、変換エンジンが割った文節を 1 つにまとめる (`CompositionController` の `_options.Candidates?.Contains(kana)`)。法律の略称の読みだけを打ったときは 1 文節になる (偽のエンジンは割らないので、テストでは通らない)。
+- 読み全体が補助辞書にあるときは、変換エンジンが割った文節を 1 つにまとめる (`CompositionController` の `_options.Candidates?.Contains(kana)`)。法律の略称の読みだけを打ったときは 1 文節になる見込み (コードからの推定。偽のエンジンは割らないのでテストでは通らず、azooKey では未確認)。
 - 補助辞書 `dictionaries/candidates.txt` は、分野の ON/OFF に関係なく常に読まれる。候補に足すだけで、第一候補にはしない (要件 067・088 と同じ道)。
 - 専門用語集 (`terms-*.txt`) に入れる案は採らない: かなと漢字の語は「強制型」で第一候補を奪うので、略称 (個人情報保護法) を書きたいときに正式な題名が先に出てしまう。
 - 本家の扱い: 本家のメンテナーは、e-Gov 法令 API の略称から辞書を作る道具で生成する方針を返している (本家 #3120 の返信、voice の文書による)。本家のコード・生成物は読んでいない・写していない。
@@ -50,7 +50,7 @@ scope: dictionary
 | ぱーとろうどうほう | パート労働法 | 短時間労働者及び有期雇用労働者の雇用管理の改善等に関する法律 |
 | こうぶんしょかんりほう | 公文書管理法 | 公文書等の管理に関する法律 |
 
-- 略称は e-Gov の略称の欄 (`abbrev`) にあるものから選んだ。ただし `DV防止法` は e-Gov では全角の `ＤＶ防止法` で、ほかの語にそろえて半角にした。
+- 略称は e-Gov の略称の欄 (`abbrev`) にあるものから選んだ。例外: `DV防止法` は e-Gov では全角の `ＤＶ防止法` で、ほかの語にそろえて半角にした。`特商法` は e-Gov の略称の欄に無い通称 (同じ法律の `特定商取引法` は欄にある) で、よく使うので入れた。
 - 独占禁止法: 題名の無い古い法律で、e-Gov の題名の欄は「昭和二十二年法律第五十四号（私的独占の禁止及び公正取引の確保に関する法律）」。括弧の中の、一般に使う名前を入れた。
 - ライセンス: 法令の題名は著作権の対象にならない (著作権法第 13 条)。e-Gov の API は題名の照合に使っただけで、データを一括で取り込んでいない。取得の道具はリポジトリに置かない。
 
@@ -61,19 +61,20 @@ scope: dictionary
 - 専門用語集 (`terms-*.txt`) の新しい分野。
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [ ] テスト: `src/Meltype.Core.Tests/LawTitles090Tests.cs` を足す。実装前は 3 件のうち 2 件が赤 (守る 1 件は緑)、実装後は 3/3。
+- [x] テスト: `src/Meltype.Core.Tests/LawTitles090Tests.cs` を足す。実装前は 3 件のうち 2 件が赤 (守る 1 件は緑)、実装後は 3/3。
   - `Req090_LawReadings_AreInCandidateDictionary`: 24 の読みのそれぞれで、`CandidateDictionary.Lookup(読み)` に略称と正式な題名がある。
   - `Req090_LawThenSpace_OffersOfficialTitle`: テスト用キーボードで `danjokoyoukikaikintouhou` + Space の候補に正式な題名があり、最初の候補は今までどおり。`kojinjouhouhogohouni` + Space の候補に `個人情報の保護に関する法律に` がある。
-  - `Req090_Guards_KeepCurrentCommit`: Enter の確定、Space のあと Enter の確定が今までどおり (`danjokoyoukikaikintouhou`・`dokkinhou`・`fuueihouni`)。語の途中の読み (`dokkingu` → `どっきんぐ`) は変わらない。
-- [ ] 正解表: `eval/cases/law-titles-090.tsv` を作り、守る行 (Enter の確定が今と同じ) を足す。正解表は確定の文字だけを見るので、候補に足したことはテストで見る。実装前も後も当たる。
-- [ ] 辞書検査: `node tools/check-dictionaries.mjs` が通る。
-- [ ] 回帰なし: `tools/eval-compare.sh` (base = origin/main) の broken 0、Core のテスト全件通過。
+  - `Req090_Guards_KeepCurrentCommit`: Enter の確定、Space のあと Enter の確定が今までどおり (`danjokoyoukikaikintouhou`・`dokkinhou`・`fuueihouni`)。語の途中の読み (`fuueihoushin` → `ふうえいほうしん`・`bangouhoukouza` → `ばんごうほうこうざ`) は変わらない。
+- [x] 正解表: `eval/cases/law-titles-090.tsv` を作り、守る行 (Enter の確定が今と同じ) を足す。正解表は確定の文字だけを見るので、候補に足したことはテストで見る。実装前も後も当たる。
+- [x] 辞書検査: `node tools/check-dictionaries.mjs` が通る。
+- [x] 回帰なし: `tools/eval-compare.sh` (base = origin/main) の broken 0、Core のテスト全件通過。
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 - [ ] TextEdit: `danjokoyoukikaikintouhou` → Space → 候補の一覧に「雇用の分野における男女の均等な機会及び待遇の確保等に関する法律」があり、選ぶとその題名で確定する
 - [ ] TextEdit: `kojinjouhouhogohou` → Space → 最初の候補が今までどおり (azooKey の答え。「個人情報保護法」の見込み) で、候補の一覧に正式な題名がある
 - [ ] TextEdit: `kojinjouhouhogohouwo` → Space → 候補に「個人情報の保護に関する法律を」がある
 - [ ] TextEdit: 読みだけを打ったとき、文節が 1 つにまとまるか (azooKey が割るかどうかは測れていない)
+- [ ] 40 字前後の題名 (労働施策の総合的な推進並びに…) が候補窓で切れずに読め、窓の幅が崩れない
 - [ ] 正式な題名を 1 回選んで確定したあと、次に同じ読みを打つと学習で題名が先に出る (今までの学習の仕組みのとおりか確かめるだけ)
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
@@ -81,3 +82,5 @@ scope: dictionary
 - 題名の確かめに e-Gov に届かないとき (推測の題名は入れない)。
 
 ## 記録 (ループが書く)
+- 1 周目 (定期タスク、2026-12-15)。実装前はテスト 1/3 (守る 1 件だけ緑)、実装後は 3/3。Core 1579/1579、eval-compare (base origin/main f040f89) broken 0。題名は e-Gov 法令 API v2 で照合 (査読員も照合し直して一致)。
+- 査読 1 周目: 止める 0・直す 2 (特商法 が e-Gov の略称の欄に無いことの注、AGENT_STATE と記録の更新)・任意 4 (語の途中の守りを fuueihoushin・bangouhoukouza に替える、voice のブランチ名、1 文節になるのは推定と書く、長い題名の候補窓の確認を実機チェックリストに足す)。すべて反映。査読員の境界例 35 個 (語の途中・文の中・助詞つき) で、確定は base と同じ、違いは候補の追加だけ。

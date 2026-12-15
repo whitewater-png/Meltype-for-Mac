@@ -84,7 +84,8 @@ internal static class LawTitles090Tests
             ("danjokoyoukikaikintouhou \n", "だんじょこようきかいきんとうほう"),
             ("dokkinhou \n", "どっきんほう"),
             ("fuueihouni \n", "ふうえいほうに"),
-            ("dokkingu\n", "どっきんぐ"),
+            ("fuueihoushin\n", "ふうえいほうしん"),
+            ("bangouhoukouza \n", "ばんごうほうこうざ"),
         })
         {
             var k = new CompositionTests.Keyboard();
