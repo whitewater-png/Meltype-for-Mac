@@ -92,5 +92,11 @@ internal static class LawTitles090Tests
             k.Type(typed);
             Assert.Equal(expected, k.Host.Document.TrimEnd(), typed.Replace("\n", "⏎"));
         }
+        // 語の途中の読み (ふうえいほう|しん・ばんごうほう|こうざ) では、候補にも足さない (確定は候補を足しても変わらないので、候補で見る)
+        foreach (var (typed, prefix) in new[] { ("fuueihoushin", "風営法"), ("bangouhoukouza", "番号法") })
+        {
+            var candidates = SpaceCandidates(typed);
+            Assert.True(!candidates.Any(c => c.StartsWith(prefix, StringComparison.Ordinal)), typed + " + Space の候補に " + prefix + " を足さない: " + string.Join(" ", candidates));
+        }
     }
 }

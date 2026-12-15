@@ -64,7 +64,7 @@ scope: dictionary
 - [x] テスト: `src/Meltype.Core.Tests/LawTitles090Tests.cs` を足す。実装前は 3 件のうち 2 件が赤 (守る 1 件は緑)、実装後は 3/3。
   - `Req090_LawReadings_AreInCandidateDictionary`: 24 の読みのそれぞれで、`CandidateDictionary.Lookup(読み)` に略称と正式な題名がある。
   - `Req090_LawThenSpace_OffersOfficialTitle`: テスト用キーボードで `danjokoyoukikaikintouhou` + Space の候補に正式な題名があり、最初の候補は今までどおり。`kojinjouhouhogohouni` + Space の候補に `個人情報の保護に関する法律に` がある。
-  - `Req090_Guards_KeepCurrentCommit`: Enter の確定、Space のあと Enter の確定が今までどおり (`danjokoyoukikaikintouhou`・`dokkinhou`・`fuueihouni`)。語の途中の読み (`fuueihoushin` → `ふうえいほうしん`・`bangouhoukouza` → `ばんごうほうこうざ`) は変わらない。
+  - `Req090_Guards_KeepCurrentCommit`: Enter の確定、Space のあと Enter の確定が今までどおり (`danjokoyoukikaikintouhou`・`dokkinhou`・`fuueihouni`)。語の途中の読み (`fuueihoushin` → `ふうえいほうしん`・`bangouhoukouza` → `ばんごうほうこうざ`) は確定が変わらず、Space の候補にも略称・題名が足されない。
 - [x] 正解表: `eval/cases/law-titles-090.tsv` を作り、守る行 (Enter の確定が今と同じ) を足す。正解表は確定の文字だけを見るので、候補に足したことはテストで見る。実装前も後も当たる。
 - [x] 辞書検査: `node tools/check-dictionaries.mjs` が通る。
 - [x] 回帰なし: `tools/eval-compare.sh` (base = origin/main) の broken 0、Core のテスト全件通過。
@@ -83,4 +83,5 @@ scope: dictionary
 
 ## 記録 (ループが書く)
 - 1 周目 (定期タスク、2026-12-15)。実装前はテスト 1/3 (守る 1 件だけ緑)、実装後は 3/3。Core 1579/1579、eval-compare (base origin/main f040f89) broken 0。題名は e-Gov 法令 API v2 で照合 (査読員も照合し直して一致)。
-- 査読 1 周目: 止める 0・直す 2 (特商法 が e-Gov の略称の欄に無いことの注、AGENT_STATE と記録の更新)・任意 4 (語の途中の守りを fuueihoushin・bangouhoukouza に替える、voice のブランチ名、1 文節になるのは推定と書く、長い題名の候補窓の確認を実機チェックリストに足す)。すべて反映。査読員の境界例 35 個 (語の途中・文の中・助詞つき) で、確定は base と同じ、違いは候補の追加だけ。
+- 査読 1 周目: 止める 0・直す 2 (特商法 が e-Gov の略称の欄に無いことの注、AGENT_STATE と記録の更新)・任意 4 (語の途中の守りを fuueihoushin・bangouhoukouza に替える、voice のブランチ名、1 文節になるのは推定と書く、長い題名の候補窓の確認を実機チェックリストに足す)。すべて反映。
+- 査読 2 周目: 止める 0・直す 0・任意 1 (語の途中の守りを候補でも見る)。反映した。査読員の境界例 35 個 (語の途中・文の中・助詞つき) で、確定は base と同じ、違いは候補の追加だけ。
