@@ -1,6 +1,6 @@
 cask "meltype-for-mac" do
-  version "1.4.0"
-  sha256 "925726b397973eb1efe838ce99b67aa5155cad283e6caf213d612f3095c19fe6"
+  version "1.5.0"
+  sha256 "bb2b85148a44d4d6537cabde337dc9ac6cbafd3b63892dd28e3f4d07e2550d52"
 
   url "https://github.com/whitewater-png/Meltype-for-Mac/releases/download/v#{version}-mac/Meltype-mac-#{version}.zip"
   name "Meltype for Mac"
