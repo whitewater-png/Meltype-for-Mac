@@ -17,13 +17,20 @@ final class GridCandidatePanel: NSPanel {
 
     static let columns = 5
     static let cellHeight: CGFloat = 22
+    /// 格子の下の端の帯 (「7 / 24」を出す。要件 095) の高さ。
+    static let footerHeight: CGFloat = 14
     private static let minCellWidth: CGFloat = 64
     private static let maxCellWidth: CGFloat = 120
-    private static let inset: CGFloat = 4
+    static let inset: CGFloat = 4
     private static let cornerRadius: CGFloat = 6
+    private static let positionFont = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular)
 
     private let effect = NSVisualEffectView()
+    /// 「透明度を下げる」が ON のときだけ見せる不透明な背景 (すりガラスの上に重ねて覆う。要件 095)。
+    private let backdrop = GridBackdropView()
     private let gridView = GridCandidateView()
+    /// 下の端の「7 / 24」(選んでいる位置 / 全体の数。要件 095)。
+    private let positionLabel = NSTextField(labelWithString: "")
     private let maskImage = GridCandidatePanel.roundedMask()
     /// 出したときの左上 (画面座標)。中身が変わったときの置き直しに使う。
     private var topLeft: NSPoint?
@@ -55,10 +62,26 @@ final class GridCandidatePanel: NSPanel {
         effect.blendingMode = .behindWindow
         effect.state = .active
         effect.maskImage = maskImage
+        backdrop.cornerRadius = Self.cornerRadius
+        backdrop.isHidden = true
         gridView.onSelect = { [weak self] index in self?.onSelect?(index) }
         gridView.onTrace = { [weak self] message in self?.onTrace?(message) }
+        positionLabel.font = Self.positionFont
+        positionLabel.textColor = .secondaryLabelColor
+        positionLabel.alignment = .right
+        positionLabel.lineBreakMode = .byClipping
+        // 読み上げでは格子 (GridCandidateView) の値として同じ「7 / 24」を返すので、文字欄そのものは読ませない (二重に読まない)。
+        positionLabel.setAccessibilityElement(false)
+        // 並びの順で、不透明な背景が奥・格子と「7 / 24」が手前になる。
+        effect.addSubview(backdrop)
         effect.addSubview(gridView)
+        effect.addSubview(positionLabel)
         contentView = effect
+        // 「コントラストを上げる」「透明度を下げる」を切り替えたら描き直す (NSWorkspace の通知センターに届く)。
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(accessibilityDisplayOptionsChanged(_:)),
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        // セレクターで登録した観察は、窓が解放されると外れる (macOS 10.11 以降)。窓は使い回すので解放されることはまず無い。
     }
 
     @available(*, unavailable)
@@ -77,23 +100,57 @@ final class GridCandidatePanel: NSPanel {
             measuredCandidates = candidates
             measuredCellWidth = cellWidth
         }
-        let rows = max(1, (candidates.count + Self.columns - 1) / Self.columns)
-        let gridSize = NSSize(width: cellWidth * CGFloat(Self.columns), height: Self.cellHeight * CGFloat(rows))
-        contentSize = NSSize(width: gridSize.width + Self.inset * 2, height: gridSize.height + Self.inset * 2)
-        gridView.frame = NSRect(origin: NSPoint(x: Self.inset, y: Self.inset), size: gridSize)
+        let layout = Self.layout(count: candidates.count, cellWidth: cellWidth)
+        contentSize = layout.contentSize
+        // 枠は毎回ここで決める (自動の伸び縮み autoresizingMask は付けない。付けると窓の大きさの変化と二重に効く)。
+        backdrop.frame = NSRect(origin: .zero, size: layout.contentSize)
+        backdrop.isHidden = !PanelDisplayOptions.reduceTransparency
+        gridView.frame = layout.gridFrame
+        positionLabel.frame = layout.footerFrame
+        let position = Self.positionText(selected: selected, count: candidates.count)
+        if positionLabel.stringValue != position { positionLabel.stringValue = position }
         gridView.update(candidates: candidates, selected: selected,
                         cellWidth: cellWidth, cellHeight: Self.cellHeight, columns: Self.columns,
                         animated: isVisible)
         if let topLeft { place(topLeft: topLeft) }
     }
 
-    /// マスの幅: いちばん広い候補 + 余白 16pt を、64〜120pt に収める。
+    /// マスの幅: いちばん広い候補 + 左右の余白 (番号の欄の幅 × 2) を、64〜120pt に収める。
+    /// 番号の付いたマス (先頭の 9 個) でも、文字を真ん中にそろえたまま省略せずに収まるように、左右に同じ幅を空ける。
     static func cellWidth(for candidates: [String]) -> CGFloat {
         let font = GridCandidateView.font
         let widest = candidates.reduce(CGFloat(0)) { widest, text in
             max(widest, (text as NSString).size(withAttributes: [.font: font]).width)
         }
-        return min(max(ceil(widest) + 16, minCellWidth), maxCellWidth)
+        return min(max(ceil(widest) + GridCandidateView.numberGutter * 2, minCellWidth), maxCellWidth)
+    }
+
+    // ---- 大きさと「7 / 24」の純粋な計算 (`Meltype --self-test` で確かめる。要件 095) ----
+
+    /// 中身の大きさと、格子・下の端の帯の枠。座標はすりガラス (NSVisualEffectView。左下が原点) のもの。
+    struct Layout: Equatable {
+        var contentSize: NSSize
+        /// 格子 (下の端の帯の上)。
+        var gridFrame: NSRect
+        /// 「7 / 24」を出す帯 (いちばん下)。マスの文字と右端をそろえるため、左右を 4pt ずつ詰める。
+        var footerFrame: NSRect
+    }
+
+    /// 候補の数とマスの幅から、大きさを決める。行の数は 5 列で割り上げ (候補が 0 でも 1 行)。
+    static func layout(count: Int, cellWidth: CGFloat) -> Layout {
+        let rows = max(1, (max(count, 0) + columns - 1) / columns)
+        let gridSize = NSSize(width: cellWidth * CGFloat(columns), height: cellHeight * CGFloat(rows))
+        let contentSize = NSSize(width: gridSize.width + inset * 2,
+                                 height: gridSize.height + footerHeight + inset * 2)
+        return Layout(contentSize: contentSize,
+                      gridFrame: NSRect(origin: NSPoint(x: inset, y: inset + footerHeight), size: gridSize),
+                      footerFrame: NSRect(x: inset + 4, y: inset, width: max(0, gridSize.width - 8), height: footerHeight))
+    }
+
+    /// 「7 / 24」: 選んでいる位置 (1 から) / 全体の数。位置は範囲に収める。候補が無ければ空。
+    static func positionText(selected: Int, count: Int) -> String {
+        guard count > 0 else { return "" }
+        return "\(min(max(selected, 0), count - 1) + 1) / \(count)"
     }
 
     /// 左上を point (画面座標。候補バーの左上) に合わせて出す。下に伸ばし、画面からはみ出す分は上へ寄せる。
@@ -125,6 +182,13 @@ final class GridCandidatePanel: NSPanel {
         if isVisible { fader.hide(self, animated: false) }
     }
 
+    /// 「コントラストを上げる」「透明度を下げる」が変わった。背景を差し替え、塗りと縁を描き直す (要件 095)。
+    @objc private func accessibilityDisplayOptionsChanged(_ notification: Notification) {
+        backdrop.isHidden = !PanelDisplayOptions.reduceTransparency
+        gridView.displayOptionsChanged()
+        invalidateShadow()
+    }
+
     /// 角丸の画像 (NSVisualEffectView.maskImage 用。角だけ固定して中は引き伸ばす)。
     private static func roundedMask() -> NSImage {
         let edge = cornerRadius * 2 + 1
@@ -143,8 +207,17 @@ final class GridCandidatePanel: NSPanel {
 /// 選択中のマスは青系の角丸 (highlight。層で描き、選択が移ると隣のマスへすっと動く) + 白文字。フォントは本文と同じ 13pt。
 /// マウスを乗せたマスは薄く塗る (クリックで確定する前に、どれを押すかが分かるように)。
 /// 文字と薄い塗りは手前の textView が描く。クリックとマウスの動きはこのビューが受ける (hitTest で子のビューに渡さない)。
+/// 先頭の 9 マスには、数字キーで選べる番号 1〜9 を左に小さく出す (要件 095)。
+/// VoiceOver には、このビューを候補の一覧として、マスごとに読み上げ用の要素 (ボタン) を返す (要件 095)。
+/// パネルはキーもフォーカスも取らないので、読み上げのための知らせ (通知) を出すだけで、キーの流れは変えない。
 final class GridCandidateView: NSView {
     static let font = NSFont.systemFont(ofSize: 13)
+    /// マスの番号の字 (要件 095)。数字の幅がそろう字にする。
+    static let numberFont = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular)
+    /// 番号の付いたマスで、文字の左右に空ける幅 (左に番号を置く。右も同じだけ空けて、文字を真ん中にそろえる)。
+    static let numberGutter: CGFloat = 12
+    /// 番号を出すマスの数 (数字キー 1〜9)。
+    static let numberedCount = 9
 
     var onSelect: ((Int) -> Void)?
     /// 診断用 (クリックが届いたか)。
@@ -153,6 +226,8 @@ final class GridCandidateView: NSView {
     private let highlight = GridHighlightView()
     private let textView = GridCandidateTextView()
     private var trackingArea: NSTrackingArea?
+    /// マスごとの読み上げ用の要素 (候補・マスの大きさが変わったときだけ作り直す)。
+    private var cellElements: [GridCellAccessibilityElement] = []
     /// 前に選択が移った時刻 (動かしても、すぐ置いても更新する)。
     /// キーリピートで移動が動きより早く続く間はすぐ置き、止まった後の最初の 1 回だけ動かす (遅れたり、ガタついたりしないように)。
     private var lastMoveTime: CFTimeInterval = 0
@@ -204,6 +279,34 @@ final class GridCandidateView: NSView {
         cellRect(index: index, columns: columns, cellWidth: cellWidth, cellHeight: cellHeight).insetBy(dx: 1, dy: 1)
     }
 
+    // ---- 番号と読み上げの純粋な計算 (`Meltype --self-test` で確かめる。要件 095) ----
+
+    /// index 番目のマスに出す番号 ("1"〜"9")。10 番目から先は nil (番号なし)。
+    /// Core (CompositionController.HandleConversionKey) の数字キーは、選んでいるマスに関わらず、一覧の先頭から n 番目
+    /// (Index = n - 1) を選んで確定する。格子は一覧を先頭から全部並べる (ページに分けない) ので、マスの番号は先頭からの順番になる。
+    /// 格子は Tab で出し、Tab は「候補を動かす操作」なので、設定「変換直後の数字は入力として打つ」が ON でも格子の中の数字はいつも番号で選ぶ
+    /// (Core のテスト GridNavigationTests.Digit_SelectsInGrid_EvenWhenTypeDigitsAfterConversionIsOn)。なので番号はいつも同じ濃さで出す。
+    static func numberLabel(index: Int) -> String? {
+        (0..<numberedCount).contains(index) ? String(index + 1) : nil
+    }
+
+    /// 文字を描く枠。番号の付いたマスは左右を numberGutter ずつ、それ以外は 4pt ずつ空ける (どちらも真ん中はマスの真ん中)。
+    static func textRect(cell: NSRect, lineHeight: CGFloat, numbered: Bool) -> NSRect {
+        let side: CGFloat = numbered ? numberGutter : 4
+        return NSRect(x: cell.minX + side, y: cell.minY + (cell.height - lineHeight) / 2,
+                      width: max(0, cell.width - side * 2), height: lineHeight)
+    }
+
+    /// 番号を描く枠 (マスの左の欄。上下は真ん中)。
+    static func numberRect(cell: NSRect, lineHeight: CGFloat) -> NSRect {
+        NSRect(x: cell.minX + 3, y: cell.minY + (cell.height - lineHeight) / 2, width: numberGutter - 3, height: lineHeight)
+    }
+
+    /// 読み上げのラベル: 候補の文字と番号 (「川、1 番」)。番号の無いマスは文字だけ。
+    static func accessibilityLabel(text: String, index: Int) -> String {
+        numberLabel(index: index).map { "\(text)、\($0) 番" } ?? text
+    }
+
     // ---- 更新 ----
 
     /// animated: 出したまま選択だけが動いたときに true (選択の角丸を隣のマスへ動かす)。候補・マスの大きさが変われば動かさない。
@@ -229,7 +332,17 @@ final class GridCandidateView: NSView {
             }
         } else {
             textView.needsDisplay = true
+            rebuildCellElements()
         }
+        for (index, element) in cellElements.enumerated() { element.isSelectedCell = index == selected }
+        // 候補が変わった・選択が動いた・隠れていた格子を出し直す (animated が false) ときに知らせる。
+        if !sameLayout || previous != selected || !animated { announceSelection() }
+    }
+
+    /// 「コントラストを上げる」が変わった: 塗りの濃さと選択の縁を描き直す (値は描くときに読む)。
+    func displayOptionsChanged() {
+        highlight.needsDisplay = true
+        textView.needsDisplay = true
     }
 
     /// マウスの薄い塗りを消す (格子を隠すとき)。
@@ -314,6 +427,111 @@ final class GridCandidateView: NSView {
                                      cellWidth: cellWidth, cellHeight: cellHeight) else { return }
         onSelect?(index)
     }
+
+    // ---- 読み上げ (VoiceOver。要件 095) ----
+
+    /// マスの要素を作り直す。枠は要素が読まれるたびにこのビューから測るので、窓が動いても作り直さなくてよい。
+    private func rebuildCellElements() {
+        cellElements = candidates.enumerated().map { index, text in
+            let element = GridCellAccessibilityElement()
+            element.owner = self
+            element.cellFrame = cellRect(index)
+            element.setAccessibilityRole(.button)
+            element.setAccessibilityLabel(Self.accessibilityLabel(text: text, index: index))
+            // VoiceOver の「押す」はクリックと同じ (その候補で確定する)。
+            element.onPress = { [weak self] in self?.onSelect?(index) }
+            return element
+        }
+    }
+
+    /// 選択が動いた (または候補が変わった) ことを知らせる。
+    /// パネルはフォーカスを取らないので、VoiceOver のカーソルは入力欄に残ったまま。一覧の選択の変化の通知だけでは読まれないことがあるので、
+    /// VoiceOver が動いているときは、選んだ候補を読み上げの知らせ (announcement) でも伝える (辞書の管理画面の Views.announce と同じ形)。
+    private func announceSelection() {
+        guard cellElements.indices.contains(selected), candidates.indices.contains(selected) else { return }
+        NSAccessibility.post(element: self, notification: .selectedChildrenChanged)
+        guard NSWorkspace.shared.isVoiceOverEnabled else { return }
+        NSAccessibility.post(element: self, notification: .announcementRequested, userInfo: [
+            .announcement: Self.accessibilityLabel(text: candidates[selected], index: selected),
+            .priority: NSAccessibilityPriorityLevel.high.rawValue,
+        ])
+    }
+
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .list }
+    override func accessibilityLabel() -> String? { "変換候補" }
+    /// 「7 / 24」(下の端に出す文字と同じ)。
+    override func accessibilityValue() -> Any? {
+        GridCandidatePanel.positionText(selected: selected, count: candidates.count)
+    }
+    override func accessibilityChildren() -> [Any]? { cellElements }
+    override func accessibilitySelectedChildren() -> [Any]? {
+        cellElements.indices.contains(selected) ? [cellElements[selected]] : []
+    }
+
+    /// VoiceOver の指で触れた点 (画面座標) にあるマスの要素。マスの外はこのビュー。
+    override func accessibilityHitTest(_ point: NSPoint) -> Any? {
+        guard let window else { return self }
+        let local = convert(window.convertPoint(fromScreen: point), from: nil)
+        guard let index = Self.index(at: local, count: candidates.count, columns: columns,
+                                     cellWidth: cellWidth, cellHeight: cellHeight),
+              cellElements.indices.contains(index) else { return self }
+        return cellElements[index]
+    }
+}
+
+/// 格子の 1 マスの読み上げ用の要素。枠は持ち主のビュー (左上が原点) の座標で持ち、読まれるたびに画面の座標へ直す。
+private final class GridCellAccessibilityElement: NSAccessibilityElement {
+    weak var owner: NSView?
+    var cellFrame: NSRect = .zero
+    var isSelectedCell = false
+    var onPress: (() -> Void)?
+
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityParent() -> Any? { owner }
+    override func isAccessibilitySelected() -> Bool { isSelectedCell }
+
+    override func accessibilityFrame() -> NSRect {
+        guard let owner, let window = owner.window else { return .zero }
+        return window.convertToScreen(owner.convert(cellFrame, to: nil))
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        guard let onPress else { return false }
+        onPress()
+        return true
+    }
+}
+
+/// 「透明度を下げる」が ON のときの不透明な背景 (すりガラスの上に重ねて覆う)。角はすりガラスの角丸にそろえる。
+private final class GridBackdropView: NSView {
+    var cornerRadius: CGFloat = 6 {
+        didSet { needsDisplay = true }
+    }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) は使わない") }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        // ライト・ダークで変わる窓の背景色 (不透明)。
+        layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+        layer?.cornerRadius = cornerRadius
+        layer?.masksToBounds = true
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
 /// 選択中のマスの青系の角丸。層で描くので、frame を動かすと隣のマスへすっと移る。
@@ -333,6 +551,10 @@ private final class GridHighlightView: NSView {
     override func updateLayer() {
         layer?.backgroundColor = NSColor.controlAccentColor.cgColor
         layer?.cornerRadius = 4
+        // 「コントラストを上げる」なら、選んだマスに文字の色 (ライトは黒・ダークは白) の縁を付ける (要件 095)。
+        let border = PanelDisplayOptions.selectionBorderWidth(increaseContrast: PanelDisplayOptions.increaseContrast)
+        layer?.borderWidth = border
+        layer?.borderColor = border > 0 ? NSColor.labelColor.cgColor : nil
     }
 
     override func viewDidChangeEffectiveAppearance() {
@@ -366,6 +588,9 @@ private final class GridCandidateTextView: NSView {
         guard !state.candidates.isEmpty, state.cellWidth > 0 else { return }
         let font = GridCandidateView.font
         let lineHeight = ceil(font.ascender - font.descender + font.leading)
+        let numberFont = GridCandidateView.numberFont
+        let numberLineHeight = ceil(numberFont.ascender - numberFont.descender + numberFont.leading)
+        let hoverAlpha = PanelDisplayOptions.hoverAlpha(increaseContrast: PanelDisplayOptions.increaseContrast)
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         paragraph.lineBreakMode = .byTruncatingTail
@@ -373,17 +598,27 @@ private final class GridCandidateTextView: NSView {
             let cell = GridCandidateView.cellRect(index: index, columns: state.columns,
                                                   cellWidth: state.cellWidth, cellHeight: state.cellHeight)
             guard cell.intersects(dirtyRect) else { continue }
-            if index == state.hovered, index != state.selected {
-                NSColor.labelColor.withAlphaComponent(0.08).setFill()
+            let isSelected = index == state.selected
+            if index == state.hovered, !isSelected {
+                NSColor.labelColor.withAlphaComponent(hoverAlpha).setFill()
                 NSBezierPath(roundedRect: cell.insetBy(dx: 1, dy: 1), xRadius: 4, yRadius: 4).fill()
+            }
+            // 番号 (先頭の 9 マス。数字キーで選べる。要件 095)。選んだマスでは白をすこし透かし、ほかは控えめな文字の色。
+            let number = GridCandidateView.numberLabel(index: index)
+            if let number {
+                let numberAttributes: [NSAttributedString.Key: Any] = [
+                    .font: numberFont,
+                    .foregroundColor: isSelected ? NSColor.white.withAlphaComponent(0.8) : NSColor.secondaryLabelColor,
+                ]
+                (number as NSString).draw(with: GridCandidateView.numberRect(cell: cell, lineHeight: numberLineHeight),
+                                          options: [.usesLineFragmentOrigin], attributes: numberAttributes)
             }
             let attributes: [NSAttributedString.Key: Any] = [
                 .font: font,
-                .foregroundColor: index == state.selected ? NSColor.white : NSColor.labelColor,
+                .foregroundColor: isSelected ? NSColor.white : NSColor.labelColor,
                 .paragraphStyle: paragraph,
             ]
-            let textRect = NSRect(x: cell.minX + 4, y: cell.minY + (state.cellHeight - lineHeight) / 2,
-                                  width: cell.width - 8, height: lineHeight)
+            let textRect = GridCandidateView.textRect(cell: cell, lineHeight: lineHeight, numbered: number != nil)
             (text as NSString).draw(with: textRect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
                                     attributes: attributes)
         }

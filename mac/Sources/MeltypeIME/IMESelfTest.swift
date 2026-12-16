@@ -17,6 +17,7 @@ import Carbon.HIToolbox
 ///   6. クイック語句登録 (QuickAddWord): 登録キーの判定・読みの既定値の決め方 (要件 067)
 ///   7. 登録提案パネル (SuggestionPanel): 表示語の省略・高さ・表示枠の計算と上端固定
 ///   8. パネルの動きと格子 (PanelMotion・GridCandidateView): 視差効果を減らすときの長さ・マスの位置と番号 (要件 091)
+///   9. 格子の番号・位置・見やすさ (GridCandidateView・GridCandidatePanel・PanelDisplayOptions): マスの番号 1〜9 と文字の枠・「7 / 24」・高さ・コントラストを上げるときの塗り・読み上げのラベル (要件 095)
 enum IMESelfTest {
     /// すべて通れば true。出力は辞書の管理画面の self-test と同じ (群ごとの件数・FAIL の行・最後に合計)。
     static func run(log: (String) -> Void) -> Bool {
@@ -35,6 +36,7 @@ enum IMESelfTest {
             ("クイック語句登録", checkQuickAddWord),
             ("登録提案パネル", checkSuggestionPanel),
             ("パネルの動きと格子", checkPanelMotion),
+            ("格子の番号と位置", checkGridNumbers),
         ]
         for (name, body) in groups {
             let before = checks
@@ -108,6 +110,61 @@ enum IMESelfTest {
         check(roundTrip, "マスの真ん中の点は、そのマスの番号になる (12 マス)")
         check(GridCandidatePanel.cellWidth(for: []) == 64 && GridCandidatePanel.cellWidth(for: ["あ"]) == 64, "短い候補のマスは 64pt")
         check(GridCandidatePanel.cellWidth(for: [String(repeating: "あ", count: 40)]) == 120, "長い候補のマスは 120pt で止める")
+    }
+
+    // ---- 9. 格子の番号と位置 (要件 095) ----
+
+    static func checkGridNumbers(_ check: (Bool, String) -> Void) {
+        typealias G = GridCandidateView
+        typealias P = GridCandidatePanel
+        // 番号: Core の数字キー n は一覧の先頭から n 番目 (Index = n - 1) を選ぶ。格子は先頭から全部並べるので、マス i の番号は i + 1。
+        check((0..<9).allSatisfy { G.numberLabel(index: $0) == String($0 + 1) }, "先頭の 9 マスの番号は 1〜9 (数字キーが選ぶ候補と同じ順)")
+        check(G.numberLabel(index: 9) == nil && G.numberLabel(index: 23) == nil, "10 番目から先は番号なし (数字キーは 1〜9 だけ)")
+        check(G.numberLabel(index: -1) == nil, "負の番号は無い")
+        check(G.numberedCount == 9, "番号を出すのは 9 マス")
+
+        // 番号の位置と文字の枠
+        let cell = G.cellRect(index: 7, columns: 5, cellWidth: 80, cellHeight: 22)
+        let numberRect = G.numberRect(cell: cell, lineHeight: 13)
+        let numbered = G.textRect(cell: cell, lineHeight: 16, numbered: true)
+        let plain = G.textRect(cell: cell, lineHeight: 16, numbered: false)
+        check(cell.contains(numberRect), "番号はマスの中")
+        check(numberRect.minX - cell.minX < G.numberGutter && numberRect.maxX <= numbered.minX, "番号はマスの左の欄で、文字の枠と重ならない")
+        check(abs(numberRect.midY - cell.midY) < 0.001, "番号は上下の真ん中")
+        check(abs(numbered.midX - cell.midX) < 0.001 && abs(plain.midX - cell.midX) < 0.001, "番号のあるマスも無いマスも、文字の真ん中はマスの真ん中 (行で文字がずれない)")
+        check(plain == NSRect(x: cell.minX + 4, y: cell.minY + 3, width: 72, height: 16), "番号の無いマスの文字の枠は今までどおり左右 4pt")
+        check(numbered.width == cell.width - G.numberGutter * 2, "番号のあるマスの文字の枠は左右に番号の欄の幅を空ける")
+        check(G.textRect(cell: NSRect(x: 0, y: 0, width: 10, height: 22), lineHeight: 16, numbered: true).width == 0, "狭すぎるマスでも幅は負にならない")
+        let medium = "あいうえお"
+        let mediumWidth = (medium as NSString).size(withAttributes: [.font: G.font]).width
+        check(P.cellWidth(for: [medium]) - G.numberGutter * 2 >= mediumWidth, "120pt に収まる候補は、番号のあるマスでも省略されない")
+
+        // 「7 / 24」
+        check(P.positionText(selected: 6, count: 24) == "7 / 24", "7 番目を選んでいれば 7 / 24")
+        check(P.positionText(selected: 0, count: 2) == "1 / 2", "先頭は 1")
+        check(P.positionText(selected: 99, count: 5) == "5 / 5" && P.positionText(selected: -3, count: 5) == "1 / 5", "位置は範囲に収める")
+        check(P.positionText(selected: 0, count: 0) == "", "候補が無ければ空")
+
+        // 高さ (候補の数 → 行の数 → 中身の大きさ)。下の端に「7 / 24」の帯がある。
+        let l24 = P.layout(count: 24, cellWidth: 64)
+        check(l24.contentSize == NSSize(width: 64 * 5 + P.inset * 2, height: 22 * 5 + P.footerHeight + P.inset * 2), "24 個は 5 行 + 下の帯")
+        check(P.layout(count: 5, cellWidth: 64).contentSize.height == 22 + P.footerHeight + P.inset * 2, "5 個は 1 行")
+        check(P.layout(count: 6, cellWidth: 64).contentSize.height - P.layout(count: 5, cellWidth: 64).contentSize.height == 22, "6 個で 2 行になる (1 行分高くなる)")
+        check(P.layout(count: 0, cellWidth: 64) == P.layout(count: 1, cellWidth: 64), "候補が 0 でも 1 行")
+        check(l24.footerFrame.minY == P.inset && l24.footerFrame.height == P.footerHeight, "帯はいちばん下")
+        check(l24.gridFrame.minY == l24.footerFrame.maxY && l24.gridFrame.maxY + P.inset == l24.contentSize.height, "格子は帯のすぐ上で、上の余白は今までどおり")
+        check(l24.footerFrame.maxX <= l24.gridFrame.maxX && l24.footerFrame.minX >= l24.gridFrame.minX, "帯は格子の幅の中")
+        check(l24.gridFrame.size == NSSize(width: 64 * 5, height: 22 * 5), "格子の大きさはマスの数どおり")
+
+        // コントラストを上げる (ふだんは 091 のまま)
+        check(PanelDisplayOptions.hoverAlpha(increaseContrast: false) == 0.08, "ふだんのマウスの塗りは今までどおり 0.08")
+        check(PanelDisplayOptions.hoverAlpha(increaseContrast: true) > PanelDisplayOptions.hoverAlpha(increaseContrast: false), "コントラストを上げるならマウスの塗りを濃く")
+        check(PanelDisplayOptions.selectionBorderWidth(increaseContrast: false) == 0, "ふだんは選んだマスに縁なし")
+        check(PanelDisplayOptions.selectionBorderWidth(increaseContrast: true) > 0, "コントラストを上げるなら選んだマスに縁")
+
+        // 読み上げのラベル
+        check(G.accessibilityLabel(text: "川", index: 0) == "川、1 番", "番号のあるマスは文字と番号を読む")
+        check(G.accessibilityLabel(text: "皮", index: 9) == "皮", "番号の無いマスは文字だけ")
     }
 
     // ---- 7. 登録提案パネル ----

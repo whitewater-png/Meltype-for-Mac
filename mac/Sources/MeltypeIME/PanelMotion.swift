@@ -24,6 +24,22 @@ enum PanelMotion {
     }
 }
 
+/// 格子の見た目を、macOS の「コントラストを上げる」「透明度を下げる」(システム設定 > アクセシビリティ > ディスプレイ) に合わせる (要件 095)。
+/// reduceMotion と同じく、使うときに読む (設定が変わったら NSWorkspace.accessibilityDisplayOptionsDidChangeNotification で描き直す)。
+/// 塗りの濃さと縁の太さは純粋な関数で決め、`Meltype --self-test` で確かめる。見た目だけで、キーの処理・確定・学習には関わらない。
+enum PanelDisplayOptions {
+    /// 「コントラストを上げる」が ON か。メインスレッドで読む。
+    static var increaseContrast: Bool { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
+    /// 「透明度を下げる」が ON か。メインスレッドで読む。ON なら格子はすりガラスをやめて不透明な背景にする。
+    static var reduceTransparency: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
+
+    /// マウスを乗せたマスの塗りの濃さ (文字の色に掛ける不透明度)。ふだんは 091 のまま 0.08。
+    static func hoverAlpha(increaseContrast: Bool) -> CGFloat { increaseContrast ? 0.22 : 0.08 }
+
+    /// 選んだマスの縁の太さ。ふだんは縁なし (091 のまま)。
+    static func selectionBorderWidth(increaseContrast: Bool) -> CGFloat { increaseContrast ? 2 : 0 }
+}
+
 /// 1 つのウインドウのフェードの出し入れ。メインスレッドだけで使う。
 /// 消すフェードの途中に出し直しが来たら、世代 (generation) で古い orderOut を取り消す (出し直したのに消える、を防ぐ)。
 /// フェードの間も isVisible は true のままなので、「出しているか」は isShown で見る (消えかけの窓を避けたり、置き直したりしない)。

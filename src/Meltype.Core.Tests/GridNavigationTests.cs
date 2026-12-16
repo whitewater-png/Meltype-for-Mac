@@ -85,6 +85,36 @@ internal static class GridNavigationTests
         Assert.True(at + 5 >= n, "その列の最後の行");
     }
 
+    // 格子のマスの番号 (要件 095) は Swift の格子 (GridCandidatePanel.swift) が出す。番号は Core の数字キーの選び方に合わせて
+    // 「一覧の先頭から 1〜9」にしているので、その前提をここで固める (Core は変えない。今も通るはずのテスト)。
+
+    [Test]
+    public static void Digit_SelectsFromTheTopOfTheList_NotFromTheSelection()
+    {
+        var k = Grid();
+        var list = k.Host.View!.Candidates.ToList();
+        k.Press(VirtualKeys.Down); // 選択を 2 行目へ動かしても
+        Assert.True(Index(k) >= 5, "前提: 2 行目を選んでいる");
+        k.Press(0x33);
+        Assert.Equal(list[2], string.Concat(k.Host.Output), "3 は一覧の先頭から 3 番目で確定する (選んでいるマスからの番号ではない)");
+    }
+
+    [Test]
+    public static void Digit_SelectsInGrid_EvenWhenTypeDigitsAfterConversionIsOn()
+    {
+        // 格子は Tab で出る。Tab は候補を動かす操作なので、設定「変換直後の数字は入力として打つ」が ON でも、格子の中の数字は番号で選ぶ。
+        // Swift の格子は番号をいつも同じ濃さで出す (番号を薄くする場面が無い)。この前提が崩れたら、番号を薄くする仕組みが要る。
+        var k = new CompositionTests.Keyboard(moreCandidates: Many) { TabGrid = true, TypeDigits = true };
+        k.Type("kawa ");
+        k.Press(VirtualKeys.Tab);
+        Assert.True(k.Host.View?.Grid == true, "前提: 格子");
+        var list = k.Host.View!.Candidates.ToList();
+        Assert.Equal(1, Index(k), "前提: Tab で 2 番目を選んでいる");
+        k.Press(0x34);
+        Assert.Equal(list[3], string.Concat(k.Host.Output), "4 は 4 番目の候補で確定する");
+        Assert.Equal(list[3], k.Host.Document, "4 は文字として入らない");
+    }
+
     [Test]
     public static void WithoutGrid_ArrowsStayAsBefore()
     {
