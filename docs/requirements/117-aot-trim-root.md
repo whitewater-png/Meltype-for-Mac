@@ -69,7 +69,7 @@ Mac で確かめる (**未確認**。刈り込みは Mac の `mac/build.sh` で�
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 前の版 (main) の dylib の大きさを先に測っておく:
 - [ ] main で `rm -rf src/Meltype.Mac.Native/obj src/Meltype.Mac.Native/bin && cd mac && ./build.sh --no-install` → `stat -f %z build/Meltype.app/Contents/Frameworks/libMeltypeNative.dylib` (前の大きさ)。警告の数: `grep -cE 'warning IL[23][0-9]{3}' build/native-publish.log` は main の build.sh では記録が無いので、`./build.sh --no-install 2>&1 | grep -E 'warning IL[23]'` で見る
-- [ ] このブランチで同じく `obj`・`bin` を消してから `./build.sh --no-install` → 同じ `stat` (後の大きさ。前より小さいこと) と `grep -E 'warning IL[23][0-9]{3}' build/native-publish.log` (0 件)。記録に「Generating native code」があること (無ければネイティブのコードの生成が飛ばされている)
+- [ ] このブランチで同じく `obj`・`bin` を消してから `./build.sh --no-install` → 同じ `stat` (後の大きさ。前より小さいこと) と `grep -E 'warning IL[23][0-9]{3}' build/native-publish.log` (0 件)。記録に「Generating native code」があること (無ければネイティブのコードの生成が飛ばされていて、`check-mac-aot-settings.py` は FAIL にする。.NET 10 の ILC が通常の詳細度でこの文字を出すかは未確認なので、clean のビルドでも FAIL なら、記録の中の ILC の行の言い方を確かめて検査の文字を合わせる)
 - [ ] `python3 tools/check-mac-aot-settings.py` → すべて PASS (失敗した項目があれば、その行を PR に貼る)
 - [ ] `build/Meltype.app/Contents/MacOS/Meltype --self-test` → 全部通る
 - [ ] `./build.sh` でインストールし、TextEdit で入力の一巡: `nihongo` Space Enter → 日本語、`meeting` → 英字のまま、変換の候補を選んで確定、BackSpace

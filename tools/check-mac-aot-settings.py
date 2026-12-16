@@ -1199,10 +1199,10 @@ def check_trim(lib_path, failures):
         warnings = trim_warnings(log_text)
         expect(not warnings, f"ビルドの記録に刈り込みの警告 (IL2xxx・IL3xxx) が {len(warnings)} 件: " + " / ".join(warnings[:10]))
         print(f"INFO: ビルドの記録 {log_path}: 刈り込みの警告 {len(warnings)} 件")
-        # 変更が無いと、ネイティブのコードの生成 (ILC) が前の結果のまま飛ばされ、警告が出ない。そのときは数えられていないことを知らせる
-        if "Generating native code" not in log_text:
-            print("NOTE: ビルドの記録に「Generating native code」が無い。前のビルドの結果を使い、刈り込みの警告を数えられていないかもしれない"
-                  " (src/Meltype.Mac.Native/obj と bin を消してから ./build.sh --no-install で作り直す)")
+        # 変更が無いと、ネイティブのコードの生成 (ILC) が前の結果のまま飛ばされ、警告が出ない。そのときは警告 0 件を「数えられた」と見なさず、FAIL にする
+        expect("Generating native code" in log_text,
+               "ビルドの記録に「Generating native code」が無い。前のビルドの結果を使い、刈り込みの警告を数えられていない"
+               " (src/Meltype.Mac.Native/obj と bin を消してから ./build.sh --no-install で作り直す)")
 
     with tempfile.TemporaryDirectory(prefix="meltype-aot-trim-") as home:
         ops = run(lib_path, home, "trim-ops")
