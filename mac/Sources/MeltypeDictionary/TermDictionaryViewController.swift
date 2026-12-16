@@ -283,13 +283,15 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
             case .excluded:
                 words = dictionary.excludedTerms().enumerated().map { TermWord(key: $0.element, note: "", excluded: true, order: $0.offset) }
             }
+            // 検索・並べ替えの鍵もここ (裏のスレッド) で作る。メインスレッドでは入れ替えるだけ (要件 110)
+            let prepared = RowList<TermWord>.prepare(words ?? [])
             DispatchQueue.main.async {
                 guard let self, token == self.loadToken else { return }
                 self.spinner.stopAnimation(nil)
                 self.loading = false
                 let sameSource = self.loadedSource.map { Self.sameSource($0, source) } ?? false
                 self.loadedSource = source
-                self.list.replace(words ?? [])
+                self.list.replace(prepared)
                 self.tableView.reloadData()
                 if keepPosition && sameSource {
                     UI.select(selected, in: self.tableView, rows: self.list.visible.map(\.key))

@@ -24,6 +24,7 @@ public enum SelfTest {
         checkWindowAndUndoLogic(check)
         checkPasteAndPollingLogic(check)
         checkRowFlashLogic(check)
+        checkBackgroundLogic(check)
         log("ロジック: \(checks) 件")
 
         let before = checks
@@ -589,6 +590,233 @@ public enum SelfTest {
         empty.set([])
         empty.start(at: 0)
         check(!empty.isWaiting && empty.isFinished(at: 0) && empty.level(at: 0, reduceMotion: false) == 0, "状態: 光らせる語が無ければ時計を動かさない")
+    }
+
+    /// 裏のスレッドでの取り込み・大きな一覧の読み直しと、検索を軽くする決まり (要件 110)。
+    /// 結果を変えずに速くする変更なので、前の計算 (referenceRowList・referenceLearned) を参照として残し、並びが同じことを確かめる。
+    static func checkBackgroundLogic(_ check: (Bool, String) -> Void) {
+        // 決まった乱数 (線形合同法) で、検索の語が当たったり外れたりする一覧を作る
+        var seed: UInt64 = 0x110
+        func next(_ bound: Int) -> Int {
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return Int((seed >> 33) % UInt64(bound))
+        }
+        let readingParts = ["ほけん", "かい", "しゃ", "ほ", "けん", "ご", "あい", "う"]
+        let wordParts = ["保険", "会社", "AB", "ab", "ＡＢ", "ホケン", "介護", "Sas", "証"]
+        var userText: [String] = []
+        for _ in 0..<400 {
+            let reading = (0..<(1 + next(3))).map { _ in readingParts[next(readingParts.count)] }.joined()
+            let word = (0..<(1 + next(2))).map { _ in wordParts[next(wordParts.count)] }.joined()
+            userText.append("\(reading)\t\(word)")
+        }
+        let userRows = FfiFormat.parseUserEntries(userText.joined(separator: "\n"))
+        let queries = ["", "ほけん", "ホケン", "ほ", "けん しゃ", "ＡＢ", "ab", "保険", "う", "ほけん\u{3000}会社", "zz", "  ", "ほけんかい"]
+        var sorts: [SortSpec] = []
+        for column in SortColumn.allCases { for ascending in [true, false] { sorts.append(SortSpec(column: column, ascending: ascending)) } }
+        let userList = RowList<UserEntry>(sort: sorts[0])
+        userList.replace(userRows)
+        var mismatches: [String] = []
+        var cases = 0
+        for query in queries {
+            for sort in sorts {
+                userList.query = query
+                userList.sort = sort
+                userList.apply()
+                cases += 1
+                if userList.visible.map(\.order) != referenceRowList(userRows, query: query, sort: sort, include: nil).map(\.order) {
+                    mismatches.append("\(query)/\(sort.column.rawValue)/\(sort.ascending)")
+                }
+            }
+        }
+        check(userRows.count == 400 && mismatches.isEmpty, "関連度: 絞った後の行だけで計算しても、並びが前の計算 (全部の行の関連度) と同じ (ユーザー辞書 \(cases) 通り) \(mismatches.prefix(3))")
+
+        // 注記・除外・絞り込み (include) のある専門用語の一覧でも同じ
+        let notes = ["", "道路", "保険の注記", "ab"]
+        let termRows = userRows.prefix(200).enumerated().map { TermWord(key: $0.element.key, note: notes[$0.offset % notes.count], excluded: $0.offset % 5 == 0, order: $0.offset) }
+        let termList = RowList<TermWord>(sort: sorts[0])
+        termList.replace(Array(termRows))
+        let include: (TermWord) -> Bool = { !$0.excluded }
+        let filters: [((TermWord) -> Bool)?] = [nil, include]
+        var termMismatches: [String] = []
+        for query in queries + ["道路", "注記 ほ"] {
+            for sort in sorts {
+                for filter in filters {
+                    termList.query = query
+                    termList.sort = sort
+                    termList.include = filter
+                    termList.apply()
+                    if termList.visible.map(\.order) != referenceRowList(Array(termRows), query: query, sort: sort, include: filter).map(\.order) {
+                        termMismatches.append("\(query)/\(sort.column.rawValue)/\(sort.ascending)/\(filter == nil ? "全部" : "使う語")")
+                    }
+                }
+            }
+        }
+        check(termMismatches.isEmpty, "関連度: 注記・絞り込みのある専門用語の一覧でも、並びが前の計算と同じ \(termMismatches.prefix(3))")
+
+        // 関連度は渡した行だけを計算する (渡さない行は 0 のまま。前の計算なら 4 になる行)
+        let readings = ["ほけん", "かいご", "ほけんしょう"], texts = ["保険", "介護", "保険証"]
+        let partial = ListRelevance.scores(of: [0, 2], rowCount: 3, keywords: ["ほけん"], readings: readings, words: texts)
+        let skipped = ListRelevance.score(reading: "かいご", word: "介護", keywords: ["ほけん"])
+        let outOfRange = ListRelevance.scores(of: [-1, 5], rowCount: 2, keywords: ["ほけん"], readings: readings, words: texts)
+        // 式を 1 つずつ分けてから比べる (&& で長くつなぐと、型チェックが時間切れになることがある)
+        let expectedPartial: [Int] = [0, 0, 1]
+        let expectedOutOfRange: [Int] = [0, 0]
+        let partialOK = partial == expectedPartial
+        let outOfRangeOK = outOfRange == expectedOutOfRange
+        check(partialOK && skipped == 4 && outOfRangeOK, "関連度: 絞り込みで残った行だけを計算する (残らない行・範囲の外は計算しない)")
+        check(ListRelevance.score(reading: "ほけん", word: "保険", keywords: ["ほけん", "保"]) == 2 && ListRelevance.score(reading: "かいご", word: "介護", keywords: []) == 0,
+              "関連度: キーワードごとの値の合計 (完全一致 0 + 語の前方一致 2)")
+
+        // 検索・並べ替えの鍵を先に作って (裏のスレッドで) 入れ替えても、同じ一覧になる
+        // 裏のスレッドの結果は箱で受ける (閉包の中で外の var を書き換えると、並行処理の検査に掛かるため)
+        final class PreparedBox { var value: RowList<UserEntry>.Prepared? }
+        let box = PreparedBox()
+        let done = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            box.value = RowList<UserEntry>.prepare(userRows)
+            done.signal()
+        }
+        let finished = done.wait(timeout: .now() + 10) == .success
+        let prepared = box.value
+        let fromPrepared = RowList<UserEntry>(sort: SortSpec(column: .order, ascending: false))
+        if let prepared { fromPrepared.replace(prepared) }
+        fromPrepared.query = "ほけん"
+        fromPrepared.apply()
+        userList.query = "ほけん"
+        userList.sort = SortSpec(column: .order, ascending: false)
+        userList.include = nil
+        userList.apply()
+        let preparedCount = prepared?.rows.count ?? -1
+        let sameAll: Bool = fromPrepared.all.map(\.order) == userList.all.map(\.order)
+        let sameVisible: Bool = fromPrepared.visible.map(\.order) == userList.visible.map(\.order)
+        check(finished && preparedCount == userRows.count && sameAll && sameVisible && !userList.visible.isEmpty,
+              "一覧: 裏のスレッドで作った鍵 (prepare) に入れ替えても、replace と同じ一覧・同じ並び")
+
+        // 学習した語: そろえた語を replace のときだけ作っても、検索・絞り込み・並べ替えの結果が前の計算と同じ
+        let base = Date(timeIntervalSince1970: 1_790_000_000)
+        let letters = ["a", "B", "ｃ", "Ｄ", "ab", "kou", "KYO", "x"]
+        var learned: [LearnedWord] = []
+        var usedWords = Set<String>()
+        while learned.count < 300 {
+            let word = (0..<(2 + next(3))).map { _ in letters[next(letters.count)] }.joined() + "\(learned.count % 7)"
+            guard usedWords.insert(word).inserted else { continue }
+            // 使った時刻・回数はわざと重ねる (同じ値のときの並びも比べる)
+            let used = next(10) == 0 ? Date.distantPast : base.addingTimeInterval(Double(next(40)) * 3600)
+            learned.append(LearnedWord(word: word, english: next(2) == 0, count: 1 + next(5), used: used, active: next(4) != 0))
+        }
+        let learnedList = LearnedWordList()
+        learnedList.replace(learned)
+        var learnedMismatches: [String] = []
+        var learnedCases = 0
+        for query in ["", "a", "Ａ", " ab ", "KOU", "ｋｙｏ", "zz", "b3", "  "] {
+            for filter in LearnedFilter.allCases {
+                for column in LearnedSortColumn.allCases {
+                    for ascending in [true, false] {
+                        learnedList.query = query
+                        learnedList.filter = filter
+                        learnedList.column = column
+                        learnedList.ascending = ascending
+                        learnedList.apply()
+                        learnedCases += 1
+                        if learnedList.visible != referenceLearned(learned, query: query, filter: filter, column: column, ascending: ascending) {
+                            learnedMismatches.append("\(query)/\(filter)/\(column.rawValue)/\(ascending)")
+                        }
+                    }
+                }
+            }
+        }
+        check(learned.count == 300 && learnedMismatches.isEmpty, "学習した語: そろえた語を一覧が変わったときだけ作っても、結果が前の計算と同じ (\(learnedCases) 通り) \(learnedMismatches.prefix(3))")
+        let small = [LearnedWord(word: "ABC", english: true, count: 1, used: base, active: true), LearnedWord(word: "ｘｙ", english: false, count: 1, used: base, active: false)]
+        let smallWords = LearnedWordList.searchWords(small)
+        let byNeedle = LearnedWordList.matchingIndices(searchWords: smallWords, rows: small, query: " Ｂ ", filter: .all)
+        let byFilter = LearnedWordList.matchingIndices(searchWords: smallWords, rows: small, query: "", filter: .waiting)
+        let stale = LearnedWordList.matchingIndices(searchWords: [], rows: small, query: "a", filter: .all)
+        let expectedWords: [String] = ["abc", "xy"]
+        let wordsOK = smallWords == expectedWords
+        let needleOK = byNeedle == [0]
+        let filterOK = byFilter == [1]
+        check(wordsOK && needleOK && filterOK && stale.isEmpty,
+              "学習した語: そろえた語で検索・絞り込み (そろえた語が足りない行は検索に合わない扱い)")
+
+        // 取り込みは 1 度に 1 つ・取り込みの途中の終了は終わるまで待つ
+        var gate = ImportGate()
+        let first = gate.begin()
+        let second = gate.begin()
+        let quitWhileRunning = gate.requestQuit()
+        let waiting = gate.isQuitWaiting
+        let endedForQuit = gate.end()
+        check(first && !second && !quitWhileRunning && waiting && endedForQuit && !gate.isRunning && !gate.isQuitWaiting,
+              "取り込み: 取り込み中は二重に始めない。終了を頼まれたら、終わったときに終了を進める")
+        let quitIdle = gate.requestQuit()
+        let again = gate.begin()
+        let endedNormally = gate.end()
+        check(quitIdle && again && !endedNormally && !gate.isRunning, "取り込み: 取り込み中でなければすぐ終えてよい。終われば次の取り込みを始められる")
+    }
+
+    /// 要件 110 より前の RowList.apply (全部の行の関連度を計算していた)。並びが同じことを確かめる参照。
+    static func referenceRowList<Row: ListRow>(_ rows: [Row], query: String, sort: SortSpec, include: ((Row) -> Bool)?) -> [Row] {
+        let searchKeys = rows.map { SearchText.normalize("\($0.reading)\u{1}\($0.word)\u{1}\($0.extraSearchText)") }
+        let readingNorm = rows.map { SearchText.normalize($0.reading) }
+        let wordNorm = rows.map { SearchText.normalize($0.word) }
+        let readingKeys = readingNorm.map { Array($0.utf8) }
+        let wordKeys = wordNorm.map { Array($0.utf8) }
+        let noteKeys = rows.map { Array($0.extraSearchText.utf8) }
+        func relevance(_ index: Int, _ words: [String]) -> Int {
+            var total = 0
+            for word in words {
+                let reading = readingNorm[index], text = wordNorm[index]
+                if reading == word || text == word { total += 0 }
+                else if reading.hasPrefix(word) { total += 1 }
+                else if text.hasPrefix(word) { total += 2 }
+                else if reading.contains(word) || text.contains(word) { total += 3 }
+                else { total += 4 }
+            }
+            return total
+        }
+        func compare(_ a: [UInt8], _ b: [UInt8]) -> Bool? {
+            if a == b { return nil }
+            return a.lexicographicallyPrecedes(b)
+        }
+        let words = RowList<Row>.keywords(query)
+        var indices = rows.indices.filter { index in
+            guard include?(rows[index]) ?? true else { return false }
+            return words.allSatisfy { searchKeys[index].contains($0) }
+        }
+        let ascending = sort.ascending
+        let column = sort.column
+        let scores: [Int]? = (!words.isEmpty && column == .order) ? rows.indices.map { relevance($0, words) } : nil
+        indices.sort { a, b in
+            if let scores, scores[a] != scores[b] { return scores[a] < scores[b] }
+            let order: Bool?
+            switch column {
+            case .order: order = nil
+            case .reading: order = compare(readingKeys[a], readingKeys[b])
+            case .word: order = compare(wordKeys[a], wordKeys[b])
+            case .note: order = compare(noteKeys[a], noteKeys[b])
+            case .state: order = rows[a].stateRank == rows[b].stateRank ? nil : rows[a].stateRank < rows[b].stateRank
+            }
+            guard let order else { return ascending ? rows[a].order < rows[b].order : rows[a].order > rows[b].order }
+            return ascending ? order : !order
+        }
+        return indices.map { rows[$0] }
+    }
+
+    /// 要件 110 より前の LearnedWordList.apply (検索のたびに全語を SearchText でそろえ直していた)。結果が同じことを確かめる参照。
+    static func referenceLearned(_ all: [LearnedWord], query: String, filter: LearnedFilter, column: LearnedSortColumn, ascending: Bool) -> [LearnedWord] {
+        let needle = SearchText.normalize(query).trimmingCharacters(in: .whitespacesAndNewlines)
+        let rows = all.filter { filter.includes($0) && (needle.isEmpty || SearchText.normalize($0.word).contains(needle)) }
+        return rows.sorted { a, b in
+            let order: Bool?
+            switch column {
+            case .word: order = a.word == b.word ? nil : a.word < b.word
+            case .english: order = a.english == b.english ? nil : a.english && !b.english
+            case .count: order = a.count == b.count ? nil : a.count < b.count
+            case .used: order = a.used == b.used ? nil : a.used < b.used
+            case .state: order = a.active == b.active ? nil : a.active && !b.active
+            }
+            guard let order else { return a.used != b.used ? a.used > b.used : a.word < b.word }
+            return ascending ? order : !order
+        }
     }
 
     // ---- 2. 本体を通した操作 ----

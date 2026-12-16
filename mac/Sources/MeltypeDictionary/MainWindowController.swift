@@ -137,6 +137,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         }
     }
 
+    /// アプリを終えてよいか。ユーザー辞書の取り込みの途中なら false を返し、取り込みが終わってから quit を呼ぶ (要件 110)。
+    func quitWhenIdle(_ quit: @escaping () -> Void) -> Bool {
+        userController.quitWhenIdle(quit)
+    }
+
     // ---- メニュー ----
 
     /// タブの位置 (表示メニューの ⌘1〜⌘5 と同じ順)。
@@ -148,6 +153,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         case #selector(focusSearch(_:)): return tabs.selectedTabViewItemIndex != Tab.judge.rawValue
         case #selector(moveToTermDomain(_:)): return tabs.selectedTabViewItemIndex == 0 && userController.hasSelection
         case #selector(exportTermDomain(_:)): return tabs.selectedTabViewItemIndex == 1 && termController.hasUserDomainSelected
+        // ユーザー辞書の取り込みの途中は、取り込み・登録を始めない (要件 110)
+        case #selector(importDictionary(_:)), #selector(addWord(_:)): return !userController.isImporting
         default: return true
         }
     }
