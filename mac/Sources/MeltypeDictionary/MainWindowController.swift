@@ -189,7 +189,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
 
     /// `--self-test` の画面の部品 (AppKit を読める側だけで確かめられること。main.swift が SelfTest.run の appChecks に渡す)。
-    static func selfTestChecks(_ check: (Bool, String) -> Void) {
+    nonisolated static func selfTestChecks(_ check: (Bool, String) -> Void) {
         check(Tab.allCases.map(\.identifier) == ToolbarTabs.identifiers && Tab.allCases.map(\.rawValue) == Array(ToolbarTabs.identifiers.indices),
               "タブ: Tab の並び (⌘1〜⌘5・タブの位置) と ToolbarTabs.identifiers が同じ")
         let missing = ToolbarTabs.identifiers.filter { identifier in
