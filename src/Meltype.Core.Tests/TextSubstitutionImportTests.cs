@@ -144,7 +144,9 @@ internal static class TextSubstitutionImportTests
     public static void Plist_DeeplyNestedKey_IsSkippedWithoutStackOverflow()
     {
         // key の中を 10 万段入れ子にする (約 0.7 MB。取り込みの上限 20 MB より小さい)。
-        // Value で子孫をたどるとスタックがあふれて落ちる (例外として受け止められない) ので、中に要素がある key は読まない
+        // Value で子孫をたどると段の数だけ再帰するので、中に要素がある key は読まない。
+        // テストのメインスレッドはスタックが大きく、直す前でも通りうるので、スタックの小さいスレッド (512 KB) で読む
+        // (直す前に落ちることは CI か Mac で確かめる。未確認)
         const int depth = 100_000;
         var nested = new StringBuilder(depth * 7 + 8);
         for (var i = 0; i < depth; i++) nested.Append("<a>");
@@ -154,8 +156,18 @@ internal static class TextSubstitutionImportTests
             + "<dict><key>" + nested + "</key><string>ゆきしろ</string><key>phrase</key><string>雪代</string></dict>\n"
             + Entry("よろ", "よろしく")
             + "</array>\n</plist>\n";
-        var result = UserDictionaryFile.Parse(Utf8(plist));
-        Assert.Equal(new UserWord("よろ", "よろしく"), result.Words.Single(), "ふつうの行は読む");
+        var bytes = Utf8(plist);
+        UserDictionaryFile.ImportResult? result = null;
+        Exception? error = null;
+        var thread = new Thread(() =>
+        {
+            try { result = UserDictionaryFile.Parse(bytes); }
+            catch (Exception e) { error = e; }
+        }, maxStackSize: 512 * 1024);
+        thread.Start();
+        thread.Join();
+        if (error is not null) throw new InvalidOperationException("読み込みで例外", error);
+        Assert.Equal(new UserWord("よろ", "よろしく"), result!.Words.Single(), "ふつうの行は読む");
         Assert.Equal(1, result.Skipped, "入れ子の key の行は飛ばした行に数える");
     }
 
