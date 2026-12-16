@@ -211,7 +211,8 @@ internal static class PredictionIndex098Tests
         var coverage = new Coverage();
         var undos = new List<ConversionHistory.RememberUndo>();
         string Word() => s.Pool[random.Next(s.Pool.Count)];
-        // 上限 (5000 件) の手前まで足す (数十歩のうちに上限を超えて、古い項目が削られる)
+        // 上限 (5000 件) の手前まで足す。ランダムな操作だけでは消す操作の方が多く件数が減っていくので、
+        // 上限を超えるのは下の「step 0 と 300 で上限を超えるまで覚える」段で確実に通す。
         s.SetClock(QueryTime.AddDays(-200));
         while (s.History.Count < 4990) s.History.Remember(RandomReading(random, 5, 9), Word());
         s.SetClock(QueryTime);
@@ -224,6 +225,22 @@ internal static class PredictionIndex098Tests
         var counts = new Dictionary<int, int>();
         for (var step = 0; step < 600; step++)
         {
+            if (step is 0 or 300)
+            {
+                // 上限を超えるまで、ぶつかりにくい長い読みを覚え続ける (超えると 4500 件まで古い項目を削る)
+                s.SetClock(RandomUsedTime(random));
+                var last = "";
+                for (var i = 0; i < 2000; i++)
+                {
+                    var previous = s.History.Count;
+                    last = RandomReading(random, 9, 10);
+                    s.History.Remember(last, Word());
+                    if (s.History.Count < previous) { trimmed = true; break; }
+                }
+                s.SetClock(QueryTime);
+                foreach (var prefix in new[] { last, last[..1], last[..2], "", RandomReading(random, 1, 2) })
+                    AssertSameAsLegacy(s, prefix, coverage);
+            }
             string changed;
             var op = random.Next(15);
             var before = s.History.Count;
