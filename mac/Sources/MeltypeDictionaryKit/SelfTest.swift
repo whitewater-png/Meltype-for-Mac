@@ -23,6 +23,7 @@ public enum SelfTest {
         checkExplainLogic(check)
         checkWindowAndUndoLogic(check)
         checkPasteAndPollingLogic(check)
+        checkRowFlashLogic(check)
         log("ロジック: \(checks) 件")
 
         let before = checks
@@ -523,6 +524,69 @@ public enum SelfTest {
             check(false, "ファイルの印: 一時フォルダーを作れない (無いときは nil、触らなければ同じ)")
             check(false, "ファイルの印: 一時フォルダーを作れない (書き換え・置き換えで変わる)")
         }
+    }
+
+    /// 登録・取り込みで増えた行を光らせる決まり (要件 107): 経過時間 → 濃さ、光らせる語 → 画面に出ている行の番号。
+    static func checkRowFlashLogic(_ check: (Bool, String) -> Void) {
+        check(RowFlash.duration == 0.6 && RowFlash.level(elapsed: 0, reduceMotion: false) == 1
+              && RowFlash.level(elapsed: 0.6, reduceMotion: false) == 0 && RowFlash.level(elapsed: 5, reduceMotion: false) == 0,
+              "光り: 始めはいちばん濃く、0.6 秒で透明になる")
+        let samples = stride(from: 0.0, through: 0.6, by: 0.05).map { RowFlash.level(elapsed: $0, reduceMotion: false) }
+        let middle = RowFlash.level(elapsed: 0.3, reduceMotion: false)
+        check(zip(samples, samples.dropFirst()).allSatisfy { pair in pair.0 >= pair.1 } && middle > 0 && middle < 1
+              && RowFlash.level(elapsed: 0.1, reduceMotion: false) > 0.8,
+              "光り: 時間とともに薄くなり (途中で濃くならない)、始めは濃さを保つ")
+        check([0, 0.1, 0.3, 0.59].allSatisfy { RowFlash.level(elapsed: $0, reduceMotion: true) == 0 }, "光り: 視差効果を減らすなら、いつでも 0 (光らせない)")
+        let odd = [RowFlash.level(elapsed: -1, reduceMotion: false), RowFlash.level(elapsed: .nan, reduceMotion: false),
+                   RowFlash.level(elapsed: .infinity, reduceMotion: false), RowFlash.level(elapsed: 0.1, duration: 0, reduceMotion: false)]
+        check(odd == [1, 0, 0, 0], "光り: 負の経過時間は 1、NaN・無限・長さ 0 は 0 (0〜1 に収める)")
+
+        let letters = ["a", "b", "c", "d", "e"]
+        check(RowFlash.rows(flashing: ["b", "d"], shown: 0..<5, rowCount: letters.count, key: { letters[$0] }) == [1, 3], "光り: 光らせる語の行の番号 (昇順)")
+        check(RowFlash.rows(flashing: ["a", "d"], shown: 2..<4, rowCount: letters.count, key: { letters[$0] }) == [3]
+              && RowFlash.rows(flashing: ["e", "z"], shown: 3..<100, rowCount: letters.count, key: { letters[$0] }) == [4]
+              && RowFlash.rows(flashing: Set<String>(), shown: 0..<5, rowCount: letters.count, key: { letters[$0] }).isEmpty
+              && RowFlash.rows(flashing: ["a"], shown: 0..<5, rowCount: 0, key: { _ -> String? in "a" }).isEmpty,
+              "光り: 画面の外の行・一覧に無い語は数えず、範囲が一覧からはみ出しても一覧の中だけを見る")
+
+        // 並べ替え・検索で行が動いても、同じ語の行を光らせる (行の番号でなく語で覚える)
+        let list = RowList<UserEntry>(sort: SortSpec(column: .order, ascending: false))
+        list.replace(FfiFormat.parseUserEntries("かきくけこ\t書\nあいうえお\t愛\nさしすせそ\tSAS\nあいう\t藍"))
+        let added: Set<WordKey> = [WordKey(reading: "あいうえお", word: "愛"), WordKey(reading: "さしすせそ", word: "SAS")]
+        func flashing() -> [String] {
+            RowFlash.rows(flashing: added, shown: 0..<list.visible.count, rowCount: list.visible.count, key: { list.visible[$0].key }).map { list.visible[$0].word }
+        }
+        let byOrder = flashing()
+        list.sort = SortSpec(column: .reading, ascending: true)
+        list.apply()
+        let byReading = flashing()
+        let byReadingRows = RowFlash.rows(flashing: added, shown: 0..<list.visible.count, rowCount: list.visible.count, key: { list.visible[$0].key })
+        list.query = "あいう"
+        list.apply()
+        let searched = flashing()
+        check(byOrder == ["SAS", "愛"] && byReading == ["愛", "SAS"] && byReadingRows == [1, 3] && searched == ["愛"],
+              "光り: 並べ替え・検索の絞り込みで行が動いても、増えた語の行だけを光らせる (隠れた語は光らない)")
+
+        var state = RowFlashState<String>()
+        check(state.level(of: "a", at: 0, reduceMotion: false) == 0 && state.isFinished(at: 0) && !state.isWaiting, "光り: 何も光らせていなければ濃さ 0・光り終えている")
+        state.set(["a"])
+        let waiting = state.level(of: "a", at: 100, reduceMotion: false)
+        let waitingReduced = state.level(of: "a", at: 100, reduceMotion: true)
+        check(state.isWaiting && waiting == 1 && waitingReduced == 0 && !state.isFinished(at: 100), "光り: 時計を動かすまで (シートの間) は濃いまま待つ (視差効果を減らすなら 0)")
+        state.start(at: 10)
+        let other = state.level(of: "b", at: 10.1, reduceMotion: false)
+        check(!state.isWaiting && state.level(of: "a", at: 10.3, reduceMotion: false) == RowFlash.level(elapsed: 10.3 - 10, reduceMotion: false) && other == 0
+              && !state.isFinished(at: 10.5) && state.isFinished(at: 10.75), "光り: 動かしてから 0.6 秒で光り終える (光らせる語でなければ 0)")
+        state.set(["b"])
+        state.start(at: 20)
+        let replacedOld = state.level(of: "a", at: 20, reduceMotion: false)
+        let replacedNew = state.level(of: "b", at: 20, reduceMotion: false)
+        state.clear()
+        check(replacedOld == 0 && replacedNew == 1 && state.keys.isEmpty && state.isFinished(at: 20), "光り: 入れ替えると前の語は光らず、止めると何も光らない")
+        var empty = RowFlashState<String>()
+        empty.set([])
+        empty.start(at: 0)
+        check(!empty.isWaiting && empty.isFinished(at: 0) && empty.level(at: 0, reduceMotion: false) == 0, "光り: 光らせる語が無ければ時計を動かさない")
     }
 
     // ---- 2. 本体を通した操作 ----
