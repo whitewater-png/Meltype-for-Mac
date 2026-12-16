@@ -190,6 +190,100 @@ internal static class MacSettingsTests
         finally { restore(); }
     }
 
+    /// <summary>画面に渡す JSON の各項目の、value と defaultValue が違う項目の鍵 (画面が「既定から変えた」印を付ける項目)。</summary>
+    private static List<string> ChangedKeys(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var changed = new List<string>();
+        foreach (var item in document.RootElement.GetProperty("items").EnumerateArray())
+            if (item.GetProperty("value").GetRawText() != item.GetProperty("defaultValue").GetRawText())
+                changed.Add(item.GetProperty("key").GetString()!);
+        return changed;
+    }
+
+    /// <summary>
+    /// 要件 105: 画面に渡す JSON の全項目に既定値 (defaultValue) があり、value と同じ形 (真偽・数・選択肢の名前)。
+    /// 既定値は「既定値に戻す」と同じ new Settings() の値なので、既定のままの設定では全項目で value と同じ。
+    /// </summary>
+    [Test]
+    public static void Catalog_EveryItemHasDefaultValue()
+    {
+        var json = MacSettingsCatalog.ToJson(new Settings());
+        foreach (var item in MacSettingsCatalog.Items)
+        {
+            var element = Item(json, item.Key);
+            Assert.True(element.TryGetProperty("defaultValue", out var defaultValue), $"{item.Key} に defaultValue が無い");
+            Assert.Equal(element.GetProperty("value").GetRawText(), defaultValue.GetRawText(), $"{item.Key} の既定値は、既定の設定の値と同じ");
+            switch (item.Kind)
+            {
+                case MacSettingKind.Bool:
+                    Assert.True(defaultValue.ValueKind is JsonValueKind.True or JsonValueKind.False, $"{item.Key} の既定値は真偽");
+                    break;
+                case MacSettingKind.Int:
+                    Assert.True(defaultValue.ValueKind == JsonValueKind.Number && defaultValue.GetInt32() >= item.Min && defaultValue.GetInt32() <= item.Max, $"{item.Key} の既定値は範囲の中の数");
+                    break;
+                default:
+                    Assert.True(defaultValue.ValueKind == JsonValueKind.String && item.Options.Any(o => o.Value == defaultValue.GetString()), $"{item.Key} の既定値は選択肢の名前");
+                    break;
+            }
+        }
+        Assert.Equal("", string.Join(",", ChangedKeys(json)), "既定のままなら、変えた項目は無い");
+        Assert.Equal("Balanced", Item(json, nameof(Settings.DetectionLevel)).GetProperty("defaultValue").GetString(), "自動判定の強さの既定値");
+        Assert.Equal(2, Item(json, nameof(Settings.PredictionMinLength)).GetProperty("defaultValue").GetInt32(), "予測の最小の文字数の既定値");
+    }
+
+    /// <summary>要件 105: 1 つ変えたら、その項目だけ value が既定値と違う。既定値の欄は今の値に引きずられない。既定値に戻すと、変えた項目は無くなる。</summary>
+    [Test]
+    public static void Catalog_DefaultValue_OnlyChangedItemDiffers()
+    {
+        var path = UseTempConfig(out var restore);
+        try
+        {
+            Assert.Equal("", string.Join(",", ChangedKeys(MacSettingsCatalog.Read()!)), "設定ファイルが無ければ、変えた項目は無い");
+            Assert.Equal<string?>(null, MacSettingsCatalog.Apply(nameof(Settings.DetectionLevel), "\"Conservative\""), "自動判定の強さを変える");
+            var json = MacSettingsCatalog.Read()!;
+            Assert.Equal(nameof(Settings.DetectionLevel), string.Join(",", ChangedKeys(json)), "変えた項目だけが既定値と違う");
+            var level = Item(json, nameof(Settings.DetectionLevel));
+            Assert.True(level.GetProperty("value").GetString() == "Conservative" && level.GetProperty("defaultValue").GetString() == "Balanced", "今の値と既定値を別々に書く");
+            Assert.Equal<string?>(null, MacSettingsCatalog.Apply(nameof(Settings.LiveConversion), "false"), "ライブ変換も変える");
+            Assert.Equal("LiveConversion,DetectionLevel", string.Join(",", ChangedKeys(MacSettingsCatalog.Read()!)), "変えた 2 項目 (画面の並び)");
+            Assert.Equal<string?>(null, MacSettingsCatalog.Apply(nameof(Settings.LiveConversion), "true"), "ライブ変換を既定の値に戻す");
+            Assert.Equal(nameof(Settings.DetectionLevel), string.Join(",", ChangedKeys(MacSettingsCatalog.Read()!)), "既定の値に戻した項目は、変えた項目ではない");
+            Assert.Equal<string?>(null, MacSettingsCatalog.ResetToDefaults(), "既定値に戻す");
+            Assert.Equal("", string.Join(",", ChangedKeys(MacSettingsCatalog.Read()!)), "既定値に戻すと、変えた項目は無い");
+        }
+        finally { restore(); }
+    }
+
+    /// <summary>
+    /// 要件 105: 既定値は画面に渡す JSON にだけ足し、config.json の形式・中身は変えない。
+    /// 読むだけ (Read) ではファイルを書かず、変えたときは今までと同じもの (読み直した Settings を変えて Normalize して書いたもの) を書く。
+    /// </summary>
+    [Test]
+    public static void Catalog_DefaultValue_DoesNotChangeConfigJson()
+    {
+        var path = UseTempConfig(out var restore);
+        try
+        {
+            const string original = "{ \"SettingsVersion\": 5, \"Enabled\": false, \"PasteApps\": \"Foo.exe\", \"LiveConversion\": false }";
+            File.WriteAllText(path, original);
+            Assert.True(MacSettingsCatalog.Read() is { } read && read.Contains("\"defaultValue\""), "画面に渡す JSON には既定値がある");
+            Assert.Equal(original, File.ReadAllText(path), "読むだけでは config.json を書かない");
+
+            var expected = Settings.LoadForUpdate(path)!;
+            expected.DetectionLevel = DetectionLevel.Conservative;
+            expected.Normalize();
+            Assert.Equal<string?>(null, MacSettingsCatalog.Apply(nameof(Settings.DetectionLevel), "\"Conservative\""), "設定タブから変える");
+            var saved = File.ReadAllText(path);
+            Assert.Equal(expected.ToJson(), saved, "config.json は今までと同じ中身 (Settings の項目だけ)");
+            Assert.True(!saved.Contains("defaultValue"), "config.json に既定値の欄を書かない");
+            using var document = JsonDocument.Parse(saved);
+            foreach (var property in document.RootElement.EnumerateObject())
+                Assert.True(typeof(Settings).GetProperty(property.Name) is not null, $"config.json の {property.Name} は Settings の項目");
+        }
+        finally { restore(); }
+    }
+
     /// <summary>要件 035: Zenzai の案内は、得 (同音異義語) と損 (ダウンロード・遅さ・古い Mac は未確認) の両方を書く。選別した表の数字は出さない。既定は OFF のまま。</summary>
     [Test]
     public static void Zenzai_Guidance_SaysBothSides_NoCherryPickedNumbers()

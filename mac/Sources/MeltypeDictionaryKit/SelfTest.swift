@@ -23,6 +23,7 @@ public enum SelfTest {
         checkExplainLogic(check)
         checkWindowAndUndoLogic(check)
         checkPasteAndPollingLogic(check)
+        checkChangedSettingsLogic(check)
         log("ロジック: \(checks) 件")
 
         let before = checks
@@ -439,6 +440,53 @@ public enum SelfTest {
         check(!WindowState.isReachable(frame: .zero, screens: [screen]) && !WindowState.isReachable(frame: CGRect(x: 0, y: 0, width: 900, height: 620), screens: []), "窓: 大きさ 0・画面が無いときは使わない")
     }
 
+    /// 設定タブの「既定から変えた」印と「変更した項目だけ」の絞り込み (要件 105 D9)。
+    static func checkChangedSettingsLogic(_ check: (Bool, String) -> Void) {
+        let json = """
+        {"items":[{"key":"Prediction","label":"予測変換","description":"予測を出す。","group":"g","kind":"bool","value":false,"defaultValue":true},
+        {"key":"PredictionMinLength","label":"予測変換を出す最小の文字数","description":"文字数。","group":"g","kind":"int","value":4,"defaultValue":2,"min":1,"max":5},
+        {"key":"DetectionLevel","label":"自動判定の強さ","description":"強さ。","group":"g","kind":"choice","value":"Balanced","defaultValue":"Balanced","options":[{"value":"Balanced","label":"標準"},{"value":"Manual","label":"手動"}]},
+        {"key":"Other","label":"ほか","description":"別の項目。","group":"g","kind":"bool","value":true,"defaultValue":true}]}
+        """
+        let items = SettingsCatalog.parse(json)?.items ?? []
+        check(items.count == 4 && items.compactMap(\.defaultValue) == [.bool(true), .int(2), .string("Balanced"), .bool(true)], "変更の印: JSON の既定値 (defaultValue) を読む")
+        check(SettingsLayout.knowsDefaults(items) && SettingsLayout.changedKeys(items, values: [:]) == ["Prediction", "PredictionMinLength"],
+              "変更の印: 既定のままなら変更なし、値が違えば変更あり (真偽・数・選択肢)")
+        let old = SettingsCatalog.parse("""
+        {"items":[{"key":"A","label":"名前","description":"説明","group":"g","kind":"bool","value":false}]}
+        """)?.items ?? []
+        check(old.count == 1 && old[0].defaultValue == nil && !SettingsLayout.knowsDefaults(old) && SettingsLayout.changedKeys(old, values: ["A": .bool(true)]).isEmpty,
+              "変更の印: 既定値の無い JSON (古い本体) も読め、印は付けない")
+        if items.count == 4 {
+            check(!SettingsLayout.isChanged(items[0], value: nil) && SettingsLayout.isChanged(items[2], value: .string("Manual")) && !SettingsLayout.isChanged(items[2], value: .string("Balanced")),
+                  "変更の印: 値が分からないときは変更なし・選択肢を変えたら変更あり")
+        } else {
+            check(false, "変更の印: 値が分からないときは変更なし・選択肢を変えたら変更あり")
+        }
+        // 画面が持つ今の値 (values) で決める (一覧の値は読んだときのまま古い)
+        let now: [String: SettingValue] = ["Prediction": .bool(true), "PredictionMinLength": .int(4), "DetectionLevel": .string("Manual"), "Other": .bool(true)]
+        check(SettingsLayout.changedKeys(items, values: now) == ["PredictionMinLength", "DetectionLevel"], "変更の印: 今の値 (values) で決め、読んだときの一覧の値では決めない")
+        check(SettingsLayout.shownKeys(items, query: "", changedOnly: true, values: now) == ["Prediction", "PredictionMinLength", "DetectionLevel"],
+              "変更した項目だけ: 変えた項目と、変えた子の親 (親は既定のままでも) を出す")
+        check(SettingsLayout.shownKeys(items, query: "強さ", changedOnly: true, values: now) == ["DetectionLevel"]
+              && SettingsLayout.shownKeys(items, query: "別の", changedOnly: true, values: now).isEmpty,
+              "変更した項目だけ: 検索と一緒に効く (両方に当てはまる項目だけ)")
+        check(SettingsLayout.shownKeys(items, query: "", changedOnly: false, values: now).count == 4 && SettingsLayout.shownKeys(items, query: "別の", values: now) == ["Other"],
+              "変更した項目だけ: OFF なら今までどおり (検索だけ)")
+        // ⌘Z で既定の値に戻したら、変えた項目でなくなる (印が消える)
+        var undone = now
+        for change in SettingsUndo.restoring(before: ["DetectionLevel": .string("Balanced")], after: ["DetectionLevel": .string("Manual")]) { undone[change.key] = change.value }
+        check(SettingsLayout.changedKeys(items, values: undone) == ["PredictionMinLength"] && SettingsLayout.shownKeys(items, query: "強さ", changedOnly: true, values: undone).isEmpty,
+              "変更の印: 取り消しで既定の値に戻すと、変えた項目でなくなる")
+        check(SettingsLayout.changedOnlyTitle(count: 3) == "変更した項目だけ (3)" && SettingsLayout.changedOnlyTitle(count: 0) == "変更した項目だけ (0)", "変更した項目だけ: 切り替えの名前に数を出す")
+        check(SettingsLayout.noMatchMessage(query: " 　", changedOnly: true) == "既定から変えた設定はありません"
+              && SettingsLayout.noMatchMessage(query: "強さ", changedOnly: true) == "変更した項目に一致する設定はありません"
+              && SettingsLayout.noMatchMessage(query: "強さ", changedOnly: false) == "一致する設定はありません",
+              "変更した項目だけ: 出す項目が無いときの文 (変えた項目が無い / 検索と合わせて一致なし / 検索だけ)")
+        check(SettingsLayout.changedAccessibilityLabel("ライブ変換", changed: true) == "ライブ変換、既定から変更" && SettingsLayout.changedAccessibilityLabel("ライブ変換", changed: false) == "ライブ変換",
+              "変更の印: 読み上げの名前に「既定から変更」を足す")
+    }
+
     /// ユーザー辞書の貼り付け・ドロップ (要件 100 D5) と、読み直しを選んでいるタブ・設定ファイルの変更に絞る決まり (要件 100 O17)。
     static func checkPasteAndPollingLogic(_ check: (Bool, String) -> Void) {
         let parsed = PastedWords.parse("きごう\t記号\t名詞\nめるたいぷ\tMeltype\n")
@@ -650,6 +698,8 @@ public enum SelfTest {
             }
         }
         check(catalog.items.allSatisfy { $0.summary?.isEmpty == false }, "本体の一覧は全項目に要約がある")
+        check(catalog.items.allSatisfy { $0.defaultValue != nil }, "変更の印: 本体の一覧は全項目に既定値がある")
+        check(SettingsLayout.changedKeys(catalog.items, values: [:]).isEmpty, "変更の印: 空の保存場所では、変えた項目が無い")
         if let tab = byKey["TabConversion"] {
             check(SettingsLayout.matches(tab, query: "ｔａｂ") && SettingsLayout.matches(tab, query: "Tab で変換"), "設定の検索: 全角の ｔａｂ で「Tab で変換」が見つかる")
         } else {
@@ -677,7 +727,10 @@ public enum SelfTest {
         check(dictionary.setSetting(key: "DetectionLevel", value: .string("Nope")) != nil, "知らない選択肢は理由を返す")
         check(dictionary.setSetting(key: "NoSuchKey", value: .bool(true)) != nil, "知らない項目は理由を返す")
         check(dictionary.setSetting(key: "LiveConversion", value: .int(1)) != nil, "型の違う値は理由を返す")
+        check((dictionary.settings().map { SettingsLayout.changedKeys($0.items, values: [:]) } ?? []) == ["LiveConversion", "DetectionLevel", "PredictionMinLength"],
+              "変更の印: 本体で変えた 3 項目だけが既定と違う")
         check(dictionary.resetSettings() == nil && item("LiveConversion")?.value == .bool(true) && item("PredictionMinLength")?.value == .int(2), "既定値に戻せる")
+        check(dictionary.settings().map { SettingsLayout.changedKeys($0.items, values: [:]).isEmpty } ?? false, "変更の印: 既定値に戻すと、変えた項目は無い")
     }
 
     /// 学習した語 (languages.json) を本体を通して。保存場所は checkNative と同じ一時フォルダー。
