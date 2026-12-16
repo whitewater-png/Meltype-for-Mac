@@ -378,6 +378,19 @@ public enum SelfTest {
         filtered.filter = .all
         filtered.query = ""
         filtered.apply()
+        // 本体で 2 回目を待つのは英字の語だけ (LanguageMemory.NeedsTwice)。その実際に起きる形でも確かめる
+        let waitingEnglish = LearnedWord(word: "omw", english: true, count: 1, used: .distantPast, active: false)
+        let withWaiting = LearnedWordList()
+        withWaiting.replace(words + [waitingEnglish])
+        withWaiting.filter = .english
+        withWaiting.apply()
+        check(withWaiting.visible.map(\.word).contains("omw"), "絞り込み: 英字のままの語には、2 回目を待っている英字の語も入る")
+        withWaiting.filter = .waiting
+        withWaiting.apply()
+        check(Set(withWaiting.visible.map(\.word)) == ["kyouha", "omw"], "絞り込み: 2 回目待ちには英字の語も入る \(withWaiting.visible.map(\.word))")
+        withWaiting.filter = .kana
+        withWaiting.apply()
+        check(!withWaiting.visible.map(\.word).contains("omw"), "絞り込み: 2 回目を待っている英字の語は、かなにする語には入らない")
         check(filtered.visible.count == 4 && filtered.all.count == 4, "絞り込み: すべての語に戻すと全部 (全部の行は絞り込みで変わらない)")
         check(LearnedFilter.waiting.includes(LearnedWord(word: "ab", english: true, count: 1, used: .distantPast, active: false))
               && !LearnedFilter.waiting.includes(LearnedWord(word: "ab", english: true, count: 2, used: .distantPast, active: true)), "絞り込み: 2 回目待ちは扱いに関係なく、効いていない語")

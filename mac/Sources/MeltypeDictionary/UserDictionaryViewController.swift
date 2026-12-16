@@ -151,6 +151,8 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
 
     /// IME などほかのプロセスが変えていたら読み直す (1.5 秒ごと・アプリが前に出たとき)。
     func pollChanges() {
+        // 最後に開いたタブから始めると (要件 094 D8)、このタブの view がまだ作られていないことがある。開いたときに viewDidLoad の reload で拾う
+        guard isViewLoaded else { return }
         if dictionary.userVersion() != lastVersion { reload() }
     }
 

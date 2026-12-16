@@ -126,7 +126,7 @@ public enum LearnedSortColumn: String, CaseIterable {
 }
 
 /// 学習した語の一覧の、扱いでの絞り込み (画面のポップアップの並び。rawValue はポップアップの位置)。
-/// 「英字のまま」「かなにする」は扱いの列で分ける (2 回目を待っている語も含む)。「2 回目を待っている語」は扱いに関係なく、まだ効いていない語。
+/// 「英字のまま」「かなにする」は扱いの列で分ける (2 回目を待っている語も含む)。「2 回目を待っている語」は、まだ効いていない語 (本体で 2 回目を待つのは英字の語だけ。LanguageMemory.NeedsTwice)。
 public enum LearnedFilter: Int, CaseIterable {
     case all = 0, english, kana, waiting
 
