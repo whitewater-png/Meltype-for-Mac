@@ -68,6 +68,7 @@ CI で確かめる (クラウドでは .NET SDK が入らず流していない):
   - `Plist_WithDoctype_IsRead`: Apple の DTD の URL つきの `<!DOCTYPE>` があっても読める (BOM 付き UTF-8 も)
   - `Plist_ExternalEntity_IsNotResolved`: 一時ファイルを指す外部実体 (`<!ENTITY x SYSTEM "file://…">`) を含むファイルで、そのファイルの中身が語に入らない
   - `Plist_Binary_IsRejectedWithReason`: `bplist00` で始まるファイルは InvalidDataException で、理由に「バイナリ」
+  - `Plist_DeeplyNestedKey_IsSkippedWithoutStackOverflow`: key の中を 10 万段入れ子にしたファイルでも落ちず (スタックがあふれず)、その行は飛ばした行に数える (査読 1 周目の指摘)
   - `Plist_BrokenXml_DoesNotCrash`: 閉じていないタグ・最上位が dict の plist は InvalidDataException (ほかの例外で落ちない)
   - `Plist_Import_DuplicatesAndLimit`: `DictionaryManagement.Import` で、同じ読みと語が 2 回ある plist は 1 語を登録し 1 件を登録済みに数える (`1\t1\t…`)。上限を超えるファイルは読まずに断る
 - [ ] 回帰なし: Core のテスト全件通過 (既存の `UserDictionaryFileTests`・`MutationGapTests` の文字コードの判定が変わらない)。正解表は判定を変えないので変わらない。
@@ -92,3 +93,4 @@ Mac で確かめる (未確認):
 
 ## 記録 (ループが書く)
 - 2026-12-16 クラウド: 下書きと実装 (ブランチ req/096-text-substitution-import)。.NET SDK が入らず、ビルド・テストは CI で確かめる (未確認)。Swift は説明文の文字列だけで、ビルドは未確認。
+- 査読 1 周目 (別エージェント): 止める 0、直す 1 (key・string の中に要素があると `XElement.Value` が子孫を再帰でたどり、深い入れ子でスタックがあふれて辞書アプリが落ちる) → 中に要素があるものは読まないようにし、テストを足した。任意 (大量の要素のメモリ、行番号のずれ、飛ばした行の数え方の違い) はそのまま。

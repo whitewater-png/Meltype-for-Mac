@@ -106,6 +106,8 @@ public static class UserDictionaryFile
                 for (var i = 0; i + 1 < children.Count; i++)
                 {
                     if (children[i].Name.LocalName != "key" || children[i + 1].Name.LocalName != "string") continue;
+                    // key・string の中身は文字だけ。中に要素があるものは読まない (Value は子孫を再帰でたどるので、深い入れ子でスタックがあふれる)
+                    if (children[i].HasElements || children[i + 1].HasElements) continue;
                     if (children[i].Value == "shortcut") shortcut = children[i + 1].Value;
                     else if (children[i].Value == "phrase") phrase = children[i + 1].Value;
                 }

@@ -141,6 +141,25 @@ internal static class TextSubstitutionImportTests
     }
 
     [Test]
+    public static void Plist_DeeplyNestedKey_IsSkippedWithoutStackOverflow()
+    {
+        // key の中を 10 万段入れ子にする (約 0.7 MB。取り込みの上限 20 MB より小さい)。
+        // Value で子孫をたどるとスタックがあふれて落ちる (例外として受け止められない) ので、中に要素がある key は読まない
+        const int depth = 100_000;
+        var nested = new StringBuilder(depth * 7 + 8);
+        for (var i = 0; i < depth; i++) nested.Append("<a>");
+        nested.Append("shortcut");
+        for (var i = 0; i < depth; i++) nested.Append("</a>");
+        var plist = Header + "<plist version=\"1.0\">\n<array>\n"
+            + "<dict><key>" + nested + "</key><string>ゆきしろ</string><key>phrase</key><string>雪代</string></dict>\n"
+            + Entry("よろ", "よろしく")
+            + "</array>\n</plist>\n";
+        var result = UserDictionaryFile.Parse(Utf8(plist));
+        Assert.Equal(new UserWord("よろ", "よろしく"), result.Words.Single(), "ふつうの行は読む");
+        Assert.Equal(1, result.Skipped, "入れ子の key の行は飛ばした行に数える");
+    }
+
+    [Test]
     public static void Plist_BrokenXml_DoesNotCrash()
     {
         var broken = new (string Name, string Text)[]
