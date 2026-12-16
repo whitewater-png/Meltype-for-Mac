@@ -75,9 +75,21 @@ final class GridFullTextTip {
 
     // ---- 待ち時間・大きさ・置き場所の純粋な計算 (`Meltype --self-test` で確かめる) ----
 
-    /// 全文を出すまでの待ち時間。全文を出したまま隣の切れたマスへ動かしたときは待たない (1 つずつ待たせない)。
-    static func waitBeforeShowing(wasShowing: Bool) -> TimeInterval {
-        wasShowing ? 0 : showDelay
+    /// マウスを乗せたマスが変わったときに、全文をどうするか。
+    enum HoverStep: Equatable {
+        /// 次のマスは切れていない (かマスの外): 全文を消す。
+        case hide
+        /// 全文を出したまま隣の切れたマスへ動かした: 消さずに、その場で中身と位置だけ替える (待たない・フェードし直さない)。
+        case replaceNow
+        /// 全文を出していない: 待ってから出す。
+        case showAfter(TimeInterval)
+    }
+
+    /// 全文を出しているか (wasShowing) と、次のマスが「…」で切れているか (nextTruncated) から、次にすることを決める。
+    /// 全文を出したまま隣の切れたマスへ動かしたときは、1 つずつ待たせず、消して出し直しもしない (ちらつかせない)。
+    static func hoverStep(wasShowing: Bool, nextTruncated: Bool) -> HoverStep {
+        guard nextTruncated else { return .hide }
+        return wasShowing ? .replaceNow : .showAfter(showDelay)
     }
 
     /// パネルの大きさ: 文字の大きさ (切り上げ。幅は maxTextWidth で止める) + 上下左右の余白。

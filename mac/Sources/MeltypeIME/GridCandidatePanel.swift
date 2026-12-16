@@ -68,7 +68,7 @@ final class GridCandidatePanel: NSPanel {
         backdrop.isHidden = true
         gridView.onSelect = { [weak self] index in self?.onSelect?(index) }
         gridView.onTrace = { [weak self] message in self?.onTrace?(message) }
-        gridView.onFullText = { [weak self] text, cell in self?.showFullText(text, cell: cell) }
+        gridView.onFullText = { [weak self] text, cell in self?.showFullText(text, cell: cell) ?? false }
         gridView.onFullTextHide = { [weak self] in self?.fullTextTip.hide() }
         positionLabel.font = Self.positionFont
         positionLabel.textColor = .secondaryLabelColor
@@ -190,10 +190,11 @@ final class GridCandidatePanel: NSPanel {
         if isVisible { fader.hide(self, animated: false) }
     }
 
-    /// マウスを乗せたマスの全文を出す (要件 102)。格子を出していないとき (隠した直後など) は出さない。
-    private func showFullText(_ text: String, cell: NSRect) {
-        guard fader.isShown(self) else { return }
+    /// マウスを乗せたマスの全文を出す (要件 102)。格子を出していないとき (隠した直後など) は出さずに false を返す。
+    private func showFullText(_ text: String, cell: NSRect) -> Bool {
+        guard fader.isShown(self) else { return false }
         fullTextTip.show(text: text, cell: cell, above: level)
+        return true
     }
 
     /// 「コントラストを上げる」「透明度を下げる」が変わった。背景を差し替え、塗りと縁を描き直す (要件 095)。
@@ -237,8 +238,8 @@ final class GridCandidateView: NSView {
     var onSelect: ((Int) -> Void)?
     /// 診断用 (クリックが届いたか)。
     var onTrace: ((String) -> Void)?
-    /// 切れたマスの全文を出す (全文・マスの枠 (画面の座標))。要件 102。
-    var onFullText: ((String, NSRect) -> Void)?
+    /// 切れたマスの全文を出す (全文・マスの枠 (画面の座標))。出せたら true (格子を出していなければ false)。要件 102。
+    var onFullText: ((String, NSRect) -> Bool)?
     /// 出した全文を消す。
     var onFullTextHide: (() -> Void)?
 
@@ -469,20 +470,37 @@ final class GridCandidateView: NSView {
 
     // ---- 長い候補の全文 (要件 102) ----
 
-    /// マウスを乗せたマスが「…」で切れていれば、少し待ってから全文を出す。前の全文と待ちは取り消す。
-    /// 全文を出したまま隣の切れたマスへ動かしたときは待たない。
+    /// マウスを乗せたマスが「…」で切れていれば、少し待ってから全文を出す。前の待ちは取り消す。
+    /// 全文を出したまま隣の切れたマスへ動かしたときは、全文のパネルを消さずに、その場で中身と位置だけ替える
+    /// (消して出し直すと PanelFader がまたフェードをかけてちらつく。見えている間の PanelFader.show は前に出し直すだけ)。
+    /// 次のマスが切れていなければ (マスの外も) 全文を消す。
     private func scheduleFullText() {
         let wasShowing = fullTextIndex != nil
-        cancelFullText()
-        guard let index = hovered, candidates.indices.contains(index),
-              Self.fullText(text: candidates[index], index: index, cellWidth: cellWidth) != nil else { return }
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.fullTextWork = nil
-            self.showFullText(index)
+        fullTextWork?.cancel()
+        fullTextWork = nil
+        var truncated = false
+        if let index = hovered, candidates.indices.contains(index) {
+            truncated = Self.fullText(text: candidates[index], index: index, cellWidth: cellWidth) != nil
         }
-        fullTextWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + GridFullTextTip.waitBeforeShowing(wasShowing: wasShowing), execute: work)
+        switch GridFullTextTip.hoverStep(wasShowing: wasShowing, nextTruncated: truncated) {
+        case .hide:
+            cancelFullText()
+        case .replaceNow:
+            // 出せなければ (格子を隠した直後など) 前のマスの全文を残さない。
+            guard let index = hovered, showFullText(index) else {
+                cancelFullText()
+                return
+            }
+        case .showAfter(let delay):
+            guard let index = hovered else { return }
+            let work = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.fullTextWork = nil
+                self.showFullText(index)
+            }
+            fullTextWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+        }
     }
 
     /// 全文の待ちを取り消し、出していれば消す。
@@ -494,13 +512,16 @@ final class GridCandidateView: NSView {
         onFullTextHide?()
     }
 
-    /// 待ち終わった: まだ同じマスにマウスがあり、切れていれば、マスの枠を画面の座標に直して全文を出す。
-    private func showFullText(_ index: Int) {
+    /// まだ同じマスにマウスがあり、切れていれば、マスの枠を画面の座標に直して全文を出す。
+    /// 出せたときだけ fullTextIndex を入れて true を返す (格子を出していないと出せない)。
+    @discardableResult
+    private func showFullText(_ index: Int) -> Bool {
         guard hovered == index, candidates.indices.contains(index), let window,
-              let text = Self.fullText(text: candidates[index], index: index, cellWidth: cellWidth) else { return }
+              let text = Self.fullText(text: candidates[index], index: index, cellWidth: cellWidth) else { return false }
         let cellOnScreen = window.convertToScreen(convert(cellRect(index), to: nil))
+        guard onFullText?(text, cellOnScreen) == true else { return false }
         fullTextIndex = index
-        onFullText?(text, cellOnScreen)
+        return true
     }
 
     override func mouseDown(with event: NSEvent) {

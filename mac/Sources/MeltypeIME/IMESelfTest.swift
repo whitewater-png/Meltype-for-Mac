@@ -196,8 +196,11 @@ enum IMESelfTest {
 
         // 待ち時間
         check(T.showDelay >= 0.3 && T.showDelay <= 0.6, "全文を出すまでの待ち時間は 0.4 秒ほど")
-        check(T.waitBeforeShowing(wasShowing: false) == T.showDelay, "全文を出していなければ待ってから出す")
-        check(T.waitBeforeShowing(wasShowing: true) == 0, "全文を出したまま隣の切れたマスへ動かしたら待たない")
+        check(T.hoverStep(wasShowing: false, nextTruncated: true) == .showAfter(T.showDelay), "全文を出していなければ待ってから出す")
+        check(T.hoverStep(wasShowing: true, nextTruncated: true) == .replaceNow,
+              "全文を出したまま隣の切れたマスへ動かしたら待たずに、消さずにその場で替える (ちらつかない)")
+        check(T.hoverStep(wasShowing: true, nextTruncated: false) == .hide && T.hoverStep(wasShowing: false, nextTruncated: false) == .hide,
+              "切れていないマス (かマスの外) へ動かしたら全文を消す")
 
         // 全文のパネルの大きさ (折り返しの幅の上限・余白)
         check(T.maxTextWidth == 480 && T.maxLines == 3, "全文は 480pt で折り返し、3 行まで")
