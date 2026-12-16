@@ -130,7 +130,7 @@ internal static class UserDictionaryExportFormatTests
             new("たぶ", "語\tのタブ"),
             new("かいぎょう", "1 行目\n2 行目"),
             new("ふっき", "行頭\r復帰"),
-            new("のんきゃら", "U+FFFE￾"),
+            new("のんきゃら", "U+FFFE\uFFFE"),
             new("さろげーと", "壊れた\uDC00文字"),
             new("", "空の読み"),
             new("ゆきしろ", "雪代"),
@@ -150,6 +150,17 @@ internal static class UserDictionaryExportFormatTests
         Assert.Equal<UserDictionaryExportFormat?>(null, UserDictionaryFile.FormatFromNumber(3), "知らない数は null");
         Assert.Equal<UserDictionaryExportFormat?>(null, UserDictionaryFile.FormatFromNumber(-1), "負の数は null");
         Assert.True(Enum.GetValues<UserDictionaryExportFormat>().All(f => UserDictionaryFile.FormatFromNumber((int)f) == f), "すべての形式が数から戻る");
+    }
+
+    [Test]
+    public static void Export_UnknownFormat_Throws()
+    {
+        // FFI は FormatFromNumber で先に断るので、ここへはコードの誤りでしか来ない。黙って Microsoft IME の形式にしない
+        var thrown = false;
+        try { UserDictionaryFile.Export(Two, (UserDictionaryExportFormat)99, out _, out _); }
+        catch (ArgumentOutOfRangeException) { thrown = true; }
+        Assert.True(thrown, "知らない形式の値は ArgumentOutOfRangeException");
+        Assert.True(UserDictionaryFile.Export(Two, UserDictionaryExportFormat.MsIme, out var written, out _).Length > 0 && written == 2, "Microsoft IME の形式は今までどおり書ける");
     }
 
     [Test]

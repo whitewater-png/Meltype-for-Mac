@@ -593,13 +593,23 @@ public enum SelfTest {
         check(plist.error == nil && plist.count == 2 && plist.skipped == 0 && plistItems?.count == 2
               && plistItems?.contains(["phrase": "記号党", "shortcut": "きごうとう"]) == true,
               "書き出し: テキスト置換の plist (PropertyListSerialization で読め、各要素が phrase と shortcut) \(plistItems ?? [])")
-        let linkTarget = resolved + "/export-victim.txt"
-        let linkPath = resolved + "/export-link.plist"
-        try? Data("元の内容".utf8).write(to: URL(fileURLWithPath: linkTarget))
-        try? FileManager.default.createSymbolicLink(atPath: linkPath, withDestinationPath: linkTarget)
-        let linked = dictionary.exportFile(path: linkPath, format: .textSubstitution)
-        check(linked.error != nil && linked.count == 0 && (try? String(contentsOfFile: linkTarget, encoding: .utf8)) == "元の内容",
-              "書き出し: どの形式でも書き出し先の検めを通る (シンボリックリンクへは書かない)")
+        // リンクはデータフォルダーの外 (一時フォルダーの別の場所) に作る。中に作ると「データフォルダー内のファイルは上書きしない」でも断られ、
+        // シンボリックリンクの判定を確かめたことにならないため。理由の文も本体 (CheckExportTarget) のシンボリックリンクの文言か確かめる
+        let linkFolder = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("meltype-selftest-export-link-\(UUID().uuidString)")
+        if (try? FileManager.default.createDirectory(at: linkFolder, withIntermediateDirectories: true)) != nil {
+            let linkTarget = linkFolder.appendingPathComponent("export-victim.txt").path
+            let linkPath = linkFolder.appendingPathComponent("export-link.plist").path
+            try? Data("元の内容".utf8).write(to: URL(fileURLWithPath: linkTarget))
+            try? FileManager.default.createSymbolicLink(atPath: linkPath, withDestinationPath: linkTarget)
+            let linked = dictionary.exportFile(path: linkPath, format: .textSubstitution)
+            check(linked.error?.contains("シンボリックリンク") == true && linked.count == 0
+                  && (try? String(contentsOfFile: linkTarget, encoding: .utf8)) == "元の内容",
+                  "書き出し: どの形式でも書き出し先の検めを通る (データフォルダーの外のシンボリックリンクへも書かない) \(linked.error ?? "nil")")
+            try? FileManager.default.removeItem(at: linkFolder)
+        } else {
+            // 作れたときと同じ数だけ数える (項目の数が環境で変わらないように)
+            check(false, "書き出し: 一時フォルダーを作れない (シンボリックリンクへは書かない)")
+        }
         let bulk = dictionary.addMany([WordKey(reading: "まとめて", word: "纏めて"), changed, WordKey(reading: "x", word: "短い")])
         check(bulk.error == nil && bulk.added == [WordKey(reading: "まとめて", word: "纏めて")], "まとめての登録は、新しい語だけを返す")
         // 貼り付け (要件 100 D5): 画面と同じく、読んだ行を addMany に渡し、取り消しは新しく登録した語の remove

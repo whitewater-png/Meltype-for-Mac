@@ -74,11 +74,14 @@ public static class UserDictionaryFile
                 return ExportGoogle(words, out written, out skipped);
             case UserDictionaryExportFormat.TextSubstitutionPlist:
                 return ExportTextSubstitutions(words, out written, out skipped);
-            default:
+            case UserDictionaryExportFormat.MsIme:
                 var list = words as IReadOnlyCollection<UserWord> ?? words.ToList();
                 written = list.Count;
                 skipped = 0;
                 return Export(list);
+            default:
+                // FFI は FormatFromNumber で知らない数を先に断るので、ここへはコードの誤りでしか来ない
+                throw new ArgumentOutOfRangeException(nameof(format), format, "知らない書き出しの形式です。");
         }
     }
 

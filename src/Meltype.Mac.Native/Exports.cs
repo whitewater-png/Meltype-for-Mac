@@ -75,6 +75,7 @@ public static unsafe class Exports
     /// 11: 確定した直後の語の F10 / F6 の取消 (meltype_cancel_toggle) を足し、結果の JSON にトグル由来の印 (toggle) を足した。
     /// 12: クリップボードの文字 (meltype_init の clipboard) を足した。
     /// 13: 予測の Delete で azooKey の学習を消す (meltype_init の forget) を足した。
+    /// 13 のまま: ユーザー辞書の書き出しの形式を選ぶ meltype_userdict_export_format を足した (109。既存の関数の引数と意味は変えていない)。
     /// </summary>
     public const int AbiVersion = 13;
 
