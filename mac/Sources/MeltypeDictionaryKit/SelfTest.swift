@@ -23,6 +23,7 @@ public enum SelfTest {
         checkExplainLogic(check)
         checkWindowAndUndoLogic(check)
         checkPasteAndPollingLogic(check)
+        checkToolbarLogic(check)
         log("ロジック: \(checks) 件")
 
         let before = checks
@@ -523,6 +524,33 @@ public enum SelfTest {
             check(false, "ファイルの印: 一時フォルダーを作れない (無いときは nil、触らなければ同じ)")
             check(false, "ファイルの印: 一時フォルダーを作れない (書き換え・置き換えで変わる)")
         }
+    }
+
+    /// 辞書アプリのタブをアイコン付きのツールバーにする (要件 106): タブ→記号の表と、窓の大きさをタブで変えない決まり。
+    static func checkToolbarLogic(_ check: (Bool, String) -> Void) {
+        let symbols = ToolbarTabs.identifiers.map { ToolbarTabs.symbolName(for: $0) }
+        check(ToolbarTabs.identifiers.count == 5 && symbols.allSatisfy { $0?.isEmpty == false }, "ツールバー: 全タブに記号がある \(symbols)")
+        check(Set(symbols.compactMap { $0 }).count == ToolbarTabs.identifiers.count, "ツールバー: タブの記号が重ならない")
+        check(ToolbarTabs.symbolName(for: "removed") == nil && ToolbarTabs.symbolName(for: "") == nil, "ツールバー: 知らないタブは記号なし (文字だけで出す)")
+        check(ToolbarTabs.identifiers == ["user", "term", "learned", "judge", "settings"] && Set(ToolbarTabs.identifiers).count == 5
+              && WindowState.tabIndex(saved: "settings", identifiers: ToolbarTabs.identifiers) == 4, "ツールバー: タブの識別子は ⌘1〜⌘5 の順で、覚えたタブの識別子と同じ")
+
+        let minimum = CGSize(width: 780, height: 532)
+        let before = CGRect(x: 270, y: 127, width: 900, height: 700)
+        check(WindowState.frameToKeep(expected: before, actual: before, minimum: minimum) == nil
+              && WindowState.frameToKeep(expected: before, actual: CGRect(x: 270, y: 127, width: 900.3, height: 699.8), minimum: minimum) == nil,
+              "窓の大きさ: 変わっていない・0.5pt 未満の差なら何もしない")
+        check(WindowState.frameToKeep(expected: before, actual: CGRect(x: 270, y: 127, width: 768, height: 700), minimum: minimum) == before,
+              "窓の大きさ: タブを選んで窓が縮んだら、前の大きさに戻す")
+        check(WindowState.frameToKeep(expected: before, actual: CGRect(x: 270, y: 75, width: 900, height: 752), minimum: minimum) == before,
+              "窓の大きさ: ツールバーの分だけ下へ伸びたら、前の枠に戻す (開くたびに伸びない)")
+        // 前の版で最小 (枠 780×480) にして覚えた枠: ツールバーの付いた今の最小より小さいので、最小まで広げる (広げた後はそのまま)
+        let small = CGRect(x: 100, y: 300, width: 700, height: 480)
+        let raised = WindowState.frameToKeep(expected: small, actual: small, minimum: minimum)
+        check(raised == CGRect(x: 100, y: 248, width: 780, height: 532) && raised?.maxY == small.maxY
+              && WindowState.frameToKeep(expected: small, actual: CGRect(x: 100, y: 248, width: 780, height: 532), minimum: minimum) == nil,
+              "窓の大きさ: 前の枠が今の最小より小さければ最小まで (上端は動かさない)")
+        check(WindowState.frameToKeep(expected: .zero, actual: before, minimum: minimum) == nil, "窓の大きさ: 前の枠が分からない (大きさ 0) なら何もしない")
     }
 
     // ---- 2. 本体を通した操作 ----

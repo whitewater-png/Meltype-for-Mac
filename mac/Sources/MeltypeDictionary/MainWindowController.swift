@@ -10,6 +10,7 @@ import MeltypeDictionaryKit
 /// 「学習した語」「設定」「判定を調べる」のタブは辞書の取り消しを積まないので、そのタブを選んでいる間はタブごとに別の NSUndoManager を返す
 /// (⌘Z で隠れたタブの変更を取り消さないように)。設定のタブは、設定の変更の取り消しをそのタブ用の NSUndoManager に積む。
 /// 窓の位置・大きさと、最後に開いたタブは UserDefaults に覚える (WindowState。入力欄の中身は残さない)。
+/// タブは窓のツールバーに SF Symbols のアイコン付きで出す (要件 106)。窓の大きさはタブで変えない (MainTabViewController)。
 /// ほかのプロセス (IME) の変更は、選んでいるタブだけを読み直す。選んでいないタブは、選ばれる直前に読み直す (要件 100 O17)。
 final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
     private let dictionary: NativeDictionary
@@ -43,37 +44,43 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             window.subtitle = (directory as NSString).abbreviatingWithTildeInPath
         }
         // 最小の大きさは、いちばん場所の要るタブ (専門用語集) に合わせる。幅約 778pt = 分野の一覧 + 右の列の下のボタンの列、
-        // 高さ約 476pt = 右の列 (説明・同梱の分野が OFF の案内・一覧の最小・ボタン・状態。自作の分野の名前がとても長いともう少し要る)。
+        // 高さ約 476pt (タイトルバー込みの窓の枠) = 右の列 (説明・同梱の分野が OFF の案内・一覧の最小・ボタン・状態。自作の分野の名前がとても長いともう少し要る)。
         // 窓の最小より狭い中身のタブがあると、そのタブを選んだだけで窓が広がり、ほかのタブに戻っても広いままになる。
-        window.minSize = NSSize(width: 780, height: 480)
+        // タブをツールバーに出すので (要件 106)、最小は窓の枠 (minSize) ではなく中身 (contentMinSize) で決める。
+        // 枠で決めるとツールバーの高さの分だけタブの中身の場所が減り、最小の窓で専門用語集が窓を広げてしまう。
+        // 中身の最小 780×452 は、前の枠の最小 780×480 からタイトルバー (28pt) を引いたもの。前はこの中にタブの切り替え (文字のボタンの列) もあったので、
+        // タブの中身が使える場所は前より減らない (窓の枠の最小は、ツールバーの分だけ前より高くなる)。
+        window.contentMinSize = NSSize(width: 780, height: 452)
         // ウインドウの状態を ~/Library/Saved Application State に残さない
         window.isRestorable = false
+        // タブを出すツールバーは、設定アプリと同じ形にする (アイコンの下に名前、真ん中にそろえる。macOS 11 から。要件 106)
+        window.toolbarStyle = .preference
         super.init(window: window)
 
         // 最後に開いたタブ。タブを足すと最初のタブが選ばれて知らせが来るので、足す前に読んでおく
         let savedTab = UserDefaults.standard.string(forKey: WindowState.selectedTabKey)
-        tabs.tabStyle = .segmentedControlOnTop
-        let userTab = NSTabViewItem(viewController: userController)
-        userTab.label = "ユーザー辞書"
-        userTab.identifier = "user"
-        let termTab = NSTabViewItem(viewController: termController)
-        termTab.label = "専門用語集(サンプル)"
-        termTab.identifier = "term"
-        tabs.addTabViewItem(userTab)
-        tabs.addTabViewItem(termTab)
-        let learnedTab = NSTabViewItem(viewController: learnedController)
-        learnedTab.label = "学習した語"
-        learnedTab.identifier = "learned"
-        tabs.addTabViewItem(learnedTab)
-        // 「設定」は右端 (ほかのアプリの設定と同じく、いちばん端に置く)
-        let judgeTab = NSTabViewItem(viewController: judgeController)
-        judgeTab.label = "判定を調べる"
-        judgeTab.identifier = "judge"
-        tabs.addTabViewItem(judgeTab)
-        let settingsTab = NSTabViewItem(viewController: settingsController)
-        settingsTab.label = "設定"
-        settingsTab.identifier = "settings"
-        tabs.addTabViewItem(settingsTab)
+        // タブは窓のツールバーに、SF Symbols のアイコンと名前で出す (macOS の設定アプリと同じ見せ方。要件 106)。
+        // ツールバーは NSTabViewController が作って持つ (窓の toolbar の delegate になる)。項目の名前はタブの label、アイコンは image。
+        // 窓の大きさはタブで変えない: タブの中身は preferredContentSize を決めず (0 のまま)、MainTabViewController がタブの切り替えの前後で窓の枠を比べて戻す。
+        tabs.tabStyle = .toolbar
+        // タブの識別子は ToolbarTabs.identifiers と同じ順 (「設定」は右端。ほかのアプリの設定と同じく、いちばん端に置く)
+        let items: [(NSViewController, String, String)] = [
+            (userController, "ユーザー辞書", "user"),
+            (termController, "専門用語集(サンプル)", "term"),
+            (learnedController, "学習した語", "learned"),
+            (judgeController, "判定を調べる", "judge"),
+            (settingsController, "設定", "settings"),
+        ]
+        for (controller, label, identifier) in items {
+            let item = NSTabViewItem(viewController: controller)
+            item.label = label
+            item.identifier = identifier
+            item.toolTip = label
+            // 記号の名前が見つからない版の macOS なら nil = アイコンを付けず、名前 (文字) だけで出す。
+            // 読み上げの説明はタブの名前にする (ツールバーを「アイコンのみ」にしても、VoiceOver がタブの名前を読むように)
+            item.image = ToolbarTabs.symbolName(for: identifier).flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: label) }
+            tabs.addTabViewItem(item)
+        }
         window.contentViewController = tabs
         tabs.selectedTabViewItemIndex = WindowState.tabIndex(saved: savedTab, identifiers: tabs.tabViewItems.map { ($0.identifier as? String) ?? "" })
         // 以後、タブを切り替えるたびに覚える (アプリが落ちても、最後に開いたタブは残る)
@@ -96,6 +103,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             restored = false
         }
         window.setFrameAutosaveName(WindowState.frameAutosaveName)
+        // 覚えていた枠を使ったら、初めて出したときにその枠のままか確かめる (ツールバーが窓を出すときに付くと、その高さの分だけ窓が伸び、
+        // 伸びた枠を覚えて、開くたびに伸びていくのを防ぐ。MainTabViewController.viewDidAppear)
+        tabs.frameToKeepOnFirstShow = restored ? window.frame : nil
         window.delegate = self
         // 隠れているタブの view は window が nil になるので、シートのためにウインドウを渡しておく
         userController.hostWindow = window
@@ -226,17 +236,53 @@ extension JudgeViewController: PollingTab {}
 extension SettingsViewController: PollingTab {}
 
 /// タブを切り替えたら知らせる NSTabViewController (最後に開いたタブを覚えるため・選ばれるタブを読み直すため)。
+/// タブはツールバーに出す (要件 106)。ツールバー形式の NSTabViewController は、タブの中身の preferredContentSize や Auto Layout の大きさに
+/// 合わせて窓の大きさを変えることがあるので、窓の大きさはタブで変えない (Q31 の「窓が広がったまま戻らない」を再発させない):
+///   1. 中身の preferredContentSize の変化を窓へ伝えない (preferredContentSizeDidChange を super に渡さない。今はどの中身も決めていない)。
+///   2. タブを選ぶ前の窓の枠を覚え、選んだ後に大きさが変わっていたら前の枠に戻す (WindowState.frameToKeep)。
+///      切り替えの見た目 (transitionOptions) は今までどおり。窓の枠を動かすアニメーションは、この経路では使わない。
 private final class MainTabViewController: NSTabViewController {
     var willSelect: ((NSTabViewItem?) -> Void)?
     var didSelect: ((NSTabViewItem?) -> Void)?
+    /// 覚えていた窓の枠を使ったときの、その枠 (初めて窓を出したときに 1 回だけ確かめる)。
+    var frameToKeepOnFirstShow: NSRect?
+    /// タブを選ぶ直前の窓の枠 (選んだ後に大きさが変わっていたら戻す)。
+    private var frameBeforeSelect: NSRect?
 
     override func tabView(_ tabView: NSTabView, willSelect tabViewItem: NSTabViewItem?) {
+        // 窓が見えている間だけ覚える (窓を出す前の最初のタブの選択では、窓の大きさは init と viewDidAppear で決める)
+        frameBeforeSelect = view.window.flatMap { $0.isVisible ? $0.frame : nil }
         super.tabView(tabView, willSelect: tabViewItem)
         willSelect?(tabViewItem)
     }
 
     override func tabView(_ tabView: NSTabView, didSelect tabViewItem: NSTabViewItem?) {
         super.tabView(tabView, didSelect: tabViewItem)
+        if let expected = frameBeforeSelect {
+            frameBeforeSelect = nil
+            keepWindowFrame(expected)
+            // 中身の大きさの計算 (Auto Layout) が次の回り (run loop) で窓を変えることもあるので、もう一度だけ確かめる
+            DispatchQueue.main.async { [weak self] in self?.keepWindowFrame(expected) }
+        }
         didSelect?(tabViewItem)
+    }
+
+    /// 中身の preferredContentSize の変化を窓の大きさへ伝えない (super を呼ばない)。
+    override func preferredContentSizeDidChange(for viewController: NSViewController) {}
+
+    override func viewDidAppear() {
+        super.viewDidAppear()
+        guard let expected = frameToKeepOnFirstShow else { return }
+        frameToKeepOnFirstShow = nil
+        keepWindowFrame(expected)
+    }
+
+    /// 窓の大きさが expected から変わっていたら expected に戻す (今の窓の最小より小さくはしない)。ユーザーが大きさを変えている途中なら何もしない。
+    private func keepWindowFrame(_ expected: NSRect) {
+        guard let window = view.window, !window.inLiveResize else { return }
+        let minimum = window.frameRect(forContentRect: NSRect(origin: .zero, size: window.contentMinSize)).size
+        if let frame = WindowState.frameToKeep(expected: expected, actual: window.frame, minimum: minimum) {
+            window.setFrame(frame, display: true)
+        }
     }
 }
