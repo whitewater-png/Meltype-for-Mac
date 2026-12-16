@@ -14,6 +14,7 @@ private typealias Text4Function = @convention(c) (UnsafePointer<CChar>?, UnsafeP
 private typealias TextOutFunction = @convention(c) (UnsafePointer<CChar>?, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?) -> UnsafeMutablePointer<CChar>?
 private typealias TextOut2Function = @convention(c) (UnsafePointer<CChar>?, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?) -> UnsafeMutablePointer<CChar>?
 private typealias TextCountFunction = @convention(c) (UnsafePointer<CChar>?, UnsafeMutablePointer<Int32>?) -> UnsafeMutablePointer<CChar>?
+private typealias TextFlagCount2Function = @convention(c) (UnsafePointer<CChar>?, Int32, UnsafeMutablePointer<Int32>?, UnsafeMutablePointer<Int32>?) -> UnsafeMutablePointer<CChar>?
 private typealias TextFlagFunction = @convention(c) (UnsafePointer<CChar>?, Int32) -> UnsafeMutablePointer<CChar>?
 private typealias SetTermDomainFunction = @convention(c) (UnsafePointer<CChar>?, Int32) -> Int32
 private typealias Text5Function = @convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?, UnsafePointer<CChar>?, UnsafePointer<CChar>?, UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?
@@ -100,6 +101,7 @@ public final class NativeDictionary: DictionaryOperations, LearnedWordOperations
     private let restoreFunction: Text1Function
     private let importFunction: TextOut2Function
     private let exportFunction: TextCountFunction
+    private let exportFormatFunction: TextFlagCount2Function
     private let toReadingFunction: Text1Function
     private let termDomainsFunction: TextFunction
     private let setTermDomainFunction: SetTermDomainFunction
@@ -156,6 +158,8 @@ public final class NativeDictionary: DictionaryOperations, LearnedWordOperations
         restoreFunction = try symbol("meltype_userdict_restore", as: Text1Function.self)
         importFunction = try symbol("meltype_userdict_import", as: TextOut2Function.self)
         exportFunction = try symbol("meltype_userdict_export", as: TextCountFunction.self)
+        // 要件 109 で足した関数 (FFI の版数は変えていない。同じ Meltype.app の本体なら必ずある)
+        exportFormatFunction = try symbol("meltype_userdict_export_format", as: TextFlagCount2Function.self)
         toReadingFunction = try symbol("meltype_to_reading", as: Text1Function.self)
         termDomainsFunction = try symbol("meltype_term_domains", as: TextFunction.self)
         setTermDomainFunction = try symbol("meltype_set_term_domain", as: SetTermDomainFunction.self)
@@ -270,6 +274,14 @@ public final class NativeDictionary: DictionaryOperations, LearnedWordOperations
         var count: Int32 = 0
         let error = path.withCString { take(exportFunction($0, &count)) }
         return (error, Int(count))
+    }
+
+    /// 形式を選んで書き出す (要件 109)。skipped はその形式で書けないため飛ばした語の数。書き出し先の検めは本体がどの形式でも通す。
+    public func exportFile(path: String, format: ExportFormat) -> (error: String?, count: Int, skipped: Int) {
+        var count: Int32 = 0
+        var skipped: Int32 = 0
+        let error = path.withCString { take(exportFormatFunction($0, format.rawValue, &count, &skipped)) }
+        return (error, Int(count), Int(skipped))
     }
 
     /// 読みの入力をひらがなにしたもの (ローマ字・カタカナ → ひらがな)。取れなければ元のまま。

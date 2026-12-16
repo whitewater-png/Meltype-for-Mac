@@ -423,17 +423,26 @@ internal static class DictionaryManagement
     }
 
     /// <summary>Microsoft IME の形式 (UTF-16) で書き出す。書き出した語の数を count に返す。だめなら理由を返す。</summary>
-    public static string? Export(UserDictionary dictionary, string path, out int count)
+    public static string? Export(UserDictionary dictionary, string path, out int count) =>
+        Export(dictionary, path, UserDictionaryExportFormat.MsIme, out count, out _);
+
+    /// <summary>
+    /// 形式を選んで書き出す (要件 109)。書き出した語の数を count、その形式で書けないため飛ばした語の数を skipped に返す。だめなら理由を返す。
+    /// どの形式でも、書き出し先の検め (<see cref="CheckExportTarget(string)"/>) を先に通す。
+    /// </summary>
+    public static string? Export(UserDictionary dictionary, string path, UserDictionaryExportFormat format, out int count, out int skipped)
     {
         count = 0;
+        skipped = 0;
         if (CheckExportTarget(path) is { } invalid) return invalid;
         try
         {
             dictionary.Refresh();
-            var words = dictionary.Words;
+            var bytes = UserDictionaryFile.Export(dictionary.Words, format, out var written, out var dropped);
             // 打った語に近い内容なので、ほかのデータと同じく本人だけが読める権限で、置き換えで書く。
-            SafeFile.WriteAllBytes(path, UserDictionaryFile.Export(words));
-            count = words.Count;
+            SafeFile.WriteAllBytes(path, bytes);
+            count = written;
+            skipped = dropped;
             return null;
         }
         catch (Exception ex)
