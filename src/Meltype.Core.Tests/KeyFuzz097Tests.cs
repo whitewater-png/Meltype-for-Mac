@@ -7,7 +7,8 @@
 //   ・表示 (CompositionView) が壊れていない: 文節をつなぐと表示の文字になる、選んでいる文節・候補・予測の番号が範囲内、変換していないときは候補が無い。
 //   ・Swift に渡す結果の JSON (SessionResult.ToJson) が読めて、中身が元の値と同じ。
 //   ・Mac の入口では、本体が「消す」と言った文字が入力欄 (確定した文字を順に当てた文字列) の末尾にある。
-// 外れたら、設定の名前・種・打鍵の並び (と縮めた並び) を出す。KeyFuzz097Tests.Replay で同じ並びを打ち直せる。
+// 外れたら、設定の名前・種・打鍵の並び (と縮めた並びとその外れ) を出す。KeyFuzz097Tests.Replay で同じ並びを打ち直せる。
+// あわせて、変換中・予測・文節の区切りなどの状態まで打鍵が届いたかを数え、届いていなければ外す (入口で跳ね返されたまま通るテストにしない)。
 // 時間で振る舞いが変わる所 (確定の直後の何秒以内など) があるので、同じ並びでも通る道が変わることはある。
 
 using System.Globalization;
@@ -43,18 +44,18 @@ internal static class KeyFuzz097Tests
         ["S-Enter"] = new(VirtualKeys.Return, '\r', Shift: true),
         ["Tab"] = new(VirtualKeys.Tab, '\t'),
         ["Esc"] = new(VirtualKeys.Escape, '\u001b'),
-        ["Left"] = new(VirtualKeys.Left, ''),
-        ["Right"] = new(VirtualKeys.Right, ''),
-        ["Up"] = new(VirtualKeys.Up, ''),
-        ["Down"] = new(VirtualKeys.Down, ''),
-        ["S-Left"] = new(VirtualKeys.Left, '', Shift: true),
-        ["S-Right"] = new(VirtualKeys.Right, '', Shift: true),
-        ["F6"] = new(VirtualKeys.F6, ''),
-        ["F7"] = new(VirtualKeys.F7, ''),
-        ["F8"] = new(VirtualKeys.F8, ''),
-        ["F9"] = new(VirtualKeys.F9, ''),
-        ["F10"] = new(VirtualKeys.F10, ''),
-        ["Del"] = new(0x2E, ''),
+        ["Left"] = new(VirtualKeys.Left, '\uF702'),
+        ["Right"] = new(VirtualKeys.Right, '\uF703'),
+        ["Up"] = new(VirtualKeys.Up, '\uF700'),
+        ["Down"] = new(VirtualKeys.Down, '\uF701'),
+        ["S-Left"] = new(VirtualKeys.Left, '\uF702', Shift: true),
+        ["S-Right"] = new(VirtualKeys.Right, '\uF703', Shift: true),
+        ["F6"] = new(VirtualKeys.F6, '\uF709'),
+        ["F7"] = new(VirtualKeys.F7, '\uF70A'),
+        ["F8"] = new(VirtualKeys.F8, '\uF70B'),
+        ["F9"] = new(VirtualKeys.F9, '\uF70C'),
+        ["F10"] = new(VirtualKeys.F10, '\uF70D'),
+        ["Del"] = new(0x2E, '\uF728'),
         ["C-z"] = new(0x5A, '\u001a', Control: true),
         ["C-j"] = new(0x4A, '\n', Control: true),
         ["C-k"] = new(0x4B, '\u000b', Control: true),
@@ -187,8 +188,8 @@ internal static class KeyFuzz097Tests
 
     private interface IFuzzTarget
     {
-        /// <summary>1 打鍵を送り、不変条件を確かめる。外れたら AssertionException (本体の例外はそのまま) を投げる。</summary>
-        void Send(Stroke stroke);
+        /// <summary>1 打鍵を送り、不変条件を確かめる。外れたら AssertionException (本体の例外はそのまま) を投げる。reach があれば、届いた状態を数える。</summary>
+        void Send(Stroke stroke, Reach? reach);
     }
 
     private sealed record FuzzSetup(string Name, Func<IFuzzTarget> Create);
@@ -211,12 +212,13 @@ internal static class KeyFuzz097Tests
     /// <summary>テストの変換ボックス (CompositionTests.Keyboard: 関所 + 本体 + 偽の変換エンジン)。本体の例外はそのまま上がる。</summary>
     private sealed class KeyboardTarget(CompositionTests.Keyboard keyboard) : IFuzzTarget
     {
-        public void Send(Stroke stroke)
+        public void Send(Stroke stroke, Reach? reach)
         {
             Press(keyboard, stroke);
             var view = keyboard.Host.View;
             CheckView(view);
             CheckJson(new SessionResult(true, [], view));
+            reach?.See(view);
         }
 
         private static void Press(CompositionTests.Keyboard k, Stroke s)
@@ -251,7 +253,7 @@ internal static class KeyFuzz097Tests
     {
         private string _doc = "";
 
-        public void Send(Stroke stroke)
+        public void Send(Stroke stroke, Reach? reach)
         {
             var before = session.IsComposing ? null : _doc.Length > 20 ? _doc[^20..] : _doc;
             var version = Diagnostics.Log.Version;
@@ -260,6 +262,7 @@ internal static class KeyFuzz097Tests
             CheckView(result.View);
             CheckJson(result);
             Apply(result, stroke);
+            reach?.See(result);
         }
 
         private void Apply(SessionResult result, Stroke stroke)
@@ -285,7 +288,7 @@ internal static class KeyFuzz097Tests
                 case '\r':
                     _doc += "\n";
                     break;
-                case { } c when !char.IsControl(c) && c is not (>= '' and <= ''):
+                case { } c when !char.IsControl(c) && c is not (>= '\uF700' and <= '\uF8FF'):
                     _doc += c;
                     break;
             }
@@ -410,10 +413,49 @@ internal static class KeyFuzz097Tests
 
     private static string Cut(string text) => text.Length > 120 ? text[..120] + "…" : text;
 
+    // ---- 届いた状態 ----
+    // ファズが入口で跳ね返されていないか (例: 変換中・格子・予測に一度も入らずに通っていないか) を数える。不変条件の確かめとは別。
+
+    private enum Reached { Converting, Grid, Prediction, Clauses, Retype, Toggle, DeleteBefore }
+
+    private static readonly string[] ReachedNames = ["変換中", "格子", "予測を選んだ状態", "文節が 2 つ以上の変換中", "打ち直し", "確定後の直し", "消す文字数が 1 以上の確定"];
+
+    /// <summary>状態ごとに、その状態の表示・結果を見た打鍵の数。</summary>
+    private sealed class Reach
+    {
+        private readonly int[] _counts = new int[ReachedNames.Length];
+
+        public int this[Reached state] => _counts[(int)state];
+
+        public void See(CompositionView? view)
+        {
+            if (view is null) return;
+            if (view.Converting) _counts[(int)Reached.Converting]++;
+            if (view.Grid) _counts[(int)Reached.Grid]++;
+            if (view.SelectedPrediction >= 0) _counts[(int)Reached.Prediction]++;
+            if (view.Converting && view.Clauses is { Count: >= 2 }) _counts[(int)Reached.Clauses]++;
+            if (view.Caret >= 0) _counts[(int)Reached.Retype]++;
+        }
+
+        public void See(SessionResult result)
+        {
+            See(result.View);
+            if (result.Toggle) _counts[(int)Reached.Toggle]++;
+            if (result.Commits.Any(c => c.DeleteBefore > 0)) _counts[(int)Reached.DeleteBefore]++;
+        }
+
+        /// <summary>その状態に届いていなければ外す。</summary>
+        public void Expect(Reached state, string where) =>
+            Assert.True(this[state] > 0, $"{where}: {ReachedNames[(int)state]}まで届いていない {this}");
+
+        public override string ToString() =>
+            "(届いた打鍵の数: " + string.Join("・", ReachedNames.Select((name, i) => $"{name} {_counts[i]}")) + ")";
+    }
+
     // ---- 走らせる ----
 
-    /// <summary>並びを打ち、最初に外れた所の説明を返す (外れなければ null)。failedAt は外れた打鍵の番号 (0 から)。</summary>
-    private static string? RunSequence(FuzzSetup setup, IReadOnlyList<FuzzKey> keys, out int failedAt)
+    /// <summary>並びを打ち、最初に外れた所の説明を返す (外れなければ null)。failedAt は外れた打鍵の番号 (0 から)。reach があれば、届いた状態を数える。</summary>
+    private static string? RunSequence(FuzzSetup setup, IReadOnlyList<FuzzKey> keys, out int failedAt, Reach? reach = null)
     {
         var target = setup.Create();
         for (var i = 0; i < keys.Count; i++)
@@ -422,7 +464,7 @@ internal static class KeyFuzz097Tests
             {
                 try
                 {
-                    target.Send(stroke);
+                    target.Send(stroke, reach);
                 }
                 catch (Exception ex)
                 {
@@ -452,55 +494,95 @@ internal static class KeyFuzz097Tests
         return keys;
     }
 
-    private static void RunAll(IEnumerable<FuzzSetup> setups)
+    /// <summary>設定ごとに種を替えて打ち、外れをまとめて報告する。外れが無ければ、届いた状態の数を返す (縮める打ち直しは数えない)。</summary>
+    private static Reach RunAll(IEnumerable<FuzzSetup> setups)
     {
+        var reach = new Reach();
         var failures = new List<string>();
         foreach (var setup in setups)
         {
             for (var seed = 1; seed <= SeedsPerSetup && failures.Count < 5; seed++)
             {
                 var keys = Generate(setup.Name, seed, KeysPerSeed);
-                if (RunSequence(setup, keys, out var at) is not { } message) continue;
+                if (RunSequence(setup, keys, out var at, reach) is not { } message) continue;
                 var failing = keys.Take(at + 1).ToList();
                 var shortest = Shrink(setup, failing);
+                // 縮めた並びは、元とは別の外れを再現していることがある (1 つ抜くと別の所で外れる)。打ち直して、その外れも出す。
+                var shortMessage = RunSequence(setup, shortest, out _) ?? "(打ち直したら外れなかった。時間で通る道が変わったのかもしれない)";
                 var report = new StringBuilder();
                 report.Append($"設定 {setup.Name} 種 {seed} の {at + 1} 打目で外れた: {message}\n");
                 report.Append($"  打鍵 ({failing.Count} 個): {Format(failing)}\n");
                 report.Append($"  縮めた打鍵 ({shortest.Count} 個): {Format(shortest)}\n");
+                report.Append($"  縮めた並びの外れ: {shortMessage}\n");
                 report.Append($"  打ち直し: KeyFuzz097Tests.Replay(\"{setup.Name}\", \"{Format(shortest)}\")");
                 failures.Add(report.ToString());
             }
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
+        return reach;
     }
+
+    private static FuzzSetup SetupNamed(string name) => ControllerSetups.Concat(SessionSetups).Single(s => s.Name == name);
 
     /// <summary>並び (Format の形) を打ち直す。外れたらその説明、外れなければ null (調べる用。見つかった並びは Regressions に残す)。</summary>
     internal static string? Replay(string setupName, string keys) =>
-        RunSequence(ControllerSetups.Concat(SessionSetups).Single(s => s.Name == setupName), Parse(keys), out _);
+        RunSequence(SetupNamed(setupName), Parse(keys), out _);
 
-    /// <summary>手で選んだ並び (格子・トグル・Ctrl+Z・文節の伸び縮みが絡むもの)。ファズで外れた並びもここに足して残す。</summary>
-    private static readonly (string Setup, string Keys)[] Regressions =
+    /// <summary>
+    /// 手で選んだ並び (格子・トグル・Ctrl+Z・文節の伸び縮み・打ち直しが絡むもの)。ファズで外れた並びもここに足して残す。
+    /// Expect = その並びで届くはずの状態 (届かなければ外れ)。ランダムな並びでは確実に届くと言えない状態 (格子・打ち直し・確定後の直し・消す確定) は、ここで確かめる。
+    /// </summary>
+    private static readonly (string Setup, string Keys, Reached[] Expect)[] Regressions =
     [
-        ("grid-tok", "kawa Space Tab Down Right S-Right Tab F7 Esc BS Enter"),
-        ("grid-tok", "tanniwotoru Space Right S-Left Tab Up Up BS ka Space Down Enter"),
-        ("continue-live", "kyouha Space ta S-Left Left 12 Space Enter C-z"),
-        ("mac-extra", "nihongo Space Enter F10 F6 C-z google Space Space Space kawa Space Tab Del Esc Esc"),
-        ("mac-default", "kawa Tab Tab Down Enter api F9 F9 F10 C-k Space C-l BS BS BS BS BS"),
+        // kawa Space で変換 (川)、Tab で格子 (TabGrid)
+        ("grid-tok", "kawa Space Tab Down Right S-Right Tab F7 Esc BS Enter", [Reached.Converting, Reached.Grid]),
+        // 単位を|取る の 2 文節、Tab で格子
+        ("grid-tok", "tanniwotoru Space Right S-Left Tab Up Up BS ka Space Down Enter", [Reached.Converting, Reached.Clauses, Reached.Grid]),
+        ("continue-live", "kyouha Space ta S-Left Left 12 Space Enter C-z", [Reached.Converting]),
+        // 日本語 を確定した直後の F10 で nihongo に直す (入力欄の 日本語 を消して置き換える)
+        ("mac-extra", "nihongo Space Enter F10 F6 C-z google Space Space Space kawa Space Tab Del Esc Esc", [Reached.Converting, Reached.Toggle, Reached.DeleteBefore]),
+        // かわ の Tab で予測を選ぶ
+        ("mac-default", "kawa Tab Tab Down Enter api F9 F9 F10 C-k Space C-l BS BS BS BS BS", [Reached.Prediction]),
+        // え|、|知らん の真ん中を Shift+→ (ATOK スタイルの文節の移動) で選び、BackSpace で消して打ち直す (DeleteClauseOnBackspaceTests と同じ文)
+        ("grid-tok", "e,shiran Space S-Right BS ka Space Enter", [Reached.Converting, Reached.Clauses, Reached.Retype]),
     ];
 
     // ---- テスト ----
 
-    [Test]
-    public static void Controller_RandomKeys_NoExceptionAndViewStaysConsistent() => RunAll(ControllerSetups);
+    // ランダムな並びで確かめる「届いた」は、今の 5 設定 × 8 種 × 120 打鍵で確実に届くと見込めるものだけ (変えたら見直す)。
+    // 格子・打ち直し・確定後の直し・消す確定は、ランダムでは届く並びが少なく確実と言えないので、Regressions の手で選んだ並びで確かめる。
 
     [Test]
-    public static void MacSession_RandomKeys_NoSwallowedExceptionAndJsonReadable() => RunAll(SessionSetups);
+    public static void Controller_RandomKeys_NoExceptionAndViewStaysConsistent()
+    {
+        var reach = RunAll(ControllerSetups);
+        reach.Expect(Reached.Converting, "ランダムな並び");
+        reach.Expect(Reached.Prediction, "ランダムな並び");
+        reach.Expect(Reached.Clauses, "ランダムな並び");
+    }
+
+    [Test]
+    public static void MacSession_RandomKeys_NoSwallowedExceptionAndJsonReadable()
+    {
+        var reach = RunAll(SessionSetups);
+        reach.Expect(Reached.Converting, "ランダムな並び");
+    }
 
     [Test]
     public static void Regressions_StillHold()
     {
-        var failures = Regressions.Select(r => (r, message: Replay(r.Setup, r.Keys))).Where(x => x.message is not null)
-            .Select(x => $"{x.r.Setup}: {x.r.Keys}\n  {x.message}").ToList();
+        var failures = new List<string>();
+        foreach (var (setup, keys, expected) in Regressions)
+        {
+            var reach = new Reach();
+            var message = RunSequence(SetupNamed(setup), Parse(keys), out _, reach);
+            if (message is null)
+            {
+                foreach (var state in expected.Where(s => reach[s] == 0))
+                    message = (message is null ? "" : message + "\n  ") + $"{ReachedNames[(int)state]}まで届いていない {reach}";
+            }
+            if (message is not null) failures.Add($"{setup}: {keys}\n  {message}");
+        }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
     }
 
