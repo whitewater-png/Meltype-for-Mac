@@ -451,7 +451,8 @@ final class GridCandidateView: NSView {
         guard cellElements.indices.contains(selected), candidates.indices.contains(selected) else { return }
         NSAccessibility.post(element: self, notification: .selectedChildrenChanged)
         guard NSWorkspace.shared.isVoiceOverEnabled else { return }
-        NSAccessibility.post(element: self, notification: .announcementRequested, userInfo: [
+        // 知らせは窓を出す前 (update の中) にも出るので、辞書の管理画面の Views.announce と同じくアプリ宛てに送る (窓がまだ画面に無くても捨てられない)
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
             .announcement: Self.accessibilityLabel(text: candidates[selected], index: selected),
             .priority: NSAccessibilityPriorityLevel.high.rawValue,
         ])

@@ -93,8 +93,11 @@ internal static class GridNavigationTests
     {
         var k = Grid();
         var list = k.Host.View!.Candidates.ToList();
-        k.Press(VirtualKeys.Down); // 選択を 2 行目へ動かしても
-        Assert.True(Index(k) >= 5, "前提: 2 行目を選んでいる");
+        // 選択を 3 行目 (10 番目より後) へ動かしても。9 個ずつのページで数える作り (1 列の候補ウィンドウ) に変わったら、
+        // 2 ページ目の 3 番目が選ばれてこのテストが落ちる (2 行目のままだと 1 ページ目なので、その変化を捕まえられない)
+        k.Press(VirtualKeys.Down);
+        k.Press(VirtualKeys.Down);
+        Assert.True(Index(k) >= 9, "前提: 10 番目より後を選んでいる: " + Index(k));
         k.Press(0x33);
         Assert.Equal(list[2], string.Concat(k.Host.Output), "3 は一覧の先頭から 3 番目で確定する (選んでいるマスからの番号ではない)");
     }
