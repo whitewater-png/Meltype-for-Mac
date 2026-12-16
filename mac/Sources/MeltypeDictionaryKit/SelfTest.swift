@@ -452,6 +452,8 @@ public enum SelfTest {
         check(PastedWords.parse(" あい \t\u{3000}愛 ").keys == [WordKey(reading: "あい", word: "愛")], "貼り付け: 読み・語の前後の空白 (全角も) を除く")
         let control = PastedWords.parse("あい\t愛\u{0}隠れた行\nかき\t柿\u{1B}")
         check(control.keys.isEmpty && control.skippedLines == 2, "貼り付け: 制御文字 (NUL・ESC) を含む行は飛ばす (本体へ渡すと NUL から後ろが切れるため)")
+        let bom = PastedWords.parse("\u{FEFF}あい\t愛\nかき\t柿")
+        check(bom.keys == [WordKey(reading: "あい", word: "愛"), WordKey(reading: "かき", word: "柿")] && bom.skippedLines == 0, "貼り付け: 先頭の BOM (U+FEFF) は落とす")
         let copied = [WordKey(reading: "きごう", word: "記号"), WordKey(reading: "かきくけこ", word: "柿")]
         check(PastedWords.parse(FfiFormat.formatKeys(copied)).keys == copied, "貼り付け: 一覧でコピーした行をそのまま貼り付けられる")
         check(!PastedWords.isTooLarge(String(repeating: "a", count: PastedWords.maxBytes)) && PastedWords.isTooLarge(String(repeating: "a", count: PastedWords.maxBytes + 1))
@@ -477,6 +479,8 @@ public enum SelfTest {
         check(PastedWords.importableFile([]) == nil && PastedWords.importableFile([txt, URL(fileURLWithPath: "/tmp/b.txt")]) == nil
               && PastedWords.importableFile([URL(fileURLWithPath: "/tmp/dict.csv")]) == nil && PastedWords.importableFile([URL(string: "https://example.com/a.txt")!]) == nil,
               "ドロップ: 0 個・2 つ以上・.txt でない・ファイルでない URL は受けない")
+        check(PastedWords.importableFile([URL(fileURLWithPath: "/tmp/words.txt", isDirectory: true)]) == nil && PastedWords.importableFile([URL(fileURLWithPath: "/tmp/words.txt/")]) == nil,
+              "ドロップ: 名前が .txt のフォルダーは受けない")
 
         check(TabPolling.tabsToPoll(selected: 2, count: 5, windowVisible: true) == [2], "読み直し: 選んでいるタブだけ")
         check(TabPolling.tabsToPoll(selected: 2, count: 5, windowVisible: false).isEmpty && TabPolling.tabsToPoll(selected: 5, count: 5, windowVisible: true).isEmpty
@@ -515,7 +519,9 @@ public enum SelfTest {
             check(grown != written && replaced != nil && replaced != grown, "ファイルの印: 書き換え (大きさが変わる)・置き換え (同じ大きさ) で変わる")
             try? FileManager.default.removeItem(at: folder)
         } else {
-            check(false, "ファイルの印: 一時フォルダーを作れない")
+            // 作れたときと同じ数だけ数える (項目の数が環境で変わらないように)
+            check(false, "ファイルの印: 一時フォルダーを作れない (無いときは nil、触らなければ同じ)")
+            check(false, "ファイルの印: 一時フォルダーを作れない (書き換え・置き換えで変わる)")
         }
     }
 

@@ -93,6 +93,12 @@ final class FileDropView: NSView {
         highlighted = false
     }
 
+    /// ドラッグがどう終わっても (Esc で取りやめ・ほかの窓へ落とした・draggingExited が来なかった) 枠を消す。
+    /// NSView 自体はこのメソッドを実装していないので super は呼ばない。
+    override func draggingEnded(_ sender: NSDraggingInfo) {
+        highlighted = false
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         guard highlighted, let target = highlightTarget, target.superview != nil else { return }

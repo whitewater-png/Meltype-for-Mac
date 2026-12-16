@@ -30,6 +30,9 @@ public enum PastedWords {
     public static func parse(_ text: String) -> Parsed {
         var keys: [WordKey] = []
         var skipped = 0
+        // 先頭の BOM (U+FEFF) は落とす (BOM 付きで保存したファイルの中身をコピーすると付いてくる。残すと 1 行目の読みに入り、空白として除かれない)
+        var text = text
+        if text.unicodeScalars.first == "\u{FEFF}" { text = String(text.unicodeScalars.dropFirst()) }
         // Character の "\r\n" も isNewline なので、CRLF は 1 つの区切りになる
         for line in text.split(omittingEmptySubsequences: false, whereSeparator: { $0.isNewline }) {
             if line.allSatisfy({ $0.isWhitespace }) { continue }
@@ -72,9 +75,9 @@ public enum PastedWords {
     }
 
     /// 一覧に落としたファイルのうち、取り込むもの。.txt (大文字・小文字は問わない) のファイルがちょうど 1 つのときだけ、その URL。
-    /// 2 つ以上・.txt でない・ファイルの URL でないときは nil (受けない)。
+    /// 2 つ以上・.txt でない・ファイルの URL でない・フォルダー (名前が .txt でも。URL が / で終わる) のときは nil (受けない)。
     public static func importableFile(_ urls: [URL]) -> URL? {
-        guard urls.count == 1, let url = urls.first, url.isFileURL, url.pathExtension.lowercased() == "txt" else { return nil }
+        guard urls.count == 1, let url = urls.first, url.isFileURL, !url.hasDirectoryPath, url.pathExtension.lowercased() == "txt" else { return nil }
         return url
     }
 }
