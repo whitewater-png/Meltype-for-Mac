@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Yukishiro
 
 using System.Text;
+using Meltype.Composition;
 using Meltype.Config;
 using Meltype.Update;
 
@@ -124,5 +125,68 @@ internal static class MutationGapTests
         Assert.True(UpdateCheck.Evaluate(ReleaseJson("2.0", htmlUrl: null), "1.9") is not null, "2 個の数でも版として読む");
         Assert.True(UpdateCheck.Evaluate(ReleaseJson("1.0.1", htmlUrl: null), "1.0.1.1") is null, "タグ側が短くても比べられ、今の版のほうが新しければ通知しない");
         Assert.True(UpdateCheck.Evaluate(ReleaseJson("1.0.1.1", htmlUrl: null), "1.0.1") is not null, "今の版が短くても比べられ、タグのほうが新しければ通知する");
+    }
+
+    // ---- UserDictionaryFile ----
+
+    private const string Entry = "ゆきしろ\t雪代\t名詞\r\n";
+
+    [Test]
+    public static void UserDictionaryFile_Bom_BigEndianAndUtf8_AreReadWithoutBom()
+    {
+        var be = new UnicodeEncoding(bigEndian: true, byteOrderMark: false);
+        var bigEndian = UserDictionaryFile.Parse([0xFE, 0xFF, .. be.GetBytes(Entry)]);
+        Assert.Equal("UTF-16 BE", bigEndian.Encoding, "FE FF は UTF-16 BE");
+        Assert.Equal(new UserWord("ゆきしろ", "雪代"), bigEndian.Words[0], "BOM は読みに混ざらない (BE)");
+
+        var utf8 = UserDictionaryFile.Parse([0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes(Entry)]);
+        Assert.Equal("UTF-8", utf8.Encoding, "BOM 付き UTF-8");
+        Assert.Equal(new UserWord("ゆきしろ", "雪代"), utf8.Words[0], "BOM は読みに混ざらない (UTF-8)");
+        Assert.Equal(1, utf8.Words.Count, "BOM が先頭の行を壊さない");
+    }
+
+    [Test]
+    public static void UserDictionaryFile_BrokenBytesAfterBom_AreRejectedNotReplaced()
+    {
+        // 壊れたバイトを U+FFFD に置き換えたまま語として登録しない (BOM 付きでも厳密に読む)
+        var broken = new (string Name, byte[] Bytes)[]
+        {
+            ("UTF-16 LE: 対のない上位サロゲート", [0xFF, 0xFE, 0x00, 0xD8]),
+            ("UTF-16 BE: 対のない上位サロゲート", [0xFE, 0xFF, 0xD8, 0x00]),
+            ("UTF-8: 不正なバイト列", [0xEF, 0xBB, 0xBF, 0xC3, 0x28]),
+        };
+        foreach (var (name, bytes) in broken)
+        {
+            var threw = false;
+            try { UserDictionaryFile.Parse(bytes); }
+            catch (InvalidDataException) { threw = true; }
+            Assert.True(threw, name + " は InvalidDataException");
+        }
+    }
+
+    [Test]
+    public static void UserDictionaryFile_NoBom_ShiftJisLikeBytes_AreRejected()
+    {
+        // Shift_JIS のファイルは読めない (UTF-16 と取り違えて文字化けした語を登録しない)。0 のバイトは入らない。
+        byte[] sjis = [0x82, 0x86, 0x82, 0xAB, 0x82, 0xB5, 0x82, 0xEB, 0x09, 0x8F, 0xE3, 0x91, 0xE3, 0x0D, 0x0A, 0x0A];
+        Assert.Equal(0, sjis.Length % 2, "偶数長");
+        Assert.True(!sjis.Contains((byte)0), "0 を含まない");
+        Assert.True(ThrowsInvalidData(sjis), "BOM の無い Shift_JIS は InvalidDataException");
+
+        // 奇数長の BOM 無し UTF-16 (末尾に 1 バイト余分) は UTF-16 として読まない
+        var oddUtf16 = Encoding.Unicode.GetBytes(Entry).Append((byte)0x41).ToArray();
+        Assert.Equal(1, oddUtf16.Length % 2, "奇数長");
+        Assert.True(ThrowsInvalidData(oddUtf16), "奇数長は InvalidDataException");
+
+        // 対照: 偶数長の BOM 無し UTF-16 は読める (上の 2 件が「何でも拒否」ではないことの確認)
+        var ok = UserDictionaryFile.Parse(Encoding.Unicode.GetBytes(Entry));
+        Assert.Equal(1, ok.Words.Count, "偶数長の BOM 無し UTF-16 は読める");
+    }
+
+    private static bool ThrowsInvalidData(byte[] bytes)
+    {
+        try { UserDictionaryFile.Parse(bytes); }
+        catch (InvalidDataException) { return true; }
+        return false;
     }
 }
