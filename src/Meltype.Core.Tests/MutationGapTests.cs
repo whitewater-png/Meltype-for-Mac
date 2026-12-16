@@ -85,7 +85,7 @@ internal static class MutationGapTests
     [Test]
     public static void UpdateCheck_HtmlUrlOutsideReleasePage_FallsBackToPrefix()
     {
-        foreach (var html in new[] { "https://evil.example/releases", "https://github.com/someone-else/repo/releases", null })
+        foreach (var html in new[] { "https://evil.example/releases", "https://github.com/someone-else/repo/releases", UpdateCheck.ReleasePagePrefix + "EVIL", UpdateCheck.ReleasePagePrefix + "-evil/tag/v1", null })
         {
             var info = UpdateCheck.Evaluate(ReleaseJson(htmlUrl: html), "1.0.3");
             Assert.True(info is not null, "html_url が不正でも更新自体は有効: " + html);
