@@ -1,0 +1,54 @@
+name: インストール・更新の問題
+description: 入れられない・入力メニューに出ない・更新できない
+title: "[インストール・更新] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ご報告ありがとうございます。**パスワード・個人的な文章・見られて困るログは、書かないでください。**
+        (この Issue は誰でも読める公開の場所です。メッセージにホームフォルダーの名前が入っているときは、伏せてかまいません)
+
+        先に [README の「インストール」](https://github.com/whitewater-png/Meltype-for-Mac#インストール) と [mac/README.md の「困ったとき」](https://github.com/whitewater-png/Meltype-for-Mac/blob/main/mac/README.md#困ったとき) を見てください (入力メニューに出ないときは、ログアウトしてログインし直すと直ることがあります)。
+  - type: dropdown
+    id: install
+    attributes:
+      label: 入れた方法
+      options:
+        - pkg / dmg (ダブルクリックのインストーラー)
+        - zip (Install Meltype.command)
+        - Homebrew
+        - ソースからビルド (mac/build.sh)
+        - 分からない
+    validations:
+      required: true
+  - type: dropdown
+    id: action
+    attributes:
+      label: 何をしようとしたか
+      options:
+        - 初めて入れた
+        - 新しい版に入れ替えた (入力メニューの「更新する」)
+        - 新しい版に入れ替えた (手で入れ直した・brew upgrade)
+        - 外した (アンインストール)
+        - その他
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: どうなったか
+      description: 出たメッセージがあれば、そのまま書いてください (スクリーンショットも可)。
+      placeholder: "例: 入力メニューに Meltype for Mac が出ない / 「開発元が未確認のため開けません」と出た"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS
+      placeholder: "macOS 26.x / Apple シリコン"
+  - type: input
+    id: version
+    attributes:
+      label: Meltype の版 (入れようとした版と、前に入れていた版)
+      placeholder: "1.5.0 (前は 1.4.2)"
