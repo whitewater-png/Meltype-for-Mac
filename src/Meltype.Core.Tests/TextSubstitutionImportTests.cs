@@ -166,9 +166,10 @@ internal static class TextSubstitutionImportTests
         }, maxStackSize: 512 * 1024);
         thread.Start();
         thread.Join();
-        if (error is not null) throw new InvalidOperationException("読み込みで例外", error);
-        Assert.Equal(new UserWord("よろ", "よろしく"), result!.Words.Single(), "ふつうの行は読む");
-        Assert.Equal(1, result.Skipped, "入れ子の key の行は飛ばした行に数える");
+        if (error is not null) throw new InvalidOperationException($"読み込みで例外: {error.GetType().Name}: {error.Message}", error);
+        var r = result!;
+        Assert.Equal(new UserWord("よろ", "よろしく"), r.Words.Single(), "ふつうの行は読む");
+        Assert.Equal(1, r.Skipped, "入れ子の key の行は飛ばした行に数える");
     }
 
     [Test]
