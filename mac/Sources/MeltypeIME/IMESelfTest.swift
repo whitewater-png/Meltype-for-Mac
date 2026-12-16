@@ -56,14 +56,14 @@ enum IMESelfTest {
         var next: TimeInterval?
         var pending = events.sorted()
         while true {
-            let event = pending.first
-            if let due = next, due <= end, event.map({ due < $0 }) ?? true {
+            let upcoming = pending.first
+            if let due = next, due <= end, upcoming.map({ due < $0 }) ?? true {
                 let result = coalescer.fire(at: due)
                 if result.poll { polls.append(due) }
                 next = result.next
                 continue
             }
-            guard let event, event <= end else { break }
+            guard let event = upcoming, event <= end else { break }
             pending.removeFirst()
             next = coalescer.note(at: event)
         }

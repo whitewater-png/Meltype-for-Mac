@@ -152,7 +152,7 @@ final class ZenzaiModel {
         source.setEventHandler { [weak self] in
             guard let self, let current = self.watcher else { return }
             if !current.data.isDisjoint(with: [.delete, .rename]) {
-                // フォルダーそのものが消えた・名前が変わった。この見張りはもう当てにならないので、やめて 2 秒ごとに戻す (次の tick で作り直す)
+                // フォルダーそのものが消えた・名前が変わった。この見張りはもう当てにならないので、やめる。続く tick ですぐ作り直しを試し、作れなければ 2 秒ごとに戻す
                 self.stopWatching()
                 self.tick()
                 return
