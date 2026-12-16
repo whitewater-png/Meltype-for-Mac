@@ -207,7 +207,7 @@ public static unsafe class Exports
         catch (Exception ex)
         {
             // 関数の登録は済んでいる (先読みを始められなかっただけで、辞書は最初の入力欄で今までどおり読む)。
-            Diagnostics.Log.Error($"Mac: 辞書の先読みを始められませんでした: {ex}");
+            Diagnostics.Log.Error($"Mac: meltype_init で例外: {ex}");
             return 1;
         }
     }
