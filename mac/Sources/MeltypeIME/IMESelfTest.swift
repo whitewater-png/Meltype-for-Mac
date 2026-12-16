@@ -8,7 +8,8 @@ import Carbon.HIToolbox
 /// コマンドライン ツールだけの環境では Swift のテスト (XCTest / swift-testing) が動かないので、実行ファイルに組み込んでおく。
 /// IMKServer は立てず、本体 (libMeltypeNative.dylib) も macOS の辞書も読まず、通信もしない。
 /// 利用者のデータ (保存場所のファイル) と設定 (UserDefaults) は読み書きしない。
-/// 更新の確認 (Updater・UpdateSettings) と Zenzai (ZenzaiModel・ZenzaiSelfTest。こちらは `--zenzai-self-test`) は対象にしない。
+/// 更新の確認 (Updater・UpdateSettings) と Zenzai (ZenzaiModel・ZenzaiSelfTest。こちらは `--zenzai-self-test`) は対象にしない
+/// (ただし 8 の、Zenzai の設定の見張りの間隔と知らせのまとめ方は、時計・ファイルに触らない純粋な計算なのでここで見る)。
 ///   1. キー対応 (KeyMapping): 特別なキー・英数字・記号・JIS かなの物理キー・修飾キーのビット
 ///   2. 候補の意味の整え (CandidateDictionary): 引く語の判定・定義からの 1 文の取り出し
 ///   3. 案内の置き直し (SuggestionHint): 候補ウィンドウを避ける位置 (右 → 上 → 下)
@@ -16,6 +17,7 @@ import Carbon.HIToolbox
 ///   5. 入力モードの ID (InputSourceRegistration): 入力メニューの英数の辞書のキーを英数の ID にそろえる
 ///   6. クイック語句登録 (QuickAddWord): 登録キーの判定・読みの既定値の決め方 (要件 067)
 ///   7. 登録提案パネル (SuggestionPanel): 表示語の省略・高さ・表示枠の計算と上端固定
+///   8. Zenzai の設定の見張り (ZenzaiPollTiming・ZenzaiWatchCoalescer): タイマーの間隔と許容幅・続けて届く知らせを 1 回にまとめる (要件 115)
 enum IMESelfTest {
     /// すべて通れば true。出力は辞書の管理画面の self-test と同じ (群ごとの件数・FAIL の行・最後に合計)。
     static func run(log: (String) -> Void) -> Bool {
@@ -33,6 +35,7 @@ enum IMESelfTest {
             ("入力モードの ID", checkModeID),
             ("クイック語句登録", checkQuickAddWord),
             ("登録提案パネル", checkSuggestionPanel),
+            ("Zenzai の設定の見張り", checkZenzaiPollTiming),
         ]
         for (name, body) in groups {
             let before = checks
@@ -42,6 +45,72 @@ enum IMESelfTest {
         for failure in failures { log("FAIL: \(failure)") }
         log(failures.isEmpty ? "PASS: \(checks) 件" : "FAIL: \(failures.count) / \(checks) 件")
         return failures.isEmpty
+    }
+
+    // ---- 8. Zenzai の設定の見張り (要件 115) ----
+
+    /// 知らせの時刻の並びを流し、poll した時刻を返す (期限が来たら fire を呼ぶ。end まで)。
+    private static func coalescedPolls(events: [TimeInterval], until end: TimeInterval) -> [TimeInterval] {
+        var coalescer = ZenzaiWatchCoalescer()
+        var polls: [TimeInterval] = []
+        var next: TimeInterval?
+        var pending = events.sorted()
+        while true {
+            let event = pending.first
+            if let due = next, due <= end, event.map({ due < $0 }) ?? true {
+                let result = coalescer.fire(at: due)
+                if result.poll { polls.append(due) }
+                next = result.next
+                continue
+            }
+            guard let event, event <= end else { break }
+            pending.removeFirst()
+            next = coalescer.note(at: event)
+        }
+        return polls
+    }
+
+    static func checkZenzaiPollTiming(_ check: (Bool, String) -> Void) {
+        let off = ZenzaiPollTiming.timing(enabled: false, watching: true)
+        let on = ZenzaiPollTiming.timing(enabled: true, watching: true)
+        let offBlind = ZenzaiPollTiming.timing(enabled: false, watching: false)
+        let onBlind = ZenzaiPollTiming.timing(enabled: true, watching: false)
+        check(on.interval == 2 && onBlind.interval == 2, "ON のあいだは今までどおり 2 秒ごと (取得・先読みを待つ)")
+        check(offBlind.interval == 2, "知らせを受けられないときは今までどおり 2 秒ごと")
+        check(off.interval > on.interval && off.interval <= 60, "OFF で知らせを受けられるときは、保険として長い間隔 (60 秒以下)")
+        check([off, on, offBlind, onBlind].allSatisfy { $0.tolerance > 0 && $0.tolerance >= $0.interval * 0.1 && $0.tolerance < $0.interval },
+              "どの間隔にも許容幅を付ける (間隔の 1 割以上、間隔より短い)")
+        check(on.interval + on.tolerance <= 3 && offBlind.interval + offBlind.tolerance <= 3, "ON のあいだ・見張りが無いあいだは 3 秒以内に見直す (準備ができてからの先読み・見張りが無いときの ON の拾いは今と同じ)")
+        check(ZenzaiWatchCoalescer.settle > 0.5, "知らせから poll まで、本体が config.json を調べ直す間隔 (0.5 秒) より長く待つ")
+        check(ZenzaiWatchCoalescer.settle + ZenzaiWatchCoalescer.slack < ZenzaiWatchCoalescer.maxWait && ZenzaiWatchCoalescer.maxWait <= 5,
+              "まとめる上限は落ち着くまでの待ちより長く、5 秒以下")
+
+        var empty = ZenzaiWatchCoalescer()
+        let none = empty.fire(at: 10)
+        check(empty.deadline == nil && !none.poll && none.next == nil, "知らせが無ければ poll しない")
+        let settle = ZenzaiWatchCoalescer.settle
+        let maxWait = ZenzaiWatchCoalescer.maxWait
+        check(coalescedPolls(events: [1], until: 100) == [1 + settle], "1 回の知らせは、落ち着いてから 1 回 poll する")
+        check(coalescedPolls(events: [1, 1.001], until: 100) == [1.001 + settle], "保存 1 回分の 2 つの知らせ (一時ファイルを作る・置き換える) は 1 回にまとめる")
+        check(coalescedPolls(events: [1, 1.2, 1.4, 1.6], until: 100) == [1.6 + settle], "続けて届く知らせは、最後の知らせから落ち着いてから 1 回だけ poll する")
+        check(coalescedPolls(events: [1, 1 + settle + 1], until: 100).count == 2, "間の空いた 2 回の知らせは 2 回 poll する")
+        let stream = stride(from: 0.0, through: 10.0, by: 0.5).map { $0 }
+        let streamPolls = coalescedPolls(events: stream, until: 100)
+        check(streamPolls.first.map { abs($0 - maxWait) < 0.0001 } == true, "知らせが途切れなくても、最初から上限の時間で 1 回 poll する")
+        check(streamPolls.last.map { abs($0 - (10 + settle)) < 0.0001 } == true, "途切れなく届いた最後の知らせも、落ち着いてから poll する (最後の書き込みを読み落とさない)")
+        check(streamPolls.count <= Int(10 / maxWait) + 2, "途切れなく届いても poll は上限の時間に 1 回ほど")
+        check(zip(streamPolls, streamPolls.dropFirst()).allSatisfy { $1 - $0 > settle / 2 }, "poll が続けて起きない")
+
+        var early = ZenzaiWatchCoalescer()
+        let due = early.note(at: 5)
+        let tooEarly = early.fire(at: due - 0.2)
+        check(!tooEarly.poll && tooEarly.next == due, "期限より早く呼ばれたら poll せず、同じ期限を返す")
+        let onTime = early.fire(at: due - ZenzaiWatchCoalescer.slack / 2)
+        check(onTime.poll && onTime.next == nil && early.deadline == nil, "期限のわずか前 (時計の誤差の内) なら poll して、まとめを空にする")
+        var late = ZenzaiWatchCoalescer()
+        _ = late.note(at: 5)
+        _ = late.note(at: 4)
+        check(late.deadline == 5 + settle, "時刻が戻った知らせが来ても、最後の知らせは戻さない")
     }
 
     // ---- 6. クイック語句登録 (要件 067) ----
