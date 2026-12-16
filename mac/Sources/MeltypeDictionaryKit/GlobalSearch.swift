@@ -33,16 +33,6 @@ public enum GlobalSearchOrigin: Hashable {
     /// 学習した語 (英字のまま / かなにする。active でなければ 2 回目を待っている)。
     case learned(english: Bool, active: Bool)
 
-    /// 出どころの順 (同じ合い方の中で、上から ユーザー辞書 → 専門用語集 → 除外した語 → 学習した語)。
-    public var rank: Int {
-        switch self {
-        case .user: return 0
-        case .term: return 1
-        case .excluded: return 2
-        case .learned: return 3
-        }
-    }
-
     /// 一覧の「出どころ」の列に出す文字 (読み上げもこの文字)。
     /// 例: 「ユーザー辞書」「専門用語: IT・情報処理」「専門用語: IT・情報処理 (分野が OFF・除外中)」「自作の専門用語: 仕事」「学習: 英字のまま (2 回目待ち)」。
     public var label: String {
@@ -151,7 +141,9 @@ public final class GlobalSearchIndex {
         for entry in user {
             append(reading: entry.reading, word: entry.word, note: "", origin: .user, group: 0)
         }
-        // 分野の語として見つかった除外中の語 (そろえた読み・語)。除外した語の一覧のうち、これに入っている語は分野の行で出すので、もう 1 行は出さない
+        // 分野の語として見つかった除外中の語。除外した語の一覧のうち、これに入っている語は分野の行で出すので、もう 1 行は出さない。
+        // 本体 (TermDomains) の除外は (読み, 語) の完全一致 (大文字小文字も区別) なので、ここも検索用にそろえずに生の (読み, 語) で比べる
+        // (除外した「github」は、分野の「GitHub」とは別の語として「今の分野には無い語」に出る)
         var excludedInDomains = Set<WordKey>()
         for (position, item) in terms.enumerated() {
             let domain = item.domain
@@ -159,12 +151,12 @@ public final class GlobalSearchIndex {
                 append(reading: term.reading, word: term.word, note: term.note,
                        origin: .term(domainID: domain.id, domainName: domain.name, enabled: domain.enabled, isUser: domain.isUser, excluded: term.excluded),
                        group: 1 + position)
-                if term.excluded { excludedInDomains.insert(GlobalSearchIndex.normalizedKey(term.key)) }
+                if term.excluded { excludedInDomains.insert(term.key) }
             }
         }
         var seenExcluded = excludedInDomains
         for key in excluded {
-            guard seenExcluded.insert(GlobalSearchIndex.normalizedKey(key)).inserted else { continue }
+            guard seenExcluded.insert(key).inserted else { continue }
             append(reading: key.reading, word: key.word, note: "", origin: .excluded, group: 1 + terms.count)
         }
         for word in learned {
@@ -179,10 +171,6 @@ public final class GlobalSearchIndex {
             return a < b
         }
         self.entries = order.map { entries[$0] }
-    }
-
-    private static func normalizedKey(_ key: WordKey) -> WordKey {
-        WordKey(reading: SearchText.normalize(key.reading), word: SearchText.normalize(key.word))
     }
 
     /// 探す。検索の文字は各タブの検索と同じそろえ方 (カタカナ → ひらがな、全角英数 → 半角、英字は小文字。RowList.keywords) で、

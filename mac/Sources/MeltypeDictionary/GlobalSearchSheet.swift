@@ -29,6 +29,9 @@ final class GlobalSearchSheet: NSObject, NSTableViewDataSource, NSTableViewDeleg
     /// result を探したときの検索の文字。
     private var resultQuery = ""
     private var searchToken = 0
+    /// 件数を読み上げる検索の文字 (Return・✕ボタン・読み込みの直後)。その文字の結果を出したときに 1 回だけ読み上げる
+    /// (その後に打たれた文字の検索が先に追い越しても、同じ文字の結果なら読み上げる。違う文字の結果では読まない)。
+    private var announceQuery: String?
     private weak var parent: NSWindow?
     /// シートを出している間、自分を持っておく (呼び出し側は持たなくてよい)。
     private var keepAlive: GlobalSearchSheet?
@@ -58,7 +61,12 @@ final class GlobalSearchSheet: NSObject, NSTableViewDataSource, NSTableViewDeleg
         searchField.target = self
         searchField.action = #selector(searchChanged(_:))
         searchField.delegate = self
-        UI.configure(search: searchField)
+        // 各タブの UI.configure(search:) (打つたびに action を送る設定) は使わない。打つたびの検索は controlTextDidChange で間引いて
+        // 読み上げずに行い、action (= 件数を読み上げる検索) は Return と✕ボタン (Esc で消したときも) だけに来るようにする。
+        // 欄から一覧へ移ったとき (編集の終わり) にも action を送らない (↓ で選んだ行を、読み上げ付きの検索が選び直さないように)
+        searchField.sendsSearchStringImmediately = false
+        searchField.sendsWholeSearchString = true
+        searchField.cell?.sendsActionOnEndEditing = false
         spinner.style = .spinning
         spinner.controlSize = .small
         spinner.isDisplayedWhenStopped = false
@@ -196,6 +204,7 @@ final class GlobalSearchSheet: NSObject, NSTableViewDataSource, NSTableViewDeleg
         searchToken += 1
         let token = searchToken
         let query = searchField.stringValue
+        if announce { announceQuery = query }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let result = index.search(query)
             DispatchQueue.main.async {
@@ -206,7 +215,10 @@ final class GlobalSearchSheet: NSObject, NSTableViewDataSource, NSTableViewDeleg
                 self.tableView.deselectAll(nil)
                 self.tableView.scrollRowToVisible(0)
                 self.updateState()
-                if announce { UI.announce(GlobalSearch.summary(result, query: query), in: self.sheet) }
+                if self.announceQuery == query {
+                    self.announceQuery = nil
+                    UI.announce(GlobalSearch.summary(result, query: query), in: self.sheet)
+                }
             }
         }
     }
@@ -257,13 +269,13 @@ final class GlobalSearchSheet: NSObject, NSTableViewDataSource, NSTableViewDeleg
 
     // ---- 検索欄 ----
 
-    /// 検索欄の✕ボタン・Return。
+    /// 検索欄の Return・✕ボタン (Esc で消したときも)。打つたびには来ない (build の設定)。件数を読み上げる。
     @objc private func searchChanged(_ sender: Any?) {
         debouncer.cancel()
         runSearch(announce: true)
     }
 
-    /// 1 文字打つたびに探す (Enter を待たない。語が多いときは 0.12 秒間引く)。
+    /// 1 文字打つたびに探す (Enter を待たない。5000 行を超えるときは 0.12 秒間引く)。件数は読み上げない (打った文字の読み上げと重なるため)。
     func controlTextDidChange(_ notification: Notification) {
         guard (notification.object as? NSSearchField) === searchField else { return }
         debouncer.schedule(rowCount: index?.count ?? 0) { [weak self] in self?.runSearch() }
@@ -271,6 +283,13 @@ final class GlobalSearchSheet: NSObject, NSTableViewDataSource, NSTableViewDeleg
 
     /// 検索欄で ↓ を押したら一覧へ。
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+        // Esc: 検索の文字を消して件数の案内を読む (✕ボタンと同じ。各タブと同じく、空のときは何もせず、ほかの処理 = 閉じる に任せる)。
+        // 日本語の変換中の Esc は、入力メソッドが先に受けて変換を取り消すはず (実機で未確認。要件 108 のチェックリスト)
+        if control === searchField, commandSelector == #selector(NSResponder.cancelOperation(_:)), !searchField.stringValue.isEmpty {
+            searchField.stringValue = ""
+            searchChanged(nil)
+            return true
+        }
         guard control === searchField, commandSelector == #selector(NSResponder.moveDown(_:)), !result.rows.isEmpty else { return false }
         sheet.makeFirstResponder(tableView)
         if tableView.selectedRow < 0 { tableView.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false) }

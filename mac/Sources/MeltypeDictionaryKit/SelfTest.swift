@@ -616,6 +616,16 @@ public enum SelfTest {
               && index.search("gitto").rows.first.map(GlobalSearch.readingText) == "—",
               "すべての辞書から探す: 学習した語は読みが無い (読みの列は「—」)")
         check(index.search("ふるいご").rows.map(\.origin) == [.excluded], "すべての辞書から探す: 今の分野に無い除外した語も出す (「除外中 (今の分野には無い語)」)")
+        // 本体の除外は (読み, 語) の完全一致 (大文字小文字も区別) なので、大文字小文字だけ違う除外語は分野の語とは別の語として出す
+        let caseIndex = GlobalSearchIndex(
+            user: [],
+            terms: [(domain: it, words: [TermWord(key: WordKey(reading: "ぎっとはぶ", word: "GitHub"), note: "", excluded: true, order: 0)])],
+            excluded: [WordKey(reading: "ぎっとはぶ", word: "GitHub"), WordKey(reading: "ぎっとはぶ", word: "github")],
+            learned: [])
+        let caseRows = caseIndex.search("github").rows
+        check(caseIndex.count == 2 && caseRows.map(\.word) == ["GitHub", "github"]
+              && caseRows.map(\.origin.label) == ["専門用語: IT・情報処理 (除外中)", "除外中 (今の分野には無い語)"],
+              "すべての辞書から探す: 大文字小文字だけ違う除外語 (github) は、分野の GitHub と別に「今の分野には無い語」として出る (本体と同じ完全一致) \(caseRows.map(\.word))")
         check(index.search("置き場").rows.map(\.word) == ["リポジトリ"] && index.search("置き場").rows.first?.match == .note,
               "すべての辞書から探す: 専門用語の注記だけに含む語は、いちばん下 (注記だけの一致)")
         check(index.search("ぎっと はぶ").rows.map(\.word) == ["GitHub", "GitHub"] && index.search("ぎっと ない").total == 0,

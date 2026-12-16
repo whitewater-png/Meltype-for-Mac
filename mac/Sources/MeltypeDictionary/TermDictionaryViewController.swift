@@ -51,6 +51,8 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
     private var loadToken = 0
     private var loadedSource: Source?
     private var loading = false
+    /// 最後の読み込みで語を読めなかったか (読めなかった分野で、結果から開いた語を「もう…にありません」としない)。
+    private var loadFailed = false
     /// 「すべての辞書から探す…」(要件 108) の結果から開いた語と、その語のある左の行 (読み込みが終わったら選ぶ)。
     private var pendingReveal: (key: WordKey, source: Source)?
     var didChange: (() -> Void)?
@@ -258,8 +260,15 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
         guard let pending = pendingReveal else { return }
         pendingReveal = nil
         guard let loaded = loadedSource, Self.sameSource(loaded, pending.source) else { return }
+        // 読めなかったときは「この分野の語を読めませんでした。」をそのまま残す (無いとは言えない)
+        guard !loadFailed else { return }
         guard list.all.contains(where: { $0.key == pending.key }) else {
-            showStatus("「\(pending.key.word)」(\(pending.key.reading)) は、この一覧にありません。")
+            let place: String
+            switch pending.source {
+            case let .domain(domain): place = "専門用語集「\(domain.name.isEmpty ? domain.id : domain.name)」"
+            case .excluded: place = "除外した語"
+            }
+            showStatus("「\(pending.key.word)」(\(pending.key.reading)) は、もう\(place)にありません。")
             return
         }
         if !list.visible.contains(where: { $0.key == pending.key }) {
@@ -340,6 +349,7 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
                 guard let self, token == self.loadToken else { return }
                 self.spinner.stopAnimation(nil)
                 self.loading = false
+                self.loadFailed = words == nil
                 let sameSource = self.loadedSource.map { Self.sameSource($0, source) } ?? false
                 self.loadedSource = source
                 self.list.replace(words ?? [])
