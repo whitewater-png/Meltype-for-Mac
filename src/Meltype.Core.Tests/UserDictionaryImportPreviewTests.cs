@@ -78,8 +78,8 @@ internal static class UserDictionaryImportPreviewTests
         Assert.Equal(9, preview.SkippedLines[0].Line, "先頭から");
 
         Assert.Equal("よみ ⇥ 語 ⇥ 名詞", UserDictionaryFile.Excerpt("よみ\t語\t名詞"), "タブは ⇥ で見せる");
-        Assert.Equal("制�御�", UserDictionaryFile.Excerpt("制\u0007御‮"), "制御文字・書式文字は U+FFFD");
-        Assert.Equal("�あ", UserDictionaryFile.Excerpt("\uD800あ"), "対になっていないサロゲートは U+FFFD");
+        Assert.Equal("制\uFFFD御\uFFFD", UserDictionaryFile.Excerpt("制\u0007御\u202E"), "制御文字・書式文字は U+FFFD");
+        Assert.Equal("\uFFFDあ", UserDictionaryFile.Excerpt("\uD800あ"), "対になっていないサロゲートは U+FFFD");
         var longLine = new string('あ', 39) + "😀" + "いう";
         Assert.Equal(new string('あ', 39) + "😀…", UserDictionaryFile.Excerpt(longLine), "40 文字で切る (サロゲートの組は切らない)");
         Assert.Equal(new string('か', 40), UserDictionaryFile.Excerpt(new string('か', 40)), "ちょうど 40 文字なら切らない");

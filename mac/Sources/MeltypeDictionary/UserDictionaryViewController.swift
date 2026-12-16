@@ -657,8 +657,22 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
             let width: CGFloat = 400
             label.preferredMaxLayoutWidth = width
             let size = label.sizeThatFits(NSSize(width: width, height: CGFloat.greatestFiniteMagnitude))
-            label.frame = NSRect(x: 0, y: 0, width: width, height: ceil(size.height))
-            alert.accessoryView = label
+            let height = ceil(size.height)
+            label.frame = NSRect(x: 0, y: 0, width: width, height: height)
+            let maxHeight: CGFloat = 240
+            if height > maxHeight {
+                // 長い語が続くとシートが画面からはみ出すので、高さに上限を付けてスクロールにする (先頭から見せる)
+                let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: width + 16, height: maxHeight))
+                scroll.hasVerticalScroller = true
+                scroll.drawsBackground = false
+                scroll.borderType = .noBorder
+                scroll.documentView = label
+                scroll.contentView.scroll(to: NSPoint(x: 0, y: height - maxHeight))
+                scroll.reflectScrolledClipView(scroll.contentView)
+                alert.accessoryView = scroll
+            } else {
+                alert.accessoryView = label
+            }
         }
         if preview.canImport {
             alert.addButton(withTitle: "取り込む")
