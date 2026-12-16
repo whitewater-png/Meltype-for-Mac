@@ -14,7 +14,7 @@ scope: docs
 
 ## 今の動き (既に分かっていること)
 - 取得の実装: `mac/Sources/MeltypeIME/ZenzaiModel.swift` (URL はリビジョン固定 :37、サイズと SHA-256 の固定 :38-39、許すホスト :43、Cookie・キャッシュなし :219-224、User-Agent :227、照合 :234-243、失敗で OFF に戻す :267-273、合うモデルがあれば取らない :136-144、OFF で中止して一時ファイルを消す :149-156)。転送を断る本体は `Updater.swift:696-704` (https だけ :698)。
-- 取得後の変換で通信しないこと: Meltype の変換の経路 (`Converter.swift:174-177`) に通信は無い。azooKey の中身はクラウドから見られないが、`docs/ZENZAI_GPU_2026-12.md` に計測中の通信 0 件 (lsof) の記録がある。
+- 取得後の変換で通信しないこと: `Converter.swift` に URLSession などの通信の呼び出しは無い。azooKey の中身はクラウドから見られないが、`docs/ZENZAI_GPU_2026-12.md` に計測中の通信 0 件 (lsof) の記録がある。
 - README の言い方: `README.md` の「プライバシー」(2) の段落。
 - 本家 (yksr-melt/Meltype) の扱い: Mac 版だけの文書なので対象外。
 
