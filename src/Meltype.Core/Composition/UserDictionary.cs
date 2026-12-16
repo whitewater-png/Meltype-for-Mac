@@ -171,6 +171,9 @@ public sealed class UserDictionary
         public required Dictionary<string, List<string>> ByReading { get; init; }
         public required Dictionary<string, List<string>>.AlternateLookup<ReadOnlySpan<char>> Lookup { get; init; }
         public required int MaxReadingLength { get; init; }
+
+        /// <summary>Words の読みの前方一致の索引 (予測変換用。要件 098)。Words と一緒に作るので、Words が変われば必ず作り直される。</summary>
+        public required ReadingPrefixIndex Prefix { get; init; }
     }
 
     private Index _index;
@@ -355,6 +358,20 @@ public sealed class UserDictionary
     /// <summary>登録した語 (ファイルの順 = 登録した順。後のものほど新しい)。変更のたびに別の配列になる (受け取った一覧は変わらない)。</summary>
     public IReadOnlyList<UserWord> Words => Current.Words;
 
+    /// <summary>
+    /// 読みが reading で始まる登録語 (ファイルの順 = 登録した順)。予測変換用。
+    /// <c>Words.Where(w => w.Reading.StartsWith(reading, StringComparison.Ordinal)).Select(w => w.Word)</c> と同じものを同じ順に返すが、
+    /// 全件をなめずに、読みの順の索引 (登録内容が変わるたびに作り直す) を二分探索で引く (要件 098)。
+    /// </summary>
+    public IReadOnlyList<string> PredictWords(string reading)
+    {
+        var index = Current;
+        var positions = index.Prefix.Positions(reading);
+        var words = new List<string>(positions.Count);
+        foreach (var position in positions) words.Add(index.Words[position].Word);
+        return words;
+    }
+
     /// <summary>専門用語集の語数 (強制型 + 候補追加型)。ユーザー辞書の Count・Words には含めない。</summary>
     public int TermCount => Terms.Count;
 
@@ -362,9 +379,10 @@ public sealed class UserDictionary
     /// 専門用語集を、渡したテキスト (terms-*.txt の中身) で置き換える。同梱の読み込みはコンストラクターが済ませるので、
     /// これは主にテスト用の入口。不正な行は飛ばす。変換結果のキャッシュを捨てるため Version を進める。
     /// </summary>
-    public TermDictionary LoadTerms(IEnumerable<string> texts, IReadOnlySet<string>? commonReadings = null)
+    /// <param name="userTexts">自作の専門用語集のテキスト (<see cref="TermDictionary.Parse"/> の userTexts。テストが予測の並びを確かめるのに使う)。</param>
+    public TermDictionary LoadTerms(IEnumerable<string> texts, IReadOnlySet<string>? commonReadings = null, IEnumerable<string>? userTexts = null)
     {
-        var terms = TermDictionary.Parse(texts, null, commonReadings);
+        var terms = TermDictionary.Parse(texts, null, commonReadings, userTexts);
         lock (_gate)
         {
             Volatile.Write(ref _terms, new TermSnapshot(terms, -1, false));
@@ -773,6 +791,7 @@ public sealed class UserDictionary
             ByReading = byReading,
             Lookup = byReading.GetAlternateLookup<ReadOnlySpan<char>>(),
             MaxReadingLength = byReading.Count == 0 ? 0 : byReading.Keys.Max(k => k.Length),
+            Prefix = new ReadingPrefixIndex(words.Select(w => w.Reading)),
         };
     }
 }
