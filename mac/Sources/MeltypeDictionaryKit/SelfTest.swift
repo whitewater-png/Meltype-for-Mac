@@ -726,6 +726,31 @@ public enum SelfTest {
             }
         }
         check(learned.count == 300 && learnedMismatches.isEmpty, "学習した語: そろえた語を一覧が変わったときだけ作っても、結果が前の計算と同じ (\(learnedCases) 通り) \(learnedMismatches.prefix(3))")
+        // 違う行で 2 回目の replace をしても、そろえた語を作り直して結果が前の計算と同じ (作り直し忘れなら、前の行のそろえた語で検索してしまう)
+        var replaced: [LearnedWord] = Array(learned.dropFirst(100).reversed())
+        for (index, word) in ["ZZz1", "ｚｚ2", "KyouZZ"].enumerated() {
+            replaced.insert(LearnedWord(word: word, english: true, count: 1, used: base, active: index != 1), at: index * 50)
+        }
+        learnedList.replace(replaced)
+        var replacedMismatches: [String] = []
+        for query in ["", "zz", "Ｚ", "a", " ab ", "KOU", "b3"] {
+            for filter in LearnedFilter.allCases {
+                learnedList.query = query
+                learnedList.filter = filter
+                learnedList.column = .word
+                learnedList.ascending = true
+                learnedList.apply()
+                if learnedList.visible != referenceLearned(replaced, query: query, filter: filter, column: .word, ascending: true) {
+                    replacedMismatches.append("\(query)/\(filter)")
+                }
+            }
+        }
+        learnedList.query = "zz"
+        learnedList.filter = .all
+        learnedList.apply()
+        let zzCount = learnedList.visible.count
+        check(replaced.count == 203 && zzCount == 3 && replacedMismatches.isEmpty,
+              "学習した語: 違う行で 2 回目の replace をしても、結果が前の計算と同じ (そろえた語を作り直す) \(replacedMismatches.prefix(3))")
         let small = [LearnedWord(word: "ABC", english: true, count: 1, used: base, active: true), LearnedWord(word: "ｘｙ", english: false, count: 1, used: base, active: false)]
         let smallWords = LearnedWordList.searchWords(small)
         let byNeedle = LearnedWordList.matchingIndices(searchWords: smallWords, rows: small, query: " Ｂ ", filter: .all)

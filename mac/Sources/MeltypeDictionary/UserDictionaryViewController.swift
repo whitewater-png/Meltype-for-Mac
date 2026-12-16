@@ -39,6 +39,8 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
     private var quitAfterImport: (() -> Void)?
     /// ほかのタブにも変更を知らせる (専門用語集の「直す」でユーザー辞書が変わるなど)。
     var didChange: (() -> Void)?
+    /// 取り込みを始めた・終えたことを知らせる (専門用語集のタブの「直す」「複製」のボタンを合わせる。要件 110)。
+    var importingDidChange: (() -> Void)?
     /// このタブを入れているウインドウ (タブを切り替えると view.window が nil になるので、シート・取り消しはこちらを使う)。
     weak var hostWindow: NSWindow?
     private var window: NSWindow? { view.window ?? hostWindow }
@@ -679,6 +681,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         }
         importLabel.isHidden = !importing
         updateState()
+        importingDidChange?()
     }
 
     /// アプリを終えてよいか (AppDelegate の applicationShouldTerminate から)。取り込み中なら false を返し、取り込みが終わってから quit を呼ぶ。
