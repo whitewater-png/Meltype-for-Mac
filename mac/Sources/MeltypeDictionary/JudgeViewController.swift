@@ -6,7 +6,9 @@ import MeltypeDictionaryKit
 
 /// 「判定を調べる」のタブ: ローマ字を打つと、今の設定・学習での英語 / 日本語の区間分け (確定する前) と、
 /// 「条件を 1 つだけ変えたら結果が変わるか」(学習した語・前後の文字・判定の強さ) を出す。理由の文は作らず、判定し直して比べる (切り分け)。
-/// 調べるだけで、学習 (languages.json) は変えない。学習した語が原因なら、その場で消せる (「学習した語」タブと同じ削除)。
+/// 調べるだけでは、学習 (languages.json) は変えない。学習した語が原因なら、その場で消せる (「学習した語」タブと同じ削除)。
+/// 結果の区間は、英語をアクセントカラーの背景、日本語を灰色で出す (文は今までどおり英語を [ ] で囲む = 読み上げ・コピーはそのまま)。
+/// 結果の右の「区間を直す」から、区間の語を「英字のまま / かなにする」で学習した語に足し (「学習した語」タブと同じ setLearned)、その場で判定し直す。
 /// 「設定」タブの作り (スクロールする縦並び) を土台にしている。
 final class JudgeViewController: NSViewController, NSTextFieldDelegate {
     private let explainer: DetectionExplainOperations
@@ -27,6 +29,8 @@ final class JudgeViewController: NSViewController, NSTextFieldDelegate {
     private var hasResult = false
     /// 学習した語の行が 10 件を超えたとき、残りも出しているか (打つ文字を変えたら畳む)。
     private var showAllWords = false
+    /// 「区間を直す」で足した・直したあとの 1 行 (次に打つ文字・条件を変えたら消す)。
+    private var fixNotice: String?
     weak var hostWindow: NSWindow?
     private var window: NSWindow? { view.window ?? hostWindow }
 
@@ -46,8 +50,8 @@ final class JudgeViewController: NSViewController, NSTextFieldDelegate {
     // ---- 画面 ----
 
     override func loadView() {
-        let note = UI.label("打つと 0.3 秒後に調べます。調べるだけで、学習は変わりません", secondary: true)
-        note.setAccessibilityLabel("打つと 0.3 秒後に調べます。調べるだけで、学習は変わりません")
+        let note = UI.label("打つと 0.3 秒後に調べます。調べるだけでは、学習は変わりません", secondary: true)
+        note.setAccessibilityLabel("打つと 0.3 秒後に調べます。調べるだけでは、学習は変わりません")
 
         typedField.placeholderString = "打つローマ字 (例: kyouhasushidesu)"
         typedField.setAccessibilityLabel("打つローマ字")
@@ -178,10 +182,14 @@ final class JudgeViewController: NSViewController, NSTextFieldDelegate {
 
     func controlTextDidChange(_ notification: Notification) {
         showAllWords = false
+        fixNotice = nil
         schedule(after: 0.3)
     }
 
-    @objc private func conditionChanged(_ sender: Any?) { schedule(after: 0) }
+    @objc private func conditionChanged(_ sender: Any?) {
+        fixNotice = nil
+        schedule(after: 0)
+    }
     // 注: 調べる処理 (refresh) はメインスレッドで呼ぶ (NSSpellChecker を使うため)。ここからは DispatchQueue.main だけで呼ぶ。
 
     private func schedule(after delay: TimeInterval) {
@@ -222,12 +230,21 @@ final class JudgeViewController: NSViewController, NSTextFieldDelegate {
         hasResult = true
         let lines = explanation.lines
         let folded = lines.filter(\.foldable).count
-        for line in lines where !line.foldable || showAllWords { resultStack.addArrangedSubview(row(for: line)) }
+        // 「区間を直す」は結果の行 (先頭) だけに出す。学習した語は大文字・印をそろえて本体が返すので、そのまま渡す
+        let fixes = explanation.fixes(typed: typed, learned: learned.learnedWords()?.map(\.word) ?? [])
+        for (index, line) in lines.enumerated() where !line.foldable || showAllWords {
+            resultStack.addArrangedSubview(row(for: line, fixes: index == 0 ? fixes : []))
+            if index == 0, let fixNotice {
+                let notice = UI.wrapping(fixNotice)
+                notice.setAccessibilityLabel(fixNotice)
+                resultStack.addArrangedSubview(notice)
+            }
+        }
         if folded > 0 {
             let toggle = UI.button(showAllWords ? "たたむ" : "残り \(folded) 件の学習した語を表示", target: self, action: #selector(toggleWords(_:)))
             resultStack.addArrangedSubview(toggle)
         }
-        UI.announce(explanation.lines.first?.text ?? "", in: window)
+        UI.announce([fixNotice, explanation.lines.first?.text].compactMap { $0 }.joined(separator: "。"), in: window)
     }
 
     @objc private func toggleWords(_ sender: Any?) {
@@ -242,11 +259,20 @@ final class JudgeViewController: NSViewController, NSTextFieldDelegate {
         }
     }
 
-    private func row(for line: ExplainLine) -> NSView {
+    private func row(for line: ExplainLine, fixes: [SegmentFix] = []) -> NSView {
         let label = NSTextField(wrappingLabelWithString: line.text)
         label.font = Self.resultFont
         label.isSelectable = true
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        // 区間に色を付ける (文字は line.text と同じ。英語は [ ] で囲んだままなので、色が見分けにくくても・読み上げでも区別できる)
+        if line.runs.contains(where: { $0.style != .plain }) { label.attributedStringValue = Self.styled(line.runs) }
+        if !fixes.isEmpty {
+            let stack = NSStackView(views: [label, fixMenu(fixes)])
+            stack.orientation = .horizontal
+            stack.alignment = .firstBaseline
+            stack.spacing = 8
+            return stack
+        }
         guard let word = line.removableWord else { return label }
         let button = UI.button("この語を消す", target: self, action: #selector(removeWord(_:)))
         button.identifier = NSUserInterfaceItemIdentifier(word)
@@ -256,6 +282,53 @@ final class JudgeViewController: NSViewController, NSTextFieldDelegate {
         stack.alignment = .firstBaseline
         stack.spacing = 8
         return stack
+    }
+
+    /// 区間の色: 英語はアクセントカラーの薄い背景、日本語は灰色。システムの色なので、ライト・ダークの切り替えに追う (描くときに色を決める)。
+    private static func styled(_ runs: [ExplainRun]) -> NSAttributedString {
+        let result = NSMutableAttributedString()
+        for run in runs {
+            var attributes: [NSAttributedString.Key: Any] = [.font: resultFont, .foregroundColor: NSColor.labelColor]
+            switch run.style {
+            case .plain:
+                break
+            case .english:
+                attributes[.backgroundColor] = NSColor.controlAccentColor.withAlphaComponent(0.22)
+            case .japanese:
+                attributes[.foregroundColor] = NSColor.secondaryLabelColor
+            }
+            result.append(NSAttributedString(string: run.text, attributes: attributes))
+        }
+        return result
+    }
+
+    /// 「区間を直す」のメニュー (先頭の項目は見出し。選んだ項目の直し方は representedObject に持たせる)。
+    private func fixMenu(_ fixes: [SegmentFix]) -> NSPopUpButton {
+        let popup = NSPopUpButton(frame: .zero, pullsDown: true)
+        popup.addItem(withTitle: "区間を直す")
+        for fix in fixes {
+            let item = NSMenuItem(title: fix.title, action: #selector(applyFix(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = fix
+            popup.menu?.addItem(item)
+        }
+        popup.setAccessibilityLabel("区間を直す")
+        popup.setAccessibilityHelp("区間の語を、学習した語に「英字のまま」か「かなにする」で足して、判定し直す")
+        popup.setContentCompressionResistancePriority(.required, for: .horizontal)
+        return popup
+    }
+
+    /// 区間の語を学習した語に足す (もうあれば向きを直す)。「学習した語」タブの追加・編集と同じ setLearned。そのあと判定し直す。
+    /// 学習した語に足しただけなので、元に戻すときは、出し直した結果の「この語を消す」か「学習した語」タブで消す。
+    @objc private func applyFix(_ sender: NSMenuItem) {
+        guard let fix = sender.representedObject as? SegmentFix else { return }
+        if let error = learned.setLearned(fix.word, english: fix.english, oldWord: fix.oldWord) {
+            UI.showError(error, title: "学習した語に足せませんでした", in: window)
+            return
+        }
+        fixNotice = fix.doneMessage
+        // 出し直すと、今押したメニューのボタンも作り直す。メニューの処理の途中で消さないよう、次の回にまわす (schedule は main で呼ぶ)
+        schedule(after: 0)
     }
 
     /// 学習した語を消す。「学習した語」タブの削除と同じく、取り消せないので確認を出す (Return で押される先頭はキャンセル)。
@@ -274,6 +347,7 @@ final class JudgeViewController: NSViewController, NSTextFieldDelegate {
             if let error = self.learned.removeLearned([word]) {
                 UI.showError(error, title: "削除できませんでした", in: window)
             }
+            self.fixNotice = nil
             self.refresh()
         }
     }
