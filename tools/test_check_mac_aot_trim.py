@@ -5,6 +5,7 @@
 - csproj の読み分け (project_trim_problems): 今の Meltype.Mac.Native.csproj は問題なし。
   前の形 (条件なしの TrimmerRootAssembly)・警告を黙らせる設定は問題として出る。
 - ビルドの記録の読み分け (trim_warnings): IL2xxx・IL3xxx の警告だけを拾い、同じ行は 1 つにする。
+- ビルドの記録の問題 (build_log_problems): 警告があるとき、ネイティブのコードの生成が飛ばされたときに問題として出る。
 ライブラリ (libMeltypeNative.dylib) を読む部分は Mac でしか動かない (ここでは呼ばない)。
 
 使い方: python3 tools/test_check_mac_aot_trim.py
@@ -64,4 +65,12 @@ assert len(found) == 3, found
 assert all("IL2" in line or "IL3" in line for line in found)
 assert tool.trim_warnings("Build succeeded.\n    0 Warning(s)\n    0 Error(s)") == []
 
-print("PASS: check-mac-aot-settings.py の刈り込みの項目 (csproj・ビルドの記録の読み分け)")
+# ビルドの記録の問題 (build_log_problems): ネイティブのコードの生成が飛ばされた記録は、警告が 0 件でも問題として出る
+clean = "  Generating native code\nBuild succeeded.\n    0 Warning(s)\n    0 Error(s)"
+assert tool.build_log_problems(clean) == [], tool.build_log_problems(clean)
+skipped = tool.build_log_problems("Build succeeded.\n    0 Warning(s)\n    0 Error(s)")
+assert len(skipped) == 1 and "Generating native code" in skipped[0], skipped
+warned = tool.build_log_problems("  Generating native code\n" + log)
+assert len(warned) == 1 and "3 件" in warned[0], warned
+
+print("PASS: check-mac-aot-settings.py の刈り込みの項目 (csproj・ビルドの記録の読み分けと問題)")

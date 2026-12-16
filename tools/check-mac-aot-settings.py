@@ -25,7 +25,7 @@
 #      別のプロセスで消した語は IME の判定でも効かなくなり、IME の次の保存で書き戻されない
 #   8. 刈り込み (要件 117。Core 全体を根にする TrimmerRootAssembly を Mac では外した):
 #      src/Meltype.Mac.Native/Meltype.Mac.Native.csproj で、Mac (osx) のビルドに効く TrimmerRootAssembly が無く、警告を黙らせる設定 (SuppressTrimAnalysisWarnings・NoWarn の IL2xxx/IL3xxx など) が無い。
-#      ビルドの記録 (mac/build.sh が書く mac/build/native-publish.log。環境変数 MELTYPE_BUILD_LOG でも指定できる) に刈り込みの警告 (IL2xxx・IL3xxx) が 1 件も無い。
+#      ビルドの記録 (mac/build.sh が書く mac/build/native-publish.log。環境変数 MELTYPE_BUILD_LOG でも指定できる) に刈り込みの警告 (IL2xxx・IL3xxx) が 1 件も無く、ネイティブのコードの生成 (Generating native code) の行がある。
 #      刈り込みで消えうる reflection の結果が残っている: 不具合報告の URL の版 (アセンブリの属性) が Meltype.Core.csproj の <Version> と同じ、
 #      config.schema.json の各項目に Settings の DisplayName / Description (属性) が入る
 # 終了コード: 0 = 通った、1 = 失敗。
@@ -1184,6 +1184,19 @@ def core_version():
     return match.group(1).strip() if match else None
 
 
+def build_log_problems(log_text):
+    """ビルドの記録の問題 (刈り込みの警告と、ネイティブのコードの生成が飛ばされたこと)。無ければ []。"""
+    problems = []
+    warnings = trim_warnings(log_text)
+    if warnings:
+        problems.append(f"ビルドの記録に刈り込みの警告 (IL2xxx・IL3xxx) が {len(warnings)} 件: " + " / ".join(warnings[:10]))
+    # 変更が無いと、ネイティブのコードの生成 (ILC) が前の結果のまま飛ばされ、警告が出ない。そのときは警告 0 件を「数えられた」と見なさず、FAIL にする
+    if "Generating native code" not in log_text:
+        problems.append("ビルドの記録に「Generating native code」が無い。前のビルドの結果を使い、刈り込みの警告を数えられていない"
+                        " (src/Meltype.Mac.Native/obj と bin を消してから ./build.sh --no-install で作り直す)")
+    return problems
+
+
 def check_trim(lib_path, failures):
     def expect(condition, message):
         if not condition:
@@ -1196,13 +1209,8 @@ def check_trim(lib_path, failures):
         failures.append(f"ビルドの記録が無い: {log_path} (cd mac && ./build.sh --no-install で作り直す。別の場所なら MELTYPE_BUILD_LOG で指す)")
     else:
         log_text = open(log_path, encoding="utf-8", errors="replace").read()
-        warnings = trim_warnings(log_text)
-        expect(not warnings, f"ビルドの記録に刈り込みの警告 (IL2xxx・IL3xxx) が {len(warnings)} 件: " + " / ".join(warnings[:10]))
-        print(f"INFO: ビルドの記録 {log_path}: 刈り込みの警告 {len(warnings)} 件")
-        # 変更が無いと、ネイティブのコードの生成 (ILC) が前の結果のまま飛ばされ、警告が出ない。そのときは警告 0 件を「数えられた」と見なさず、FAIL にする
-        expect("Generating native code" in log_text,
-               "ビルドの記録に「Generating native code」が無い。前のビルドの結果を使い、刈り込みの警告を数えられていない"
-               " (src/Meltype.Mac.Native/obj と bin を消してから ./build.sh --no-install で作り直す)")
+        print(f"INFO: ビルドの記録 {log_path}: 刈り込みの警告 {len(trim_warnings(log_text))} 件")
+        failures.extend(build_log_problems(log_text))
 
     with tempfile.TemporaryDirectory(prefix="meltype-aot-trim-") as home:
         ops = run(lib_path, home, "trim-ops")

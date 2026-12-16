@@ -285,6 +285,7 @@ managed (dotnet) のテストが通っても、NativeAOT の `libMeltypeNative.d
 そのため設定・学習データの JSON はソース生成 (`SettingsJsonContext` ほか) で読み書きしている。JSON の型を変えたり足したりしたときは、AOT 版をビルドして確かめる。
 
 ```bash
+rm -rf src/Meltype.Mac.Native/obj src/Meltype.Mac.Native/bin   # 前の結果を消す (刈り込みの警告を数え直すため)
 cd mac && ./build.sh --no-install        # ビルドだけ (インストールしない)
 cd .. && python3 tools/check-mac-aot-settings.py
 ```
