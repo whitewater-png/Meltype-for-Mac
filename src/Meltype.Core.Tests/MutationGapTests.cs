@@ -183,6 +183,47 @@ internal static class MutationGapTests
         Assert.Equal(1, ok.Words.Count, "偶数長の BOM 無し UTF-16 は読める");
     }
 
+    // ---- ConfigSchema ----
+
+    [Test]
+    public static void ConfigSchema_RejectsUnknownKeys_AndDoesNotRewriteSameContent()
+    {
+        using (var document = System.Text.Json.JsonDocument.Parse(ConfigSchema.Generate()))
+        {
+            var additional = document.RootElement.GetProperty("additionalProperties");
+            Assert.Equal(System.Text.Json.JsonValueKind.False, additional.ValueKind, "知らない項目名 (綴りの間違い) をエディターが指せる");
+        }
+
+        var directory = Path.Combine(Path.GetTempPath(), "meltype-mutgap-schema-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var configPath = Path.Combine(directory, "config.json");
+            ConfigSchema.ResetForTests();
+            ConfigSchema.WriteNextTo(configPath);
+            var schemaPath = ConfigSchema.PathFor(configPath);
+            Assert.True(File.Exists(schemaPath), "スキーマを書き出す");
+
+            // 内容が同じなら書き直さない (更新時刻を過去にしておき、変わらないことを見る)
+            var old = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            File.SetLastWriteTimeUtc(schemaPath, old);
+            ConfigSchema.ResetForTests();
+            ConfigSchema.WriteNextTo(configPath);
+            Assert.Equal(old, File.GetLastWriteTimeUtc(schemaPath), "同じ内容なら更新時刻を変えない");
+
+            // 対照: 内容が違えば書き直す
+            File.WriteAllText(schemaPath, "{}");
+            ConfigSchema.ResetForTests();
+            ConfigSchema.WriteNextTo(configPath);
+            Assert.True(File.ReadAllText(schemaPath) != "{}", "内容が違えば書き直す");
+        }
+        finally
+        {
+            ConfigSchema.ResetForTests();
+            try { Directory.Delete(directory, recursive: true); } catch (IOException) { }
+        }
+    }
+
     private static bool ThrowsInvalidData(byte[] bytes)
     {
         try { UserDictionaryFile.Parse(bytes); }
