@@ -19,9 +19,13 @@ public sealed class MeaningDictionary
 
     public int Count => _entries.Count;
 
-    private static readonly Lazy<MeaningDictionary> SharedInstance = new(() => Parse(Detection.DictionarySource.ReadEmbedded("meanings.txt")));
+    // プロセスで 1 回だけ読む。IME の初期化の直後に裏のスレッドで先に読み始める (SessionWarmup、要件 112)。最初の入力欄と重なっても二重に読まない。
+    private static readonly SharedLoad<MeaningDictionary> SharedInstance = new(() => Parse(Detection.DictionarySource.ReadEmbedded("meanings.txt")));
 
     public static MeaningDictionary Load() => SharedInstance.Value;
+
+    /// <summary>共有の辞書を読み始めた回数 (テスト用。1 を超えないはず)。</summary>
+    internal static int SharedLoadCount => SharedInstance.LoadCount;
 
     public static MeaningDictionary Parse(string text)
     {

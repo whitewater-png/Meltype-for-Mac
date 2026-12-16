@@ -184,18 +184,32 @@ public static unsafe class Exports
         }
     }
 
-    /// <summary>Swift 側の関数を登録する (最初に 1 回)。</summary>
+    /// <summary>
+    /// Swift 側の関数を登録する (最初に 1 回)。続けて、最初の入力欄 (meltype_create) で読む同梱の重い辞書 (意味・英訳) を
+    /// 裏のスレッドで読み始める (要件 112。引数も FFI の版数も変えない)。
+    /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "meltype_init")]
     public static int Init(delegate* unmanaged<byte*, byte*, byte*> clauses, delegate* unmanaged<byte*, byte*> candidates, delegate* unmanaged<byte*, int> isWord, delegate* unmanaged<byte*, byte*, void> learn, delegate* unmanaged<byte*, byte*> predictions, delegate* unmanaged<byte*> clipboard, delegate* unmanaged<byte*, void> forget)
     {
-        s_clauses = clauses;
-        s_candidates = candidates;
-        s_isWord = isWord;
-        s_learn = learn;
-        s_predictions = predictions;
-        s_clipboard = clipboard;
-        s_forget = forget;
-        return 1;
+        try
+        {
+            s_clauses = clauses;
+            s_candidates = candidates;
+            s_isWord = isWord;
+            s_learn = learn;
+            s_predictions = predictions;
+            s_clipboard = clipboard;
+            s_forget = forget;
+            // 先読みは待たない (Start はすぐ戻り、例外も中で握る)。読み終わる前に meltype_create が来ても、同じ読み込みを待つだけで二重には読まない。
+            SessionWarmup.Start();
+            return 1;
+        }
+        catch (Exception ex)
+        {
+            // 関数の登録は済んでいる (先読みを始められなかっただけで、辞書は最初の入力欄で今までどおり読む)。
+            Diagnostics.Log.Error($"Mac: 辞書の先読みを始められませんでした: {ex}");
+            return 1;
+        }
     }
 
     /// <summary>
@@ -213,6 +227,8 @@ public static unsafe class Exports
             s_mozc = new MozcConverter(path, FromUtf8(profile) ?? Path.Combine(Config.AppPaths.DataDirectory, "mozc"));
             if (!s_mozc.IsInstalled) return 0;
             s_mozc.WarmUp();
+            // meltype_init と同じく、最初の入力欄で読む同梱の辞書を裏のスレッドで読み始める (要件 112)。
+            SessionWarmup.Start();
             return 1;
         }
         catch (Exception ex)
