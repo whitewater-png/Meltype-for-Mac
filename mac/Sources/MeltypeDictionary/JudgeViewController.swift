@@ -265,7 +265,11 @@ final class JudgeViewController: NSViewController, NSTextFieldDelegate {
         label.isSelectable = true
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         // 区間に色を付ける (文字は line.text と同じ。英語は [ ] で囲んだままなので、色が見分けにくくても・読み上げでも区別できる)
-        if line.runs.contains(where: { $0.style != .plain }) { label.attributedStringValue = Self.styled(line.runs) }
+        if line.runs.contains(where: { $0.style != .plain }) {
+            // 選べる文字欄は、クリックで選んだときに文字の属性を落とすことがある。属性を保つよう許す (isEditable は false のままなので編集はできない)
+            label.allowsEditingTextAttributes = true
+            label.attributedStringValue = Self.styled(line.runs)
+        }
         if !fixes.isEmpty {
             let stack = NSStackView(views: [label, fixMenu(fixes)])
             stack.orientation = .horizontal
