@@ -18,7 +18,7 @@ scope: dictionary
 ## 今の動き (既に分かっていること)
 - 関係する場所: `src/Meltype.Core/Config/MacSettingsCatalog.cs` (`ToJson`)、`src/Meltype.Core.Tests/MacSettingsTests.cs`、`mac/Sources/MeltypeDictionaryKit/Settings.swift` (`SettingItem`・`SettingsLayout`)・`SelfTest.swift`、`mac/Sources/MeltypeDictionary/SettingsViewController.swift`、`mac/README.md` (1 文)。
 - 既定値は `new Settings()` の値。「既定値に戻す」(`MacSettingsCatalog.ResetToDefaults`) も同じ `new Settings()` を写すので、印の「既定」と「既定値に戻す」の結果は一致する。値の書き方は今の値と同じ関数 (`MacSettingItem.WriteValue`) で書くので、真偽・数・選択肢の名前の形もそろう。
-- 本体との約束 (ABI): 関数の引数・意味は変えず、`meltype_settings_get` が返す JSON に欄を 1 つ足すだけ。要約・例 (`summary`・`example`) を足したときと同じく、ABI の版 (`Exports.AbiVersion` = 13) は上げない。古い画面は知らない欄を読み飛ばし (Swift の `Decodable` は余分な鍵を無視する)、新しい画面は欄が無ければ (古い本体) 印を付けず、「変更した項目だけ」を使えなくする。IME (`mac/Sources/MeltypeIME`) はこの JSON を使わないので、IME 側は何も変わらない。
+- 本体との約束 (ABI): 関数の引数・意味は変えず、`meltype_settings_get` が返す JSON に欄を 1 つ足すだけ。要約・例 (`summary`・`example`) を足したときと同じく、ABI の版 (`Exports.AbiVersion` = 13) は上げない。古い画面は知らない欄を読み飛ばし (Swift の `Decodable` は余分な鍵を無視する)、新しい画面は欄が無ければ (古い本体) 印を付けず、「変更した項目だけ」を使えなくする。IME (`mac/Sources/MeltypeIME`) もこの JSON を読むが、読むのは「候補の意味を表示」(`ShowCandidateMeanings`) の項目の `value` だけ (`NativeCore.swift` の `showCandidateMeanings` が `JSONSerialization` で読む。`CandidateDictionary.swift` の `meaningsEnabled` から裏のキューで約 2 秒に 1 回)。鍵を足しても読み方は変わらないので、IME 側は何も変わらない。
 - `config.json` の形式・中身は変えない (既定値は画面に渡す JSON にだけ書く。保存は今までどおり `Settings.Save`)。
 - 入力の経路 (`InputController.swift`)・学習データ・ユーザー辞書の形式は変えない。
 - 本家 (yksr-melt/Meltype) の扱い: 本家に無い (Mac 版だけの辞書アプリ。クラウドからは本家に届かないので未確認)。本家のコードは写していない。
@@ -38,6 +38,7 @@ scope: dictionary
 - 変えた項目の一覧を文字で書き出す (報告に貼る) 機能。
 - 設定ファイルにあってタブに無い項目 (アプリ別設定・プロファイルなど) の印。
 - IME の入力メニューの切り替えに印を付けること。
+- 一覧に無い選択肢の値 (例: Windows で選んだ `InputStyle.Both`) に印を付けること。画面に渡す JSON では既定の選択肢の名前で書かれるので、既定から変えていても印が付かない (Mac ではほぼ起きない境目)。
 
 ## 完成条件 (先に決める。機械で判定できる形)
 - [ ] Core のテスト: `src/Meltype.Core.Tests/MacSettingsTests.cs` に次の 3 つを足し、全件通る。**クラウドには .NET SDK が入らないので、CI (GitHub Actions、Linux) で確かめる。**
@@ -71,7 +72,7 @@ scope: dictionary
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - `config.json` の形式、本体との約束 (ABI の版) を変えないと満たせないと分かったら止める (今回は変えていない。JSON に欄を足すだけ)。
-- 変更が IME の入力経路 (`mac/Sources/MeltypeIME`) に及ぶと分かったら止める (今回は及ばない。IME はこの JSON を使わない)。
+- 変更が IME の入力経路 (`mac/Sources/MeltypeIME`) に及ぶと分かったら止める (今回は及ばない。IME はこの JSON の「候補の意味を表示」の `value` だけを読み、鍵を足しても読み方は変わらない)。
 
 ## 記録 (ループが書く)
 - 2026-12-16 クラウド: 下書きと実装 (ブランチ req/105-settings-changed-mark。req/100-dictionary-paste-drop の上)。C# はクラウドでビルド・テストできず CI で確かめる。Swift はクラウドでビルドできず、コンパイル・self-test・実機は**未確認**。
