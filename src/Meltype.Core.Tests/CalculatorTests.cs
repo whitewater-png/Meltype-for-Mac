@@ -33,6 +33,22 @@ internal static class CalculatorTests
     }
 
     [Test]
+    public static void Evaluate_Boundaries_FoundByMutationTesting()
+    {
+        // 変異テスト (2026-12-16) で、境界の演算子を変えても落ちなかった箇所を固定する。
+        Assert.Equal("2", Calculator.Evaluate("1+" + new string('0', 77) + "1"), "ちょうど 80 文字は式として読む");
+        Assert.True(Calculator.Evaluate("1+" + new string('0', 78) + "1") is null, "81 文字は式にしない");
+        Assert.Equal("10", Calculator.Evaluate("９+１"), "全角の ９ も数字");
+        Assert.True(Calculator.Evaluate("10^15") is null, "べき乗の結果がちょうど 1e15 でも出さない");
+        Assert.Equal("100000000000000", Calculator.Evaluate("10^14"), "べき乗の結果 1e14 は出せる");
+        Assert.True(Calculator.Evaluate("1+2)") is null, "閉じ括弧が余る式は式にしない");
+        Assert.True(Calculator.Evaluate("(1+2))") is null, "閉じ括弧が余る式は式にしない (括弧つき)");
+        Assert.Equal("0", Calculator.Evaluate("2*0"), "0 を掛けるのは式");
+        Assert.Equal("0", Calculator.Evaluate("0/5"), "0 を割られる側は式");
+        Assert.True(Calculator.Evaluate("5/0") is null, "0 で割るのは式にしない");
+    }
+
+    [Test]
     public static void Evaluate_HyphenOnly_RejectsDateAndPhoneLikeSequences()
     {
         // Q24: - だけが演算子の列は、日付・電話番号のことが多い。= で終わらなければ - は 1 個までしか式と見なさない。
