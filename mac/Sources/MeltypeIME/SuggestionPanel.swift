@@ -547,6 +547,8 @@ private final class SuggestionRowView: SuggestionFlippedView {
         rejectButton = ClickThroughButton(title: "登録しない", target: target, action: reject)
         divider = NSBox(frame: NSRect(x: padding, y: SuggestionPanel.rowHeight, width: width - padding * 2, height: 1))
         super.init(frame: NSRect(x: 0, y: 0, width: width, height: SuggestionPanel.rowHeight + 1))
+        // 畳む途中の行の文字が、繰り上がる下の行に重ならないよう切り抜く。macOS 14 以降の SDK では NSView は既定で切り抜かないので clipsToBounds を立てる (13.x は既定で切り抜く)。レイヤーの切り抜きは保険
+        if #available(macOS 14, *) { clipsToBounds = true }
         wantsLayer = true
         layer?.masksToBounds = true
 
