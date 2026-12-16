@@ -51,6 +51,8 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
     private var loadToken = 0
     private var loadedSource: Source?
     private var loading = false
+    /// 「すべての辞書から探す…」(要件 108) の結果から開いた語と、その語のある左の行 (読み込みが終わったら選ぶ)。
+    private var pendingReveal: (key: WordKey, source: Source)?
     var didChange: (() -> Void)?
     /// このタブを入れているウインドウ (タブを切り替えると view.window が nil になるので、シート・取り消しはこちらを使う)。
     weak var hostWindow: NSWindow?
@@ -223,6 +225,57 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
         window?.makeFirstResponder(searchField)
     }
 
+    /// 「すべての辞書から探す…」(要件 108) の結果から開いたとき: 左でその分野 (domainID が nil なら「除外した語」) を選び、
+    /// 読み込みが終わったらその語を選んで見せる。検索・絞り込みで隠れていたら、どちらも外す。
+    func reveal(_ key: WordKey, domainID: String?) {
+        _ = view   // まだ作っていなければ作る (viewDidLoad で分野を読み、先頭の分野を読み込み始める)
+        func sourceIndex() -> Int? {
+            sources.firstIndex { source in
+                switch source {
+                case let .domain(domain): return domain.id == domainID
+                case .excluded: return domainID == nil
+                }
+            }
+        }
+        if sourceIndex() == nil { reloadSources() }
+        guard let index = sourceIndex() else {
+            showStatus("その専門用語集が見つかりません (ほかの画面で削除された可能性があります)。")
+            return
+        }
+        pendingReveal = (key: key, source: sources[index])
+        if sourceTable.selectedRow != index {
+            // 選ぶと tableViewSelectionDidChange が語を読み込み、読み終わりで applyPendingReveal を呼ぶ
+            sourceTable.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
+            sourceTable.scrollRowToVisible(index)
+        } else if !loading {
+            applyPendingReveal()
+        }
+        // 読み込み中なら、読み終わり (loadWords) で選ぶ
+    }
+
+    /// 読み込んだ一覧に、結果から開いた語があれば選ぶ (左の行が変わっていたら何もしない)。
+    private func applyPendingReveal() {
+        guard let pending = pendingReveal else { return }
+        pendingReveal = nil
+        guard let loaded = loadedSource, Self.sameSource(loaded, pending.source) else { return }
+        guard list.all.contains(where: { $0.key == pending.key }) else {
+            showStatus("「\(pending.key.word)」(\(pending.key.reading)) は、この一覧にありません。")
+            return
+        }
+        if !list.visible.contains(where: { $0.key == pending.key }) {
+            searchDebouncer.cancel()
+            searchField.stringValue = ""
+            list.query = ""
+            filterPopup.selectItem(at: Filter.all.rawValue)
+            list.include = nil
+            list.apply()
+            tableView.reloadData()
+            updateState()
+        }
+        UI.select([pending.key], in: tableView, rows: list.visible.map(\.key), scroll: true)
+        window?.makeFirstResponder(tableView)
+    }
+
     // ---- 読み込み ----
 
     /// IME などほかのプロセスが分野・除外を変えていたら読み直す。
@@ -301,6 +354,7 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
                 }
                 if words == nil { self.showStatus("この分野の語を読めませんでした。") }
                 self.updateState()
+                if self.pendingReveal != nil { self.applyPendingReveal() }
             }
         }
     }

@@ -160,6 +160,25 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         window?.makeFirstResponder(searchField)
     }
 
+    /// 「すべての辞書から探す…」(要件 108) の結果から開いたとき: その語を選んで見せる。検索で隠れていたら検索の文字を消す。
+    /// 探した後に消えていたら (ほかの画面・IME で消した)、読み直してから確かめ、無ければそう出す。
+    func reveal(_ key: WordKey) {
+        _ = view   // まだ作っていなければ作る (viewDidLoad で読む)
+        if !list.all.contains(where: { $0.key == key }) { reload() }
+        guard list.all.contains(where: { $0.key == key }) else {
+            showStatus("「\(key.word)」(\(key.reading)) は、もうユーザー辞書にありません。")
+            return
+        }
+        if !list.visible.contains(where: { $0.key == key }) {
+            searchDebouncer.cancel()
+            searchField.stringValue = ""
+            list.query = ""
+            applyList(keepSelection: false)
+        }
+        UI.select([key], in: tableView, rows: list.visible.map(\.key), scroll: true)
+        window?.makeFirstResponder(tableView)
+    }
+
     // ---- 読み込み ----
 
     /// IME などほかのプロセスが変えていたら読み直す (1.5 秒ごと・アプリが前に出たとき)。
