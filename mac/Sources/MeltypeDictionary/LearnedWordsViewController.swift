@@ -4,17 +4,22 @@
 import AppKit
 import MeltypeDictionaryKit
 
-/// 「学習した語」のタブ: 打った英字を、英字のまま / かなにする と覚えた語 (languages.json) の一覧。検索・並べ替え・複数選択、追加・編集・削除。
+/// 「学習した語」のタブ: 打った英字を、英字のまま / かなにする と覚えた語 (languages.json) の一覧。検索・扱いでの絞り込み・並べ替え・複数選択、
+/// 追加・編集・削除、選んだ語の扱いをまとめて切り替える (右クリック)。
 /// 変更はすぐ languages.json に保存される。IME (別のプロセス) は、次に語を確かめるときにファイルを読み直す (本体の LanguageMemory.Refresh)。
 /// 削除は元に戻せない (回数・最後に使った日まで戻す口が本体に無いため)。確認の文でそう伝える。
 final class LearnedWordsViewController: NSViewController, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate, NSMenuItemValidation {
     private let operations: LearnedWordOperations
     private let list = LearnedWordList(column: .used, ascending: false)
     private let searchField = NSSearchField()
+    private let filterPopup = NSPopUpButton()
     private let tableView = KeyTableView()
     private let countLabel = UI.statusLabel()
     private let statusLabel = UI.statusLabel()
     private let emptyLabel = UI.emptyLabel()
+    /// 学習した語が 1 語も無いときに一覧の真ん中に出す案内 (検索・絞り込みで 0 件のときは emptyLabel)。
+    private let emptyState = UI.emptyState(symbol: "brain.head.profile", title: "まだ覚えた語はありません",
+                                           detail: "変換のあとで F10 (英字にする)・F6 (ひらがなにする) などで直すと、Meltype がその語を覚えて、ここに出ます。")
     private var addButton: NSButton!
     private var editButton: NSButton!
     private var deleteButton: NSButton!
@@ -53,6 +58,10 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
         UI.configure(search: searchField)
         searchField.translatesAutoresizingMaskIntoConstraints = false
         searchField.widthAnchor.constraint(greaterThanOrEqualToConstant: 240).isActive = true
+        filterPopup.addItems(withTitles: LearnedFilter.allCases.map(\.title))
+        filterPopup.target = self
+        filterPopup.action = #selector(filterChanged(_:))
+        filterPopup.setAccessibilityLabel("表示する語の絞り込み")
         countLabel.alignment = .right
 
         tableView.allowsMultipleSelection = true
@@ -79,6 +88,7 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
 
         emptyLabel.alignment = .center
         emptyLabel.translatesAutoresizingMaskIntoConstraints = false
+        emptyState.isHidden = true
 
         addButton = UI.button("追加…", target: self, action: #selector(addWord(_:)))
         addButton.setAccessibilityHelp("英字のまま / かなにする語を、自分で足します")
@@ -87,7 +97,7 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
         deleteButton = UI.button("削除…", target: self, action: #selector(deleteSelected(_:)))
         deleteButton.setAccessibilityHelp("選んだ語を忘れさせます (Delete。元に戻せません)")
 
-        let top = NSStackView(views: [searchField, UI.spacer(), countLabel])
+        let top = NSStackView(views: [searchField, filterPopup, UI.spacer(), countLabel])
         let bottom = NSStackView(views: [addButton, editButton, deleteButton, UI.spacer()])
         statusLabel.setAccessibilityLabel("状態")
         let stack = NSStackView(views: [explanation, top, scroll, bottom, statusLabel])
@@ -101,6 +111,7 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
         // 一覧が空のときの案内は、一覧 (NSScrollView) の外の親に置いて上に重ねる。
         // NSScrollView の直下に足すと、制約の結果が位置と大きさに当てはまらず、作ったときの 4×16 のまま描かれなかった (Q32)
         root.addSubview(emptyLabel)
+        root.addSubview(emptyState)
         for view in [explanation, top, scroll, bottom, statusLabel] {
             view.translatesAutoresizingMaskIntoConstraints = false
             view.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32).isActive = true
@@ -114,7 +125,7 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
             emptyLabel.centerXAnchor.constraint(equalTo: scroll.centerXAnchor),
             emptyLabel.centerYAnchor.constraint(equalTo: scroll.centerYAnchor),
             emptyLabel.widthAnchor.constraint(lessThanOrEqualTo: scroll.widthAnchor, constant: -40),
-        ])
+        ] + UI.center(emptyState, over: scroll))
         scroll.setContentHuggingPriority(.init(1), for: .vertical)
         view = root
         tableView.sortDescriptors = [NSSortDescriptor(key: "used", ascending: false)]
@@ -170,19 +181,23 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
         let total = list.all.count
         let shown = list.visible.count
         countLabel.stringValue = shown == total ? "全 \(total) 語" : "\(shown) / 全 \(total) 語"
-        if total == 0 {
-            emptyLabel.stringValue = "学習した語はまだありません。F10・F6 などで英字/かなを直すと、ここに増えます。"
-        } else if shown == 0 {
-            emptyLabel.stringValue = "見つかりません"
+        // 1 語も無いときはアイコンつきの案内、検索・絞り込みで 0 件のときは文字だけ (専門用語集と同じ言い方)
+        emptyState.isHidden = total > 0
+        if shown == 0, total > 0 {
+            emptyLabel.stringValue = list.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "条件に合う語はありません。" : "見つかりません"
         }
-        emptyLabel.isHidden = shown > 0
+        emptyLabel.isHidden = shown > 0 || total == 0
         let count = tableView.selectedRowIndexes.count
         editButton.isEnabled = count == 1
         deleteButton.isEnabled = count > 0
     }
 
     private func selectedWords() -> [String] {
-        tableView.selectedRowIndexes.compactMap { $0 < list.visible.count ? list.visible[$0].word : nil }
+        selectedEntries().map(\.word)
+    }
+
+    private func selectedEntries() -> [LearnedWord] {
+        tableView.selectedRowIndexes.compactMap { $0 < list.visible.count ? list.visible[$0] : nil }
     }
 
     private func showStatus(_ message: String) {
@@ -240,6 +255,13 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
         tableView.scrollRowToVisible(0)
     }
 
+    /// 扱いでの絞り込み (すべて / 英字のまま / かなにする / 2 回目待ち)。
+    @objc private func filterChanged(_ sender: Any?) {
+        list.filter = LearnedFilter(rawValue: filterPopup.indexOfSelectedItem) ?? .all
+        applyList()
+        tableView.scrollRowToVisible(0)
+    }
+
     /// 1 文字打つたびに絞り込む (語は多くても数千なので、間引かない)。
     func controlTextDidChange(_ notification: Notification) {
         guard (notification.object as? NSSearchField) === searchField else { return }
@@ -264,6 +286,9 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
         menu.addItem(withTitle: "編集…", action: #selector(editSelected(_:)), keyEquivalent: "").target = self
         menu.addItem(withTitle: "削除…", action: #selector(deleteSelected(_:)), keyEquivalent: "").target = self
         menu.addItem(withTitle: "コピー", action: #selector(copy(_:)), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "英字のままにする", action: #selector(makeEnglish(_:)), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "かなにする", action: #selector(makeKana(_:)), keyEquivalent: "").target = self
         return menu
     }
 
@@ -271,6 +296,9 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
         switch menuItem.action {
         case #selector(editSelected(_:)): return tableView.selectedRowIndexes.count == 1
         case #selector(deleteSelected(_:)), #selector(copy(_:)), #selector(delete(_:)): return !tableView.selectedRowIndexes.isEmpty
+        // もうその扱いの語しか選んでいなければ押せない
+        case #selector(makeEnglish(_:)): return !LearnedBulk.wordsToSwitch(selectedEntries(), english: true).isEmpty
+        case #selector(makeKana(_:)): return !LearnedBulk.wordsToSwitch(selectedEntries(), english: false).isEmpty
         default: return true
         }
     }
@@ -285,7 +313,7 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
             UI.select([word], in: tableView, rows: list.visible.map(\.word), scroll: true)
             showStatus(message)
         } else {
-            showStatus(message + " (検索条件に合わないため表示されていません)")
+            showStatus(message + " (検索・絞り込みの条件に合わないため表示されていません)")
         }
     }
 
@@ -345,6 +373,31 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
             }
             self.showStatus(words.count == 1 ? "「\(words[0])」を削除しました" : "\(words.count) 語を削除しました")
         }
+    }
+
+    /// 右クリックの「英字のままにする」「かなにする」: 選んだ語の扱いを、まとめて切り替える。
+    /// 1 語ずつ setLearned を呼ぶ (編集のシートで扱いだけを変えたときと同じ。切り替えた語はすぐ効く)。もうその扱いの語は触らない。
+    @objc func makeEnglish(_ sender: Any?) { switchKind(english: true) }
+
+    @objc func makeKana(_ sender: Any?) { switchKind(english: false) }
+
+    private func switchKind(english: Bool) {
+        let words = LearnedBulk.wordsToSwitch(selectedEntries(), english: english)
+        guard !words.isEmpty else { return }
+        let result = LearnedBulk.switchKind(words, english: english, operations: operations)
+        // 選んでいた語は、語が同じなので読み直しても選んだまま (絞り込みで隠れた語は選択から外れる)
+        reload()
+        let kind = Self.kind(english)
+        if !result.changed.isEmpty {
+            var message = result.changed.count == 1 ? "「\(result.changed[0])」を「\(kind)」にしました" : "\(result.changed.count) 語を「\(kind)」にしました"
+            if !list.visible.contains(where: { result.changed.contains($0.word) }) { message += " (絞り込みの条件に合わないため表示されていません)" }
+            showStatus(message)
+        }
+        guard !result.failures.isEmpty else { return }
+        // 理由は先頭の数語だけ出す (多いと警告が縦に長くなりすぎるため)
+        let shown = result.failures.prefix(5).map { "「\($0.word)」: \($0.reason)" }
+        let rest = result.failures.count > shown.count ? ["ほか \(result.failures.count - shown.count) 語"] : []
+        UI.showError((shown + rest).joined(separator: "\n"), title: "\(result.failures.count) 語は「\(kind)」にできませんでした", in: window)
     }
 
     /// 選んだ語を 1 行 1 語でコピーする。
