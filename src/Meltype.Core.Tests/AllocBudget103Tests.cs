@@ -19,6 +19,15 @@ internal static class AllocBudget103Tests
     /// </summary>
     internal const long BudgetBytesPerKey = 160 * 1024;
 
+    /// <summary>
+    /// 1 打鍵あたりの割り当ての下限 (バイト)。これを下回るなら、測り方が壊れているか、打鍵を処理していない。
+    /// 査読でコードを読んだ見積もりは 1 打鍵 15〜40 KB なので、1 KB は十分に下。
+    /// </summary>
+    private const long MinBytesPerKey = 1024;
+
+    /// <summary>わざと割り当てた分の差 (wasteful − baseline) が、わざと割り当てた量からずれてよい割合 (±10%)。</summary>
+    private const double WasteTolerance = 0.10;
+
     /// <summary>測る前に、同じ文を打つ回数 (遅延の読み込み・静的な表・JIT の段階の切り替えを済ませる)。</summary>
     private const int WarmUpRounds = 3;
 
@@ -111,7 +120,8 @@ internal static class AllocBudget103Tests
         Print("1 回目", first);
         Print("2 回目", second);
         var worse = first.Bytes >= second.Bytes ? first : second;
-        Assert.True(worse.Bytes > 0, "割り当てを測れている (0 B なら測り方が壊れている)");
+        Assert.True(worse.Bytes >= MinBytesPerKey * worse.Keys,
+            $"割り当てを測れている: 1 打鍵 {worse.BytesPerKey:N0} B が下限 {MinBytesPerKey:N0} B 以上 (下回るなら測り方が壊れているか、打鍵を処理していない)");
         var over = OverBudget(worse, BudgetBytesPerKey);
         Assert.True(over is null, over ?? "");
     }
@@ -119,11 +129,18 @@ internal static class AllocBudget103Tests
     [Test]
     public static void BudgetCheck_DetectsDeliberateExtraAllocation()
     {
-        Measure(); // 暖機
+        for (var i = 0; i < WarmUpRounds; i++) Measure(); // 暖機
+        // 同じ文で、わざと割り当てない基準を測る
+        var baseline = Measure();
         // 1 打鍵ごとに予算の 2 倍をわざと割り当てる。測った値にその分が入り、予算超えとして見つかること。
         var wasteful = Measure(static keys => Allocate(keys * WastePerKey));
-        Assert.True(wasteful.Bytes >= wasteful.Keys * WastePerKey,
-            $"わざと割り当てた分 ({wasteful.Keys * WastePerKey:N0} B) が測った値 ({wasteful.Bytes:N0} B) に入っている");
+        var waste = wasteful.Keys * WastePerKey;
+        Assert.True(wasteful.Bytes >= waste,
+            $"わざと割り当てた分 ({waste:N0} B) が測った値 ({wasteful.Bytes:N0} B) に入っている");
+        // 足し算になっている: 基準との差が、わざと割り当てた分の ±10% に入る (二重に数える・数え漏らすなら外れる)
+        var added = wasteful.Bytes - baseline.Bytes;
+        Assert.True(Math.Abs(added - waste) <= waste * WasteTolerance,
+            $"基準との差 ({added:N0} B = {wasteful.Bytes:N0} − {baseline.Bytes:N0}) が、わざと割り当てた分 ({waste:N0} B) の ±{WasteTolerance:P0} に入る");
         Assert.True(OverBudget(wasteful, BudgetBytesPerKey) is not null, "わざと割り当てた分を予算超えとして見つける");
 
         // 境目: ちょうど予算は通り、1 B でも超えたら落ちる
@@ -135,7 +152,10 @@ internal static class AllocBudget103Tests
     /// <summary>わざと割り当てた配列の置き場 (使わない配列の割り当てを JIT が省けないように、静的なフィールドに入れる)。</summary>
     private static object? _sink;
 
-    /// <summary>少なくとも <paramref name="bytes"/> バイトを、大きなオブジェクトのヒープに行かない大きさ (32 KB) に分けて割り当てる。</summary>
+    /// <summary>
+    /// 少なくとも <paramref name="bytes"/> バイトを割り当てる。GetAllocatedBytesForCurrentThread は大きなオブジェクトのヒープ (LOH) も数えるが、
+    /// ふつうの打鍵の割り当てに近い形にするため 32 KB に分ける。
+    /// </summary>
     private static void Allocate(long bytes)
     {
         const int Chunk = 32 * 1024;

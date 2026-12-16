@@ -44,8 +44,8 @@ scope: core
 - 打鍵 1 つずつの最大値の予算 (平均だけ見る。まず値の出方を CI で見る)。
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [ ] テスト `AllocBudget103Tests.TypingScripts_AllocationPerKeyWithinBudget`: 暖機 3 回のあと 2 回測り、1 打鍵あたりの割り当てが `BudgetBytesPerKey` 以下。値を出力に出す。**CI で確かめる** (クラウドでは .NET SDK を取れず流していない)。
-- [ ] テスト `AllocBudget103Tests.BudgetCheck_DetectsDeliberateExtraAllocation`: 1 打鍵ごとに予算の 2 倍をわざと割り当てると、測った値にその分が入り、予算超えとして見つかる。境目の 3 例。**CI で確かめる。** (予算の検査が働いていなければ外れる: 測り方が壊れて 0 B なら (a) が、判定が壊れていれば (b) か境目が外れる)
+- [ ] テスト `AllocBudget103Tests.TypingScripts_AllocationPerKeyWithinBudget`: 暖機 3 回のあと 2 回測り、1 打鍵あたりの割り当てが `BudgetBytesPerKey` 以下で、下限 `MinBytesPerKey` (1 KB。査読の見積もりは 15〜40 KB) 以上。値を出力に出す。**CI で確かめる** (クラウドでは .NET SDK を取れず流していない)。
+- [ ] テスト `AllocBudget103Tests.BudgetCheck_DetectsDeliberateExtraAllocation`: 1 打鍵ごとに予算の 2 倍をわざと割り当てると、測った値にその分が入り、同じ文の基準 (わざと割り当てない回) との差がわざと割り当てた分の ±10% に入り、予算超えとして見つかる。境目の 3 例。**CI で確かめる。** (予算の検査が働いていなければ外れる: 測り方が壊れて 0 B なら (a) が、二重に数える・数え漏らすなら基準との差が、判定が壊れていれば (b) か境目が外れる)
 - [ ] 回帰なし: Core のテスト全件通過 (製品のコードは変えないので、正解表の回帰ゲートは変わらない)。**CI で確かめる。**
 - [ ] CI の 1 回目の出力の「割り当て (1 回目)」「(2 回目)」の行を「記録」に写し、予算を実測の 1.5〜2 倍に詰める。**PR の CI を見て、別のコミットで行う。**
 - [ ] 別エージェントの査読で指摘が無い。
