@@ -63,15 +63,20 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         // ツールバーは NSTabViewController が作って持つ (窓の toolbar の delegate になる)。項目の名前はタブの label、アイコンは image。
         // 窓の大きさはタブで変えない: タブの中身は preferredContentSize を決めず (0 のまま)、MainTabViewController がタブの切り替えの前後で窓の枠を比べて戻す。
         tabs.tabStyle = .toolbar
-        // タブの識別子は ToolbarTabs.identifiers と同じ順 (「設定」は右端。ほかのアプリの設定と同じく、いちばん端に置く)
-        let items: [(NSViewController, String, String)] = [
-            (userController, "ユーザー辞書", "user"),
-            (termController, "専門用語集(サンプル)", "term"),
-            (learnedController, "学習した語", "learned"),
-            (judgeController, "判定を調べる", "judge"),
-            (settingsController, "設定", "settings"),
-        ]
-        for (controller, label, identifier) in items {
+        // タブは Tab の順 (= タブの位置。表示メニューの ⌘1〜⌘5・windowWillReturnUndoManager が使う) に足し、識別子は ToolbarTabs.identifiers の同じ位置から取る。
+        // Tab の並びと ToolbarTabs.identifiers が食い違っていないかは、--self-test の画面の部品 (selfTestChecks) で確かめる。
+        // 「設定」は右端 (ほかのアプリの設定と同じく、いちばん端に置く)
+        assert(Tab.allCases.map(\.identifier) == ToolbarTabs.identifiers, "Tab の並びと ToolbarTabs.identifiers が合わない")
+        for (tab, identifier) in zip(Tab.allCases, ToolbarTabs.identifiers) {
+            let controller: NSViewController
+            let label: String
+            switch tab {
+            case .user: controller = userController; label = "ユーザー辞書"
+            case .term: controller = termController; label = "専門用語集(サンプル)"
+            case .learned: controller = learnedController; label = "学習した語"
+            case .judge: controller = judgeController; label = "判定を調べる"
+            case .settings: controller = settingsController; label = "設定"
+            }
             let item = NSTabViewItem(viewController: controller)
             item.label = label
             item.identifier = identifier
@@ -139,6 +144,24 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         }
     }
 
+    // ---- 窓の大きさが変わる途中 (要件 106。タブの切り替えで窓の枠を戻す処理を、その間は止める。MainTabViewController) ----
+
+    func windowWillEnterFullScreen(_ notification: Notification) { tabs.isFullScreenTransitioning = true }
+    func windowDidEnterFullScreen(_ notification: Notification) { tabs.isFullScreenTransitioning = false }
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) { tabs.isFullScreenTransitioning = false }
+    func windowWillExitFullScreen(_ notification: Notification) { tabs.isFullScreenTransitioning = true }
+    func windowDidExitFullScreen(_ notification: Notification) { tabs.isFullScreenTransitioning = false }
+    func windowDidFailToExitFullScreen(_ window: NSWindow) { tabs.isFullScreenTransitioning = false }
+
+    /// ドラッグで大きさを変え始めたら、タブを選ぶ前に覚えた枠を捨てる (変えた後の大きさを前の枠に戻さない)。
+    func windowWillStartLiveResize(_ notification: Notification) { tabs.forgetPendingFrames() }
+
+    /// 拡大 (緑のボタン・タイトルバーのダブルクリック) のアニメーションの間は、窓の枠を戻さない。
+    func windowShouldZoom(_ window: NSWindow, toFrame newFrame: NSRect) -> Bool {
+        tabs.pauseFrameKeeping(for: window.animationResizeTime(newFrame) + 0.1)
+        return true
+    }
+
     /// ほかのプロセス (IME) の変更を拾う (1.5 秒ごと・アプリが前に出たとき)。窓が見えている間、選んでいるタブだけを読み直す。
     func pollChanges() {
         let items = tabs.tabViewItems
@@ -149,8 +172,31 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     // ---- メニュー ----
 
-    /// タブの位置 (表示メニューの ⌘1〜⌘5 と同じ順)。
-    private enum Tab: Int { case user = 0, term, learned, judge, settings }
+    /// タブの位置 (表示メニューの ⌘1〜⌘5 と同じ順。init はこの順にタブを足す)。
+    private enum Tab: Int, CaseIterable {
+        case user = 0, term, learned, judge, settings
+
+        /// タブの識別子 (WindowState が最後のタブとして覚える名前)。並びが ToolbarTabs.identifiers と同じかは selfTestChecks で確かめる。
+        var identifier: String {
+            switch self {
+            case .user: return "user"
+            case .term: return "term"
+            case .learned: return "learned"
+            case .judge: return "judge"
+            case .settings: return "settings"
+            }
+        }
+    }
+
+    /// `--self-test` の画面の部品 (AppKit を読める側だけで確かめられること。main.swift が SelfTest.run の appChecks に渡す)。
+    static func selfTestChecks(_ check: (Bool, String) -> Void) {
+        check(Tab.allCases.map(\.identifier) == ToolbarTabs.identifiers && Tab.allCases.map(\.rawValue) == Array(ToolbarTabs.identifiers.indices),
+              "タブ: Tab の並び (⌘1〜⌘5・タブの位置) と ToolbarTabs.identifiers が同じ")
+        let missing = ToolbarTabs.identifiers.filter { identifier in
+            ToolbarTabs.symbolName(for: identifier).flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) } == nil
+        }
+        check(missing.isEmpty, "ツールバー: 全タブの記号をこの macOS の SF Symbols で読める (読めないタブ \(missing))")
+    }
 
     /// 判定を調べるのタブには検索が無い。
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
@@ -241,17 +287,29 @@ extension SettingsViewController: PollingTab {}
 ///   1. 中身の preferredContentSize の変化を窓へ伝えない (preferredContentSizeDidChange を super に渡さない。今はどの中身も決めていない)。
 ///   2. タブを選ぶ前の窓の枠を覚え、選んだ後に大きさが変わっていたら前の枠に戻す (WindowState.frameToKeep)。
 ///      切り替えの見た目 (transitionOptions) は今までどおり。窓の枠を動かすアニメーションは、この経路では使わない。
+///   3. 窓の大きさがユーザーや AppKit の動きで変わる途中は、覚えも戻しもしない (変わる途中の枠を前の枠に戻さないため):
+///      全画面のとき・全画面に出入りしている途中 (MainWindowController が isFullScreenTransitioning を立てる)・
+///      ドラッグで大きさを変えている途中 (inLiveResize。始まったら覚えていた枠を捨てる)・拡大 (zoom) のアニメーションの間 (pauseFrameKeeping)。
 private final class MainTabViewController: NSTabViewController {
     var willSelect: ((NSTabViewItem?) -> Void)?
     var didSelect: ((NSTabViewItem?) -> Void)?
     /// 覚えていた窓の枠を使ったときの、その枠 (初めて窓を出したときに 1 回だけ確かめる)。
     var frameToKeepOnFirstShow: NSRect?
+    /// 全画面に出入りしている途中 (windowWillEnterFullScreen〜windowDidEnterFullScreen、windowWillExitFullScreen〜windowDidExitFullScreen)。
+    /// 立てたときは、覚えていた枠を捨てる。
+    var isFullScreenTransitioning = false {
+        didSet { if isFullScreenTransitioning { forgetPendingFrames() } }
+    }
     /// タブを選ぶ直前の窓の枠 (選んだ後に大きさが変わっていたら戻す)。
     private var frameBeforeSelect: NSRect?
+    /// 次の回り (run loop) でもう一度確かめる枠。その前に窓の大きさの変化が始まったら捨てる。
+    private var frameToRecheck: NSRect?
+    /// この時刻までは覚えも戻しもしない (拡大のアニメーションの間)。
+    private var frameKeepingPausedUntil = Date.distantPast
 
     override func tabView(_ tabView: NSTabView, willSelect tabViewItem: NSTabViewItem?) {
-        // 窓が見えている間だけ覚える (窓を出す前の最初のタブの選択では、窓の大きさは init と viewDidAppear で決める)
-        frameBeforeSelect = view.window.flatMap { $0.isVisible ? $0.frame : nil }
+        // 窓が見えていて、大きさが変わる途中でないときだけ覚える (窓を出す前の最初のタブの選択では、窓の大きさは init と viewDidAppear で決める)
+        frameBeforeSelect = view.window.flatMap { $0.isVisible && canKeepFrame(of: $0) ? $0.frame : nil }
         super.tabView(tabView, willSelect: tabViewItem)
         willSelect?(tabViewItem)
     }
@@ -262,7 +320,13 @@ private final class MainTabViewController: NSTabViewController {
             frameBeforeSelect = nil
             keepWindowFrame(expected)
             // 中身の大きさの計算 (Auto Layout) が次の回り (run loop) で窓を変えることもあるので、もう一度だけ確かめる
-            DispatchQueue.main.async { [weak self] in self?.keepWindowFrame(expected) }
+            // (その間に全画面・ドラッグ・拡大が始まっていたら、frameToRecheck が捨てられているか、keepWindowFrame が何もしない)
+            frameToRecheck = expected
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let expected = self.frameToRecheck else { return }
+                self.frameToRecheck = nil
+                self.keepWindowFrame(expected)
+            }
         }
         didSelect?(tabViewItem)
     }
@@ -277,9 +341,26 @@ private final class MainTabViewController: NSTabViewController {
         keepWindowFrame(expected)
     }
 
-    /// 窓の大きさが expected から変わっていたら expected に戻す (今の窓の最小より小さくはしない)。ユーザーが大きさを変えている途中なら何もしない。
+    /// 覚えていた枠 (タブを選ぶ前の枠・次の回りで確かめる枠) を捨てる。ドラッグで大きさを変え始めたとき・全画面に出入りし始めたときに呼ぶ。
+    func forgetPendingFrames() {
+        frameBeforeSelect = nil
+        frameToRecheck = nil
+    }
+
+    /// 拡大 (zoom) のアニメーションの間 (seconds 秒)、覚えも戻しもしない。覚えていた枠も捨てる。
+    func pauseFrameKeeping(for seconds: TimeInterval) {
+        frameKeepingPausedUntil = Date().addingTimeInterval(seconds)
+        forgetPendingFrames()
+    }
+
+    /// 窓の枠を覚えたり戻したりしてよいか。全画面・全画面に出入りしている途中・ドラッグで大きさを変えている途中・拡大のアニメーションの間は false。
+    private func canKeepFrame(of window: NSWindow) -> Bool {
+        !window.styleMask.contains(.fullScreen) && !isFullScreenTransitioning && !window.inLiveResize && Date() >= frameKeepingPausedUntil
+    }
+
+    /// 窓の大きさが expected から変わっていたら expected に戻す (今の窓の最小より小さくはしない)。窓の大きさが変わる途中なら何もしない (canKeepFrame)。
     private func keepWindowFrame(_ expected: NSRect) {
-        guard let window = view.window, !window.inLiveResize else { return }
+        guard let window = view.window, canKeepFrame(of: window) else { return }
         let minimum = window.frameRect(forContentRect: NSRect(origin: .zero, size: window.contentMinSize)).size
         if let frame = WindowState.frameToKeep(expected: expected, actual: window.frame, minimum: minimum) {
             window.setFrame(frame, display: true)
