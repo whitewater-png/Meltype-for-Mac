@@ -99,6 +99,7 @@ public final class NativeDictionary: DictionaryOperations, LearnedWordOperations
     private let removeFunction: TextOutFunction
     private let restoreFunction: Text1Function
     private let importFunction: TextOut2Function
+    private let importPreviewFunction: TextOutFunction
     private let exportFunction: TextCountFunction
     private let toReadingFunction: Text1Function
     private let termDomainsFunction: TextFunction
@@ -155,6 +156,8 @@ public final class NativeDictionary: DictionaryOperations, LearnedWordOperations
         removeFunction = try symbol("meltype_userdict_remove", as: TextOutFunction.self)
         restoreFunction = try symbol("meltype_userdict_restore", as: Text1Function.self)
         importFunction = try symbol("meltype_userdict_import", as: TextOut2Function.self)
+        // 要件 113 で足した関数 (FFI の版数は変えていない。同じ Meltype.app の本体なら必ずある)
+        importPreviewFunction = try symbol("meltype_userdict_import_preview", as: TextOutFunction.self)
         exportFunction = try symbol("meltype_userdict_export", as: TextCountFunction.self)
         toReadingFunction = try symbol("meltype_to_reading", as: Text1Function.self)
         termDomainsFunction = try symbol("meltype_term_domains", as: TextFunction.self)
@@ -263,6 +266,16 @@ public final class NativeDictionary: DictionaryOperations, LearnedWordOperations
         var addedPointer: UnsafeMutablePointer<CChar>?
         let error = path.withCString { take(importFunction($0, &summaryPointer, &addedPointer)) }
         return (error, take(summaryPointer).flatMap(FfiFormat.parseImportSummary), take(addedPointer).map(FfiFormat.parseKeys) ?? [])
+    }
+
+    /// 取り込む前の確認 (要件 113)。ファイルを読み、取り込みと同じ規則で数えるだけで、ユーザー辞書は変えない (裏のスレッドから呼んでよい)。
+    /// だめなら理由 (取り込みと同じ文)。本体の結果を読めなければ、理由を付けて nil。
+    public func previewImport(path: String) -> (error: String?, preview: ImportPreview?) {
+        var previewPointer: UnsafeMutablePointer<CChar>?
+        let error = path.withCString { take(importPreviewFunction($0, &previewPointer)) }
+        let preview = take(previewPointer).flatMap(ImportPreview.parse)
+        if error == nil && preview == nil { return ("取り込む前の確認の結果を読めませんでした。Meltype を入れ直してください。", nil) }
+        return (error, preview)
     }
 
     /// Microsoft IME の形式 (UTF-16) で書き出す。

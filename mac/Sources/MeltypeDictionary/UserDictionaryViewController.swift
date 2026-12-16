@@ -604,7 +604,76 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         panel.allowsMultipleSelection = false
         panel.beginSheetModal(for: window) { [weak self] response in
             guard let self, response == .OK, let url = panel.url else { return }
-            self.importFile(at: url, in: window)
+            self.previewFile(at: url, in: window)
+        }
+    }
+
+    /// 「取り込む…」で選んだファイルを、登録する前に確かめる (要件 113): 新しく入る語・登録済み・飛ばす行 (先頭の数行と理由) のシートを出し、
+    /// 「取り込む」を押したら importFile で取り込む。「キャンセル」なら何も変えない。数え方は本体 (取り込みと同じ規則)。
+    /// ファイルを読んで数える間は、取り込みと同じ門 (ImportGate) を閉じて裏のスレッドで行う (窓を固めない・二重に始めない・途中の終了は終わるまで待つ。要件 110)。
+    /// ドロップ (.txt) は今までどおり確かめずに取り込む (importFile)。
+    private func previewFile(at url: URL, in window: NSWindow) {
+        if let problem = UI.regularFileProblem(url) {
+            UI.showError(problem, title: "取り込めませんでした", in: window)
+            return
+        }
+        guard importGate.begin() else { return }
+        showImporting(true, label: "ファイルを確かめています…")
+        let dictionary = self.dictionary
+        let path = url.path
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let result = dictionary.previewImport(path: path)
+            DispatchQueue.main.async {
+                self?.finishPreview(result: result, url: url)
+            }
+        }
+    }
+
+    /// 裏のスレッドの確認が終わった (メインスレッド)。確認のシートを、このタブを入れている窓に出す。
+    private func finishPreview(result: (error: String?, preview: ImportPreview?), url: URL) {
+        let quitting = importGate.end()
+        showImporting(false)
+        // 確かめている途中に終了を頼まれていたら、シートを出さずに終了を進める (まだ何も登録していない)
+        if quitting {
+            let quit = quitAfterImport
+            quitAfterImport = nil
+            quit?()
+            return
+        }
+        guard let window else { return }
+        guard result.error == nil, let preview = result.preview else {
+            UI.showError(result.error ?? "ファイルを確かめられませんでした。", title: "取り込めませんでした", in: window)
+            return
+        }
+        let alert = NSAlert()
+        alert.messageText = preview.title(fileName: url.lastPathComponent)
+        alert.informativeText = preview.summary
+        let details = preview.details
+        if !details.isEmpty {
+            // 新しく入る語と飛ばす行の先頭 (行番号と理由)。選んでコピーできる文字にする (VoiceOver はそのまま読む)
+            let label = NSTextField(wrappingLabelWithString: details)
+            label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+            label.isSelectable = true
+            let width: CGFloat = 400
+            label.preferredMaxLayoutWidth = width
+            let size = label.sizeThatFits(NSSize(width: width, height: CGFloat.greatestFiniteMagnitude))
+            label.frame = NSRect(x: 0, y: 0, width: width, height: ceil(size.height))
+            alert.accessoryView = label
+        }
+        if preview.canImport {
+            alert.addButton(withTitle: "取り込む")
+            let cancel = alert.addButton(withTitle: "キャンセル")
+            cancel.keyEquivalent = "\u{1b}"
+        } else {
+            alert.addButton(withTitle: "閉じる")
+        }
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard preview.canImport, response == .alertFirstButtonReturn else { return }
+            // 確認のシートが閉じきってから取り込む (取り込みの知らせのシートと重ねない)
+            DispatchQueue.main.async {
+                guard let self, let window = self.window else { return }
+                self.importFile(at: url, in: window, preview: preview)
+            }
         }
     }
 
@@ -612,7 +681,8 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
     /// 本体の取り込み (ファイルの読み込み・解析・登録・保存) と、その後の一覧の読み直し (本体の一覧 → 行 → 検索の鍵) は裏のスレッドで行う (要件 110)。
     /// 本体の関数は C# 側でロックしているので、どのスレッドから呼んでもよい (NativeDictionary の注。UserDictionary は変更を _gate のロックの中で行う)。
     /// 終わったら、メインスレッドで今までと同じ順に: 一覧を出す → 取り消しを積む → ほかのタブに知らせる → 状態の行 → 知らせのシート → 閉じたら光らせる。
-    private func importFile(at url: URL, in window: NSWindow) {
+    /// preview は「取り込む…」の確認の結果 (要件 113。知らせの文を確認と同じ言葉にする)。ドロップでは nil。
+    private func importFile(at url: URL, in window: NSWindow, preview: ImportPreview? = nil) {
         if let problem = UI.regularFileProblem(url) {
             UI.showError(problem, title: "取り込めませんでした", in: window)
             return
@@ -627,13 +697,13 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
             // 取り込めたら、大きくなった一覧もこのまま裏で読み直しておく (メインスレッドでは入れ替えるだけ)
             let snapshot = result.error == nil ? UserListSnapshot.read(from: dictionary) : nil
             DispatchQueue.main.async {
-                self?.finishImport(result: result, snapshot: snapshot)
+                self?.finishImport(result: result, snapshot: snapshot, preview: preview)
             }
         }
     }
 
     /// 裏のスレッドの取り込みが終わった (メインスレッド)。シート・知らせは、このタブを入れている窓 (window。タブを切り替えていても hostWindow) に出す。
-    private func finishImport(result: (error: String?, summary: ImportSummary?, added: [WordKey]), snapshot: UserListSnapshot?) {
+    private func finishImport(result: (error: String?, summary: ImportSummary?, added: [WordKey]), snapshot: UserListSnapshot?, preview: ImportPreview?) {
         let quitting = importGate.end()
         showImporting(false)
         // 取り込みの途中に終了を頼まれていたら、知らせのシートは出さずに終了を進める (取り込みは本体が保存し終えている)
@@ -657,7 +727,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         let added = result.added
         if !added.isEmpty { registerUndo(.remove(added), name: "取り込み") }
         didChange?()
-        let message = result.summary?.message ?? "取り込みました。"
+        let message = preview?.resultMessage(result.summary) ?? result.summary?.message ?? "取り込みました。"
         showStatus(message.replacingOccurrences(of: "\n", with: " / "))
         guard !quitting, let window else { return }
         let alert = NSAlert()
@@ -671,11 +741,14 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
     }
 
     /// 取り込み中の印 (回る印と「取り込んでいます…」) を出す・消す。変更のボタンも合わせる。
-    private func showImporting(_ importing: Bool) {
+    /// label は回る印の横の文 (取り込む前の確認の間は「ファイルを確かめています…」。要件 113)。
+    private func showImporting(_ importing: Bool, label: String = "取り込んでいます…") {
         if importing {
+            importLabel.stringValue = label
+            importSpinner.setAccessibilityLabel(label)
             importSpinner.startAnimation(nil)
-            // 状態の行は前の知らせのまま (回る印の横の「取り込んでいます…」と重ねない)。VoiceOver には読み上げる
-            UI.announce("取り込んでいます…", in: window)
+            // 状態の行は前の知らせのまま (回る印の横の文と重ねない)。VoiceOver には読み上げる
+            UI.announce(label, in: window)
         } else {
             importSpinner.stopAnimation(nil)
         }

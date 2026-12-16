@@ -73,6 +73,7 @@ def load(lib_path):
         "meltype_userdict_remove": ([s, ctypes.POINTER(p)], p),
         "meltype_userdict_restore": ([s], p),
         "meltype_userdict_import": ([s, ctypes.POINTER(p), ctypes.POINTER(p)], p),
+        "meltype_userdict_import_preview": ([s, ctypes.POINTER(p)], p),
         "meltype_userdict_add_many": ([s, ctypes.POINTER(p)], p),
         "meltype_userdict_problem": ([], p),
         "meltype_userdict_export": ([s, ctypes.POINTER(i)], p),
@@ -441,6 +442,13 @@ def child_dict_ops(lib):
     count = ctypes.c_int()
     out["export"] = text(lib, lib.meltype_userdict_export(u(exported), ctypes.byref(count)))
     out["export_count"] = count.value
+    # 要件 113: 取り込む前の確認 (JSON。Utf8JsonWriter が AOT 版でも同じ形を書くか。確認ではユーザー辞書を変えない)
+    preview = ctypes.c_void_p()
+    out["preview"] = text(lib, lib.meltype_userdict_import_preview(u(exported), ctypes.byref(preview)))
+    preview_json = text(lib, preview.value)
+    out["preview_json"] = json.loads(preview_json) if preview_json else None
+    out["after_preview"] = user_words(lib)
+    out["preview_missing"] = text(lib, lib.meltype_userdict_import_preview(u(os.path.join(directory, "none.txt")), ctypes.byref(ctypes.c_void_p())))
     summary = ctypes.c_void_p()
     imported = ctypes.c_void_p()
     out["import"] = text(lib, lib.meltype_userdict_import(u(exported), ctypes.byref(summary), ctypes.byref(imported)))
@@ -955,6 +963,12 @@ def check_dictionary(lib_path, failures):
         expect(ops["after_remove"] == [["めるたいぷ", "Meltype"]], f"削除のあとの一覧が違う: {ops['after_remove']}")
         expect(ops["restore"] is None and ops["after_restore"] == [["きごうとう", "記号党"], ["めるたいぷ", "Meltype"]], f"元の位置に戻らない: {ops['after_restore']}")
         expect(ops["export"] is None and ops["export_count"] == 2, f"書き出せない: {ops['export']}")
+        preview_json = ops["preview_json"] or {}
+        expect(ops["preview"] is None and preview_json.get("new") == 0 and preview_json.get("existing") == 2 and preview_json.get("skipped") == 0
+               and preview_json.get("encoding") == "UTF-16" and preview_json.get("newWords") == [] and preview_json.get("skippedLines") == [],
+               f"取り込む前の確認が違う: {ops['preview']} / {ops['preview_json']}")
+        expect(ops["after_preview"] == ops["after_restore"], f"取り込む前の確認でユーザー辞書が変わった: {ops['after_preview']}")
+        expect(ops["preview_missing"] is not None, "取り込む前の確認で、無いファイルの理由が返らない")
         expect(ops["import"] is None and ops["import_summary"] == "0\t2\t0\tUTF-16" and ops["import_added"] is None, f"取り込みの結果が違う: {ops['import']} / {ops['import_summary']}")
         expect(ops["add_many"] is None and ops["add_many_added"] == "まとめて\t纏めて" and ops["remove_many"] is None, f"まとめての登録の結果が違う: {ops['add_many']} / {ops['add_many_added']}")
         expect(ops["problem"] is None, f"読めているのに問題がある: {ops['problem']}")

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Yukishiro
 
+using System.Text;
+using System.Text.Json;
 using Meltype.Config;
 
 namespace Meltype.Composition;
@@ -353,10 +355,8 @@ internal static class DictionaryManagement
         added = [];
         try
         {
-            var info = new FileInfo(path);
-            if (!info.Exists) return "ファイルが見つかりません。";
-            if (info.Length > MaxImportBytes) return $"ファイルが大きすぎます ({MaxImportBytes / 1024 / 1024} MB まで)。";
-            var result = UserDictionaryFile.Parse(File.ReadAllBytes(path));
+            if (ReadImportFile(path, out var bytes) is { } problem) return problem;
+            var result = UserDictionaryFile.Parse(bytes);
             if (dictionary.AddMany(result.Words, out added) is { } error) return error;
             summary = $"{added.Count}\t{result.Words.Count - added.Count}\t{result.Skipped}\t{result.Encoding}";
             return null;
@@ -365,6 +365,77 @@ internal static class DictionaryManagement
         {
             return $"取り込めませんでした: {ex.Message}";
         }
+    }
+
+    /// <summary>取り込むファイルを読む (取り込みと、取り込む前の確認で共通)。無い・大きすぎるなら理由を返す。</summary>
+    private static string? ReadImportFile(string path, out byte[] bytes)
+    {
+        bytes = [];
+        var info = new FileInfo(path);
+        if (!info.Exists) return "ファイルが見つかりません。";
+        if (info.Length > MaxImportBytes) return $"ファイルが大きすぎます ({MaxImportBytes / 1024 / 1024} MB まで)。";
+        bytes = File.ReadAllBytes(path);
+        return null;
+    }
+
+    /// <summary>
+    /// 取り込む前の確認 (要件 113。「Meltype 辞書」の取り込みのシート)。ファイルを読み、取り込みと同じ規則で数えて JSON (<see cref="FormatImportPreview"/>) を json に返す。
+    /// ユーザー辞書は変えない (今の語を読むだけ)。ファイルが無い・大きすぎる・文字コードを読めないときは、取り込みと同じ理由を返す。
+    /// 確認の後、取り込むまでに辞書やファイルが変われば (IME の登録など)、取り込みの結果の数は確認と違いうる (取り込みの結果が正)。
+    /// </summary>
+    public static string? PreviewImport(UserDictionary dictionary, string path, out string json)
+    {
+        json = "";
+        try
+        {
+            if (ReadImportFile(path, out var bytes) is { } problem) return problem;
+            dictionary.Refresh();
+            json = FormatImportPreview(UserDictionaryFile.Preview(bytes, dictionary.Words));
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return $"取り込めませんでした: {ex.Message}";
+        }
+    }
+
+    /// <summary>
+    /// 取り込む前の確認の JSON: {"new","existing","skipped" (数),"encoding" (文字コード),
+    /// "newWords":[{"line","reading","word"}],"skippedLines":[{"line","reason","text"}]} (どちらも先頭から <see cref="UserDictionaryFile.PreviewSampleCount"/> 件まで。line は 1 始まり)。
+    /// </summary>
+    internal static string FormatImportPreview(UserDictionaryFile.ImportPreview preview)
+    {
+        using var stream = new MemoryStream();
+        using (var w = new Utf8JsonWriter(stream))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("new", preview.NewCount);
+            w.WriteNumber("existing", preview.ExistingCount);
+            w.WriteNumber("skipped", preview.SkippedCount);
+            w.WriteString("encoding", preview.Encoding);
+            w.WriteStartArray("newWords");
+            foreach (var item in preview.NewWords)
+            {
+                w.WriteStartObject();
+                w.WriteNumber("line", item.Line);
+                w.WriteString("reading", item.Word.Reading);
+                w.WriteString("word", item.Word.Word);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteStartArray("skippedLines");
+            foreach (var item in preview.SkippedLines)
+            {
+                w.WriteStartObject();
+                w.WriteNumber("line", item.Line);
+                w.WriteString("reason", item.Reason);
+                w.WriteString("text", item.Text);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+        return Encoding.UTF8.GetString(stream.ToArray());
     }
 
     /// <summary>

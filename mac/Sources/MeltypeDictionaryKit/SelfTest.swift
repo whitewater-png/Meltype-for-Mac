@@ -25,6 +25,7 @@ public enum SelfTest {
         checkPasteAndPollingLogic(check)
         checkRowFlashLogic(check)
         checkBackgroundLogic(check)
+        checkImportPreviewLogic(check)
         log("ロジック: \(checks) 件")
 
         let before = checks
@@ -778,6 +779,60 @@ public enum SelfTest {
         check(quitIdle && again && !endedNormally && !gate.isRunning, "取り込み: 取り込み中でなければすぐ終えてよい。終われば次の取り込みを始められる")
     }
 
+    /// 取り込む前の確認 (要件 113): 本体の JSON の読み取りと、シートの文。
+    static func checkImportPreviewLogic(_ check: (Bool, String) -> Void) {
+        let json = """
+        {"new":8,"existing":2,"skipped":4,"encoding":"UTF-16",\
+        "newWords":[{"line":1,"reading":"めるたいぷ","word":"Meltype"},{"line":3,"reading":"きごうとう","word":"記号等"}],\
+        "skippedLines":[{"line":4,"reason":"形が合いません","text":"タブの無い行"},{"line":7,"reason":"単語が空です","text":"  "}]}
+        """
+        let parsed = ImportPreview.parse(json)
+        let countsRead: Bool = parsed.map { $0.newCount == 8 && $0.existingCount == 2 && $0.skippedCount == 4 && $0.encoding == "UTF-16" } ?? false
+        let firstWordRead: Bool = parsed?.newWords.first == ImportPreview.NewWord(line: 1, reading: "めるたいぷ", word: "Meltype")
+        let skippedLinesRead: [Int] = parsed?.skippedLines.map { $0.line } ?? []
+        let firstReason: String = parsed?.skippedLines.first?.reason ?? ""
+        check(countsRead && firstWordRead && skippedLinesRead == [4, 7] && firstReason == "形が合いません",
+              "取り込みの確認: 本体の JSON を読める (数・新しい語・飛ばす行と理由)")
+        let broken = ImportPreview.parse("{ 壊れた")
+        let negative = ImportPreview.parse("{\"new\":-1,\"existing\":0,\"skipped\":0,\"encoding\":\"UTF-8\",\"newWords\":[],\"skippedLines\":[]}")
+        let tooMany = ImportPreview.parse("{\"new\":0,\"existing\":0,\"skipped\":0,\"encoding\":\"UTF-8\",\"newWords\":[{\"line\":1,\"reading\":\"あい\",\"word\":\"愛\"}],\"skippedLines\":[]}")
+        let missingKey = ImportPreview.parse("{\"new\":1,\"existing\":0,\"skipped\":0,\"encoding\":\"UTF-8\"}")
+        check(broken == nil && negative == nil && tooMany == nil && missingKey == nil, "取り込みの確認: 壊れた・数が負・先頭の行が数より多い・欄の足りない JSON は nil")
+        guard let preview = parsed else { return }
+        let title = preview.title(fileName: "辞書.txt")
+        check(preview.canImport && title == "「辞書.txt」から 8 語を取り込みますか？", "取り込みの確認: 見出しにファイル名と新しく入る語の数 \(title)")
+        let summaryLines = preview.summary.components(separatedBy: "\n")
+        let expectedSummary: [String] = ["新しく入る語: 8", "すでに登録済みの語: 2", "飛ばす行: 4", "文字コード: UTF-16"]
+        let summaryHead = Array(summaryLines.prefix(4)) == expectedSummary
+        let saysUnchanged = preview.summary.contains("「取り込む」を押すまで、ユーザー辞書は変わりません。")
+        let formNote = preview.summary.contains("文字コード (UTF-8 か UTF-16) と形")
+        check(summaryHead && saysUnchanged && !formNote,
+              "取り込みの確認: 説明に数・文字コード・押すまで変わらないこと (飛ばす行が少なければ形の注意は出さない) \(summaryLines)")
+        let details = preview.details.components(separatedBy: "\n")
+        let expectedDetails: [String] = ["新しく入る語 (先頭の 2 語):", "・1 行目: めるたいぷ → Meltype", "・3 行目: きごうとう → 記号等", "…ほか 6 語", "",
+                               "飛ばす行 (先頭の 2 行):", "・4 行目: 形が合いません「タブの無い行」", "・7 行目: 単語が空です", "…ほか 2 行"]
+        check(details == expectedDetails, "取り込みの確認: 新しく入る語と飛ばす行の先頭を行番号つきで (空白だけの中身は出さない) \(details)")
+
+        let nothing = ImportPreview(newCount: 0, existingCount: 3, skippedCount: 5, encoding: "UTF-8", newWords: [],
+                                    skippedLines: [ImportPreview.SkippedLine(line: 2, reason: "読みが空です", text: "⇥ 語")])
+        let nothingTitle = nothing.title(fileName: "a.txt")
+        let nothingSummary = nothing.summary
+        let nothingTitleOK = !nothing.canImport && nothingTitle == "「a.txt」には、新しく入る語がありません"
+        let nothingSummaryOK = nothingSummary.contains("ユーザー辞書は変えていません。") && nothingSummary.contains("文字コード (UTF-8 か UTF-16) と形")
+        check(nothingTitleOK && nothingSummaryOK && !nothing.details.contains("新しく入る語 ("),
+              "取り込みの確認: 新しい語が無ければ取り込めず、飛ばす行が多ければ文字コードと形の注意を出す")
+        let empty = ImportPreview(newCount: 0, existingCount: 0, skippedCount: 0, encoding: "UTF-8", newWords: [], skippedLines: [])
+        check(empty.details.isEmpty, "取り込みの確認: 先頭の行が無ければ、下の文は空")
+
+        // 取り込んだ後の知らせ: 確認と同じ数なら確認の言葉で。違えば本体の数のまま、違うことを書き添える
+        let same = preview.resultMessage(ImportSummary(added: 8, duplicates: 3, skipped: 3, encoding: "UTF-16"))
+        check(same == "8 語を登録しました。\nすでに登録済みの語: 2\n飛ばした行: 4\n文字コード: UTF-16", "取り込みの確認: 取り込んだ後の知らせは、確認と同じ数なら確認の言葉 \(same)")
+        let changedSummary = ImportSummary(added: 7, duplicates: 4, skipped: 3, encoding: "UTF-16")
+        let changed = preview.resultMessage(changedSummary)
+        check(changed.hasPrefix(changedSummary.message) && changed.hasSuffix("確認のときの数と違います。)"), "取り込みの確認: 確認の後に数が変われば、本体の数と、違うことを出す")
+        check(preview.resultMessage(nil) == "取り込みました。", "取り込みの確認: 本体の数が無ければ短い知らせ")
+    }
+
     /// 要件 110 より前の RowList.apply (全部の行の関連度を計算していた)。並びが同じことを確かめる参照。
     static func referenceRowList<Row: ListRow>(_ rows: [Row], query: String, sort: SortSpec, include: ((Row) -> Bool)?) -> [Row] {
         let searchKeys = rows.map { SearchText.normalize("\($0.reading)\u{1}\($0.word)\u{1}\($0.extraSearchText)") }
@@ -876,6 +931,28 @@ public enum SelfTest {
         check(export.error == nil && export.count == 2, "書き出し")
         let imported = dictionary.importFile(path: exported)
         check(imported.error == nil && imported.summary?.added == 0 && imported.summary?.duplicates == 2 && imported.added.isEmpty, "取り込み (登録済みは増やさない)")
+        // 取り込む前の確認 (要件 113): 取り込みと同じ数え方で、確認ではユーザー辞書を変えない
+        let previewPath = resolved + "/preview.txt"
+        let previewText = "\(changed.reading)\t\(changed.word)\nかくにん\t確認\nかくにん\t確認\nだめな行\nき\t記\n\(String(repeating: "あ", count: 101))\t長い\n"
+        let wrote = FileManager.default.createFile(atPath: previewPath, contents: Data(previewText.utf8))
+        let beforePreview = dictionary.userEntries()?.map(\.key)
+        let checked = dictionary.previewImport(path: previewPath)
+        let checkedCounts: Bool = checked.preview.map { $0.newCount == 1 && $0.existingCount == 1 && $0.skippedCount == 4 } ?? false
+        let checkedSkippedLines: [Int] = checked.preview?.skippedLines.map { $0.line } ?? []
+        let checkedNewLines: [Int] = checked.preview?.newWords.map { $0.line } ?? []
+        check(wrote && checked.error == nil && checkedCounts && checkedSkippedLines == [3, 4, 5, 6] && checkedNewLines == [2],
+              "取り込みの確認: 本体でも新しい・登録済み・飛ばす行を数える (\(checked.error ?? "")\(String(describing: checked.preview)))")
+        let afterPreview = dictionary.userEntries()?.map(\.key)
+        check(afterPreview == beforePreview, "取り込みの確認: 確認ではユーザー辞書を変えない")
+        let confirmed = dictionary.importFile(path: previewPath)
+        let confirmedAdded: Int = confirmed.summary?.added ?? -1
+        let confirmedTotal: Int = confirmedAdded + (confirmed.summary?.duplicates ?? 0) + (confirmed.summary?.skipped ?? 0)
+        let confirmedMessage: String = checked.preview?.resultMessage(confirmed.summary) ?? ""
+        let confirmedWords = confirmed.added == [WordKey(reading: "かくにん", word: "確認")]
+        check(confirmed.error == nil && confirmedWords && confirmedAdded == 1 && confirmedTotal == 6 && confirmedMessage.hasPrefix("1 語を登録しました。\nすでに登録済みの語: 1"),
+              "取り込みの確認: 取り込むと、確認と同じ数になる (\(confirmedMessage))")
+        _ = DictionaryChange.remove(confirmed.added).perform(on: dictionary)
+        check(dictionary.previewImport(path: resolved + "/none.txt").error != nil, "取り込みの確認: 無いファイルは理由を返す")
         let bulk = dictionary.addMany([WordKey(reading: "まとめて", word: "纏めて"), changed, WordKey(reading: "x", word: "短い")])
         check(bulk.error == nil && bulk.added == [WordKey(reading: "まとめて", word: "纏めて")], "まとめての登録は、新しい語だけを返す")
         // 貼り付け (要件 100 D5): 画面と同じく、読んだ行を addMany に渡し、取り消しは新しく登録した語の remove
