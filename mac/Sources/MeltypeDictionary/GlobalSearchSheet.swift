@@ -204,7 +204,8 @@ final class GlobalSearchSheet: NSObject, NSTableViewDataSource, NSTableViewDeleg
         searchToken += 1
         let token = searchToken
         let query = searchField.stringValue
-        if announce { announceQuery = query }
+        // 読み上げの予約は、その文字の結果にだけ使う。別の文字で探し直したら捨てる (古い予約が後で BS して戻ったときに読まれないように)。
+        if announce { announceQuery = query } else if announceQuery != query { announceQuery = nil }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let result = index.search(query)
             DispatchQueue.main.async {
