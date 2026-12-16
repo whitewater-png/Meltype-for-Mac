@@ -6,6 +6,7 @@ import MeltypeDictionaryKit
 import UniformTypeIdentifiers
 
 /// 「ユーザー辞書」のタブ: 一覧 (読み・単語・登録順。検索・並べ替え・複数選択)、登録・編集・削除 (確認あり・⌘Z で元に戻す)、取り込み・書き出し。
+/// 一覧での ⌘V は「読み<Tab>単語」の行をまとめて登録し、一覧へ落とした .txt は「取り込む…」と同じ道で取り込む (どちらも 1 回の ⌘Z で戻せる。要件 100 D5)。
 /// 変更はすぐ userdict.txt に保存され (本体がロックの中で読み直してから書く)、動いている IME にもすぐ反映される。
 final class UserDictionaryViewController: NSViewController, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate, NSMenuItemValidation {
     private let dictionary: NativeDictionary
@@ -81,7 +82,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         let emptyImport = UI.button("ほかの IME の辞書を取り込む…", target: self, action: #selector(importDictionary(_:)))
         emptyImport.setAccessibilityHelp("Microsoft IME・Google 日本語入力の書き出したファイルや、Meltype の userdict.txt を取り込みます")
         emptyState = UI.emptyState(symbol: "character.book.closed", title: "まだ単語がありません",
-                                   detail: "ほかの IME の辞書は、Microsoft IME なら「ユーザー辞書ツール」の「ツール」→「一覧の出力」、Google 日本語入力なら「辞書ツール」の「管理」→「選択した辞書をエクスポート」で書き出したファイルを取り込めます (UTF-8 か UTF-16)。",
+                                   detail: "ほかの IME の辞書は、Microsoft IME なら「ユーザー辞書ツール」の「ツール」→「一覧の出力」、Google 日本語入力なら「辞書ツール」の「管理」→「選択した辞書をエクスポート」で書き出したファイルを取り込めます (UTF-8 か UTF-16。ここへドロップしても取り込めます)。表計算ソフトの「読み・単語」の 2 列は、コピーして ⌘V で貼り付けられます。",
                                    buttons: [emptyAdd, emptyImport])
         emptyState.isHidden = true
 
@@ -112,7 +113,19 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         stack.spacing = 8
         stack.edgeInsets = NSEdgeInsets(top: 12, left: 16, bottom: 12, right: 16)
         stack.translatesAutoresizingMaskIntoConstraints = false
-        let root = NSView(frame: NSRect(x: 0, y: 0, width: 820, height: 540))
+        // タブの地でファイルのドロップを受ける (一覧の上・空のときの案内の上に落としても届く)
+        let root = FileDropView(frame: NSRect(x: 0, y: 0, width: 820, height: 540))
+        root.highlightTarget = scroll
+        root.acceptedFile = { [weak self] urls in
+            // シート (登録・取り込みの知らせなど) を出している間は受けない (知らせのシートが重ならないように)
+            guard let self, self.window?.attachedSheet == nil else { return nil }
+            return PastedWords.importableFile(urls)
+        }
+        root.onDrop = { [weak self] url in
+            guard let self, let window = self.window, window.attachedSheet == nil else { return }
+            self.importFile(at: url, in: window)
+        }
+        root.enableFileDrop()
         root.addSubview(stack)
         // 一覧が空のときの案内は、一覧 (NSScrollView) の外の親に置いて上に重ねる。
         // NSScrollView の直下に足すと、制約の結果が位置と大きさに当てはまらず、作ったときの 4×16 のまま描かれなかった (Q32)
@@ -302,6 +315,8 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         switch menuItem.action {
         case #selector(editSelected(_:)): return tableView.selectedRowIndexes.count == 1
         case #selector(deleteSelected(_:)), #selector(copy(_:)), #selector(delete(_:)), #selector(moveToTermDomain(_:)): return !tableView.selectedRowIndexes.isEmpty
+        // 中身は読まない (大きな文字をメニューを開くたびに読まないように)。行の形でなければ、押したときに理由を出す
+        case #selector(paste(_:)): return NSPasteboard.general.availableType(from: [.string]) != nil
         default: return true
         }
     }
@@ -480,6 +495,42 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         showStatus("\(keys.count) 語をコピーしました")
     }
 
+    /// 「編集」→「ペースト」(⌘V。一覧などを選んでいるとき): クリップボードの「読み<Tab>単語[<Tab>品詞]」の行を、まとめて登録する
+    /// (表計算ソフトの 2 列・この一覧でコピーした行・ほかの IME の書き出しの中身)。登録済み・登録できない語は飛ばす (取り込みと同じ)。
+    /// 1 回の ⌘Z で、貼り付けで新しく登録した語をまとめて消せる (取り込みと同じ取り消し)。検索欄などに入力中は、その欄への貼り付けになる (ここは呼ばれない)。
+    @objc func paste(_ sender: Any?) {
+        guard let text = NSPasteboard.general.string(forType: .string) else { return }
+        if PastedWords.isTooLarge(text) {
+            UI.showError("貼り付ける文字が大きすぎます (\(PastedWords.maxBytes / 1024 / 1024) MB まで)。ファイルに保存して「取り込む…」で取り込んでください。", title: "貼り付けられませんでした", in: window)
+            return
+        }
+        let parsed = PastedWords.parse(text)
+        guard !parsed.keys.isEmpty else {
+            showStatus(PastedWords.summary(parsed, added: 0))
+            return
+        }
+        let result = dictionary.addMany(parsed.keys)
+        if let error = result.error {
+            reload()
+            UI.showError(error, title: "貼り付けられませんでした", in: window)
+            return
+        }
+        reload()
+        let added = result.added
+        if !added.isEmpty {
+            registerUndo(.remove(added), name: "貼り付け")
+            // 登録した語を選んで見せる。検索で絞り込み中で見えなければ、絞り込みは解除しない
+            let visibleKeys = list.visible.map(\.key)
+            let addedSet = Set(added)
+            if visibleKeys.contains(where: addedSet.contains) {
+                tableView.deselectAll(nil)
+                UI.select(addedSet, in: tableView, rows: visibleKeys, scroll: true)
+            }
+        }
+        didChange?()
+        showStatus(PastedWords.summary(parsed, added: added.count))
+    }
+
     // ---- 取り込み・書き出し ----
 
     @objc func importDictionary(_ sender: Any?) {
@@ -493,27 +544,32 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         panel.allowsMultipleSelection = false
         panel.beginSheetModal(for: window) { [weak self] response in
             guard let self, response == .OK, let url = panel.url else { return }
-            if let problem = UI.regularFileProblem(url) {
-                UI.showError(problem, title: "取り込めませんでした", in: window)
-                return
-            }
-            let result = self.dictionary.importFile(path: url.path)
-            if let error = result.error {
-                UI.showError(error, title: "取り込めませんでした", in: window)
-                return
-            }
-            self.reload()
-            // 取り込みで新しく登録した語 (本体が返したもの) を、まとめて取り消せるようにする
-            let added = result.added
-            if !added.isEmpty { self.registerUndo(.remove(added), name: "取り込み") }
-            self.didChange?()
-            let message = result.summary?.message ?? "取り込みました。"
-            self.showStatus(message.replacingOccurrences(of: "\n", with: " / "))
-            let alert = NSAlert()
-            alert.messageText = "辞書を取り込みました"
-            alert.informativeText = message + (added.isEmpty ? "" : "\n\n「編集」→「取り消す」(⌘Z) で、取り込んだ語をまとめて消せます。")
-            alert.beginSheetModal(for: window)
+            self.importFile(at: url, in: window)
         }
+    }
+
+    /// ファイルを取り込む (「取り込む…」のパネルと、一覧へのドロップで共通。文字コードの判定・大きさの上限は本体の取り込みと同じ)。
+    private func importFile(at url: URL, in window: NSWindow) {
+        if let problem = UI.regularFileProblem(url) {
+            UI.showError(problem, title: "取り込めませんでした", in: window)
+            return
+        }
+        let result = dictionary.importFile(path: url.path)
+        if let error = result.error {
+            UI.showError(error, title: "取り込めませんでした", in: window)
+            return
+        }
+        reload()
+        // 取り込みで新しく登録した語 (本体が返したもの) を、まとめて取り消せるようにする
+        let added = result.added
+        if !added.isEmpty { registerUndo(.remove(added), name: "取り込み") }
+        didChange?()
+        let message = result.summary?.message ?? "取り込みました。"
+        showStatus(message.replacingOccurrences(of: "\n", with: " / "))
+        let alert = NSAlert()
+        alert.messageText = "辞書を取り込みました"
+        alert.informativeText = message + (added.isEmpty ? "" : "\n\n「編集」→「取り消す」(⌘Z) で、取り込んだ語をまとめて消せます。")
+        alert.beginSheetModal(for: window)
     }
 
     @objc func exportDictionary(_ sender: Any?) {

@@ -6,7 +6,8 @@ import MeltypeDictionaryKit
 
 /// 「設定」のタブ: Mac で効く Meltype の設定 (ライブ変換・自動判定の強さ・句読点・予測変換など) を、グループごとのカードで編集する。
 /// 項目・名前・要約・説明・範囲は本体 (libMeltypeNative の MacSettingsCatalog) が決める。変更はすぐ config.json に保存され (OK ボタンは無い)、
-/// 動いている IME の入力欄にも少し待つと反映される。入力メニューの切り替え (別のプロセス) は、定期的に読み直して画面に反映する。
+/// 動いている IME の入力欄にも少し待つと反映される。入力メニューの切り替え (別のプロセス) は、定期的に読み直して画面に反映する
+/// (このタブを選んでいる間だけ。config.json の更新時刻・大きさ・ファイルの番号が変わったときだけ中身を読む。要件 100 O17)。
 /// 見た目は Mac の「システム設定」に寄せる: 左に検索とグループの一覧、右にグループごとの見出しと角の丸いカード。
 /// 各項目は名前・1 行の要約・例を常に出し、全文の説明は「詳しく」で開く (説明が長い項目が多く、全部を出すと一覧が長くなりすぎるため)。
 /// 変更と「既定値に戻す」は ⌘Z で取り消せる (前の値を setSetting で書き戻す。既定値に戻したときは 1 回の ⌘Z で全部戻す)。
@@ -83,6 +84,16 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
     /// 設定の変更の取り消しを積む undoManager (MainWindowController が設定のタブ用のものを渡す。このタブを選んでいる間の ⌘Z がこれを使う)。
     /// window.undoManager は選んでいるタブで変わるので経由しない。
     var settingsUndoManager: UndoManager?
+    /// config.json の印 (変わったときだけ、定期的な読み直しで中身を読む)。
+    private var configWatch = FileChangeWatch()
+    /// 保存場所は動いている間は変わらないので、1 回だけ本体に聞く。取れないとき (nil) は、今までどおり毎回読む。
+    private lazy var configPath: String? = dictionary.dataDirectory.map { ($0 as NSString).appendingPathComponent("config.json") }
+
+    /// 定期的な読み直しで、config.json の中身を読むか (印が変わった・初めて・前に反映しきれなかった)。
+    private func configNeedsReload() -> Bool {
+        guard let configPath else { return true }
+        return configWatch.changed(FileStamp.read(path: configPath))
+    }
 
     private static let zenzaiKey = "Zenzai"
     /// Zenzai のモデルの状態 (「● ダウンロード中 (xx%)」「● 失敗: …」「● 準備できました」)。状態が無いときは隠す。長い文は折り返す。
@@ -212,7 +223,9 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         ])
         problemTop = scrollView.topAnchor.constraint(equalTo: problemLabel.bottomAnchor, constant: 8)
         view = root
-        reload()
+        // 印を先に覚えてから読む (読んだ後に書き換わったら、次の確認で印が違って読み直す)
+        _ = configNeedsReload()
+        if !reload() { configWatch.invalidate() }
     }
 
     /// 理由の文を出しているあいだ、一覧をその下に下げる。
@@ -708,21 +721,29 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
     // ---- 読み込み ----
 
     /// 本体から読み直して画面に反映する。config.json が読めなければ、理由を出して操作できなくする。
-    private func reload() {
+    /// 返り値: 読んだ値を全部画面に反映できたか。操作中の部品を書き換えずに残したとき・config.json を読めなかったときは false
+    /// (定期的な読み直しで、印が同じでも次にもう一度読む。読めないあいだは今までどおり毎回読む)。
+    @discardableResult
+    private func reload() -> Bool {
         guard let catalog = dictionary.settings() else {
             showProblem("設定ファイル (config.json) を読めません。ファイルが壊れていないか確認してください (「ファイル」メニューの「データフォルダを開く」)。壊れたままの設定は書き換えません。")
             setEnabled(false)
-            return
+            return false
         }
         showProblem(nil)
         if rows.isEmpty {
             build(catalog)
             setEnabled(true, force: true)
-            return
+            return true
         }
         var changed = false
+        var deferred = false
         for item in catalog.items {
-            guard let row = rows[item.key], values[item.key] != item.value, !row.isBusy() else { continue }
+            guard let row = rows[item.key], values[item.key] != item.value else { continue }
+            if row.isBusy() {
+                deferred = true
+                continue
+            }
             row.refresh(item.value)
             values[item.key] = item.value
             changed = true
@@ -730,6 +751,7 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         // 値が変わったとき (親の値が変わったかもしれない) と、読めない状態から戻ったときだけ、子の操作可否を合わせ直す
         // (1.5 秒ごとの読み直しのたびに全部の部品を塗り直さない)
         setEnabled(true, force: changed)
+        return !deferred
     }
 
     /// config.json を読めるかどうかで、全体を操作できる / できないにする。読めるときも、親が OFF の子は操作できないまま。
@@ -758,11 +780,15 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         }
     }
 
-    /// ほかのプロセス (入力メニュー) の変更を拾う。
+    /// ほかのプロセス (入力メニュー) の変更を拾う (このタブを選んでいる間の 1.5 秒ごと・選ばれる直前・アプリが前に出たとき)。
+    /// config.json は印が変わったときだけ読む (約 28 項目の JSON を毎回作って読まない)。自分で書いたときも印が変わるので 1 回読むが、値が同じなら画面は変えない。
+    /// Zenzai の状態は時間で文が変わる (止まったダウンロード) ので毎回出し直す (小さいファイルを読むだけ)。
     func pollChanges() {
         // タブの画面は、初めて開くまで作られない (作る前に組み立てると、loadView で順番が崩れる)
         guard isViewLoaded else { return }
-        reload()
+        if configNeedsReload(), !reload() {
+            configWatch.invalidate()
+        }
         updateZenzaiStatus()
     }
 

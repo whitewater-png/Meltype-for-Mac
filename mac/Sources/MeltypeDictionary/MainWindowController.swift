@@ -10,6 +10,7 @@ import MeltypeDictionaryKit
 /// 「学習した語」「設定」「判定を調べる」のタブは辞書の取り消しを積まないので、そのタブを選んでいる間はタブごとに別の NSUndoManager を返す
 /// (⌘Z で隠れたタブの変更を取り消さないように)。設定のタブは、設定の変更の取り消しをそのタブ用の NSUndoManager に積む。
 /// 窓の位置・大きさと、最後に開いたタブは UserDefaults に覚える (WindowState。入力欄の中身は残さない)。
+/// ほかのプロセス (IME) の変更は、選んでいるタブだけを読み直す。選んでいないタブは、選ばれる直前に読み直す (要件 100 O17)。
 final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
     private let dictionary: NativeDictionary
     private let tabs = MainTabViewController()
@@ -80,6 +81,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             guard let identifier = item?.identifier as? String else { return }
             UserDefaults.standard.set(identifier, forKey: WindowState.selectedTabKey)
         }
+        // 選んでいない間は読み直していないので、選ばれる直前に読み直す (古い一覧を一瞬でも見せない)。
+        // まだ作られていないタブは何もしない (pollChanges の isViewLoaded の確かめ)。作るときに viewDidLoad などで読む
+        tabs.willSelect = { item in
+            (item?.viewController as? PollingTab)?.pollChanges()
+        }
         window.setContentSize(NSSize(width: 900, height: 620))
         // 窓の位置・大きさを覚える (UserDefaults の「NSWindow Frame …」。動かす・大きさを変えるたびに AppKit が保存する)。
         // 覚えた位置が、外した画面の上などで見えないときは使わず、今までどおり 900×620 で真ん中に出す
@@ -123,14 +129,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         }
     }
 
-    /// ほかのプロセス (IME) の変更を拾う。
+    /// ほかのプロセス (IME) の変更を拾う (1.5 秒ごと・アプリが前に出たとき)。窓が見えている間、選んでいるタブだけを読み直す。
     func pollChanges() {
-        guard window?.isVisible == true else { return }
-        userController.pollChanges()
-        termController.pollChanges()
-        learnedController.pollChanges()
-        settingsController.pollChanges()
-        judgeController.pollChanges()
+        let items = tabs.tabViewItems
+        for index in TabPolling.tabsToPoll(selected: tabs.selectedTabViewItemIndex, count: items.count, windowVisible: window?.isVisible == true) {
+            (items[index].viewController as? PollingTab)?.pollChanges()
+        }
     }
 
     // ---- メニュー ----
@@ -210,9 +214,26 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
 }
 
-/// タブを切り替えたら知らせる NSTabViewController (最後に開いたタブを覚えるため)。
+/// ほかのプロセスの変更を読み直せるタブ (選んでいるタブだけを読み直すため)。どれも、まだ view が作られていなければ何もしない。
+protocol PollingTab: AnyObject {
+    func pollChanges()
+}
+
+extension UserDictionaryViewController: PollingTab {}
+extension TermDictionaryViewController: PollingTab {}
+extension LearnedWordsViewController: PollingTab {}
+extension JudgeViewController: PollingTab {}
+extension SettingsViewController: PollingTab {}
+
+/// タブを切り替えたら知らせる NSTabViewController (最後に開いたタブを覚えるため・選ばれるタブを読み直すため)。
 private final class MainTabViewController: NSTabViewController {
+    var willSelect: ((NSTabViewItem?) -> Void)?
     var didSelect: ((NSTabViewItem?) -> Void)?
+
+    override func tabView(_ tabView: NSTabView, willSelect tabViewItem: NSTabViewItem?) {
+        super.tabView(tabView, willSelect: tabViewItem)
+        willSelect?(tabViewItem)
+    }
 
     override func tabView(_ tabView: NSTabView, didSelect tabViewItem: NSTabViewItem?) {
         super.tabView(tabView, didSelect: tabViewItem)

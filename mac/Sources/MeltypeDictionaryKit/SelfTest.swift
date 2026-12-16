@@ -22,6 +22,7 @@ public enum SelfTest {
         checkLearnedLogic(check)
         checkExplainLogic(check)
         checkWindowAndUndoLogic(check)
+        checkPasteAndPollingLogic(check)
         log("ロジック: \(checks) 件")
 
         let before = checks
@@ -438,6 +439,86 @@ public enum SelfTest {
         check(!WindowState.isReachable(frame: .zero, screens: [screen]) && !WindowState.isReachable(frame: CGRect(x: 0, y: 0, width: 900, height: 620), screens: []), "窓: 大きさ 0・画面が無いときは使わない")
     }
 
+    /// ユーザー辞書の貼り付け・ドロップ (要件 100 D5) と、読み直しを選んでいるタブ・設定ファイルの変更に絞る決まり (要件 100 O17)。
+    static func checkPasteAndPollingLogic(_ check: (Bool, String) -> Void) {
+        let parsed = PastedWords.parse("きごう\t記号\t名詞\nめるたいぷ\tMeltype\n")
+        check(parsed.keys == [WordKey(reading: "きごう", word: "記号"), WordKey(reading: "めるたいぷ", word: "Meltype")] && parsed.skippedLines == 0,
+              "貼り付け: 読み Tab 語 (Tab 品詞) の行をまとめて読む")
+        check(PastedWords.parse("あい\t愛\r\nかき\t柿\rさけ\t鮭").keys.map(\.word) == ["愛", "柿", "鮭"], "貼り付け: 改行は LF・CRLF・CR のどれでもよい")
+        let commented = PastedWords.parse("!Microsoft IME Dictionary Tool\n# メモ\n\n   \nあい\t愛\n")
+        check(commented.keys.map(\.word) == ["愛"] && commented.skippedLines == 0, "貼り付け: ! と # の行・空の行は飛ばし、数えない")
+        let broken = PastedWords.parse("あい\n\t愛\nかき\t\nさけ\t鮭")
+        check(broken.keys.map(\.word) == ["鮭"] && broken.skippedLines == 3, "貼り付け: 欄が足りない・読みか語が空の行は数えて飛ばす (\(broken.skippedLines))")
+        check(PastedWords.parse(" あい \t\u{3000}愛 ").keys == [WordKey(reading: "あい", word: "愛")], "貼り付け: 読み・語の前後の空白 (全角も) を除く")
+        let control = PastedWords.parse("あい\t愛\u{0}隠れた行\nかき\t柿\u{1B}")
+        check(control.keys.isEmpty && control.skippedLines == 2, "貼り付け: 制御文字 (NUL・ESC) を含む行は飛ばす (本体へ渡すと NUL から後ろが切れるため)")
+        let copied = [WordKey(reading: "きごう", word: "記号"), WordKey(reading: "かきくけこ", word: "柿")]
+        check(PastedWords.parse(FfiFormat.formatKeys(copied)).keys == copied, "貼り付け: 一覧でコピーした行をそのまま貼り付けられる")
+        check(!PastedWords.isTooLarge(String(repeating: "a", count: PastedWords.maxBytes)) && PastedWords.isTooLarge(String(repeating: "a", count: PastedWords.maxBytes + 1))
+              && PastedWords.maxBytes == 20 * 1024 * 1024, "貼り付け: 取り込みと同じ 20 MB まで")
+
+        let fake = FakeOperations()
+        fake.words = [WordKey(reading: "まえから", word: "前から")]
+        let pasted = PastedWords.parse("あい\t愛\nまえから\t前から\nかき\t柿\nかき\t柿\n")
+        let added = fake.addMany(pasted.keys)
+        check(added.added.map(\.word) == ["愛", "柿"] && fake.words.count == 3, "貼り付け: 登録済み・重ねて貼った語は飛ばし、新しい語だけ登録する")
+        let undo = DictionaryChange.remove(added.added).perform(on: fake)
+        check(undo.error == nil && fake.words == [WordKey(reading: "まえから", word: "前から")], "貼り付け: 1 回の取り消しで、貼り付けで登録した語だけが全部消える")
+        let redo = undo.undo.map { $0.perform(on: fake) }
+        check(redo?.error == nil && fake.words.map(\.word) == ["前から", "愛", "柿"], "貼り付け: やり直すと同じ位置に戻る")
+        check(PastedWords.summary(pasted, added: 2) == "2 語を貼り付けて登録しました。2 語は登録済みか、登録できない語 (読みがかなでない・短すぎるなど) のため飛ばしました (⌘Z で元に戻せます)",
+              "貼り付け: 状態の文 (登録した数・飛ばした語・⌘Z)")
+        check(PastedWords.summary(broken, added: 1) == "1 語を貼り付けて登録しました。3 行は「読み [タブ] 単語」の形でないため飛ばしました (⌘Z で元に戻せます)", "貼り付け: 形でない行の数も出す")
+        check(PastedWords.summary(pasted, added: 0).hasPrefix("貼り付けた 4 語は、どれも登録済みか") && !PastedWords.summary(pasted, added: 0).contains("⌘Z"), "貼り付け: 1 語も登録しなかったときは ⌘Z を案内しない")
+        check(PastedWords.summary(PastedWords.parse("単語だけ\nもう1つ"), added: 0).hasPrefix("貼り付けられる行がありません"), "貼り付け: 読み Tab 語 の行が無いときの文")
+
+        let txt = URL(fileURLWithPath: "/tmp/ime.txt")
+        check(PastedWords.importableFile([txt]) == txt && PastedWords.importableFile([URL(fileURLWithPath: "/tmp/IME.TXT")]) != nil, "ドロップ: .txt のファイル 1 つは取り込む (大文字の拡張子も)")
+        check(PastedWords.importableFile([]) == nil && PastedWords.importableFile([txt, URL(fileURLWithPath: "/tmp/b.txt")]) == nil
+              && PastedWords.importableFile([URL(fileURLWithPath: "/tmp/dict.csv")]) == nil && PastedWords.importableFile([URL(string: "https://example.com/a.txt")!]) == nil,
+              "ドロップ: 0 個・2 つ以上・.txt でない・ファイルでない URL は受けない")
+
+        check(TabPolling.tabsToPoll(selected: 2, count: 5, windowVisible: true) == [2], "読み直し: 選んでいるタブだけ")
+        check(TabPolling.tabsToPoll(selected: 2, count: 5, windowVisible: false).isEmpty && TabPolling.tabsToPoll(selected: 5, count: 5, windowVisible: true).isEmpty
+              && TabPolling.tabsToPoll(selected: -1, count: 5, windowVisible: true).isEmpty, "読み直し: 窓が見えない・選んでいるタブが無いときは読まない")
+        let stampA = FileStamp(modified: Date(timeIntervalSince1970: 100), size: 10, fileNumber: 1)
+        let stampB = FileStamp(modified: Date(timeIntervalSince1970: 101), size: 10, fileNumber: 1)
+        var watch = FileChangeWatch()
+        let first = watch.changed(stampA)
+        let same = watch.changed(stampA)
+        let moved = watch.changed(stampB)
+        check(first && !same && moved, "設定の読み直し: 初めては読み、印が同じなら読まず、変わったら読む")
+        watch.invalidate()
+        let reread = watch.changed(stampB)
+        let settled = watch.changed(stampB)
+        check(reread && !settled, "設定の読み直し: 反映しきれなかったときは、印が同じでも次にもう一度読む")
+        var missing = FileChangeWatch()
+        let missingFirst = missing.changed(nil)
+        let missingAgain = missing.changed(nil)
+        let appeared = missing.changed(stampA)
+        let removed = missing.changed(nil)
+        check(missingFirst && !missingAgain && appeared && removed, "設定の読み直し: ファイルが無いままなら読まず、できた・消えたら読む")
+
+        // 印は実際のファイルで確かめる (一時フォルダーの中に作って消す)
+        let folder = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("meltype-selftest-stamp-\(UUID().uuidString)")
+        if (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)) != nil {
+            let file = folder.appendingPathComponent("config.json")
+            let none = FileStamp.read(path: file.path)
+            try? Data("{}".utf8).write(to: file)
+            let written = FileStamp.read(path: file.path)
+            let untouched = FileStamp.read(path: file.path)
+            try? Data("{\"A\":1}".utf8).write(to: file)
+            let grown = FileStamp.read(path: file.path)
+            try? Data("{\"A\":2}".utf8).write(to: file, options: .atomic)
+            let replaced = FileStamp.read(path: file.path)
+            check(none == nil && written != nil && written == untouched, "ファイルの印: 無いときは nil、触らなければ同じ")
+            check(grown != written && replaced != nil && replaced != grown, "ファイルの印: 書き換え (大きさが変わる)・置き換え (同じ大きさ) で変わる")
+            try? FileManager.default.removeItem(at: folder)
+        } else {
+            check(false, "ファイルの印: 一時フォルダーを作れない")
+        }
+    }
+
     // ---- 2. 本体を通した操作 ----
 
     static func checkNative(_ dictionary: NativeDictionary, directory: String, _ check: (Bool, String) -> Void) {
@@ -472,6 +553,15 @@ public enum SelfTest {
         check(imported.error == nil && imported.summary?.added == 0 && imported.summary?.duplicates == 2 && imported.added.isEmpty, "取り込み (登録済みは増やさない)")
         let bulk = dictionary.addMany([WordKey(reading: "まとめて", word: "纏めて"), changed, WordKey(reading: "x", word: "短い")])
         check(bulk.error == nil && bulk.added == [WordKey(reading: "まとめて", word: "纏めて")], "まとめての登録は、新しい語だけを返す")
+        // 貼り付け (要件 100 D5): 画面と同じく、読んだ行を addMany に渡し、取り消しは新しく登録した語の remove
+        let beforePaste = dictionary.userEntries()?.map(\.key) ?? []
+        let pastedText = PastedWords.parse("# 表計算ソフトから\nぺーすと\t貼付\t名詞\r\nまとめて\t纏めて\nx\t短い\nナマエ\t名前\nだめな行\n")
+        let pastedResult = dictionary.addMany(pastedText.keys)
+        check(pastedText.skippedLines == 1 && pastedResult.error == nil
+              && pastedResult.added == [WordKey(reading: "ぺーすと", word: "貼付"), WordKey(reading: "なまえ", word: "名前")],
+              "貼り付け: 本体でも新しい語だけ登録する (登録済み・読みがかなでない語は飛ばし、カタカナの読みはひらがなに) \(pastedResult.added)")
+        let pasteUndo = DictionaryChange.remove(pastedResult.added).perform(on: dictionary)
+        check(pasteUndo.error == nil && dictionary.userEntries()?.map(\.key) == beforePaste, "貼り付け: 本体でも 1 回の取り消しで元の一覧に戻る")
         check(dictionary.userProblem() == nil, "読めているときは問題なし")
 
         let domains = dictionary.termDomains()
