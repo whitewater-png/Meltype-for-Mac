@@ -103,9 +103,10 @@ public struct ExplainLine: Hashable {
         self.runs = runs ?? [ExplainRun(text)]
     }
 
-    /// 見出し (prefix) + 区間の行。text は prefix + DetectionExplanation.render(segments)。
-    init(prefix: String, segments: [DetectionSegment], removableWord: String? = nil, foldable: Bool = false) {
-        let runs = [ExplainRun(prefix)] + DetectionExplanation.renderRuns(segments)
+    /// 見出し (prefix) + 区間 (+ 後ろの添え書き suffix) の行。text は prefix + DetectionExplanation.render(segments) + suffix。
+    init(prefix: String, segments: [DetectionSegment], removableWord: String? = nil, foldable: Bool = false, suffix: String? = nil) {
+        var runs = [ExplainRun(prefix)] + DetectionExplanation.renderRuns(segments)
+        if let suffix { runs.append(ExplainRun(suffix)) }
         self.init(runs.map(\.text).joined(), removableWord: removableWord, foldable: foldable, runs: runs)
     }
 }
@@ -142,17 +143,36 @@ public struct SegmentFix: Hashable {
 }
 
 /// meltype_explain_detection の結果。
-/// 形は「segments Tab 区間」「variant Tab 条件 Tab 区間 Tab 変わったなら 1」「memory-pending Tab 語」(区間は EN:英字 と JA:かな を | でつなぐ)。
+/// 形は「segments Tab 区間」「variant Tab 条件 Tab 区間 Tab 変わったなら 1」「memory-pending Tab 語」「spellchecker-effect Tab 向き」
+/// (区間は EN:英字 と JA:かな を | でつなぐ)。
 public struct DetectionExplanation: Equatable {
     public let segments: [DetectionSegment]
     public let variants: [DetectionVariant]
     /// 学習したが 2 回目待ちで、まだ効いていない語。
     public let pending: [String]
+    /// 「Mac のスペルチェッカーを使わない」(spellchecker-off) で区間が変わったときの向き (Core の SpellCheckerEffect: more-english・less-english・split)。
+    /// 変わらない・試していないときは nil。
+    public let spellCheckerEffect: String?
 
-    public init(segments: [DetectionSegment], variants: [DetectionVariant], pending: [String]) {
+    public init(segments: [DetectionSegment], variants: [DetectionVariant], pending: [String], spellCheckerEffect: String? = nil) {
         self.segments = segments
         self.variants = variants
         self.pending = pending
+        self.spellCheckerEffect = spellCheckerEffect
+    }
+
+    /// スペルチェッカーの代わりに同梱の英単語表で判定し直す条件の名前 (Core の DictionaryManagement.SpellCheckerOff と同じ)。
+    static let spellCheckerOff = "spellchecker-off"
+
+    /// spellchecker-off で区間が変わった向き → 行の後ろに添える理由 (知らない向きは nil = 添えない)。
+    /// 向きは英語の区間の英字の数で決まる (Core が語ごとの原因を調べないので、ここも結果の違いの向きだけを言う)。
+    static func spellCheckerNote(_ effect: String) -> String? {
+        switch effect {
+        case "more-english": return "Mac のスペルチェッカーが英単語と答えたため、今の結果は英字が多くなっています"
+        case "less-english": return "Mac のスペルチェッカーが英単語と答えなかったため、今の結果は英字が少なくなっています"
+        case "split": return "Mac のスペルチェッカーの答えで、今の結果の区切り方が変わっています"
+        default: return nil
+        }
     }
 
     /// 読めなければ (segments の行が無い) nil。知らない行・欄が足りない行は飛ばす (本体が新しくなって行が増えても読める)。
@@ -160,6 +180,7 @@ public struct DetectionExplanation: Equatable {
         var segments: [DetectionSegment]?
         var variants: [DetectionVariant] = []
         var pending: [String] = []
+        var spellCheckerEffect: String?
         for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
             let fields = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
             switch fields.first {
@@ -169,6 +190,8 @@ public struct DetectionExplanation: Equatable {
                 variants.append(DetectionVariant(name: fields[1], segments: parseSegments(fields[2]), changed: fields[3] == "1"))
             case "memory-pending" where fields.count >= 2 && !fields[1].isEmpty:
                 pending.append(fields[1])
+            case "spellchecker-effect" where fields.count >= 2 && !fields[1].isEmpty:
+                spellCheckerEffect = fields[1]
             default:
                 break
             }
@@ -176,7 +199,7 @@ public struct DetectionExplanation: Equatable {
         // 打った文字が空のとき、本体は「segments」の行だけを返す (欄は空)
         if segments == nil, text.hasPrefix("segments") { segments = [] }
         guard let segments else { return nil }
-        return DetectionExplanation(segments: segments, variants: variants, pending: pending)
+        return DetectionExplanation(segments: segments, variants: variants, pending: pending, spellCheckerEffect: spellCheckerEffect)
     }
 
     /// 「EN:api|JA:をつかう」→ 区間。| は打った英字にも入りうるので、EN: / JA: で始まらない断片は前の区間に続ける。
@@ -222,6 +245,7 @@ public struct DetectionExplanation: Equatable {
         case "before-none": return "前の文字が無い"
         case "after-english": return "後ろの文字が英語"
         case "after-none": return "後ろの文字が無い"
+        case Self.spellCheckerOff: return "Mac のスペルチェッカーを使わない"
         default:
             if name.hasPrefix("memory-without:") { return "学習した語「\(name.dropFirst("memory-without:".count))」を外す" }
             if name.hasPrefix("level:"), let strength = DetectionStrength(settingName: String(name.dropFirst("level:".count))) {
@@ -248,7 +272,10 @@ public struct DetectionExplanation: Equatable {
                 let word = isWord ? String(variant.name.dropFirst("memory-without:".count)) : nil
                 let foldable = isWord && wordRows > Self.visibleWordRows
                 if variant.changed {
-                    result.append(ExplainLine(prefix: "  \(label) → ", segments: variant.segments, removableWord: word, foldable: foldable))
+                    // スペルチェッカーを使わずに変わったなら、今の結果がスペルチェッカーの答えによることを、同じ行の後ろに添える
+                    let note = variant.name == Self.spellCheckerOff ? spellCheckerEffect.flatMap(Self.spellCheckerNote) : nil
+                    result.append(ExplainLine(prefix: "  \(label) → ", segments: variant.segments, removableWord: word, foldable: foldable,
+                                              suffix: note.map { "  (\($0))" }))
                 } else {
                     result.append(ExplainLine("  \(label) → 変わりません", removableWord: word, foldable: foldable))
                 }
