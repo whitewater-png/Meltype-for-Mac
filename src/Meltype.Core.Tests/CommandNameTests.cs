@@ -196,7 +196,7 @@ internal static class CommandNameTests
     [Test]
     public static void SegmentsCache_DoesNotReuseAcrossAppKinds()
     {
-        // 同じ打った内容・同じ前後のまま、アプリの種類だけが変わっても、前の区間分けを使い回さない (SegmentsKey に CodeApp)
+        // 同じ打った内容・同じ前後のまま、アプリの種類だけが変わっても、前の区間分けを使い回さない (区間分けの鍵 CurrentSegmentsKey の条件に CodeApp。要件 111)
         WithSpellChecker(() =>
         {
             foreach (var firstCode in new[] { true, false })
