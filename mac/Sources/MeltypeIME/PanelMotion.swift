@@ -38,6 +38,9 @@ enum PanelDisplayOptions {
 
     /// 選んだマスの縁の太さ。ふだんは縁なし (091 のまま)。
     static func selectionBorderWidth(increaseContrast: Bool) -> CGFloat { increaseContrast ? 2 : 0 }
+
+    /// 格子の長い候補の全文のパネル (要件 102) の縁の太さ。ふだんは縁なし (すりガラスだけ)。
+    static func tipBorderWidth(increaseContrast: Bool) -> CGFloat { increaseContrast ? 1 : 0 }
 }
 
 /// 1 つのウインドウのフェードの出し入れ。メインスレッドだけで使う。
