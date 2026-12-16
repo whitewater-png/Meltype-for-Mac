@@ -16,6 +16,7 @@ namespace Meltype.Tests;
 /// ・Keyboard (CompositionController) に打鍵の列 (英字・数字・記号・Space・BS・Enter・矢印・Esc・Tab・F6〜F10) を流し、中の CompositionText で同じことを確かめる。
 /// ・旧い文字列の鍵 (LegacySegmentsKey) と比べ、今の鍵が前と同じなら旧い鍵も前と同じ (今の鍵が旧い鍵の条件を 1 つも落としていない) こと。
 /// ・旧い鍵の条件を 1 つずつ変えると、今の鍵も変わること。
+/// ・旧い鍵に無かった 3 つの条件 (句読点・記号の幅・キャレットの前が数字か) を変えると区間分けの結果が変わるのに、旧い鍵は同じ (旧い実装なら古い結果が返っていた) こと。
 /// ・版を進めずに単位を変えると、この照合が外れること (照合が版の進め忘れを見つけられる)。
 /// 文書: docs/requirements/111-segment-cache-key.md
 /// </summary>
@@ -322,17 +323,13 @@ internal static class SegmentsCacheKey111Tests
             nonEmpty += checker.NonEmpty;
             sameKeys += checker.SameKeys;
         }
-        // 照合が空振りしていない (打った内容のある状態まで届き、今の鍵が前と同じになる段階もある) ことを確かめる
-        Assert.True(checks >= seeds * (steps + 1) * 2, $"照合した回数 {checks}");
+        // 照合が空振りしていない (打った内容のある状態まで届き、今の鍵が前と同じになる段階もある) ことを確かめる。
+        // 照合した回数 (checks) は手の数で決まり必ず増えるので、それ自体は判定に使わず、nonEmpty の割合の分母にだけ使う。
         Assert.True(nonEmpty >= checks / 2, $"打った内容がある状態で照合した回数が少ない ({nonEmpty} / {checks})");
         Assert.True(sameKeys >= 100, $"今の鍵が前と同じだった回数が少ない (旧い鍵との比べが空振り): {sameKeys}");
     }
 
     // ---- Keyboard (CompositionController) に打鍵を流す ----
-
-    private static readonly FieldInfo TextField =
-        typeof(CompositionController).GetField("_text", BindingFlags.NonPublic | BindingFlags.Instance)
-        ?? throw new InvalidOperationException("CompositionController._text が見つからない (名前を変えたらこのテストも直す)");
 
     private static readonly (string Label, int Vk)[] SpecialKeys =
     [
@@ -347,6 +344,9 @@ internal static class SegmentsCacheKey111Tests
     public static void KeyboardFuzz_CachedSegmentsMatchRecomputed()
     {
         const int seeds = 40, steps = 60;
+        // リフレクションはテストの中で引く (static フィールドにすると、見つからないときに型の初期化が失敗し、このクラスのテストが全部落ちるため)
+        var textField = typeof(CompositionController).GetField("_text", BindingFlags.NonPublic | BindingFlags.Instance);
+        Assert.True(textField is not null, "CompositionController._text が見つからない (名前を変えたらこのテストも直す)");
         int checks = 0, nonEmpty = 0, sameKeys = 0;
         for (var seed = 0; seed < seeds; seed++)
         {
@@ -358,7 +358,7 @@ internal static class SegmentsCacheKey111Tests
                 Continue = seed % 4 == 2,
                 LaughterAfterKana = seed % 6 == 5,
             };
-            var text = (CompositionText)TextField.GetValue(k.Controller)!;
+            var text = (CompositionText)textField!.GetValue(k.Controller)!;
             var checker = new Checker();
             var history = new List<string>();
             for (var i = 0; i < steps; i++)
@@ -398,7 +398,7 @@ internal static class SegmentsCacheKey111Tests
             nonEmpty += checker.NonEmpty;
             sameKeys += checker.SameKeys;
         }
-        Assert.True(checks >= seeds * steps * 2, $"照合した回数 {checks}");
+        // 照合した回数 (checks) は打鍵の数で決まり必ず増えるので、判定には nonEmpty の割合と sameKeys だけを使う。
         Assert.True(nonEmpty >= checks / 5, $"打った内容がある状態で照合した回数が少ない ({nonEmpty} / {checks})");
         Assert.True(sameKeys >= 50, $"今の鍵が前と同じだった回数が少ない (旧い鍵との比べが空振り): {sameKeys}");
     }
@@ -465,6 +465,65 @@ internal static class SegmentsCacheKey111Tests
         Changes("スペルチェッカー", () => detector.SpellChecker = null, inLegacyKey: false);
         Changes("1 音確定 (固定)", () => text.TakeFirst());
         Changes("空にする", text.Clear);
+    }
+
+    // ---- 旧い鍵に無かった 3 つの条件: 旧い実装なら覚えから古い結果が返っていた ----
+
+    /// <summary>区間分けの見え方 (英語の区間は打った英字、日本語の区間は読み) をつないだもの。</summary>
+    private static string Shown(IReadOnlyList<CompositionSegment> segments) => string.Concat(segments.Select(s => s.IsEnglish ? s.Raw : s.Kana));
+
+    /// <summary>
+    /// 条件を 1 つ変えると区間分けの結果が変わるのに、旧い文字列の鍵 (LegacySegmentsKey) は変わらない (旧い実装なら覚えから古い結果を返していた) こと、
+    /// 今の鍵は変わり、覚えた Segments() も変わったあとの結果を返すことを、打っている途中・打ち終わりの両方で確かめる。
+    /// </summary>
+    private static void OnlyTheNewKeyNotices(CompositionText text, string what, Action change, string shownBefore, string shownAfter)
+    {
+        var finals = new[] { false, true };
+        var legacy = finals.Select(text.LegacySegmentsKey).ToArray();
+        var keys = finals.Select(text.CurrentSegmentsKey).ToArray();
+        var before = finals.Select(f => Shown(text.Segments(f))).ToArray(); // 変える前の結果を覚えさせる
+        change();
+        foreach (var final in finals)
+        {
+            var i = final ? 1 : 0;
+            Assert.True(before[i].Contains(shownBefore), $"{what}: 変える前の見え方 final={final} (実際: {before[i]})");
+            var fresh = Shown(text.SegmentsWithoutCache(final));
+            Assert.True(fresh.Contains(shownAfter) && fresh != before[i], $"{what}: 変えると区間分けの結果が変わる final={final} (前: {before[i]} / 後: {fresh})");
+            Assert.Equal(legacy[i], text.LegacySegmentsKey(final), $"{what}: 旧い鍵は変わらない (旧い実装なら覚えから「{before[i]}」を返していた) final={final}");
+            Assert.True(!text.CurrentSegmentsKey(final).SameAs(keys[i]), $"{what}: 今の鍵は変わる final={final}");
+            Assert.Equal(fresh, Shown(text.Segments(final)), $"{what}: 覚えた区間分けも、変えたあとの結果を返す final={final}");
+        }
+    }
+
+    [Test]
+    public static void Punctuation_NotInLegacyKey_ChangesTheTrailingNumberComma()
+    {
+        // 数字のすぐ後ろで打ち終えた , (100,) は、区間にするときに設定「句読点」の読点にする (要件 081、TrailingNumberComma)。
+        // 単位は桁区切りの , のままなので、句読点の設定を変えても単位の列・旧い鍵は変わらない。
+        var text = new CompositionText(NewDetector());
+        foreach (var c in "100,") text.Append(c);
+        OnlyTheNewKeyNotices(text, "句読点 (、 → ，)", () => text.Punctuation = () => PunctuationStyle.Comma, "100、", "100，");
+    }
+
+    [Test]
+    public static void SymbolWidth_NotInLegacyKey_ChangesTheColonBetweenDigits()
+    {
+        // 記号の幅「すべて全角」で打った : は単位の読みが ：。区間分けで、数字と隣り合う : を半角に戻す (要件 069、HalfWidthAddressSymbols) のは「すべて全角」のときだけ。
+        // 幅の設定を未設定に戻しても単位の列 (読みは ： のまま)・旧い鍵は変わらないが、区間分けの結果は 10:30 → 10：30 に変わる。
+        var width = SymbolWidthStyle.FullWidth;
+        var text = new CompositionText(NewDetector()) { SymbolWidth = () => width };
+        foreach (var c in "kyouha10:30kara") text.Append(c);
+        OnlyTheNewKeyNotices(text, "記号の幅 (すべて全角 → 未設定)", () => width = SymbolWidthStyle.Auto, "10:30", "10：30");
+    }
+
+    [Test]
+    public static void NumberBefore_NotInLegacyKey_ChangesTheLeadingComma()
+    {
+        // キャレットの前が英語のとき、先頭の , は英語の後の記号として半角のまま。ただし前が数字で終わる (英文の続きでない) ときは読点にする (要件 086、IsNumberAfter)。
+        // 前の文字を あx → あ1 に変えても、旧い鍵に入る条件 (前が英語・語の頭・改行の直後・前の開きの記号・英文の続き) は同じ。
+        var text = new CompositionText(NewDetector()) { PrecedingEnglish = true, PrecedingTail = "あx" };
+        text.Append(',');
+        OnlyTheNewKeyNotices(text, "キャレットの前が数字 (あx → あ1)", () => text.PrecedingTail = "あ1", ",", "、");
     }
 
     [Test]

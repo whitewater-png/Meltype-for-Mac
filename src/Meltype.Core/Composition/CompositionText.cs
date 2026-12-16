@@ -1280,7 +1280,7 @@ public sealed class CompositionText
         return PrecedingEnglishSentence || PrecedingEnglish == true;
     }
 
-    /// <summary>区間分けの覚え (0: 打っている途中、1: 打ち終わり)。入力途中の子音は、鍵とは別に覚えた文字列と中身で比べる (StringBuilder のまま比べるので、当たったときは何も作らない)。</summary>
+    /// <summary>区間分けの覚え (0: 打っている途中、1: 打ち終わり)。入力途中の子音は、鍵とは別に覚えた文字列と中身で比べる (StringBuilder のまま比べるので、当たったときは文字列を作らない)。</summary>
     private readonly (SegmentsCacheKey Key, string Pending, IReadOnlyList<CompositionSegment> Segments)?[] _segmentsCache = new (SegmentsCacheKey, string, IReadOnlyList<CompositionSegment>)?[2];
 
     /// <summary>
