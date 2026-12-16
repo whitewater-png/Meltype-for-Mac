@@ -33,7 +33,7 @@ public sealed class MeaningDictionary
     private MeaningDictionary(string text)
     {
         _index = new TabbedLineIndex(text);
-        _stems = new SpanKeyTable(text);
+        _stems = new SpanKeyTable(_index.Text);
         // 動詞 (う段で終わる)・い形容詞 (い で終わる) は語幹でも引けるようにする。語幹に漢字が入るものだけ。
         // 同じ語幹の語が複数あれば、ファイルで先に出た語 (今までの TryAdd と同じ。書き方の番号は初出の順)。
         for (var group = 0; group < _index.Count; group++)

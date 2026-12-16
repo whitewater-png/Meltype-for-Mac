@@ -104,7 +104,7 @@ internal static class BundledDictionaryIndex116Tests
     public static void Meanings_LineRules_SameAsTheOldParse()
     {
         // 行の読み方: CRLF・行末の \r が 2 つ・# の行・タブの足りない行・4 列目・空の書き方・先頭の BOM (書き方の一部になる)・サロゲートペア。
-        var text = "﻿橋\t\tA\r\n# 箸\t\tB\n短い\tだけ\n端\t\tC\t余り\r\r\n\t\t空の書き方\n\r\n𠮷野家\tよしのや\t牛丼の店。\n山\t\t\r\n";
+        var text = "\uFEFF橋\t\tA\r\n# 箸\t\tB\n短い\tだけ\n端\t\tC\t余り\r\r\n\t\t空の書き方\n\r\n𠮷野家\tよしのや\t牛丼の店。\n山\t\t\r\n";
         var dictionary = MeaningDictionary.Parse(text);
         Assert.Equal(5, dictionary.Count, "語の数 (\\uFEFF橋・端・空の書き方・𠮷野家・山)");
         Assert.Equal<string?>(null, dictionary.Lookup("橋", null), "BOM の付いた書き方は 橋 ではない (今までどおり)");
@@ -114,7 +114,7 @@ internal static class BundledDictionaryIndex116Tests
         Assert.Equal<string?>("牛丼の店。", dictionary.Lookup("𠮷野家に", "よしのやに"), "サロゲートペアの書き方");
         Assert.Equal<string?>("", dictionary.Lookup("山", null), "意味が空の行は空の文字列 (今までどおり)");
         Assert.Equal<string?>(null, dictionary.ReadingOf(""), "空の書き方は読みが無い");
-        SameAsLegacy(text, ["﻿橋", "橋", "箸", "短い", "端", "端を", "𠮷野家に", "𠮷", "\uD842", "端\uD842", "山", "山に"], [null, "", "よしのや"]);
+        SameAsLegacy(text, ["\uFEFF橋", "橋", "箸", "短い", "端", "端を", "𠮷野家に", "𠮷", "\uD842", "端\uD842", "山", "山に"], [null, "", "よしのや"]);
     }
 
     [Test]
