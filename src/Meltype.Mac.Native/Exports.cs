@@ -75,6 +75,7 @@ public static unsafe class Exports
     /// 11: 確定した直後の語の F10 / F6 の取消 (meltype_cancel_toggle) を足し、結果の JSON にトグル由来の印 (toggle) を足した。
     /// 12: クリップボードの文字 (meltype_init の clipboard) を足した。
     /// 13: 予測の Delete で azooKey の学習を消す (meltype_init の forget) を足した。
+    /// 13 のまま: ユーザー辞書の書き出しの形式を選ぶ meltype_userdict_export_format を足した (109。既存の関数の引数と意味は変えていない)。
     /// </summary>
     public const int AbiVersion = 13;
 
@@ -611,6 +612,30 @@ public static unsafe class Exports
         }
     }
 
+    /// <summary>
+    /// ユーザー辞書を、形式を選んで path に書き出す (要件 109。「Meltype 辞書」の画面だけが使う)。format: 0 = Microsoft IME (UTF-16)、1 = Google 日本語入力 (UTF-8)、
+    /// 2 = macOS のテキスト置換 (XML の plist)。*count に書き出した語の数、*skipped にその形式で書けないため飛ばした語の数。だめなら理由、できたら NULL。
+    /// meltype_userdict_export は引数も意味も変えずに残し、この関数を足しただけなので、FFI の版数 (AbiVersion) は変えない。
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_userdict_export_format")]
+    public static byte* UserDictExportFormat(byte* path, int format, int* count, int* skipped)
+    {
+        if (count != null) *count = 0;
+        if (skipped != null) *skipped = 0;
+        try
+        {
+            if (UserDictionaryFile.FormatFromNumber(format) is not { } chosen) return ToUtf8("知らない書き出しの形式です。Meltype を入れ直してください。");
+            var error = DictionaryManagement.Export(DictionaryManagement.UserWords, FromUtf8(path) ?? "", chosen, out var written, out var dropped);
+            if (count != null) *count = written;
+            if (skipped != null) *skipped = dropped;
+            return error is null ? null : ToUtf8(error);
+        }
+        catch (Exception ex)
+        {
+            return Failure("ユーザー辞書の書き出し", ex);
+        }
+    }
+
     /// <summary>読みの入力をひらがなにしたもの (ローマ字 → ひらがな、カタカナ → ひらがな)。画面の「ひらがなにする」用。取れなければ NULL。</summary>
     [UnmanagedCallersOnly(EntryPoint = "meltype_to_reading")]
     public static byte* ToReading(byte* text) => Text("読みの変換", () =>
@@ -771,6 +796,7 @@ public static unsafe class Exports
     /// before・after はキャレットの前後の文字 (NULL 可。20 文字で切る)、level は判定の強さ (0 積極的・1 標準・2 慎重・3 手動)。
     /// ローマ字入力としてだけ調べる (かな入力の判定は調べられない)。学習 (languages.json) は読むだけで変えない。取れなければ NULL。meltype_free で解放する。
     /// 登録したスペルチェッカー (NSSpellChecker) を呼ぶので、メインスレッドから呼ぶこと (それ以外では登録した関数が -1 =「分からない」を返し、同梱の英単語表で答える)。
+    /// 戻りの行の種類が増えても (要件 104 の spellchecker-off・spellchecker-effect)、引数と型は同じで、画面 (DetectionExplanation.parse) は知らない行を飛ばすので、AbiVersion は上げない。
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "meltype_explain_detection")]
     public static byte* ExplainDetection(byte* typed, byte* before, byte* after, int level) => Text("判定の調べもの", () =>
