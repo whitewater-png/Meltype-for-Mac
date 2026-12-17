@@ -375,7 +375,7 @@ internal static class DictionaryManagement
     // ---- 取り込み・書き出し (UserDictionaryFile の形式) ----
 
     /// <summary>
-    /// ほかの日本語入力の辞書 (Microsoft IME・Google 日本語入力・Meltype の userdict.txt) を取り込む。
+    /// ほかの日本語入力の辞書 (Microsoft IME・Google 日本語入力・macOS の「テキスト置換」の書き出し (plist)・Meltype の userdict.txt) を取り込む。
     /// summary は「登録した数 Tab 登録済み・登録できなかった数 Tab 飛ばした行の数 Tab 文字コード」。
     /// added は新しく登録した語 (画面が「取り込みの取り消し」で消す。取り込みの間に IME が登録した語は入らない)。だめなら理由を返す。
     /// </summary>

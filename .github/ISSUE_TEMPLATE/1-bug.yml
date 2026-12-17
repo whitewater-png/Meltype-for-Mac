@@ -7,6 +7,8 @@ body:
       value: |
         ご報告ありがとうございます。**パスワード・個人的な文章・見られて困るログは、書かないでください。**
         (この Issue は誰でも読める公開の場所です)
+        打った文字が漏れるなど、悪用できそうな問題は、ここではなく [非公開の報告](https://github.com/whitewater-png/Meltype-for-Mac/security/advisories/new) から送ってください ([SECURITY.md](https://github.com/whitewater-png/Meltype-for-Mac/blob/main/SECURITY.md))。
+        インストール・更新がうまくいかないときは、「インストール・更新の問題」のテンプレートを使ってください。
 
         **単語ではなく、文章で試してください。** Meltype は、文章として打ったときに、前後の流れから推論して英語・日本語を判定し、自動で変換します。
         単語だけを打つと、手がかりが足りず、思った結果にならないことがあります。報告の前に、その語を文章の中で打って、きちんと自動変換されているか確認してください。
@@ -43,6 +45,24 @@ body:
     attributes:
       label: Meltype の版
       placeholder: "1.5.0"
+  - type: dropdown
+    id: install
+    attributes:
+      label: 入れた方法
+      options:
+        - pkg / dmg (ダブルクリックのインストーラー)
+        - zip (Install Meltype.command)
+        - Homebrew
+        - ソースからビルド (mac/build.sh)
+        - 分からない
+  - type: dropdown
+    id: keyboard
+    attributes:
+      label: キーボードの配列
+      options:
+        - JIS (日本語配列。「英数」「かな」キーがある)
+        - US (英語配列)
+        - 分からない
   - type: textarea
     id: environment
     attributes:

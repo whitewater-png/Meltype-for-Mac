@@ -6,9 +6,11 @@ import MeltypeDictionaryKit
 
 /// 「設定」のタブ: Mac で効く Meltype の設定 (ライブ変換・自動判定の強さ・句読点・予測変換など) を、グループごとのカードで編集する。
 /// 項目・名前・要約・説明・範囲は本体 (libMeltypeNative の MacSettingsCatalog) が決める。変更はすぐ config.json に保存され (OK ボタンは無い)、
-/// 動いている IME の入力欄にも少し待つと反映される。入力メニューの切り替え (別のプロセス) は、定期的に読み直して画面に反映する。
+/// 動いている IME の入力欄にも少し待つと反映される。入力メニューの切り替え (別のプロセス) は、定期的に読み直して画面に反映する
+/// (このタブを選んでいる間だけ。config.json の更新時刻・大きさ・ファイルの番号が変わったときだけ中身を読む。要件 100 O17)。
 /// 見た目は Mac の「システム設定」に寄せる: 左に検索とグループの一覧、右にグループごとの見出しと角の丸いカード。
 /// 各項目は名前・1 行の要約・例を常に出し、全文の説明は「詳しく」で開く (説明が長い項目が多く、全部を出すと一覧が長くなりすぎるため)。
+/// 変更と「既定値に戻す」は ⌘Z で取り消せる (前の値を setSetting で書き戻す。既定値に戻したときは 1 回の ⌘Z で全部戻す)。
 final class SettingsViewController: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
     /// 項目 1 つ分の画面の部品。
     private final class Row {
@@ -79,6 +81,19 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
     /// このタブを入れているウインドウ (タブを切り替えると view.window が nil になるので、シートはこちらを使う)。
     weak var hostWindow: NSWindow?
     private var window: NSWindow? { view.window ?? hostWindow }
+    /// 設定の変更の取り消しを積む undoManager (MainWindowController が設定のタブ用のものを渡す。このタブを選んでいる間の ⌘Z がこれを使う)。
+    /// window.undoManager は選んでいるタブで変わるので経由しない。
+    var settingsUndoManager: UndoManager?
+    /// config.json の印 (変わったときだけ、定期的な読み直しで中身を読む)。
+    private var configWatch = FileChangeWatch()
+    /// 保存場所は動いている間は変わらないので、1 回だけ本体に聞く。取れないとき (nil) は、今までどおり毎回読む。
+    private lazy var configPath: String? = dictionary.dataDirectory.map { ($0 as NSString).appendingPathComponent("config.json") }
+
+    /// 定期的な読み直しで、config.json の中身を読むか (印が変わった・初めて・前に反映しきれなかった)。
+    private func configNeedsReload() -> Bool {
+        guard let configPath else { return true }
+        return configWatch.changed(FileStamp.read(path: configPath))
+    }
 
     private static let zenzaiKey = "Zenzai"
     /// Zenzai のモデルの状態 (「● ダウンロード中 (xx%)」「● 失敗: …」「● 準備できました」)。状態が無いときは隠す。長い文は折り返す。
@@ -208,7 +223,9 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         ])
         problemTop = scrollView.topAnchor.constraint(equalTo: problemLabel.bottomAnchor, constant: 8)
         view = root
-        reload()
+        // 印を先に覚えてから読む (読んだ後に書き換わったら、次の確認で印が違って読み直す)
+        _ = configNeedsReload()
+        if !reload() { configWatch.invalidate() }
     }
 
     /// 理由の文を出しているあいだ、一覧をその下に下げる。
@@ -704,21 +721,29 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
     // ---- 読み込み ----
 
     /// 本体から読み直して画面に反映する。config.json が読めなければ、理由を出して操作できなくする。
-    private func reload() {
+    /// 返り値: 読んだ値を全部画面に反映できたか。操作中の部品を書き換えずに残したとき・config.json を読めなかったときは false
+    /// (定期的な読み直しで、印が同じでも次にもう一度読む。読めないあいだは今までどおり毎回読む)。
+    @discardableResult
+    private func reload() -> Bool {
         guard let catalog = dictionary.settings() else {
             showProblem("設定ファイル (config.json) を読めません。ファイルが壊れていないか確認してください (「ファイル」メニューの「データフォルダを開く」)。壊れたままの設定は書き換えません。")
             setEnabled(false)
-            return
+            return false
         }
         showProblem(nil)
         if rows.isEmpty {
             build(catalog)
             setEnabled(true, force: true)
-            return
+            return true
         }
         var changed = false
+        var deferred = false
         for item in catalog.items {
-            guard let row = rows[item.key], values[item.key] != item.value, !row.isBusy() else { continue }
+            guard let row = rows[item.key], values[item.key] != item.value else { continue }
+            if row.isBusy() {
+                deferred = true
+                continue
+            }
             row.refresh(item.value)
             values[item.key] = item.value
             changed = true
@@ -726,6 +751,7 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         // 値が変わったとき (親の値が変わったかもしれない) と、読めない状態から戻ったときだけ、子の操作可否を合わせ直す
         // (1.5 秒ごとの読み直しのたびに全部の部品を塗り直さない)
         setEnabled(true, force: changed)
+        return !deferred
     }
 
     /// config.json を読めるかどうかで、全体を操作できる / できないにする。読めるときも、親が OFF の子は操作できないまま。
@@ -754,17 +780,23 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         }
     }
 
-    /// ほかのプロセス (入力メニュー) の変更を拾う。
+    /// ほかのプロセス (入力メニュー) の変更を拾う (このタブを選んでいる間の 1.5 秒ごと・選ばれる直前・アプリが前に出たとき)。
+    /// config.json は印が変わったときだけ読む (約 28 項目の JSON を毎回作って読まない)。自分で書いたときも印が変わるので 1 回読むが、値が同じなら画面は変えない。
+    /// Zenzai の状態は時間で文が変わる (止まったダウンロード) ので毎回出し直す (小さいファイルを読むだけ)。
     func pollChanges() {
         // タブの画面は、初めて開くまで作られない (作る前に組み立てると、loadView で順番が崩れる)
         guard isViewLoaded else { return }
-        reload()
+        if configNeedsReload(), !reload() {
+            configWatch.invalidate()
+        }
         updateZenzaiStatus()
     }
 
     /// 入力中の数の欄を、内容を保存せずに閉じる (閉じるときに action が送られて、古い値を書き戻さないように)。
-    private func abortEditing() {
+    /// keys を渡したときは、その項目の欄を入力中のときだけ閉じる (取り消しで書き戻さない項目の入力は残す)。
+    private func abortEditing(keys: Set<String>? = nil) {
         guard let editor = window?.firstResponder as? NSText, let field = editor.delegate as? NSTextField else { return }
+        if let keys, !keys.contains(field.identifier?.rawValue ?? "") { return }
         field.abortEditing()
     }
 
@@ -776,6 +808,7 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
     private func commit(_ row: Row, _ value: SettingValue) {
         let key = row.item.key
         if values[key] == value { return }
+        let before = values
         if let reason = dictionary.setSetting(key: key, value: value) {
             UI.showError(reason, title: "「\(row.item.label)」を変更できませんでした", in: window)
             UI.announce(reason, in: window)
@@ -783,8 +816,49 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
             return
         }
         values[key] = value
+        // ⌘Z で前の値に戻せるようにする
+        registerUndo(SettingsUndo.restoring(before: before, after: values), name: "設定「\(row.item.label)」の変更")
         // 親を切り替えたら、子の操作可否も変わる
         updateAvailability()
+    }
+
+    // ---- 取り消し (⌘Z) ----
+
+    /// changes (鍵と、書き戻す値) を書き戻す操作を積む。1 回の ⌘Z で changes を全部書き戻す (既定値に戻したときも 1 回で戻る)。
+    /// 書き戻すときに、その時点の値へ戻す操作 (やり直し) を同じ undoManager に積む。
+    private func registerUndo(_ changes: [(key: String, value: SettingValue)], name: String, on manager: UndoManager? = nil) {
+        guard !changes.isEmpty, let undoManager = manager ?? settingsUndoManager else { return }
+        // undoManager は弱く持つ (積んだ操作が undoManager を持ち、undoManager が操作を持つ循環を作らない)
+        undoManager.registerUndo(withTarget: self) { [weak undoManager] target in
+            target.restore(changes, name: name, undoing: undoManager?.isUndoing ?? true, on: undoManager)
+        }
+        undoManager.setActionName(name)
+    }
+
+    /// 取り消し・やり直し: changes を 1 項目ずつ setSetting で書き戻し、画面を合わせる。
+    private func restore(_ changes: [(key: String, value: SettingValue)], name: String, undoing: Bool, on undoManager: UndoManager?) {
+        // 書き戻す項目の数を入力中なら、保存せずに閉じる (戻したあとに、入力中の値が書き戻されないように)
+        abortEditing(keys: Set(changes.map { $0.key }))
+        // ほかのプロセス (入力メニュー) の変更を先に拾う (やり直しで戻す値を、今のファイルの値にするため)
+        reload()
+        let before = values
+        var failure: String?
+        for change in changes {
+            if let reason = dictionary.setSetting(key: change.key, value: change.value) {
+                failure = failure ?? reason
+                continue
+            }
+            values[change.key] = change.value
+            rows[change.key]?.refresh(change.value)
+        }
+        if let undoManager { registerUndo(SettingsUndo.restoring(before: before, after: values), name: name, on: undoManager) }
+        updateAvailability()
+        if let failure {
+            UI.showError(failure, title: undoing ? "元に戻せませんでした" : "やり直せませんでした", in: window)
+            reload()
+            return
+        }
+        UI.announce(undoing ? "\(name)を取り消しました" : "\(name)をやり直しました", in: window)
     }
 
     private func revert(_ row: Row) {
@@ -829,8 +903,8 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "設定を既定値に戻しますか?"
-        alert.informativeText = "このタブにある設定をすべて、初めの状態に戻します。ユーザー辞書・専門用語集・ほかの設定は変わりません。"
-        // 取り消せない操作なので、Return で押される先頭のボタンはキャンセルにする (入力メニューの「学習データをすべて消去」と同じ方針)。
+        alert.informativeText = "このタブにある設定をすべて、初めの状態に戻します。ユーザー辞書・専門用語集・ほかの設定は変わりません。「編集」→「取り消す」(⌘Z) で、戻す前の設定にまとめて戻せます。"
+        // 多くの項目を一度に変えるので、Return で押される先頭のボタンはキャンセルにする (入力メニューの「学習データをすべて消去」と同じ方針)。
         alert.addButton(withTitle: "キャンセル")
         let reset = alert.addButton(withTitle: "既定値に戻す")
         reset.hasDestructiveAction = true
@@ -839,6 +913,9 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
             guard response == .alertSecondButtonReturn, let self else { return }
             // 数を入力中なら、保存せずに閉じる (戻したあとに、入力中の値が書き戻されないように)
             self.abortEditing()
+            // 戻す前の値を、今のファイルの値で覚える (⌘Z でまとめて書き戻す)
+            self.reload()
+            let before = self.values
             if let reason = self.dictionary.resetSettings() {
                 UI.showError(reason, title: "既定値に戻せませんでした", in: self.window)
                 return
@@ -846,6 +923,7 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
             // 画面を本体の値に合わせる (子の操作可否も reload の中で合わせ直す)
             self.values = [:]
             self.reload()
+            self.registerUndo(SettingsUndo.restoring(before: before, after: self.values), name: "設定を既定値に戻す")
         }
     }
 }
