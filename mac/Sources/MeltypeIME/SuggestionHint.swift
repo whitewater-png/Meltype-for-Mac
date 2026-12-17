@@ -24,6 +24,24 @@ final class SuggestionHint {
     var obstacles: (() -> [NSRect])?
     /// 避ける前の位置 (行の上、または上端で回り込んだ行の下)。候補ウィンドウが後から動いたとき、ここから置き直す。
     private var baseFrame: NSRect?
+    /// 出し入れの短いフェード (要件 091。視差効果を減らすなら動かさない)。
+    private let fader = PanelFader()
+    /// 文字欄とすりガラスは 1 つを使い回す (前は出すたびに作り直していた。打つたびに文が変わる「もしかして」で無駄が大きい)。
+    private lazy var label: NSTextField = {
+        let label = NSTextField(labelWithString: "")
+        label.font = .systemFont(ofSize: 12)
+        label.textColor = .labelColor
+        return label
+    }()
+    private lazy var background: NSVisualEffectView = {
+        let background = NSVisualEffectView()
+        background.material = .popover
+        background.state = .active
+        background.wantsLayer = true
+        background.layer?.cornerRadius = 6
+        background.addSubview(label)
+        return background
+    }()
 
     private init(above: Bool = false) {
         self.above = above
@@ -42,7 +60,7 @@ final class SuggestionHint {
             : NSPoint(x: rect.minX, y: above ? rect.maxY + 4 : rect.minY - 28)
 
         // 同じ文を出し続けている (消えない案内で、打つたびに呼ばれる) ときは、作り直さず位置だけ合わせる (すりガラスの描き直しでちらつかないように)。
-        if duration == nil, text == shownText, let panel, panel.isVisible {
+        if duration == nil, text == shownText, let panel, fader.isShown(panel) {
             var frame = panel.frame
             frame.origin = origin
             if above, rect != .zero,
@@ -55,9 +73,7 @@ final class SuggestionHint {
             return
         }
 
-        let label = NSTextField(labelWithString: text)
-        label.font = .systemFont(ofSize: 12)
-        label.textColor = .labelColor
+        label.stringValue = text
         label.sizeToFit()
         let size = NSSize(width: label.frame.width + 20, height: label.frame.height + 10)
         label.frame.origin = NSPoint(x: 10, y: 5)
@@ -68,12 +84,7 @@ final class SuggestionHint {
             origin.y = rect.minY - size.height - 4
         }
 
-        let background = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
-        background.material = .popover
-        background.state = .active
-        background.wantsLayer = true
-        background.layer?.cornerRadius = 6
-        background.addSubview(label)
+        background.frame = NSRect(origin: .zero, size: size)
 
         let panel = self.panel ?? NSPanel(contentRect: NSRect(origin: origin, size: size),
                                           styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -83,11 +94,11 @@ final class SuggestionHint {
         panel.level = .popUpMenu
         panel.ignoresMouseEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .transient, .ignoresCycle]
-        panel.contentView = background
+        if panel.contentView !== background { panel.contentView = background }
         let base = NSRect(origin: origin, size: size)
         baseFrame = base
         panel.setFrame(avoided(base), display: true)
-        panel.orderFrontRegardless()
+        fader.show(panel)
         self.panel = panel
         shownText = text
 
@@ -97,7 +108,7 @@ final class SuggestionHint {
         let current = generation
         DispatchQueue.main.asyncAfter(deadline: .now() + duration) { [weak self] in
             guard let self, self.generation == current else { return }
-            self.panel?.orderOut(nil)
+            if let panel = self.panel { self.fader.hide(panel) }
             self.shownText = nil
         }
     }
@@ -106,14 +117,14 @@ final class SuggestionHint {
     func hide() {
         guard shownText != nil || panel?.isVisible == true else { return }
         generation += 1
-        panel?.orderOut(nil)
+        if let panel { fader.hide(panel) }
         shownText = nil
         baseFrame = nil
     }
 
     /// 候補ウィンドウなどが出た・動いたあとに、避ける前の位置から置き直す (出していなければ何もしない)。
     func reposition() {
-        guard let panel, panel.isVisible, let baseFrame else { return }
+        guard let panel, fader.isShown(panel), let baseFrame else { return }
         let frame = avoided(baseFrame)
         if frame.origin != panel.frame.origin { panel.setFrameOrigin(frame.origin) }
     }

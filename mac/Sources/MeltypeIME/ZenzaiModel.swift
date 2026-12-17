@@ -69,6 +69,13 @@ final class ZenzaiModel {
     /// 設定が ON のあいだに 1 度試した。失敗しても、設定を OFF → ON にし直すまで、取り直さない (通信を繰り返さない)。
     private var attempted = false
     private var timer: Timer?
+    /// データフォルダー (config.json の置き場所) の変更の知らせ (要件 115)。作れないあいだは nil (2 秒ごとのタイマーだけで見る)。メインスレッドだけ。
+    private var watcher: DispatchSourceFileSystemObject?
+    /// 知らせのまとめ (続けて届いても、落ち着いてから 1 回だけ poll する)。メインスレッドだけ。
+    private var coalescer = ZenzaiWatchCoalescer()
+    private var pendingFire: DispatchWorkItem?
+    /// 最後に見た設定 (Zenzai が ON か)。タイマーの間隔を決めるのに使う。メインスレッドだけ。
+    private var lastEnabled = false
     /// 状態が変わったとき (メインスレッド)。テストが待つのに使う。
     var onChange: (() -> Void)?
     /// 取得・検査の世代。設定を OFF にして中止するたびに進め、古い世代の結果 (遅れて届く完了) は捨てる。メインスレッドだけ。
@@ -100,15 +107,93 @@ final class ZenzaiModel {
 
     // ---- 取得を始める ----
 
-    /// IME の起動時に 1 回呼ぶ。2 秒ごとに設定を見て、ON ならモデルを用意する (設定タブでの切り替えは、別のプロセスが config.json を書くので、これで拾う)。
+    /// IME の起動時に 1 回呼ぶ。設定を見て、ON ならモデルを用意する (設定タブでの切り替えは、別のプロセスが config.json を書くので、それを拾う)。
+    /// 拾い方 (要件 115): データフォルダーの変更の知らせ (config.json は置き換えで書かれるので、ファイルではなくフォルダーを見る) で、落ち着いてからすぐ見る。
+    /// タイマーはその保険で、ON のあいだと、知らせを受けられないあいだは今までどおり 2 秒ごと。OFF で知らせを受けられるあいだは 30 秒ごと。どちらも許容幅を付ける。
     func start() {
         guard timer == nil else { return }
-        poll(enabled: NativeCore.shared.zenzaiEnabled)
-        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
-            ZenzaiModel.shared.poll(enabled: NativeCore.shared.zenzaiEnabled)
-            // 準備ができたら、入力の無いときにモデルを先に読み込む (最初のキーで止まらないように)。OFF のあいだは変換エンジンを作らない
-            if ZenzaiModel.shared.isUsable { MeltypeConverter.shared.warmUpZenzaiIfIdle() }
+        startWatching()
+        lastEnabled = NativeCore.shared.zenzaiEnabled
+        poll(enabled: lastEnabled)
+        reschedule()
+    }
+
+    /// タイマー・知らせの 1 回分 (メインスレッド)。設定を見て poll し、準備ができていれば先読みし、タイマーの間隔を合わせ直す。
+    private func tick() {
+        // フォルダーが後からできた・作り直されたときは、ここで見張りを作り直す (作れなければ 2 秒ごとのまま)
+        if watcher == nil { startWatching() }
+        lastEnabled = NativeCore.shared.zenzaiEnabled
+        poll(enabled: lastEnabled)
+        // 準備ができたら、入力の無いときにモデルを先に読み込む (最初のキーで止まらないように)。OFF のあいだは変換エンジンを作らない
+        if isUsable { MeltypeConverter.shared.warmUpZenzaiIfIdle() }
+        reschedule()
+    }
+
+    /// タイマーを、今の設定と見張りの有無に合った間隔・許容幅にする (同じなら作り直さない)。メインスレッド。
+    private func reschedule() {
+        let timing = ZenzaiPollTiming.timing(enabled: lastEnabled, watching: watcher != nil)
+        if let timer, timer.isValid, timer.timeInterval == timing.interval {
+            timer.tolerance = timing.tolerance
+            return
         }
+        timer?.invalidate()
+        let next = Timer.scheduledTimer(withTimeInterval: timing.interval, repeats: true) { [weak self] _ in self?.tick() }
+        next.tolerance = timing.tolerance
+        timer = next
+    }
+
+    /// データフォルダーの変更の知らせを受け始める。フォルダーが無い・開けないときは何もしない (2 秒ごとのタイマーで見る)。メインスレッド。
+    private func startWatching() {
+        guard watcher == nil else { return }
+        let descriptor = open(dataDirectoryURL.path, O_EVTONLY)
+        guard descriptor >= 0 else { return }
+        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: [.write, .delete, .rename], queue: .main)
+        // 知らせは今の見張り (self.watcher) から読む (取り替えるときは前のものを cancel するので、前の見張りの知らせはもう呼ばれない)
+        source.setEventHandler { [weak self] in
+            guard let self, let current = self.watcher else { return }
+            if !current.data.isDisjoint(with: [.delete, .rename]) {
+                // フォルダーそのものが消えた・名前が変わった。この見張りはもう当てにならないので、やめる。続く tick ですぐ作り直しを試し、作れなければ 2 秒ごとに戻す
+                self.stopWatching()
+                self.tick()
+                return
+            }
+            self.noteDirectoryChange()
+        }
+        source.setCancelHandler { close(descriptor) }
+        watcher = source
+        source.resume()
+    }
+
+    private func stopWatching() {
+        watcher?.cancel()
+        watcher = nil
+        pendingFire?.cancel()
+        pendingFire = nil
+        coalescer = ZenzaiWatchCoalescer()
+    }
+
+    /// 単調な時計の秒 (DispatchQueue.asyncAfter と同じ時計)。
+    private static func uptime() -> TimeInterval { TimeInterval(DispatchTime.now().uptimeNanoseconds) / 1_000_000_000 }
+
+    /// フォルダーが変わった知らせ。まとめて、落ち着いたら 1 回だけ tick する。メインスレッド。
+    private func noteDirectoryChange() {
+        let now = Self.uptime()
+        scheduleFire(at: coalescer.note(at: now), now: now)
+    }
+
+    private func scheduleFire(at deadline: TimeInterval, now: TimeInterval) {
+        pendingFire?.cancel()
+        let item = DispatchWorkItem { [weak self] in self?.fireCoalesced() }
+        pendingFire = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(0, deadline - now), execute: item)
+    }
+
+    private func fireCoalesced() {
+        pendingFire = nil
+        let now = Self.uptime()
+        let result = coalescer.fire(at: now)
+        if result.poll { tick() }
+        if let next = result.next { scheduleFire(at: next, now: now) }
     }
 
     /// 設定の ON/OFF を渡す (メインスレッド)。ON で、まだ用意できていなければ取得を始める。
