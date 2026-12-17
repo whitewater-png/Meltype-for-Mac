@@ -67,17 +67,77 @@ public struct DetectionVariant: Hashable {
     }
 }
 
+/// 行の中の一続きの文字と、その見た目の種類 (画面が色を付ける。英語は [ ] ごと 1 つ)。
+public struct ExplainRun: Hashable {
+    public enum Style: Hashable {
+        /// 見出し・矢印・区間の間の空白など (ふつうの色)。
+        case plain
+        /// 英語の区間 (アクセントカラーの背景)。text は「[英字]」。
+        case english
+        /// 日本語の区間 (灰色)。
+        case japanese
+    }
+
+    public let text: String
+    public let style: Style
+
+    public init(_ text: String, _ style: Style = .plain) {
+        self.text = text
+        self.style = style
+    }
+}
+
 /// 画面の 1 行。removableWord があれば、行の右に「この語を消す」を出す (学習した語タブと同じ削除操作)。
 public struct ExplainLine: Hashable {
     public let text: String
     public let removableWord: String?
     /// 学習した語の行が多いとき、先頭の 10 件より後ろは折りたたむ (画面が「残りを表示」で開く)。
     public let foldable: Bool
+    /// 色を付けて出すための区切り。つなげると text と同じ文字になる (読み上げ・選んでコピーする文は text のまま = 英語は [ ] で囲む)。
+    public let runs: [ExplainRun]
 
-    public init(_ text: String, removableWord: String? = nil, foldable: Bool = false) {
+    public init(_ text: String, removableWord: String? = nil, foldable: Bool = false, runs: [ExplainRun]? = nil) {
         self.text = text
         self.removableWord = removableWord
         self.foldable = foldable
+        self.runs = runs ?? [ExplainRun(text)]
+    }
+
+    /// 見出し (prefix) + 区間の行。text は prefix + DetectionExplanation.render(segments)。
+    init(prefix: String, segments: [DetectionSegment], removableWord: String? = nil, foldable: Bool = false) {
+        let runs = [ExplainRun(prefix)] + DetectionExplanation.renderRuns(segments)
+        self.init(runs.map(\.text).joined(), removableWord: removableWord, foldable: foldable, runs: runs)
+    }
+}
+
+/// 「判定を調べる」の結果の区間を、学習した語に足して直す操作 (画面の「区間を直す」の 1 項目)。
+/// 英語の区間 → 打った英字を「かなにする」、日本語の区間 → その区間の打った英字を「英字のまま」で、学習した語に足す。
+public struct SegmentFix: Hashable {
+    /// 学習した語に渡す語 (小文字の英字)。
+    public let word: String
+    /// true = 英字のまま覚える、false = かなにする。
+    public let english: Bool
+    /// もう学習した語にあるとき、その語 (setLearned の oldWord。足すのでなく、向きを直す)。無ければ nil。
+    public let oldWord: String?
+    /// 今の区間の見え方 (日本語の区間ならかな、英語の区間なら打った英字)。
+    public let shown: String
+
+    public init(word: String, english: Bool, oldWord: String?, shown: String) {
+        self.word = word
+        self.english = english
+        self.oldWord = oldWord
+        self.shown = shown
+    }
+
+    /// メニューの項目の文字。
+    public var title: String {
+        english ? "「\(word)」(\(shown)) を英字のまま覚える" : "「\(word)」をかなにする"
+    }
+
+    /// 足した・直したあとに出す 1 行 (「学習した語」タブの言い方に合わせる)。
+    public var doneMessage: String {
+        let kind = english ? "英字のまま" : "かなにする"
+        return oldWord == nil ? "「\(word)」を「\(kind)」で学習した語に追加しました" : "学習した語「\(word)」を「\(kind)」に直しました"
     }
 }
 
@@ -136,7 +196,18 @@ public struct DetectionExplanation: Equatable {
 
     /// 区間を 1 行の文にする: 英語は [ ] で囲み、区間の間は空白をあける (きょうは [sushi] です)。日本語だけなら空白は入らない。
     public static func render(_ segments: [DetectionSegment]) -> String {
-        segments.isEmpty ? "(なし)" : segments.map { $0.isEnglish ? "[\($0.text)]" : $0.text }.joined(separator: " ")
+        renderRuns(segments).map(\.text).joined()
+    }
+
+    /// render と同じ文を、区間ごとの見た目の種類に分けたもの (つなげると render と同じ)。
+    public static func renderRuns(_ segments: [DetectionSegment]) -> [ExplainRun] {
+        guard !segments.isEmpty else { return [ExplainRun("(なし)")] }
+        var runs: [ExplainRun] = []
+        for (index, segment) in segments.enumerated() {
+            if index > 0 { runs.append(ExplainRun(" ")) }
+            runs.append(segment.isEnglish ? ExplainRun("[\(segment.text)]", .english) : ExplainRun(segment.text, .japanese))
+        }
+        return runs
     }
 
     /// 学習した語を外す行を、折りたたまずに出す件数 (これより多い分は foldable)。
@@ -163,7 +234,7 @@ public struct DetectionExplanation: Equatable {
     /// 画面に出す行 (固定幅の文字で出す)。学習した語を外して結果が変わった行には、その語を消すボタン用の語を付ける。
     /// 語を外しても変わらない行は出さない (区間に含まれるだけで、効いていない語なので)。
     public var lines: [ExplainLine] {
-        var result = [ExplainLine("結果 (確定前の区間分け): " + Self.render(segments))]
+        var result = [ExplainLine(prefix: "結果 (確定前の区間分け): ", segments: segments)]
         if !segments.isEmpty {
             result.append(ExplainLine("1 つだけ条件を変えた場合:"))
             var any = false
@@ -174,10 +245,13 @@ public struct DetectionExplanation: Equatable {
                 if isWord && !variant.changed { continue }
                 any = true
                 if isWord { wordRows += 1 }
-                let outcome = variant.changed ? Self.render(variant.segments) : "変わりません"
-                result.append(ExplainLine("  \(label) → \(outcome)",
-                                          removableWord: isWord ? String(variant.name.dropFirst("memory-without:".count)) : nil,
-                                          foldable: isWord && wordRows > Self.visibleWordRows))
+                let word = isWord ? String(variant.name.dropFirst("memory-without:".count)) : nil
+                let foldable = isWord && wordRows > Self.visibleWordRows
+                if variant.changed {
+                    result.append(ExplainLine(prefix: "  \(label) → ", segments: variant.segments, removableWord: word, foldable: foldable))
+                } else {
+                    result.append(ExplainLine("  \(label) → 変わりません", removableWord: word, foldable: foldable))
+                }
             }
             if !any { result.append(ExplainLine("  (試せる条件がありません)")) }
         }
@@ -185,6 +259,88 @@ public struct DetectionExplanation: Equatable {
             result.append(ExplainLine("まだ効いていない学習 (もう一度英字にすると効きます): " + pending.map { "「\($0)」" }.joined(separator: " ")))
         }
         return result
+    }
+
+    /// 学習した語に渡せる語の長さの上限 (Core の WordList.MaxWordLength と同じ。超える語は本体が断るので、項目を出さない)。
+    public static let maxLearnedWordLength = 64
+
+    /// 結果の区間 (segments) を直す項目 (区間の順。出せる区間が無ければ空)。typed は調べた打った文字、learned は今の学習した語。
+    /// - 英語の区間: 打った英字 (小文字にする) を「かなにする」。
+    /// - 日本語の区間: 本体はかなしか返さないので、英語の区間の位置を打った文字の中で決めて、その間の英字を「英字のまま」にする。
+    ///   位置が 1 通りに決まらない・日本語の区間が続く・打った文字と合わないときは、日本語の区間には出さない (違う語を覚えさせないため)。
+    /// - 語は英字 (a〜z) だけで 2〜64 文字 (学習した語の決まり)。同じ語が英語と日本語の両方の区間にあれば、どちらも出さない (どちらにすべきか決まらない)。
+    /// - もう学習した語にある語は oldWord を付ける (足すと「もう一覧にあります」で断られるので、向きを直す)。
+    public func fixes(typed: String, learned: [String]) -> [SegmentFix] {
+        let texts = Self.typedTexts(of: segments, typed: typed)
+        let existing = Set(learned.map { $0.lowercased() })
+        var candidates: [SegmentFix] = []
+        for (segment, text) in zip(segments, texts) {
+            guard let word = text?.lowercased(), Self.isLearnableWord(word) else { continue }
+            let fix = SegmentFix(word: word, english: !segment.isEnglish, oldWord: existing.contains(word) ? word : nil, shown: segment.text)
+            if !candidates.contains(where: { $0.word == fix.word && $0.english == fix.english }) { candidates.append(fix) }
+        }
+        let conflicting = Set(candidates.filter { fix in candidates.contains { $0.word == fix.word && $0.english != fix.english } }.map(\.word))
+        return candidates.filter { !conflicting.contains($0.word) }
+    }
+
+    /// 学習した語にできる形か (小文字の英字だけで 2〜64 文字)。
+    static func isLearnableWord(_ word: String) -> Bool {
+        (2...maxLearnedWordLength).contains(word.count) && word.unicodeScalars.allSatisfy { $0.value >= 0x61 && $0.value <= 0x7A }
+    }
+
+    /// 区間ごとの打った文字。英語の区間はその英字のまま、日本語の区間は前後の英語の区間の間の英字。
+    /// 英語の区間の置き方が 1 通りに決まらない・打った文字と合わないときは、日本語の区間を全部 nil にする。続いた日本語の区間も nil。
+    static func typedTexts(of segments: [DetectionSegment], typed: String) -> [String?] {
+        let chars = Array(typed)
+        var result: [String?] = segments.map { $0.isEnglish ? $0.text : nil }
+        let reversed = segments.reversed().map { DetectionSegment(isEnglish: $0.isEnglish, text: String($0.text.reversed())) }
+        guard let left = englishStarts(segments, chars), let right = englishStarts(reversed, Array(chars.reversed())) else { return result }
+        // 後ろから決めた置き方を、前からの位置に戻す (後ろからの始まり + 英字の長さ = 前からの終わり)
+        var mirrored = Array(repeating: -1, count: segments.count)
+        for (offset, start) in right.enumerated() where start >= 0 {
+            let index = segments.count - 1 - offset
+            mirrored[index] = chars.count - start - Array(segments[index].text).count
+        }
+        guard left == mirrored else { return result }
+        // 日本語の区間は、前の英語の区間の終わり (無ければ先頭) から、次の英語の区間の始まり (無ければ末尾) まで
+        var index = 0
+        while index < segments.count {
+            guard !segments[index].isEnglish else { index += 1; continue }
+            var end = index
+            while end + 1 < segments.count, !segments[end + 1].isEnglish { end += 1 }
+            if end == index {
+                let from = index == 0 ? 0 : left[index - 1] + Array(segments[index - 1].text).count
+                let to = index + 1 < segments.count ? left[index + 1] : chars.count
+                if from < to { result[index] = String(chars[from..<to]) }
+            }
+            index = end + 1
+        }
+        return result
+    }
+
+    /// 英語の区間の、打った文字の中での始まり (前から一番早い置き方。日本語の区間は -1)。日本語の区間は 1 文字以上を取り、
+    /// 英語の区間どうしが隣り合うときは間をあけない。置けなければ nil。前からも後ろからも同じ置き方になれば、置き方は 1 通り。
+    private static func englishStarts(_ segments: [DetectionSegment], _ chars: [Character]) -> [Int]? {
+        var starts = Array(repeating: -1, count: segments.count)
+        var position = 0
+        var gap = 0   // 直前に続いた日本語の区間の数 (それぞれ 1 文字以上)
+        for (index, segment) in segments.enumerated() {
+            guard segment.isEnglish else { gap += 1; continue }
+            let word = Array(segment.text)
+            guard !word.isEmpty else { return nil }
+            var match: Int?
+            var start = position + gap
+            while start + word.count <= chars.count {
+                if Array(chars[start..<(start + word.count)]) == word { match = start; break }
+                if gap == 0 { break }   // 前が英語 (か先頭) なら、すぐ続いていないと合わない
+                start += 1
+            }
+            guard let found = match else { return nil }
+            starts[index] = found
+            position = found + word.count
+            gap = 0
+        }
+        return chars.count - position >= gap && (gap > 0 || position == chars.count) ? starts : nil
     }
 
     /// lines を 1 つの文にしたもの (--self-test・VoiceOver 用)。ボタンのある行には [この語を消す] を付ける。
@@ -204,6 +360,7 @@ public enum DetectionExplainInput {
     public static let guidance =
         "ここに出るのは確定する前の区間分けです。確定のしかた (Space / Enter) や、確定したあとの自動の直しで変わることがあります。"
         + "「前の文字」が空のときは、入力欄の直前に何も無いときの判定です (IME は、自分が直前に確定した文字の向きを引き継ぐので、続けて打つと違う答えになることがあります)。"
+        + "結果の右の「区間を直す」から、区間の語を「英字のまま」か「かなにする」で学習した語に足して、その場で判定し直せます。"
         + "英語にしたい語は『学習した語』に足すか、データフォルダの dictionaries/english.txt (固有名詞は propernouns.txt) に書きます (ユーザー辞書と専門用語集は日英の判定には効きません)。"
         + "english.txt・propernouns.txt は、IME が入力のセッションを作るとき (アプリや入力欄ごと。作り直しは macOS 任せ) に読み込むので、"
         + "直したあとは、Meltype を入れ直すかログインし直すまで、開いたままの入力欄に反映されないことがあります。"

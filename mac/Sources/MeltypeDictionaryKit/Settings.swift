@@ -163,3 +163,18 @@ public enum SettingsLayout {
         SearchText.normalize(query).components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }
     }
 }
+
+/// 設定タブの取り消し (⌘Z) で書き戻す値。画面 (AppKit) から切り離して、--self-test で確かめられるようにしてある。
+/// 設定ファイルの形式は変えない (書き戻しも、ふだんの変更と同じ setSetting を 1 項目ずつ呼ぶ)。
+public enum SettingsUndo {
+    /// before (変える前) と after (変えた後) で値が違う項目の、before の値。after を before に戻すときに書き戻す。
+    /// 片方にしか無い項目 (一覧から消えた・増えた項目) は戻さない。並びは親を子より先に (親を ON に戻してから子を戻す)、あとは鍵の順。
+    public static func restoring(before: [String: SettingValue], after: [String: SettingValue]) -> [(key: String, value: SettingValue)] {
+        let keys = before.keys.filter { key in after[key].map { $0 != before[key] } ?? false }
+        let sorted = keys.sorted { a, b in
+            let childA = SettingsLayout.parents[a] != nil, childB = SettingsLayout.parents[b] != nil
+            return childA == childB ? a < b : !childA
+        }
+        return sorted.compactMap { key in before[key].map { (key: key, value: $0) } }
+    }
+}

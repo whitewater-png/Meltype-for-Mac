@@ -227,6 +227,8 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
 
     /// IME などほかのプロセスが分野・除外を変えていたら読み直す。
     func pollChanges() {
+        // 最後に開いたタブから始めると (要件 094 D8)、このタブの view がまだ作られていないことがある。開いたときに viewDidLoad で読む
+        guard isViewLoaded else { return }
         let revision = dictionary.termRevision()
         guard revision != lastRevision else { return }
         reloadSources()
