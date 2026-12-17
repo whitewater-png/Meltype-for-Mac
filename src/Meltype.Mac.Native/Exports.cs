@@ -76,6 +76,7 @@ public static unsafe class Exports
     /// 12: クリップボードの文字 (meltype_init の clipboard) を足した。
     /// 13: 予測の Delete で azooKey の学習を消す (meltype_init の forget) を足した。
     /// 13 のまま: ユーザー辞書の書き出しの形式を選ぶ meltype_userdict_export_format を足した (109。既存の関数の引数と意味は変えていない)。
+    /// 13 のまま: ユーザー辞書の取り込む前の確認 meltype_userdict_import_preview を足した (113。既存の関数の引数と意味は変えていない)。
     /// </summary>
     public const int AbiVersion = 13;
 
@@ -608,6 +609,28 @@ public static unsafe class Exports
         catch (Exception ex)
         {
             return Failure("ユーザー辞書の取り込み", ex);
+        }
+    }
+
+    /// <summary>
+    /// 取り込む前の確認 (要件 113。「Meltype 辞書」の画面だけが使う)。ファイル (path) を読み、meltype_userdict_import と同じ規則で数えた結果の JSON を *preview に返す
+    /// (形は DictionaryManagement.FormatImportPreview)。ユーザー辞書は変えない。だめなら理由 (取り込みと同じ文)、できたら NULL。
+    /// この関数を足しただけで既存の関数は変えていないので、FFI の版数 (AbiVersion) は変えない。
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_userdict_import_preview")]
+    public static byte* UserDictImportPreview(byte* path, byte** preview)
+    {
+        if (preview != null) *preview = null;
+        try
+        {
+            var error = DictionaryManagement.PreviewImport(DictionaryManagement.UserWords, FromUtf8(path) ?? "", out var json);
+            if (error is not null) return ToUtf8(error);
+            if (preview != null) *preview = ToUtf8(json);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return Failure("ユーザー辞書の取り込みの確認", ex);
         }
     }
 

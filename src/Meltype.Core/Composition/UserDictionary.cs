@@ -436,13 +436,19 @@ public sealed class UserDictionary
     }
 
     /// <summary>
+    /// まとめて登録する前のそろえ方: 読みをそろえ (<see cref="NormalizeReading"/>)、語の前後の空白を取る。
+    /// <see cref="AddMany"/> と、取り込む前の確認 (<see cref="UserDictionaryFile.Preview"/>。要件 113) で同じものを使う (数え方を食い違わせないため)。
+    /// </summary>
+    internal static UserWord PrepareForAdd(UserWord word) => new(NormalizeReading(word.Reading), word.Word.Trim());
+
+    /// <summary>
     /// まとめて登録する (取り込み・管理画面の「複製」)。読みと単語が同じものが既にあれば飛ばし、不正なものも飛ばす。
     /// 1 回の読み直し・1 回の保存で済ませる (1 語ずつ登録すると、語数の 2 乗の時間がかかる)。新しく登録した語を added に返す (取り消すときに使う)。
     /// 保存できなければ理由を返し、added は空。
     /// </summary>
     public string? AddMany(IEnumerable<UserWord> words, out IReadOnlyList<UserWord> added)
     {
-        var incoming = words.Select(w => new UserWord(NormalizeReading(w.Reading), w.Word.Trim())).Where(w => Validate(w.Reading, w.Word) is null).ToList();
+        var incoming = words.Select(PrepareForAdd).Where(w => Validate(w.Reading, w.Word) is null).ToList();
         var list = new List<UserWord>();
         var error = Mutate(current =>
         {

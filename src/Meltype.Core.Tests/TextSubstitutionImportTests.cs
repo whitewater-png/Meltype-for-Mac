@@ -141,6 +141,57 @@ internal static class TextSubstitutionImportTests
     }
 
     [Test]
+    public static void Plist_Preview_CountsLikeImport()
+    {
+        // 取り込む前の確認 (要件 113) も、テキスト置換の plist を取り込みと同じ規則で数える (タブ区切りの行として読んで、全部を「形が合わない」にしない)。
+        // 行番号は、その件の <dict> の始まりの行 (XML の宣言・DOCTYPE・<plist>・<array> の 4 行の後で、1 件は 6 行)
+        var text = Header + Plist(Entry("よろ", "よろしくお願いします"), Entry("ゆきしろ", "雪代"), Entry("omw", "On my way!"), Entry("よろ", "よろしくお願いします"));
+        var preview = UserDictionaryFile.Preview(Utf8(text), [new UserWord("ゆきしろ", "雪代")], sampleCount: 20);
+        Assert.Equal(1, preview.NewCount, "新しく入る語は「よろ」の 1 語");
+        Assert.Equal(1, preview.ExistingCount, "「ゆきしろ」は登録済み");
+        Assert.Equal(2, preview.SkippedCount, "英字の読み (omw) と、ファイルの中で重なる 2 つ目の「よろ」を飛ばす");
+        Assert.True(preview.Encoding.Contains("テキスト置換"), "文字コードの欄は取り込みと同じ: " + preview.Encoding);
+        Assert.Equal(new UserWord("よろ", "よろしくお願いします"), preview.NewWords.Single().Word, "新しく入る語");
+        Assert.Equal(5, preview.NewWords.Single().Line, "1 件目の <dict> は 5 行目");
+        Assert.Equal(17, preview.SkippedLines[0].Line, "3 件目 (omw) の <dict> は 17 行目");
+        Assert.Equal(23, preview.SkippedLines[1].Line, "4 件目の <dict> は 23 行目");
+        Assert.True(preview.SkippedLines[1].Reason.Contains("5 行目"), "重なりの理由は前の件の行: " + preview.SkippedLines[1].Reason);
+
+        // 取り込みと数が合う: 登録した数 = NewCount、取り込みの飛ばした数 + 登録済み・重なり = ExistingCount + SkippedCount
+        var parsed = UserDictionaryFile.Parse(Utf8(text));
+        Assert.Equal(preview.NewCount + preview.ExistingCount + preview.SkippedCount, parsed.Words.Count + parsed.Skipped, "確認と取り込みで件数の合計が同じ");
+
+        // バイナリの plist は、確認でも取り込みと同じ理由で断る
+        byte[] binary = [.. Encoding.ASCII.GetBytes("bplist00"), 0xA1, 0x01];
+        var message = "";
+        try { UserDictionaryFile.Preview(binary, []); }
+        catch (InvalidDataException ex) { message = ex.Message; }
+        Assert.Equal(UserDictionaryFile.BinaryPlistMessage, message, "バイナリの plist の理由");
+    }
+
+    [Test]
+    public static void Plist_Preview_LineNumbersAfterLeadingBlankLines()
+    {
+        // 頭の空白の行 (\n・\r\n・\r だけ) は、XML に渡す前に除くが、行番号には足し戻す (XmlReader と同じく \r\n・\r・\n をそれぞれ 1 行と数える)
+        var body = Header + Plist(Entry("よろ", "よろしくお願いします"));
+        foreach (var (head, expected) in new[] { ("", 5), ("\n\n\n", 8), ("\r\n\r\n", 7), ("\r\r", 7), ("\uFEFF\n", 6) })
+        {
+            var preview = UserDictionaryFile.Preview(Utf8(head + body), []);
+            Assert.Equal(expected, preview.NewWords.Single().Line, $"頭に {head.Replace("\r", "\\r").Replace("\n", "\\n")} があるときの 1 件目の行");
+        }
+
+        // 壊れた XML の理由の行番号も、頭の空白の行を足し戻す (3 行の空白の後の 2 行目が壊れている → 5 行目)
+        var message = "";
+        try { UserDictionaryFile.Preview(Utf8("\n\n\n<plist>\n<array><dict></array>\n</plist>\n"), []); }
+        catch (InvalidDataException ex) { message = ex.Message; }
+        Assert.True(message.Contains("(5 行目)"), "壊れた XML の行: " + message);
+
+        // 入力 (shortcut) が空の件は、タブ区切りの行と同じく「読みが空です」
+        var empty = UserDictionaryFile.Preview(Utf8(Header + Plist(Entry("", "空の読み"))), []);
+        Assert.Equal(UserDictionaryFile.EmptyReadingReason, empty.SkippedLines.Single().Reason, "空の読みの理由");
+    }
+
+    [Test]
     public static void Plist_DeeplyNestedKey_IsSkippedWithoutStackOverflow()
     {
         // key の中を 10 万段入れ子にする (約 0.7 MB。取り込みの上限 20 MB より小さい)。
