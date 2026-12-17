@@ -7,11 +7,12 @@ import MeltypeDictionaryKit
 /// メインのウインドウ: 「ユーザー辞書」「専門用語集」「学習した語」「判定を調べる」「設定」のタブ。メニューの独自の項目 (登録・取り込み・書き出し・検索・タブの切り替え) を受ける
 /// (ウインドウの delegate はアクションの responder chain に入る)。取り消す (⌘Z) は、ユーザー辞書・専門用語集のタブで 1 つの NSUndoManager を共有する
 /// (専門用語集の「直す」はユーザー辞書も変えるので、2 つのタブの変更は 1 本の履歴で戻す)。
-/// 「学習した語」「設定」「判定を調べる」のタブは辞書の取り消しを積まないので、そのタブを選んでいる間はタブごとに別の空の NSUndoManager を返す
-/// (⌘Z で隠れたタブの変更を取り消さないように)。
+/// 「学習した語」「設定」「判定を調べる」のタブは辞書の取り消しを積まないので、そのタブを選んでいる間はタブごとに別の NSUndoManager を返す
+/// (⌘Z で隠れたタブの変更を取り消さないように)。設定のタブは、設定の変更の取り消しをそのタブ用の NSUndoManager に積む。
+/// 窓の位置・大きさと、最後に開いたタブは UserDefaults に覚える (WindowState。入力欄の中身は残さない)。
 final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
     private let dictionary: NativeDictionary
-    private let tabs = NSTabViewController()
+    private let tabs = MainTabViewController()
     private let userController: UserDictionaryViewController
     private let termController: TermDictionaryViewController
     private let learnedController: LearnedWordsViewController
@@ -23,6 +24,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private let learnedUndoManager = UndoManager()
     private let settingsUndoManager = UndoManager()
     private let judgeUndoManager = UndoManager()
+    /// 覚えていた窓の位置・大きさを使ったか (使っていなければ、初めて出すときに真ん中に置く。AppDelegate.showMainWindow)。
+    private(set) var restoredFrame = false
 
     init(dictionary: NativeDictionary) {
         self.dictionary = dictionary
@@ -46,25 +49,47 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         window.isRestorable = false
         super.init(window: window)
 
+        // 最後に開いたタブ。タブを足すと最初のタブが選ばれて知らせが来るので、足す前に読んでおく
+        let savedTab = UserDefaults.standard.string(forKey: WindowState.selectedTabKey)
         tabs.tabStyle = .segmentedControlOnTop
         let userTab = NSTabViewItem(viewController: userController)
         userTab.label = "ユーザー辞書"
+        userTab.identifier = "user"
         let termTab = NSTabViewItem(viewController: termController)
         termTab.label = "専門用語集(サンプル)"
+        termTab.identifier = "term"
         tabs.addTabViewItem(userTab)
         tabs.addTabViewItem(termTab)
         let learnedTab = NSTabViewItem(viewController: learnedController)
         learnedTab.label = "学習した語"
+        learnedTab.identifier = "learned"
         tabs.addTabViewItem(learnedTab)
         // 「設定」は右端 (ほかのアプリの設定と同じく、いちばん端に置く)
         let judgeTab = NSTabViewItem(viewController: judgeController)
         judgeTab.label = "判定を調べる"
+        judgeTab.identifier = "judge"
         tabs.addTabViewItem(judgeTab)
         let settingsTab = NSTabViewItem(viewController: settingsController)
         settingsTab.label = "設定"
+        settingsTab.identifier = "settings"
         tabs.addTabViewItem(settingsTab)
         window.contentViewController = tabs
+        tabs.selectedTabViewItemIndex = WindowState.tabIndex(saved: savedTab, identifiers: tabs.tabViewItems.map { ($0.identifier as? String) ?? "" })
+        // 以後、タブを切り替えるたびに覚える (アプリが落ちても、最後に開いたタブは残る)
+        tabs.didSelect = { item in
+            guard let identifier = item?.identifier as? String else { return }
+            UserDefaults.standard.set(identifier, forKey: WindowState.selectedTabKey)
+        }
         window.setContentSize(NSSize(width: 900, height: 620))
+        // 窓の位置・大きさを覚える (UserDefaults の「NSWindow Frame …」。動かす・大きさを変えるたびに AppKit が保存する)。
+        // 覚えた位置が、外した画面の上などで見えないときは使わず、今までどおり 900×620 で真ん中に出す
+        var restored = window.setFrameUsingName(WindowState.frameAutosaveName)
+        if restored, !WindowState.isReachable(frame: window.frame, screens: NSScreen.screens.map(\.visibleFrame)) {
+            NSWindow.removeFrame(usingName: WindowState.frameAutosaveName)
+            window.setContentSize(NSSize(width: 900, height: 620))
+            restored = false
+        }
+        window.setFrameAutosaveName(WindowState.frameAutosaveName)
         window.delegate = self
         // 隠れているタブの view は window が nil になるので、シートのためにウインドウを渡しておく
         userController.hostWindow = window
@@ -75,16 +100,20 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         // 辞書の取り消しは共有の undoManager に直接積む (window.undoManager は選んでいるタブで変わるので経由しない)
         userController.dictionaryUndoManager = sharedUndoManager
         termController.dictionaryUndoManager = sharedUndoManager
+        // 設定の変更の取り消しは、設定のタブを選んでいる間の undoManager に直接積む
+        settingsController.settingsUndoManager = settingsUndoManager
         // 片方のタブの変更 (専門用語の「直す」でユーザー辞書が変わるなど) を、もう片方にもすぐ反映する
         userController.didChange = { [weak self] in self?.termController.pollChanges() }
         termController.didChange = { [weak self] in self?.userController.pollChanges() }
+        restoredFrame = restored
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     /// NSWindow の undo:/redo: (⌘Z / ⇧⌘Z) と、テキスト欄の文字の取り消しが使う undoManager はここで決まる。
-    /// ユーザー辞書・専門用語集のタブを選んでいる間だけ共有の undoManager を返す。ほかのタブでは、そのタブ専用の空の undoManager を返すので、
+    /// ユーザー辞書・専門用語集のタブを選んでいる間だけ共有の undoManager を返す。ほかのタブでは、そのタブ専用の undoManager を返すので、
     /// ⌘Z で隠れたタブの辞書の変更が取り消されることはない (辞書の変更を積む側は window.undoManager を経由せず sharedUndoManager に直接積む)。
+    /// 設定のタブの undoManager には、設定の変更の取り消しが積まれる (SettingsViewController が settingsUndoManager に直接積む)。
     func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
         switch Tab(rawValue: tabs.selectedTabViewItemIndex) {
         case .learned: return learnedUndoManager
@@ -178,5 +207,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     @objc func openDataFolder(_ sender: Any?) {
         guard let directory = dictionary.dataDirectory else { return }
         NSWorkspace.shared.open(URL(fileURLWithPath: directory, isDirectory: true))
+    }
+}
+
+/// タブを切り替えたら知らせる NSTabViewController (最後に開いたタブを覚えるため)。
+private final class MainTabViewController: NSTabViewController {
+    var didSelect: ((NSTabViewItem?) -> Void)?
+
+    override func tabView(_ tabView: NSTabView, didSelect tabViewItem: NSTabViewItem?) {
+        super.tabView(tabView, didSelect: tabViewItem)
+        didSelect?(tabViewItem)
     }
 }

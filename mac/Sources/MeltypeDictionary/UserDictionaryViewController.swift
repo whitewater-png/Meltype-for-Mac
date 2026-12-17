@@ -16,6 +16,8 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
     private let countLabel = UI.statusLabel()
     private let statusLabel = UI.statusLabel()
     private let emptyLabel = UI.emptyLabel()
+    /// 1 語も無いときに一覧の真ん中に出す案内 (最初の操作のボタンつき。検索で 0 件のときは emptyLabel)。loadView で作る。
+    private var emptyState: NSStackView!
     private var editButton: NSButton!
     private var deleteButton: NSButton!
     private var moveButton: NSButton!
@@ -73,6 +75,15 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
 
         emptyLabel.alignment = .center
         emptyLabel.translatesAutoresizingMaskIntoConstraints = false
+        // 下のボタン・ファイルメニューと同じ処理を呼ぶ
+        let emptyAdd = UI.button("単語を登録…", target: self, action: #selector(addWord(_:)))
+        emptyAdd.setAccessibilityHelp("新しい単語をユーザー辞書に登録します (⌘N)")
+        let emptyImport = UI.button("ほかの IME の辞書を取り込む…", target: self, action: #selector(importDictionary(_:)))
+        emptyImport.setAccessibilityHelp("Microsoft IME・Google 日本語入力の書き出したファイルや、Meltype の userdict.txt を取り込みます")
+        emptyState = UI.emptyState(symbol: "character.book.closed", title: "まだ単語がありません",
+                                   detail: "ほかの IME の辞書は、Microsoft IME なら「ユーザー辞書ツール」の「ツール」→「一覧の出力」、Google 日本語入力なら「辞書ツール」の「管理」→「選択した辞書をエクスポート」で書き出したファイルを取り込めます (UTF-8 か UTF-16)。",
+                                   buttons: [emptyAdd, emptyImport])
+        emptyState.isHidden = true
 
         let add = UI.button("登録…", target: self, action: #selector(addWord(_:)))
         add.setAccessibilityHelp("新しい単語をユーザー辞書に登録します (⌘N)")
@@ -83,7 +94,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         moveButton = UI.button("専門用語集へ移す…", target: self, action: #selector(moveToTermDomain(_:)))
         moveButton.setAccessibilityHelp("選んだ語を、自作の専門用語集へ移します (ユーザー辞書からは消えます。⌘Z で元に戻せます)")
         let importButton = UI.button("取り込む…", target: self, action: #selector(importDictionary(_:)))
-        importButton.setAccessibilityHelp("Microsoft IME・Google 日本語入力の書き出したファイルや、Meltype の userdict.txt を取り込みます")
+        importButton.setAccessibilityHelp("Microsoft IME・Google 日本語入力・macOS のテキスト置換の書き出したファイルや、Meltype の userdict.txt を取り込みます")
         let exportButton = UI.button("書き出す…", target: self, action: #selector(exportDictionary(_:)))
         exportButton.setAccessibilityHelp("Microsoft IME の形式で書き出します (Google 日本語入力・ATOK でも取り込めます)")
 
@@ -106,6 +117,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         // 一覧が空のときの案内は、一覧 (NSScrollView) の外の親に置いて上に重ねる。
         // NSScrollView の直下に足すと、制約の結果が位置と大きさに当てはまらず、作ったときの 4×16 のまま描かれなかった (Q32)
         root.addSubview(emptyLabel)
+        root.addSubview(emptyState)
         for view in [problemLabel, top, scroll, bottom, statusLabel] {
             view.translatesAutoresizingMaskIntoConstraints = false
             view.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32).isActive = true
@@ -119,7 +131,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
             emptyLabel.centerXAnchor.constraint(equalTo: scroll.centerXAnchor),
             emptyLabel.centerYAnchor.constraint(equalTo: scroll.centerYAnchor),
             emptyLabel.widthAnchor.constraint(lessThanOrEqualTo: scroll.widthAnchor, constant: -40),
-        ])
+        ] + UI.center(emptyState, over: scroll))
         scroll.setContentHuggingPriority(.init(1), for: .vertical)
         view = root
         tableView.sortDescriptors = [NSSortDescriptor(key: "order", ascending: false)]
@@ -139,6 +151,8 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
 
     /// IME などほかのプロセスが変えていたら読み直す (1.5 秒ごと・アプリが前に出たとき)。
     func pollChanges() {
+        // 最後に開いたタブから始めると (要件 094 D8)、このタブの view がまだ作られていないことがある。開いたときに viewDidLoad の reload で拾う
+        guard isViewLoaded else { return }
         if dictionary.userVersion() != lastVersion { reload() }
     }
 
@@ -179,12 +193,16 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         let total = list.all.count
         let shown = list.visible.count
         countLabel.stringValue = shown == total ? "全 \(total) 語" : "\(shown) / 全 \(total) 語"
+        // 1 語も無いときは、最初の操作 (登録・取り込み) のボタンつきの案内を出す。
+        // userdict.txt を読めない・大きすぎるとき (上に注意を出している) は、ファイルの語が消えたわけではないので、案内でなく今までの文にする
+        let readable = problemLabel.isHidden
+        emptyState.isHidden = !(total == 0 && readable)
         if total == 0 {
             emptyLabel.stringValue = "まだ単語がありません。「登録…」(⌘N) で登録できます。"
         } else if shown == 0 {
             emptyLabel.stringValue = "見つかりません"
         }
-        emptyLabel.isHidden = shown > 0
+        emptyLabel.isHidden = shown > 0 || !emptyState.isHidden
         let count = tableView.selectedRowIndexes.count
         editButton.isEnabled = count == 1
         deleteButton.isEnabled = count > 0
@@ -468,7 +486,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         guard let window else { return }
         let panel = NSOpenPanel()
         panel.title = "ほかの辞書を取り込む"
-        panel.message = "Microsoft IME・Google 日本語入力で書き出した辞書のファイル、または Meltype の userdict.txt を選んでください (UTF-8 か UTF-16)。"
+        panel.message = "Microsoft IME・Google 日本語入力で書き出した辞書のファイル、macOS の「テキスト置換」の一覧をデスクトップへドラッグして書き出したファイル (Text Substitutions.plist)、または Meltype の userdict.txt を選んでください (UTF-8 か UTF-16)。"
         panel.prompt = "取り込む"
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
