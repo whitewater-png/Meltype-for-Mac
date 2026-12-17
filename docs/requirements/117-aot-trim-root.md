@@ -26,6 +26,7 @@ scope: swift   # Mac のビルドが必須 (C# の変更は csproj と検査だ�
 | 同上 | `GetCustomAttribute<DisplayNameAttribute>` / `<DescriptionAttribute>` | 要らない | 上で残したプロパティの属性。Mac で `check-mac-aot-settings.py` が `config.schema.json` の `LiveConversion` の title「ライブ変換」と description、title の入った項目が 10 以上あることを見る |
 | `Config/ProjectInfo.cs` `CoreVersion` | `typeof(ProjectInfo).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()` | 要らない (Mac で確かめる) | アセンブリの属性。取れなければ版が `?` になるだけ (不具合報告の URL と実行環境の欄)。Mac で `check-mac-aot-settings.py` が `meltype_report_url` の `version=` と `Meltype.Core.csproj` の `<Version>` が同じかを見る |
 | `Detection/WordList.cs` `DictionarySource` | `Assembly.GetManifestResourceStream` / `GetManifestResourceNames` (4 か所) | 要らない | 埋め込みのリソース (dictionaries/*.txt) は刈り込まれない。Mac で既存の検査 (専門用語集の分野 civil が一覧に出る・変換の結果) と self-test で見る |
+| `Composition/SessionWarmup.cs` `SharedLoad<T>` (要件 112) | T に `[DynamicallyAccessedMembers(PublicParameterlessConstructor)]` (`Lazy<T>` の型引数と同じ注釈) | 要らない | 注釈が無いと刈り込みの解析が IL2091 を出す (2026-12-17、#109 と #114 を積んだ Mac のビルドで見つけた)。残るのは `MeaningDictionary()`・`TranslationDictionary()` の引数なしのコンストラクターだけで、実行時の動きは変わらない |
 | `Composition/DictionaryManagement.cs` | `Enum.GetValues<DetectionLevel>()` | 要らない | ジェネリック版は AOT で動く |
 | `Mac.Native/Exports.cs` | `Enum.IsDefined((DetectionLevel)level)` | 要らない | ジェネリック版は AOT で動く |
 | `Config/ProjectInfo.cs` ほか | 列挙型の `ToString` (文字列補間)・JSON の `UseStringEnumConverter` | 要らない | 列挙型の名前は AOT で動く |
