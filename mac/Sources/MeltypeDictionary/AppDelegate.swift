@@ -73,6 +73,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// ウインドウを閉じたら終わる (設定アプリと同じ。次に開くときは入力メニューから)。
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
+    /// ユーザー辞書の取り込み (裏のスレッド) の途中なら、終わるまで待ってから終える (窓を閉じた・⌘Q。取り込んだ語を、知らせずに失わないため。要件 110)。
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let controller = windowController else { return .terminateNow }
+        let now = controller.quitWhenIdle { NSApp.reply(toApplicationShouldTerminate: true) }
+        return now ? .terminateNow : .terminateLater
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         pollTimer?.invalidate()
     }

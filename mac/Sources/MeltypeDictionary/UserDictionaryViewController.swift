@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
 /// 一覧での ⌘V は「読み<Tab>単語」の行をまとめて登録し、一覧へ落とした .txt は「取り込む…」と同じ道で取り込む (どちらも 1 回の ⌘Z で戻せる。要件 100 D5)。
 /// 登録・取り込み・貼り付け・ドロップで増えた行は、背景を 0.6 秒ほど光らせて薄くしていく (視差効果を減らすなら出さない。要件 107)。
 /// 変更はすぐ userdict.txt に保存され (本体がロックの中で読み直してから書く)、動いている IME にもすぐ反映される。
+/// 取り込み (最大 20 MB) と、その後の大きな一覧の読み直しは裏のスレッドで行い、その間は「取り込んでいます…」と回して、取り込み・登録などの変更を止める (要件 110)。
 final class UserDictionaryViewController: NSViewController, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate, NSMenuItemValidation {
     private let dictionary: NativeDictionary
     private let list = RowList<UserEntry>(sort: SortSpec(column: .order, ascending: false))
@@ -25,8 +26,21 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
     private var moveButton: NSButton!
     private var lastVersion: Int32 = .min
     private let problemLabel = UI.wrapping("", secondary: false)
+    /// 取り込みの間だけ回す (要件 110)。
+    private let importSpinner = NSProgressIndicator()
+    private let importLabel = UI.statusLabel()
+    private var importButton: NSButton!
+    private var addButton: NSButton!
+    /// 空の一覧の案内のボタン (登録・取り込み)。取り込みの間は押せなくする。
+    private var emptyButtons: [NSButton] = []
+    /// 取り込みは 1 度に 1 つ。取り込みの途中の終了は、終わるまで待つ (要件 110)。
+    private var importGate = ImportGate()
+    /// 取り込みの途中に終了を頼まれたとき、取り込みが終わってから呼ぶ (アプリの終了を進める)。
+    private var quitAfterImport: (() -> Void)?
     /// ほかのタブにも変更を知らせる (専門用語集の「直す」でユーザー辞書が変わるなど)。
     var didChange: (() -> Void)?
+    /// 取り込みを始めた・終えたことを知らせる (専門用語集のタブの「直す」「複製」のボタンを合わせる。要件 110)。
+    var importingDidChange: (() -> Void)?
     /// このタブを入れているウインドウ (タブを切り替えると view.window が nil になるので、シート・取り消しはこちらを使う)。
     weak var hostWindow: NSWindow?
     private var window: NSWindow? { view.window ?? hostWindow }
@@ -89,6 +103,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         emptyAdd.setAccessibilityHelp("新しい単語をユーザー辞書に登録します (⌘N)")
         let emptyImport = UI.button("ほかの IME の辞書を取り込む…", target: self, action: #selector(importDictionary(_:)))
         emptyImport.setAccessibilityHelp("Microsoft IME・Google 日本語入力の書き出したファイルや、Meltype の userdict.txt を取り込みます")
+        emptyButtons = [emptyAdd, emptyImport]
         emptyState = UI.emptyState(symbol: "character.book.closed", title: "まだ単語がありません",
                                    detail: "ほかの IME の辞書は、Microsoft IME なら「ユーザー辞書ツール」の「ツール」→「一覧の出力」、Google 日本語入力なら「辞書ツール」の「管理」→「選択した辞書をエクスポート」で書き出したファイルを取り込めます (UTF-8 か UTF-16。ここへドロップしても取り込めます)。表計算ソフトの「読み・単語」の 2 列は、コピーして ⌘V で貼り付けられます。",
                                    buttons: [emptyAdd, emptyImport])
@@ -96,19 +111,27 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
 
         let add = UI.button("登録…", target: self, action: #selector(addWord(_:)))
         add.setAccessibilityHelp("新しい単語をユーザー辞書に登録します (⌘N)")
+        addButton = add
         editButton = UI.button("編集…", target: self, action: #selector(editSelected(_:)))
         editButton.setAccessibilityHelp("選んだ単語を直します (Return)")
         deleteButton = UI.button("削除…", target: self, action: #selector(deleteSelected(_:)))
         deleteButton.setAccessibilityHelp("選んだ単語を削除します (Delete。⌘Z で元に戻せます)")
         moveButton = UI.button("専門用語集へ移す…", target: self, action: #selector(moveToTermDomain(_:)))
         moveButton.setAccessibilityHelp("選んだ語を、自作の専門用語集へ移します (ユーザー辞書からは消えます。⌘Z で元に戻せます)")
-        let importButton = UI.button("取り込む…", target: self, action: #selector(importDictionary(_:)))
+        importButton = UI.button("取り込む…", target: self, action: #selector(importDictionary(_:)))
         importButton.setAccessibilityHelp("Microsoft IME・Google 日本語入力・macOS のテキスト置換の書き出したファイルや、Meltype の userdict.txt を取り込みます")
         let exportButton = UI.button("書き出す…", target: self, action: #selector(exportDictionary(_:)))
         exportButton.setAccessibilityHelp("ユーザー辞書を書き出します (Microsoft IME・Google 日本語入力・macOS のテキスト置換の形式から選べます)")
 
+        // 取り込みの間だけ出す (専門用語集のタブの読み込みと同じ小さい回る印)
+        importSpinner.style = .spinning
+        importSpinner.controlSize = .small
+        importSpinner.isDisplayedWhenStopped = false
+        importSpinner.setAccessibilityLabel("取り込んでいます")
+        importLabel.stringValue = "取り込んでいます…"
+        importLabel.isHidden = true
         let top = NSStackView(views: [searchField, UI.spacer(), countLabel])
-        let bottom = NSStackView(views: [add, editButton, deleteButton, moveButton, UI.spacer(), importButton, exportButton])
+        let bottom = NSStackView(views: [add, editButton, deleteButton, moveButton, UI.spacer(), importSpinner, importLabel, importButton, exportButton])
         statusLabel.setAccessibilityLabel("状態")
         // userdict.txt を読めない (文字コード・権限)・大きすぎて読み込んでいないときの警告 (ふだんは隠す)
         problemLabel.textColor = .systemOrange
@@ -126,7 +149,8 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         root.highlightTarget = scroll
         root.acceptedFile = { [weak self] urls in
             // シート (登録・取り込みの知らせなど) を出している間は受けない (知らせのシートが重ならないように)
-            guard let self, self.window?.attachedSheet == nil else { return nil }
+            // 取り込みの途中も受けない (二重に取り込まない。要件 110)
+            guard let self, self.window?.attachedSheet == nil, !self.importGate.isRunning else { return nil }
             return PastedWords.importableFile(urls)
         }
         root.onDrop = { [weak self] url in
@@ -193,28 +217,33 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
     func pollChanges() {
         // 最後に開いたタブから始めると (要件 094 D8)、このタブの view がまだ作られていないことがある。開いたときに viewDidLoad の reload で拾う
         guard isViewLoaded else { return }
+        // 取り込みの途中は読み直さない (本体が取り込みで書いている間、メインスレッドが本体のロックを待って固まらないように。終われば読み直す。要件 110)
+        guard !importGate.isRunning else { return }
         if dictionary.userVersion() != lastVersion { reload() }
     }
 
     /// 一覧を読み直す。選んでいた語は選んだまま。
     func reload() {
-        let version = dictionary.userVersion()
-        guard let entries = dictionary.userEntries() else {
+        apply(UserListSnapshot.read(from: dictionary))
+    }
+
+    /// 読み直した一覧を画面に出す (reload と、裏のスレッドで読み直した取り込みの後で共通。要件 110)。
+    private func apply(_ snapshot: UserListSnapshot) {
+        guard let prepared = snapshot.prepared else {
             showStatus("ユーザー辞書を読めませんでした。データフォルダの userdict.txt を確認してください。")
             return
         }
-        lastVersion = version
-        updateProblem()
+        lastVersion = snapshot.version
+        updateProblem(snapshot.problem)
         let selected = selectedKeys()
-        list.replace(entries)
+        list.replace(prepared)
         tableView.reloadData()
         UI.select(Set(selected), in: tableView, rows: list.visible.map(\.key))
         updateState()
     }
 
     /// 読めない・大きすぎるファイルなら警告を出す (一覧が 0 語に見えても、ファイルの中身が消えたわけではないことを伝える)。
-    private func updateProblem() {
-        let problem = dictionary.userProblem()
+    private func updateProblem(_ problem: String?) {
         let message = problem.map { "注意: \($0)" } ?? ""
         if message != problemLabel.stringValue, !message.isEmpty { UI.announce(problem ?? "", in: window) }
         problemLabel.stringValue = message
@@ -244,10 +273,18 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         }
         emptyLabel.isHidden = shown > 0 || !emptyState.isHidden
         let count = tableView.selectedRowIndexes.count
-        editButton.isEnabled = count == 1
-        deleteButton.isEnabled = count > 0
-        moveButton.isEnabled = count > 0
+        // 取り込みの間は、語を変える操作を止める (本体が取り込みで書き終えるまで、メインスレッドが本体のロックを待たないように。要件 110)
+        let idle = !importGate.isRunning
+        editButton.isEnabled = idle && count == 1
+        deleteButton.isEnabled = idle && count > 0
+        moveButton.isEnabled = idle && count > 0
+        addButton.isEnabled = idle
+        importButton.isEnabled = idle
+        for button in emptyButtons { button.isEnabled = idle }
     }
+
+    /// 取り込み中か (メニューの「単語を登録…」「ほかの辞書を取り込む…」を止める。要件 110)。
+    var isImporting: Bool { importGate.isRunning }
 
     /// 語を選んでいるか (メニューの「専門用語集へ移す…」を使えるか)。
     var hasSelection: Bool { !tableView.selectedRowIndexes.isEmpty }
@@ -348,11 +385,14 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        let idle = !importGate.isRunning
         switch menuItem.action {
-        case #selector(editSelected(_:)): return tableView.selectedRowIndexes.count == 1
-        case #selector(deleteSelected(_:)), #selector(copy(_:)), #selector(delete(_:)), #selector(moveToTermDomain(_:)): return !tableView.selectedRowIndexes.isEmpty
+        case #selector(editSelected(_:)): return idle && tableView.selectedRowIndexes.count == 1
+        case #selector(copy(_:)): return !tableView.selectedRowIndexes.isEmpty
+        case #selector(deleteSelected(_:)), #selector(delete(_:)), #selector(moveToTermDomain(_:)): return idle && !tableView.selectedRowIndexes.isEmpty
+        case #selector(addWord(_:)), #selector(importDictionary(_:)): return idle
         // 中身は読まない (大きな文字をメニューを開くたびに読まないように)。行の形でなければ、押したときに理由を出す
-        case #selector(paste(_:)): return NSPasteboard.general.availableType(from: [.string]) != nil
+        case #selector(paste(_:)): return idle && NSPasteboard.general.availableType(from: [.string]) != nil
         default: return true
         }
     }
@@ -409,7 +449,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
     }
 
     @objc func addWord(_ sender: Any?) {
-        guard let window else { return }
+        guard let window, !importGate.isRunning else { return }
         let editor = WordEditor(.init(title: "単語を登録", explanation: "登録した語は、変換で最優先に使われます (専門用語集・変換エンジンより先)。ただし読みが 2 文字以下の語は、変換エンジンが文節の途中と判断した場所では使われません。", confirmTitle: "登録", key: WordKey(reading: "", word: "")),
                                 validate: { [dictionary] in dictionary.check($0, except: nil) },
                                 submit: { [weak self] key in self?.perform(.add(key), message: "「\(key.word)」(\(key.reading)) を登録しました", hiddenMessage: "登録しました (検索条件に合わないため表示されていません)", select: [key], flash: true) },
@@ -419,7 +459,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
 
     @objc func editSelected(_ sender: Any?) {
         let keys = selectedKeys()
-        guard keys.count == 1, let original = keys.first, let window else { return }
+        guard keys.count == 1, let original = keys.first, let window, !importGate.isRunning else { return }
         let editor = WordEditor(.init(title: "単語を編集", explanation: nil, confirmTitle: "保存", key: original),
                                 validate: { [dictionary] in dictionary.check($0, except: original) },
                                 submit: { [weak self] key in self?.perform(.update(from: original, to: key), message: "「\(key.word)」(\(key.reading)) に直しました", hiddenMessage: "直しました (検索条件に合わないため表示されていません)", select: [key]) },
@@ -432,7 +472,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
 
     @objc func deleteSelected(_ sender: Any?) {
         let keys = selectedKeys()
-        guard !keys.isEmpty, let window else { return }
+        guard !keys.isEmpty, let window, !importGate.isRunning else { return }
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = keys.count == 1 ? "「\(keys[0].word)」(\(keys[0].reading)) を削除しますか？" : "選んだ \(keys.count) 語を削除しますか？"
@@ -455,7 +495,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
     /// 選んだ語を、自作の専門用語集へ移す (先を選ぶシート → 本体が検めて移す。専門用語集に入れられない語はユーザー辞書に残して、あとで知らせる)。
     @objc func moveToTermDomain(_ sender: Any?) {
         let keys = selectedKeys()
-        guard !keys.isEmpty, let window else { return }
+        guard !keys.isEmpty, let window, !importGate.isRunning else { return }
         let domains = dictionary.termDomains().filter(\.isUser)
         TermSheets.chooseMoveTarget(count: keys.count, domains: domains, in: window) { [weak self] choice in
             guard let self else { return nil }
@@ -537,7 +577,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
     /// (表計算ソフトの 2 列・この一覧でコピーした行・ほかの IME の書き出しの中身)。登録済み・登録できない語は飛ばす (取り込みと同じ)。
     /// 1 回の ⌘Z で、貼り付けで新しく登録した語をまとめて消せる (取り込みと同じ取り消し)。検索欄などに入力中は、その欄への貼り付けになる (ここは呼ばれない)。
     @objc func paste(_ sender: Any?) {
-        guard let text = NSPasteboard.general.string(forType: .string) else { return }
+        guard !importGate.isRunning, let text = NSPasteboard.general.string(forType: .string) else { return }
         if PastedWords.isTooLarge(text) {
             UI.showError("貼り付ける文字が大きすぎます (\(PastedWords.maxBytes / 1024 / 1024) MB まで)。ファイルに保存して「取り込む…」で取り込んでください。", title: "貼り付けられませんでした", in: window)
             return
@@ -573,7 +613,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
     // ---- 取り込み・書き出し ----
 
     @objc func importDictionary(_ sender: Any?) {
-        guard let window else { return }
+        guard let window, !importGate.isRunning else { return }
         let panel = NSOpenPanel()
         panel.title = "ほかの辞書を取り込む"
         panel.message = "Microsoft IME・Google 日本語入力で書き出した辞書のファイル、macOS の「テキスト置換」の一覧をデスクトップへドラッグして書き出したファイル (Text Substitutions.plist)、または Meltype の userdict.txt を選んでください (UTF-8 か UTF-16)。"
@@ -588,23 +628,57 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
     }
 
     /// ファイルを取り込む (「取り込む…」のパネルと、一覧へのドロップで共通。文字コードの判定・大きさの上限は本体の取り込みと同じ)。
+    /// 本体の取り込み (ファイルの読み込み・解析・登録・保存) と、その後の一覧の読み直し (本体の一覧 → 行 → 検索の鍵) は裏のスレッドで行う (要件 110)。
+    /// 本体の関数は C# 側でロックしているので、どのスレッドから呼んでもよい (NativeDictionary の注。UserDictionary は変更を _gate のロックの中で行う)。
+    /// 終わったら、メインスレッドで今までと同じ順に: 一覧を出す → 取り消しを積む → ほかのタブに知らせる → 状態の行 → 知らせのシート → 閉じたら光らせる。
     private func importFile(at url: URL, in window: NSWindow) {
         if let problem = UI.regularFileProblem(url) {
             UI.showError(problem, title: "取り込めませんでした", in: window)
             return
         }
-        let result = dictionary.importFile(path: url.path)
+        // 窓は裏のスレッドへ渡さない (終わったときに、このタブの window からもう一度取る)
+        guard importGate.begin() else { return }
+        showImporting(true)
+        let dictionary = self.dictionary
+        let path = url.path
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let result = dictionary.importFile(path: path)
+            // 取り込めたら、大きくなった一覧もこのまま裏で読み直しておく (メインスレッドでは入れ替えるだけ)
+            let snapshot = result.error == nil ? UserListSnapshot.read(from: dictionary) : nil
+            DispatchQueue.main.async {
+                self?.finishImport(result: result, snapshot: snapshot)
+            }
+        }
+    }
+
+    /// 裏のスレッドの取り込みが終わった (メインスレッド)。シート・知らせは、このタブを入れている窓 (window。タブを切り替えていても hostWindow) に出す。
+    private func finishImport(result: (error: String?, summary: ImportSummary?, added: [WordKey]), snapshot: UserListSnapshot?) {
+        let quitting = importGate.end()
+        showImporting(false)
+        // 取り込みの途中に終了を頼まれていたら、知らせのシートは出さずに終了を進める (取り込みは本体が保存し終えている)
+        defer {
+            if quitting, let quit = quitAfterImport {
+                quitAfterImport = nil
+                quit()
+            }
+        }
         if let error = result.error {
-            UI.showError(error, title: "取り込めませんでした", in: window)
+            if !quitting { UI.showError(error, title: "取り込めませんでした", in: window) }
             return
         }
-        reload()
+        // 裏で読んだ後に一覧が変わっていれば (IME の登録など)、読み直す
+        if let snapshot, snapshot.version == dictionary.userVersion() {
+            apply(snapshot)
+        } else {
+            reload()
+        }
         // 取り込みで新しく登録した語 (本体が返したもの) を、まとめて取り消せるようにする
         let added = result.added
         if !added.isEmpty { registerUndo(.remove(added), name: "取り込み") }
         didChange?()
         let message = result.summary?.message ?? "取り込みました。"
         showStatus(message.replacingOccurrences(of: "\n", with: " / "))
+        guard !quitting, let window else { return }
         let alert = NSAlert()
         alert.messageText = "辞書を取り込みました"
         alert.informativeText = message + (added.isEmpty ? "" : "\n\n「編集」→「取り消す」(⌘Z) で、取り込んだ語をまとめて消せます。")
@@ -613,6 +687,27 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
             guard !added.isEmpty else { return }
             DispatchQueue.main.async { self?.flasher.flash(Set(added)) }
         }
+    }
+
+    /// 取り込み中の印 (回る印と「取り込んでいます…」) を出す・消す。変更のボタンも合わせる。
+    private func showImporting(_ importing: Bool) {
+        if importing {
+            importSpinner.startAnimation(nil)
+            // 状態の行は前の知らせのまま (回る印の横の「取り込んでいます…」と重ねない)。VoiceOver には読み上げる
+            UI.announce("取り込んでいます…", in: window)
+        } else {
+            importSpinner.stopAnimation(nil)
+        }
+        importLabel.isHidden = !importing
+        updateState()
+        importingDidChange?()
+    }
+
+    /// アプリを終えてよいか (AppDelegate の applicationShouldTerminate から)。取り込み中なら false を返し、取り込みが終わってから quit を呼ぶ。
+    func quitWhenIdle(_ quit: @escaping () -> Void) -> Bool {
+        if importGate.requestQuit() { return true }
+        quitAfterImport = quit
+        return false
     }
 
     @objc func exportDictionary(_ sender: Any?) {
@@ -670,4 +765,19 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
 private final class ExportFormatWatcher: NSObject {
     var changed: () -> Void = {}
     @objc func popupChanged(_ sender: Any?) { changed() }
+}
+
+/// ユーザー辞書の一覧を読み直した結果 (版・行と検索の鍵・警告)。read は本体を呼ぶだけで画面に触れないので、裏のスレッドで呼んでよい (要件 110)。
+private struct UserListSnapshot {
+    let version: Int32
+    /// 行と検索・並べ替えの鍵。一覧を取れなければ nil。
+    let prepared: RowList<UserEntry>.Prepared?
+    let problem: String?
+
+    static func read(from dictionary: NativeDictionary) -> UserListSnapshot {
+        // 版を先に取る (取った後に変わっていれば、次の確かめで読み直す)
+        let version = dictionary.userVersion()
+        let prepared = dictionary.userEntries().map { RowList<UserEntry>.prepare($0) }
+        return UserListSnapshot(version: version, prepared: prepared, problem: dictionary.userProblem())
+    }
 }

@@ -56,6 +56,9 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
     /// 「すべての辞書から探す…」(要件 108) の結果から開いた語と、その語のある左の行 (読み込みが終わったら選ぶ)。
     private var pendingReveal: (key: WordKey, source: Source)?
     var didChange: (() -> Void)?
+    /// ユーザー辞書の取り込み中か (MainWindowController がユーザー辞書のタブから渡す)。取り込み中は、ユーザー辞書へ書く「直す」「複製」を止める
+    /// (本体が取り込みで書き終えるまで、メインスレッドが本体のロックを待って固まらないように。要件 110)。
+    var isUserImporting: () -> Bool = { false }
     /// このタブを入れているウインドウ (タブを切り替えると view.window が nil になるので、シート・取り消しはこちらを使う)。
     weak var hostWindow: NSWindow?
     private var window: NSWindow? { view.window ?? hostWindow }
@@ -345,6 +348,8 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
             case .excluded:
                 words = dictionary.excludedTerms().enumerated().map { TermWord(key: $0.element, note: "", excluded: true, order: $0.offset) }
             }
+            // 検索・並べ替えの鍵もここ (裏のスレッド) で作る。メインスレッドでは入れ替えるだけ (要件 110)
+            let prepared = RowList<TermWord>.prepare(words ?? [])
             DispatchQueue.main.async {
                 guard let self, token == self.loadToken else { return }
                 self.spinner.stopAnimation(nil)
@@ -352,7 +357,7 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
                 self.loadFailed = words == nil
                 let sameSource = self.loadedSource.map { Self.sameSource($0, source) } ?? false
                 self.loadedSource = source
-                self.list.replace(words ?? [])
+                self.list.replace(prepared)
                 self.tableView.reloadData()
                 if keepPosition && sameSource {
                     UI.select(selected, in: self.tableView, rows: self.list.visible.map(\.key))
@@ -416,8 +421,10 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
         if isUser, total == 0, !loading { emptyLabel.stringValue = "まだ語がありません。「語を追加…」か、ユーザー辞書のタブの「専門用語集へ移す…」で入れられます。" }
         excludeButton.isEnabled = rows.contains { !$0.excluded }
         includeButton.isEnabled = rows.contains { $0.excluded }
-        editButton.isEnabled = rows.count == 1
-        copyButton.isEnabled = !rows.isEmpty
+        // 「直す」「複製」はユーザー辞書へ書くので、ユーザー辞書の取り込み中は押せない (要件 110)
+        let userIdle = !isUserImporting()
+        editButton.isEnabled = userIdle && rows.count == 1
+        copyButton.isEnabled = userIdle && !rows.isEmpty
         addTermButton.isEnabled = isUser
         editTermButton.isEnabled = rows.count == 1
         deleteTermButton.isEnabled = !rows.isEmpty
@@ -425,6 +432,21 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
 
     /// 自作の専門用語集を選んでいるか (メニューの書き出しなどを使えるか)。
     var hasUserDomainSelected: Bool { selectedUserDomain != nil }
+
+    /// ユーザー辞書の取り込みを始めた・終えた (ボタンを合わせる。まだ view が作られていなければ何もしない。作るときに updateState が合わせる)。
+    func userImportingChanged() {
+        guard isViewLoaded else { return }
+        updateState()
+    }
+
+    /// ユーザー辞書の取り込み中なら、状態の行にそう出して true (「直す」「複製」を止める。要件 110)。
+    private func blockedByUserImport() -> Bool {
+        guard isUserImporting() else { return false }
+        showStatus(Self.userImportingMessage)
+        return true
+    }
+
+    private static let userImportingMessage = "ユーザー辞書の取り込み中です。取り込みが終わってからもう一度試してください。"
 
     /// 右の一覧が、左で今選んでいる分野のものか。分野を切り替えてから読み込みが終わるまでは、一覧も選択も前の分野のまま残るので false。
     private var listMatchesSelection: Bool {
@@ -593,8 +615,10 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
         case #selector(delete(_:)): return selectedUserDomain != nil ? !rows.isEmpty : rows.contains { !$0.excluded }
         case #selector(excludeSelected(_:)): return selectedUserDomain == nil && rows.contains { !$0.excluded }
         case #selector(includeSelected(_:)): return rows.contains { $0.excluded }
-        case #selector(editSelected(_:)): return rows.count == 1
-        case #selector(copyToUserDictionary(_:)), #selector(copy(_:)): return !rows.isEmpty
+        // 同梱の語の「直す」と「複製」はユーザー辞書へ書くので、ユーザー辞書の取り込み中は止める (自作の分野の「編集…」は分野だけを書くので止めない。要件 110)
+        case #selector(editSelected(_:)): return rows.count == 1 && (selectedUserDomain != nil || !isUserImporting())
+        case #selector(copyToUserDictionary(_:)): return !rows.isEmpty && !isUserImporting()
+        case #selector(copy(_:)): return !rows.isEmpty
         default: return true
         }
     }
@@ -701,13 +725,18 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
             editor.begin(on: window)
             return
         }
+        // ここからはユーザー辞書へ書く (取り込み中は止める。要件 110)
+        guard !blockedByUserImport() else { return }
         let explanation = "同梱の「\(original.word)」(\(original.reading)) は書き換えられないので、直した語をユーザー辞書に登録し、元の語は除外します (⌘Z で元に戻せます)。ユーザー辞書の語は専門用語集より優先されます。"
         let editor = WordEditor(.init(title: "専門用語を直す", explanation: explanation, confirmTitle: "ユーザー辞書に登録", key: original.key),
                                 // 直した語がもうユーザー辞書にあっても、登録はせず除外だけ行うので、重複は理由にしない (入力の規則だけ確かめる)
                                 validate: { [dictionary] key in dictionary.check(key, except: key) },
                                 submit: { [weak self] key in
-                                    self?.perform(.editTerm(original: original.key, to: key, originalExcluded: original.excluded),
-                                                  message: "「\(key.word)」(\(key.reading)) をユーザー辞書に登録し、元の「\(original.word)」を除外しました")
+                                    // シートを開いている間に取り込みが始まったら、閉じずに理由を出す (要件 110)
+                                    guard let self else { return nil }
+                                    if self.isUserImporting() { return Self.userImportingMessage }
+                                    return self.perform(.editTerm(original: original.key, to: key, originalExcluded: original.excluded),
+                                                        message: "「\(key.word)」(\(key.reading)) をユーザー辞書に登録し、元の「\(original.word)」を除外しました")
                                 },
                                 toReading: { [dictionary] in dictionary.toReading($0) })
         editor.begin(on: window)
@@ -855,7 +884,7 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
     /// 1 回の ⌘Z で、新しく登録した語だけを消せる。
     @objc func copyToUserDictionary(_ sender: Any?) {
         let keys = selectedKeys()
-        guard !keys.isEmpty else { return }
+        guard !keys.isEmpty, !blockedByUserImport() else { return }
         // 複製の前にユーザー辞書にあった語 (「登録済み」と「登録できない語」を分けて数えるため)
         let existing = Set((dictionary.userEntries() ?? []).map(\.key))
         let result = DictionaryChange.addMany(keys).perform(on: dictionary)

@@ -128,6 +128,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         // 片方のタブの変更 (専門用語の「直す」でユーザー辞書が変わるなど) を、もう片方にもすぐ反映する
         userController.didChange = { [weak self] in self?.termController.pollChanges() }
         termController.didChange = { [weak self] in self?.userController.pollChanges() }
+        // ユーザー辞書の取り込み中は、専門用語集のタブからユーザー辞書へ書く操作 (直す・複製) も止める。
+        // 本体が取り込みで書き終えるまで、メインスレッドが本体のロックを待って固まらないように (要件 110)
+        termController.isUserImporting = { [weak self] in self?.userController.isImporting ?? false }
+        userController.importingDidChange = { [weak self] in self?.termController.userImportingChanged() }
         restoredFrame = restored
     }
 
@@ -172,6 +176,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         }
     }
 
+    /// アプリを終えてよいか。ユーザー辞書の取り込みの途中なら false を返し、取り込みが終わってから quit を呼ぶ (要件 110)。
+    func quitWhenIdle(_ quit: @escaping () -> Void) -> Bool {
+        userController.quitWhenIdle(quit)
+    }
+
     // ---- メニュー ----
 
     /// タブの位置 (表示メニューの ⌘1〜⌘5 と同じ順。init はこの順にタブを足す)。
@@ -206,8 +215,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         case #selector(focusSearch(_:)): return tabs.selectedTabViewItemIndex != Tab.judge.rawValue
         // ほかのシート (登録・編集など) を出している間は出さない (シートは 1 枚ずつ)
         case #selector(searchAllDictionaries(_:)): return window?.attachedSheet == nil
-        case #selector(moveToTermDomain(_:)): return tabs.selectedTabViewItemIndex == 0 && userController.hasSelection
+        // ユーザー辞書の取り込みの途中は、取り込み・登録・専門用語集へ移すを始めない (要件 110)
+        case #selector(moveToTermDomain(_:)): return tabs.selectedTabViewItemIndex == 0 && userController.hasSelection && !userController.isImporting
         case #selector(exportTermDomain(_:)): return tabs.selectedTabViewItemIndex == 1 && termController.hasUserDomainSelected
+        case #selector(importDictionary(_:)), #selector(addWord(_:)): return !userController.isImporting
         default: return true
         }
     }

@@ -174,6 +174,7 @@ public enum LearnedBulk {
 }
 
 /// 学習した語の一覧: 全部の行と、検索・絞り込み・並べ替えをした見える行 (語は数百〜数千なので、毎回並べ直してよい)。
+/// 検索のためにそろえた語 (SearchText) は、全部の行を入れ替えたとき (replace) だけ作り直す。前は検索の 1 文字ごとに全語をそろえ直していた (要件 110)。
 public final class LearnedWordList {
     public private(set) var all: [LearnedWord] = []
     public private(set) var visible: [LearnedWord] = []
@@ -183,6 +184,8 @@ public final class LearnedWordList {
     public var filter: LearnedFilter = .all
     public var column: LearnedSortColumn
     public var ascending: Bool
+    /// all と同じ並びの、検索用にそろえた語 (replace で作る)。
+    private var normalizedWords: [String] = []
 
     public init(column: LearnedSortColumn = .used, ascending: Bool = false) {
         self.column = column
@@ -191,15 +194,36 @@ public final class LearnedWordList {
 
     public func replace(_ rows: [LearnedWord]) {
         all = rows
+        normalizedWords = Self.searchWords(rows)
         apply()
     }
 
     public func apply() {
+        let indices = Self.matchingIndices(searchWords: normalizedWords, rows: all, query: query, filter: filter)
+        visible = Self.sorted(indices.map { all[$0] }, column: column, ascending: ascending)
+    }
+
+    // ---- 純粋な関数 (self-test で、前の計算と同じ結果になることを確かめる) ----
+
+    /// 検索用にそろえた語 (rows と同じ並び)。
+    public static func searchWords(_ rows: [LearnedWord]) -> [String] {
+        rows.map { SearchText.normalize($0.word) }
+    }
+
+    /// 絞り込み (filter) と検索 (query を SearchText でそろえ、前後の空白を除いた文字を含む) に合う行の番号 (rows の順のまま)。
+    /// searchWords は searchWords(rows) で作ったもの (長さが違えば、足りない行は検索に合わない扱い)。
+    public static func matchingIndices(searchWords: [String], rows: [LearnedWord], query: String, filter: LearnedFilter) -> [Int] {
         let needle = SearchText.normalize(query).trimmingCharacters(in: .whitespacesAndNewlines)
-        let filter = filter
-        let rows = all.filter { filter.includes($0) && (needle.isEmpty || SearchText.normalize($0.word).contains(needle)) }
-        let column = column, ascending = ascending
-        visible = rows.sorted { a, b in
+        return rows.indices.filter { index in
+            guard filter.includes(rows[index]) else { return false }
+            if needle.isEmpty { return true }
+            return index < searchWords.count && searchWords[index].contains(needle)
+        }
+    }
+
+    /// 並べ替え (列が同じなら新しく使った順、それも同じなら語の順。並べ替えても順が揺れないように)。
+    public static func sorted(_ rows: [LearnedWord], column: LearnedSortColumn, ascending: Bool) -> [LearnedWord] {
+        rows.sorted { a, b in
             let order: Bool?
             switch column {
             case .word: order = a.word == b.word ? nil : a.word < b.word
@@ -208,7 +232,6 @@ public final class LearnedWordList {
             case .used: order = a.used == b.used ? nil : a.used < b.used
             case .state: order = a.active == b.active ? nil : a.active && !b.active        // 有効が先
             }
-            // 同じなら新しく使った順、それも同じなら語の順 (並べ替えても順が揺れないように)
             guard let order else { return a.used != b.used ? a.used > b.used : a.word < b.word }
             return ascending ? order : !order
         }
