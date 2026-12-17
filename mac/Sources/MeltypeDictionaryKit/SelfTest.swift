@@ -797,6 +797,30 @@ public enum SelfTest {
         check(many?.lines.filter(\.foldable).count == 2 && many?.lines.filter { $0.removableWord != nil }.count == 12, "学習した語の行は 10 件まで、残りは折りたたみ")
         check(explanation?.lines.contains { $0.foldable } == false, "少ないときは折りたたまない")
 
+        // Mac のスペルチェッカーを使わない場合 (要件 104): 変わったら、今の結果がスペルチェッカーの答えによることを、同じ行の後ろに添える
+        let spellNoteMore = "  (Mac のスペルチェッカーが英単語と答えたため、今の結果は英字が多くなっています)"
+        let spellMore = DetectionExplanation.parse(["segments\tEN:residentsga", "variant\tspellchecker-off\tEN:residents|JA:が\t1",
+                                                     "variant\tlevel:Manual\tJA:れしでんつが\t1", "spellchecker-effect\tmore-english"].joined(separator: "\n"))
+        check(spellMore?.spellCheckerEffect == "more-english" && spellMore?.variants.count == 2, "スペルチェッカー: 向きと条件を読める")
+        check(spellMore?.lines.contains { $0.text == "  Mac のスペルチェッカーを使わない → [residents] が" + spellNoteMore } == true,
+              "スペルチェッカーが英単語と答えた: 使わない場合の区間と理由を 1 行に出す (\(spellMore?.lines.map(\.text) ?? []))")
+        check(spellMore?.lines.first { $0.text.hasPrefix("  Mac のスペルチェッカー") }?.runs
+              == [ExplainRun("  Mac のスペルチェッカーを使わない → "), ExplainRun("[residents]", .english), ExplainRun(" "), ExplainRun("が", .japanese), ExplainRun(spellNoteMore)],
+              "スペルチェッカー: 色分けは区間だけ、理由はふつうの色")
+        check(spellMore?.lines.first { $0.text.hasPrefix("  判定の強さ") }?.text == "  判定の強さを「手動」に → れしでんつが", "スペルチェッカー: 理由はほかの条件の行には添えない")
+        let spellLess = DetectionExplanation.parse(["segments\tEN:residents|JA:が", "variant\tspellchecker-off\tEN:residentsga\t1", "spellchecker-effect\tless-english"].joined(separator: "\n"))
+        check(spellLess?.lines.contains { $0.text == "  Mac のスペルチェッカーを使わない → [residentsga]  (Mac のスペルチェッカーが英単語と答えなかったため、今の結果は英字が少なくなっています)" } == true,
+              "スペルチェッカーが英単語と答えなかった: 理由")
+        let spellSame = DetectionExplanation.parse(["segments\tJA:きょうは|EN:github|JA:をつかう", "variant\tspellchecker-off\tJA:きょうは|EN:github|JA:をつかう\t0"].joined(separator: "\n"))
+        check(spellSame?.spellCheckerEffect == nil && spellSame?.lines.contains(ExplainLine("  Mac のスペルチェッカーを使わない → 変わりません")) == true
+              && spellSame?.lines.contains { $0.text.contains("答え") } == false, "スペルチェッカーの答えが同梱の英単語表と同じ: 「変わりません」だけ")
+        let spellUnknown = DetectionExplanation.parse(["segments\tEN:residentsga", "variant\tspellchecker-off\tEN:residents|JA:が\t1", "spellchecker-effect\tfuture"].joined(separator: "\n"))
+        check(spellUnknown?.lines.contains { $0.text == "  Mac のスペルチェッカーを使わない → [residents] が" } == true, "スペルチェッカー: 知らない向きは理由を添えない")
+        check(explanation?.lines.contains { $0.text.contains("スペルチェッカー") } == false, "スペルチェッカーの条件が無ければ (登録していない・古い本体) 行を出さない")
+        check(DetectionExplanation.spellCheckerNote("more-english") != nil && DetectionExplanation.spellCheckerNote("less-english") != nil
+              && DetectionExplanation.spellCheckerNote("split") == "Mac のスペルチェッカーの答えで、今の結果の区切り方が変わっています"
+              && DetectionExplanation.spellCheckerNote("") == nil, "スペルチェッカー: 向きごとの理由")
+
         // 前後の文字は IME と同じ 20 文字 (UTF-16) で切る
         let long = String(repeating: "あ", count: 30)
         check(DetectionExplainInput.clipBefore(long + "ab") == String(repeating: "あ", count: 18) + "ab", "前の文字は末尾の 20 文字")
@@ -841,7 +865,28 @@ public enum SelfTest {
         check(before.0 != nil && before.0 == after.0 && before.1 == after.1, "languages.json は読むだけで変わらない (更新時刻・中身)")
         check(dictionary.learnedWords()?.map(\.word) == ["github"], "学習した語もそのまま")
         check(dictionary.removeLearned(["github"]) == nil, "後始末")
+
+        // Mac のスペルチェッカーを使わない場合 (要件 104)。画面は NSSpellChecker を登録するが、ここでは residentsga だけを英単語と答える関数を登録する
+        // (ほかの語は -1 = 本体が同梱の英単語表で答える)。登録を外す口は無いので、本体を通す確認の最後に置く。
+        dictionary.setWordChecker(selfTestWordChecker)
+        func spellCheckerOff(_ typed: String) -> (variant: DetectionVariant?, explanation: DetectionExplanation?) {
+            let explanation = dictionary.explainDetection(typed: typed, before: "", after: "", level: .balanced).flatMap(DetectionExplanation.parse)
+            return (explanation?.variants.first { $0.name == "spellchecker-off" }, explanation)
+        }
+        let answered = spellCheckerOff("residentsga")
+        check(answered.variant != nil, "スペルチェッカーを登録すると「使わない」条件がある")
+        check(answered.variant?.changed == (answered.explanation?.spellCheckerEffect != nil), "変わったときだけ向きがある")
+        check(answered.variant?.changed != true || answered.explanation?.lines.contains { $0.text.contains("  (Mac のスペルチェッカーが") } == true, "変わったら理由を添える")
+        let notAnswered = spellCheckerOff("kyouhagithubwotsukau")
+        check(notAnswered.variant?.changed == false && notAnswered.explanation?.spellCheckerEffect == nil,
+              "スペルチェッカーが同梱の英単語表と同じに答えるなら、変わらない")
     }
+}
+
+/// --self-test 用の英単語の関数 (要件 104): residentsga だけを英単語と答え、ほかは -1 (分からない = 本体が同梱の英単語表で答える)。
+private let selfTestWordChecker: @convention(c) (UnsafePointer<CChar>?) -> Int32 = { word in
+    guard let word else { return 0 }
+    return String(cString: word) == "residentsga" ? 1 : -1
 }
 
 /// --self-test 用の、判定を調べるの偽の操作 (呼ばれた引数を覚えて、決めた文字列を返す)。
