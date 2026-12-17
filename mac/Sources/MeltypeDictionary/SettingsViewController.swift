@@ -11,6 +11,8 @@ import MeltypeDictionaryKit
 /// 見た目は Mac の「システム設定」に寄せる: 左に検索とグループの一覧、右にグループごとの見出しと角の丸いカード。
 /// 各項目は名前・1 行の要約・例を常に出し、全文の説明は「詳しく」で開く (説明が長い項目が多く、全部を出すと一覧が長くなりすぎるため)。
 /// 変更と「既定値に戻す」は ⌘Z で取り消せる (前の値を setSetting で書き戻す。既定値に戻したときは 1 回の ⌘Z で全部戻す)。
+/// 既定から変えた項目は、名前の左に小さな ● (アクセントカラー) を付け、部品の読み上げの名前に「既定から変更」を足す。
+/// 左の「変更した項目だけ」で、変えた項目だけに絞れる (検索と一緒に効く)。既定値は本体の一覧の defaultValue (要件 105)。
 final class SettingsViewController: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
     /// 項目 1 つ分の画面の部品。
     private final class Row {
@@ -38,6 +40,10 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         var userOpen = false
         /// 検索中に利用者が「詳しく」を押した状態 (nil = 検索の結果に任せる)。検索を消すと忘れる。
         var searchOpen: Bool?
+        /// 既定から変えたときに名前の左に出す ●。
+        var changedMark: NSTextField?
+        /// 部品 (controls と同じ並び) の、もとの読み上げの名前。既定から変えたあいだは「、既定から変更」を足して部品に入れる。
+        var controlLabels: [String] = []
 
         init(item: SettingItem) { self.item = item }
 
@@ -74,6 +80,8 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
     private let problemLabel = UI.wrapping("", secondary: false)
     private let noMatchLabel = UI.label("一致する設定はありません", secondary: true)
     private let searchField = NSSearchField()
+    /// 既定から変えた項目だけを出す切り替え (検索と一緒に効く)。名前に変えた項目の数を添える。
+    private let changedOnlyButton = NSButton(checkboxWithTitle: SettingsLayout.changedOnlyTitle(count: 0), target: nil, action: nil)
     private let groupTable = NSTableView()
     /// グループの一覧の選択を、画面のスクロールに合わせて変えている最中か (そのときは選択でスクロールし直さない)。
     private var syncingSelection = false
@@ -246,6 +254,13 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         searchField.action = #selector(searchChanged(_:))
         searchField.translatesAutoresizingMaskIntoConstraints = false
 
+        changedOnlyButton.target = self
+        changedOnlyButton.action = #selector(changedOnlyChanged(_:))
+        changedOnlyButton.controlSize = .small
+        changedOnlyButton.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        changedOnlyButton.setAccessibilityHelp("既定から変えた設定だけを出します。検索と一緒に使えます")
+        changedOnlyButton.translatesAutoresizingMaskIntoConstraints = false
+
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("group"))
         column.resizingMask = .autoresizingMask
         groupTable.addTableColumn(column)
@@ -271,12 +286,16 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         let sidebar = NSView()
         sidebar.translatesAutoresizingMaskIntoConstraints = false
         sidebar.addSubview(searchField)
+        sidebar.addSubview(changedOnlyButton)
         sidebar.addSubview(tableScroll)
         NSLayoutConstraint.activate([
             searchField.topAnchor.constraint(equalTo: sidebar.topAnchor, constant: 10),
             searchField.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor),
             searchField.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor),
-            tableScroll.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: 8),
+            changedOnlyButton.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: 8),
+            changedOnlyButton.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 2),
+            changedOnlyButton.trailingAnchor.constraint(lessThanOrEqualTo: sidebar.trailingAnchor),
+            tableScroll.topAnchor.constraint(equalTo: changedOnlyButton.bottomAnchor, constant: 8),
             tableScroll.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor),
             tableScroll.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor),
             tableScroll.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor),
@@ -356,6 +375,9 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
             }
             sections.append(section)
         }
+        // 既定値を返さない本体 (古い版) では、変えた項目を見分けられないので、切り替えを使えなくする
+        changedOnlyButton.isEnabled = SettingsLayout.knowsDefaults(catalog.items)
+        if !changedOnlyButton.isEnabled { changedOnlyButton.state = .off }
         groupTable.reloadData()
         applySearch()
     }
@@ -505,6 +527,8 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         }
         // 読み上げの補足は、どの種類の部品 (スイッチ・選択・数の欄・ステッパー) も同じ文 (要約 + 例 + 全文の説明)
         for part in row.controls { part.setAccessibilityHelp(row.help) }
+        // もとの読み上げの名前を覚えておく (既定から変えたあいだは「、既定から変更」を足す。updateChangedMarks)
+        row.controlLabels = row.controls.map { $0.accessibilityLabel() ?? item.label }
         control.translatesAutoresizingMaskIntoConstraints = false
         control.setContentHuggingPriority(.required, for: .horizontal)
         control.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -526,6 +550,21 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
             control.bottomAnchor.constraint(lessThanOrEqualTo: rowView.bottomAnchor, constant: -5),
         ])
         row.view = rowView
+
+        // 既定から変えた印 (●)。名前の 1 行目の左、行の余白 (12pt) に置く。読み上げは部品の名前で伝えるので、要素にしない
+        let mark = NSTextField(labelWithString: "●")
+        mark.font = .systemFont(ofSize: 8)
+        mark.textColor = .controlAccentColor
+        mark.toolTip = "既定から変更"
+        mark.isHidden = true
+        Self.hideFromAccessibility(mark)
+        mark.translatesAutoresizingMaskIntoConstraints = false
+        rowView.addSubview(mark)
+        NSLayoutConstraint.activate([
+            mark.trailingAnchor.constraint(equalTo: left.leadingAnchor, constant: -2),
+            mark.centerYAnchor.constraint(equalTo: name.topAnchor, constant: 8),
+        ])
+        row.changedMark = mark
 
         // 行の上の区切り線 (左右を 12pt あける)
         let separatorBox = NSBox()
@@ -598,10 +637,13 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
     /// 検索の文字で行を絞る。一致しない行・その区切り線・一致の無いグループ (見出しとカード) を隠し、左の一覧では薄くする。
     /// 子が一致したら親も出す (薄くした子だけが、何の子か分からないまま出ないように)。
     /// 隠れている全文の説明でだけ一致した行は、説明を開いて一致した理由を見せる (検索を消すと、利用者が開いていた / 閉じていた状態に戻す)。
+    /// 「変更した項目だけ」のときは、既定から変えた項目 (と、その子の親) に限る。絞り込みを決めるのは、検索を変えたとき・切り替えたときだけ
+    /// (出しているあいだに既定の値へ戻した行は、印だけ消えて行は残る。押した部品が手元から消えないように)。
     private func applySearch() {
         let query = searchField.stringValue
         let searching = !SettingsLayout.isEmptyQuery(query)
-        let shown = SettingsLayout.shownKeys(sections.flatMap { $0.rows.map(\.item) }, query: query)
+        let changedOnly = changedOnlyButton.isEnabled && changedOnlyButton.state == .on
+        let shown = SettingsLayout.shownKeys(sections.flatMap { $0.rows.map(\.item) }, query: query, changedOnly: changedOnly, values: values)
         let wasNoMatch = !noMatchLabel.isHidden
         var anyMatch = false
         for section in sections {
@@ -624,11 +666,19 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
             section.view.isHidden = first
             anyMatch = anyMatch || !first
         }
+        noMatchLabel.stringValue = SettingsLayout.noMatchMessage(query: query, changedOnly: changedOnly)
         noMatchLabel.isHidden = anyMatch || sections.isEmpty
         // 読み上げは、一致があった状態から無くなったときだけ (一致の無いまま打ち続けても、1 文字ごとに読ませない)
         if !noMatchLabel.isHidden && !wasNoMatch { UI.announce(noMatchLabel.stringValue, in: window) }
         groupTable.reloadData()
         syncSelectionToScroll()
+    }
+
+    /// 「変更した項目だけ」を切り替えた。検索と同じく絞り込み直して、先頭から見せる。
+    @objc private func changedOnlyChanged(_ sender: NSButton) {
+        applySearch()
+        scrollView.contentView.scroll(to: .zero)
+        scrollView.reflectScrolledClipView(scrollView.contentView)
     }
 
     // ---- 左のグループの一覧 ----
@@ -778,6 +828,25 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
             row.unavailableNote?.isHidden = !controlsEnabled || available
             row.detailsButton?.contentTintColor = available ? .controlAccentColor : .tertiaryLabelColor
         }
+        // 値が変わったときに呼ばれるので、既定から変えた印もここで合わせる (変更・⌘Z・既定値に戻す・読み直し)
+        updateChangedMarks()
+    }
+
+    /// 既定から変えた項目に ● を出し、部品の読み上げの名前に「既定から変更」を足す。切り替えの名前の数も合わせる。
+    /// 絞り込み (「変更した項目だけ」) はここでは決め直さない (applySearch の説明)。
+    private func updateChangedMarks() {
+        var count = 0
+        for row in rows.values {
+            let changed = SettingsLayout.isChanged(row.item, value: values[row.item.key])
+            if changed { count += 1 }
+            row.changedMark?.isHidden = !changed
+            for (control, label) in zip(row.controls, row.controlLabels) {
+                let text = SettingsLayout.changedAccessibilityLabel(label, changed: changed)
+                if control.accessibilityLabel() != text { control.setAccessibilityLabel(text) }
+            }
+        }
+        let title = SettingsLayout.changedOnlyTitle(count: count)
+        if changedOnlyButton.title != title { changedOnlyButton.title = title }
     }
 
     /// ほかのプロセス (入力メニュー) の変更を拾う (このタブを選んでいる間の 1.5 秒ごと・選ばれる直前・アプリが前に出たとき)。

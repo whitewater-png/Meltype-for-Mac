@@ -103,7 +103,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         moveButton = UI.button("専門用語集へ移す…", target: self, action: #selector(moveToTermDomain(_:)))
         moveButton.setAccessibilityHelp("選んだ語を、自作の専門用語集へ移します (ユーザー辞書からは消えます。⌘Z で元に戻せます)")
         let importButton = UI.button("取り込む…", target: self, action: #selector(importDictionary(_:)))
-        importButton.setAccessibilityHelp("Microsoft IME・Google 日本語入力の書き出したファイルや、Meltype の userdict.txt を取り込みます")
+        importButton.setAccessibilityHelp("Microsoft IME・Google 日本語入力・macOS のテキスト置換の書き出したファイルや、Meltype の userdict.txt を取り込みます")
         let exportButton = UI.button("書き出す…", target: self, action: #selector(exportDictionary(_:)))
         exportButton.setAccessibilityHelp("Microsoft IME の形式で書き出します (Google 日本語入力・ATOK でも取り込めます)")
 
@@ -557,7 +557,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         guard let window else { return }
         let panel = NSOpenPanel()
         panel.title = "ほかの辞書を取り込む"
-        panel.message = "Microsoft IME・Google 日本語入力で書き出した辞書のファイル、または Meltype の userdict.txt を選んでください (UTF-8 か UTF-16)。"
+        panel.message = "Microsoft IME・Google 日本語入力で書き出した辞書のファイル、macOS の「テキスト置換」の一覧をデスクトップへドラッグして書き出したファイル (Text Substitutions.plist)、または Meltype の userdict.txt を選んでください (UTF-8 か UTF-16)。"
         panel.prompt = "取り込む"
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
