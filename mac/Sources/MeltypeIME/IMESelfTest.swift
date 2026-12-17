@@ -19,6 +19,7 @@ import Carbon.HIToolbox
 ///   8. パネルの動きと格子 (PanelMotion・GridCandidateView): 視差効果を減らすときの長さ・マスの位置と番号 (要件 091)
 ///   9. 格子の番号・位置・見やすさ (GridCandidateView・GridCandidatePanel・PanelDisplayOptions): マスの番号 1〜9 と文字の枠・「7 / 24」・高さ・コントラストを上げるときの塗り・読み上げのラベル (要件 095)
 ///  10. 格子の長い候補の全文 (GridCandidateView・GridFullTextTip): 省略されたかの判定・出す文字列・待ち時間・全文のパネルの置き場所・読み上げは全文 (要件 102)
+///  11. 登録提案パネルの畳み (SuggestionPanel): 処理した行の見つけ方・次に選ぶ行・行の位置と高さ・動きの長さ・読み上げの文 (要件 114)
 enum IMESelfTest {
     /// すべて通れば true。出力は辞書の管理画面の self-test と同じ (群ごとの件数・FAIL の行・最後に合計)。
     static func run(log: (String) -> Void) -> Bool {
@@ -39,6 +40,7 @@ enum IMESelfTest {
             ("パネルの動きと格子", checkPanelMotion),
             ("格子の番号と位置", checkGridNumbers),
             ("格子の長い候補の全文", checkGridFullText),
+            ("登録提案パネルの畳み", checkSuggestionCollapse),
         ]
         for (name, body) in groups {
             let before = checks
@@ -262,6 +264,59 @@ enum IMESelfTest {
 
         let clamped = SuggestionPanel.panelFrame(size: size3, anchor: NSPoint(x: 10, y: 10), topRight: nil, visibleFrame: screen)
         check(screen.contains(clamped), "画面左下端のクリックでも画面内に収まる")
+    }
+
+    // ---- 8. 登録提案パネルの畳み (要件 114) ----
+
+    static func checkSuggestionCollapse(_ check: (Bool, String) -> Void) {
+        typealias P = SuggestionPanel
+        let a = SuggestionItem(reading: "めるたいぷ", word: "Meltype")
+        let b = SuggestionItem(reading: "きごうとう", word: "記号等")
+        let c = SuggestionItem(reading: "ぎっと", word: "Git")
+        let d = SuggestionItem(reading: "ぎっと", word: "git")
+        // 処理した行の見つけ方 (抜いただけなら番号、そうでなければ nil で全部作り直す)
+        check(P.removedIndices(old: [a, b, c], new: [a, c]) == [1], "真ん中の行を処理したら 1 番を抜く")
+        check(P.removedIndices(old: [a, b, c], new: [b, c]) == [0] && P.removedIndices(old: [a, b, c], new: [a, b]) == [2], "先頭・最後の行も抜ける")
+        check(P.removedIndices(old: [a, b, c], new: [a, b, c]) == [], "何も減らなければ空 (登録に失敗して行が残るとき)")
+        check(P.removedIndices(old: [a, b, c], new: [c]) == [0, 1], "2 行いっぺんに減っても抜いた行を全部返す")
+        check(P.removedIndices(old: [a], new: []) == [0], "最後の 1 件を抜く")
+        check(P.removedIndices(old: [a, b], new: [a, b, c]) == nil, "新しい提案が加わったら作り直す")
+        check(P.removedIndices(old: [a, b, c], new: [c, a]) == nil, "順番が変わったら作り直す")
+        check(P.removedIndices(old: [c, b], new: [d]) == nil, "読みが同じでも語が違えば別の提案 (作り直す)")
+        check(P.removedIndices(old: [a, a, b], new: [a, b]) == [1], "同じ提案が 2 つあれば後ろを抜く")
+        // 次に選ぶ行 (残りの並びの中の番号)
+        check(P.indexAfterRemoval(clickedIndex: 1, removed: [1], remainingCount: 2) == 1, "押した行が消えたら、その位置に繰り上がった次の行")
+        check(P.indexAfterRemoval(clickedIndex: 0, removed: [0], remainingCount: 2) == 0, "先頭を押したら新しい先頭")
+        check(P.indexAfterRemoval(clickedIndex: 2, removed: [2], remainingCount: 2) == 1, "最後の行を押したら新しい最後の行")
+        check(P.indexAfterRemoval(clickedIndex: 1, removed: [], remainingCount: 3) == 1, "行が残れば (登録に失敗) 同じ行")
+        check(P.indexAfterRemoval(clickedIndex: 2, removed: [0], remainingCount: 2) == 1, "上の行が消えれば、押した行の番号は 1 つ上がる")
+        check(P.indexAfterRemoval(clickedIndex: 2, removed: [0, 2], remainingCount: 1) == 0, "押した行と上の行が消えたら、残った行")
+        check(P.indexAfterRemoval(clickedIndex: 0, removed: [0], remainingCount: 0) == nil, "残りが 0 件なら選ぶ行は無い (パネルを閉じる)")
+        // 行の位置とパネルの高さ (1 行消えると、パネルは 1 行分 = 行の高さ + 区切り線 1pt だけ縮む)
+        for count in 1...5 {
+            let rowsEnd = P.rowTop(index: count) - 1
+            check(abs(rowsEnd + P.padding - P.panelHeight(itemCount: count, hasError: false)) < 0.01, "\(count) 件: 最後の行の下端 + 余白 = パネルの高さ")
+            check(abs(rowsEnd + 4 + P.errorHeight + P.padding - P.panelHeight(itemCount: count, hasError: true)) < 0.01, "\(count) 件: エラーの枠を足した高さも合う")
+            check(P.errorLabelTop(itemCount: count) > rowsEnd && P.errorLabelTop(itemCount: count) + 16 <= P.panelHeight(itemCount: count, hasError: true) - P.padding,
+                  "\(count) 件: エラーの文は最後の行の下、パネルの中に収まる")
+            check(abs((P.panelHeight(itemCount: count + 1, hasError: false) - P.panelHeight(itemCount: count, hasError: false))
+                      - (P.rowTop(index: count) - P.rowTop(index: count - 1))) < 0.01, "\(count + 1) → \(count) 件: 縮む高さ = 行の間隔")
+        }
+        check(abs(P.rowTop(index: 0) - (P.padding + P.headerHeight)) < 0.01, "先頭の行はヘッダーのすぐ下")
+        // 動きの長さ
+        check(P.collapseDuration(reduceMotion: true) == 0, "視差効果を減らすなら動かさない")
+        check(P.collapseDuration(reduceMotion: false) > 0 && P.collapseDuration(reduceMotion: false) <= 0.25, "畳む長さは 0.25 秒以下")
+        // VoiceOver の読み上げ
+        let accepted = P.announcement(word: "Meltype", accepted: true, error: nil, remaining: 2)
+        check(accepted.contains("「Meltype」を登録しました") && accepted.contains("残り 2 件"), "登録したら語と残りの件数")
+        check(P.announcement(word: "Git", accepted: false, error: nil, remaining: 1).contains("「Git」は登録しません")
+              && P.announcement(word: "Git", accepted: false, error: nil, remaining: 1).contains("残り 1 件"), "登録しないときも残りの件数")
+        check(P.announcement(word: "Git", accepted: true, error: nil, remaining: 0).contains("提案はもうありません"), "最後の 1 件なら、もう無いと伝える")
+        let failed = P.announcement(word: "Git", accepted: true, error: "保存できません", remaining: 3)
+        check(failed.contains("登録できませんでした") && failed.contains("保存できません") && !failed.contains("登録しました"), "失敗したらエラーの文を伝える")
+        check(P.announcement(word: "Git", accepted: true, error: "", remaining: 1).contains("登録しました"), "空のエラーは失敗にしない")
+        let long = String(repeating: "あ", count: 25)
+        check(P.announcement(word: long, accepted: true, error: nil, remaining: 1).contains(String(repeating: "あ", count: 20) + "…」"), "長い語は表示と同じく省略して読む")
     }
 
     // ---- 5. 入力モードの ID (入力メニューから来るモードの文字列。fork issue #22) ----
