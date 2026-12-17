@@ -25,6 +25,8 @@ final class AnnotationPanel {
     /// 3 行ぶんの高さ (同じラベル・同じ幅で "あ\nあ\nあ" を 1 回だけ測る)。これを超える分は切る。
     private let maxTextHeight: CGFloat
     private let maskImage = AnnotationPanel.roundedMask()
+    /// 出し入れの短いフェード (要件 091。視差効果を減らすなら動かさない)。
+    private let fader = PanelFader()
 
     /// show が出せなかった理由 (トレース用。語・意味は含めない)。
     enum ShowResult { case shown, empty, noCandidateWindow, noRoom }
@@ -113,7 +115,7 @@ final class AnnotationPanel {
         panel.level = NSWindow.Level(rawValue: max(host.level.rawValue + 1, NSWindow.Level.popUpMenu.rawValue))
         panel.setFrame(NSRect(origin: NSPoint(x: x, y: y), size: size), display: true)
         panel.invalidateShadow()
-        panel.orderFrontRegardless()
+        fader.show(panel)
         hostFrame = frame
         startWatching()
         // 意味のパネルは少し遅れて候補ウィンドウの横に出るので、「もしかして」の案内が重なっていれば置き直す。
@@ -122,16 +124,16 @@ final class AnnotationPanel {
     }
 
     /// 出しているときの枠 (画面座標)。「もしかして」の案内が重ならないように避けるのに使う。出していなければ nil。
-    var visibleFrame: NSRect? { panel.isVisible ? panel.frame : nil }
+    /// 消すフェードの途中は出していない扱いにする (消えかけのパネルを案内が避けないように)。
+    var visibleFrame: NSRect? { fader.isShown(panel) ? panel.frame : nil }
 
     func hide() {
         watchTimer?.invalidate()
         watchTimer = nil
         hostFrame = nil
-        if panel.isVisible {
-            panel.orderOut(nil)
-            SuggestionHint.misspelling.reposition()
-        }
+        let wasShown = fader.isShown(panel)
+        fader.hide(panel)
+        if wasShown { SuggestionHint.misspelling.reposition() }
     }
 
     /// 出している間、候補ウィンドウが消えた・動いた・大きさが変わったら隠す。出し直すたびに古いタイマーを止めてから作る。
