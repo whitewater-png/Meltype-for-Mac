@@ -48,9 +48,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// ウインドウを前に出す (入力メニューから開いたとき・Dock から開き直したとき)。
+    /// 初めて出すときは真ん中に置く。ただし前に閉じたときの位置・大きさを覚えていれば、そこに出す (MainWindowController)。
     private func showMainWindow() {
-        guard let window = windowController?.window else { return }
-        if !window.isVisible { window.center() }
+        guard let controller = windowController, let window = controller.window else { return }
+        if !window.isVisible && !controller.restoredFrame { window.center() }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
