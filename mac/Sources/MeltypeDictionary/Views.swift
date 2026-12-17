@@ -41,6 +41,75 @@ final class KeyTableView: NSTableView {
     }
 }
 
+/// ファイルを落とせるタブの地 (ユーザー辞書の一覧へ .txt を落として取り込む。要件 100 D5)。
+/// 一覧 (NSTableView) ではなく、タブ全体の地で受ける (一覧が空のときの案内は一覧の上に重ねてあり、一覧で受けると案内の上に落とせないため)。
+/// 一覧・案内は落とし先として登録しないので、その上に落としたファイルも、親のこの view に届く。
+final class FileDropView: NSView {
+    /// 落としたファイルの URL のうち、受けるもの (受けないときは nil)。
+    var acceptedFile: (([URL]) -> URL?)?
+    /// 受けたファイル (落とし終わった後に、次の周回で呼ぶ)。
+    var onDrop: ((URL) -> Void)?
+    /// 重ねている間、この view の周りに枠を描く (落とせる場所を見せる)。
+    weak var highlightTarget: NSView?
+    private var highlighted = false {
+        didSet { if highlighted != oldValue { needsDisplay = true } }
+    }
+
+    func enableFileDrop() {
+        registerForDraggedTypes([.fileURL])
+    }
+
+    private func file(from info: NSDraggingInfo) -> URL? {
+        let objects = info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) ?? []
+        return acceptedFile?(objects.compactMap { $0 as? URL })
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        highlighted = file(from: sender) != nil
+        return highlighted ? .copy : []
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        highlighted ? .copy : []
+    }
+
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        highlighted = false
+    }
+
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        file(from: sender) != nil
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        highlighted = false
+        guard let url = file(from: sender) else { return false }
+        // 取り込みの知らせ (シート) は、ドラッグを終えてから出す (落とした元の Finder を待たせない)
+        DispatchQueue.main.async { [weak self] in self?.onDrop?(url) }
+        return true
+    }
+
+    override func concludeDragOperation(_ sender: NSDraggingInfo?) {
+        highlighted = false
+    }
+
+    /// ドラッグがどう終わっても (Esc で取りやめ・ほかの窓へ落とした・draggingExited が来なかった) 枠を消す。
+    /// NSView 自体はこのメソッドを実装していないので super は呼ばない。
+    override func draggingEnded(_ sender: NSDraggingInfo) {
+        highlighted = false
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard highlighted, let target = highlightTarget, target.superview != nil else { return }
+        let frame = target.convert(target.bounds, to: self).insetBy(dx: -3, dy: -3)
+        let path = NSBezierPath(roundedRect: frame, xRadius: 4, yRadius: 4)
+        path.lineWidth = 3
+        NSColor.controlAccentColor.setStroke()
+        path.stroke()
+    }
+}
+
 /// 検索欄の設定と、入力のたびの絞り込み (Enter を待たない)。語数が多い (5000 語超) ときだけ 0.12 秒のデバウンスで、打鍵ごとの再計算を間引く。
 final class SearchDebouncer {
     private var pending: DispatchWorkItem?
@@ -147,6 +216,60 @@ enum UI {
         label.isSelectable = false
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return label
+    }
+
+    /// 一覧に 1 語も無いときに真ん中に出す案内: アイコン・見出し・1 行の説明・ボタン (最初の操作。無くてもよい)。
+    /// emptyLabel と同じく、一覧 (NSScrollView) の外の親に置いて上に重ねる (置き方は center(_:over:))。初めは見えている (隠すのは使う側)。
+    /// アイコンは SF Symbols (macOS 11 から)。名前が無い版の macOS なら、アイコンだけ出さない。
+    static func emptyState(symbol: String, title: String, detail: String, buttons: [NSButton] = []) -> NSStackView {
+        var views: [NSView] = []
+        if let picture = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) {
+            let image = NSImageView(image: picture)
+            image.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 40, weight: .light)
+            image.contentTintColor = .tertiaryLabelColor
+            // 飾りなので読み上げない (見出しの文で伝わる)
+            image.setAccessibilityElement(false)
+            views.append(image)
+        }
+        let heading = UI.emptyLabel()
+        heading.stringValue = title
+        heading.font = .boldSystemFont(ofSize: 13)
+        let line = UI.emptyLabel()
+        line.stringValue = detail
+        line.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        views += [heading, line]
+        if !buttons.isEmpty {
+            let row = NSStackView(views: buttons)
+            row.orientation = .horizontal
+            row.spacing = 8
+            views.append(row)
+        }
+        let stack = NSStackView(views: views)
+        stack.orientation = .vertical
+        stack.alignment = .centerX
+        stack.spacing = 6
+        if let image = views.first as? NSImageView { stack.setCustomSpacing(12, after: image) }
+        stack.setCustomSpacing(14, after: line)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        // 文は案内の幅いっぱいで折り返す (幅は center(_:over:) が決める)
+        for label in [heading, line] {
+            label.translatesAutoresizingMaskIntoConstraints = false
+            label.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        }
+        return stack
+    }
+
+    /// 案内 (emptyState) を一覧の真ん中に置く制約。幅はふだん 440pt、一覧が狭ければ一覧の幅 - 40pt まで縮む。
+    /// 440pt の強さは、窓の大きさを保つ強さより弱く (窓を広げない)、文の横に縮みにくい強さ (250) より強くする (長い文を 1 行に伸ばさず折り返す)。
+    static func center(_ view: NSView, over list: NSView) -> [NSLayoutConstraint] {
+        let preferred = view.widthAnchor.constraint(equalToConstant: 440)
+        preferred.priority = NSLayoutConstraint.Priority(NSLayoutConstraint.Priority.windowSizeStayPut.rawValue - 1)
+        return [
+            view.centerXAnchor.constraint(equalTo: list.centerXAnchor),
+            view.centerYAnchor.constraint(equalTo: list.centerYAnchor),
+            view.widthAnchor.constraint(lessThanOrEqualTo: list.widthAnchor, constant: -40),
+            preferred,
+        ]
     }
 
     static func spacer() -> NSView {

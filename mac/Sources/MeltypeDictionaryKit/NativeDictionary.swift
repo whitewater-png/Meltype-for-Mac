@@ -14,6 +14,7 @@ private typealias Text4Function = @convention(c) (UnsafePointer<CChar>?, UnsafeP
 private typealias TextOutFunction = @convention(c) (UnsafePointer<CChar>?, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?) -> UnsafeMutablePointer<CChar>?
 private typealias TextOut2Function = @convention(c) (UnsafePointer<CChar>?, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?, UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?) -> UnsafeMutablePointer<CChar>?
 private typealias TextCountFunction = @convention(c) (UnsafePointer<CChar>?, UnsafeMutablePointer<Int32>?) -> UnsafeMutablePointer<CChar>?
+private typealias TextFlagCount2Function = @convention(c) (UnsafePointer<CChar>?, Int32, UnsafeMutablePointer<Int32>?, UnsafeMutablePointer<Int32>?) -> UnsafeMutablePointer<CChar>?
 private typealias TextFlagFunction = @convention(c) (UnsafePointer<CChar>?, Int32) -> UnsafeMutablePointer<CChar>?
 private typealias SetTermDomainFunction = @convention(c) (UnsafePointer<CChar>?, Int32) -> Int32
 private typealias Text5Function = @convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?, UnsafePointer<CChar>?, UnsafePointer<CChar>?, UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?
@@ -99,7 +100,9 @@ public final class NativeDictionary: DictionaryOperations, LearnedWordOperations
     private let removeFunction: TextOutFunction
     private let restoreFunction: Text1Function
     private let importFunction: TextOut2Function
+    private let importPreviewFunction: TextOutFunction
     private let exportFunction: TextCountFunction
+    private let exportFormatFunction: TextFlagCount2Function
     private let toReadingFunction: Text1Function
     private let termDomainsFunction: TextFunction
     private let setTermDomainFunction: SetTermDomainFunction
@@ -155,7 +158,11 @@ public final class NativeDictionary: DictionaryOperations, LearnedWordOperations
         removeFunction = try symbol("meltype_userdict_remove", as: TextOutFunction.self)
         restoreFunction = try symbol("meltype_userdict_restore", as: Text1Function.self)
         importFunction = try symbol("meltype_userdict_import", as: TextOut2Function.self)
+        // 要件 113 で足した関数 (FFI の版数は変えていない。同じ Meltype.app の本体なら必ずある)
+        importPreviewFunction = try symbol("meltype_userdict_import_preview", as: TextOutFunction.self)
         exportFunction = try symbol("meltype_userdict_export", as: TextCountFunction.self)
+        // 要件 109 で足した関数 (FFI の版数は変えていない。同じ Meltype.app の本体なら必ずある)
+        exportFormatFunction = try symbol("meltype_userdict_export_format", as: TextFlagCount2Function.self)
         toReadingFunction = try symbol("meltype_to_reading", as: Text1Function.self)
         termDomainsFunction = try symbol("meltype_term_domains", as: TextFunction.self)
         setTermDomainFunction = try symbol("meltype_set_term_domain", as: SetTermDomainFunction.self)
@@ -265,11 +272,29 @@ public final class NativeDictionary: DictionaryOperations, LearnedWordOperations
         return (error, take(summaryPointer).flatMap(FfiFormat.parseImportSummary), take(addedPointer).map(FfiFormat.parseKeys) ?? [])
     }
 
+    /// 取り込む前の確認 (要件 113)。ファイルを読み、取り込みと同じ規則で数えるだけで、ユーザー辞書は変えない (裏のスレッドから呼んでよい)。
+    /// だめなら理由 (取り込みと同じ文)。本体の結果を読めなければ、理由を付けて nil。
+    public func previewImport(path: String) -> (error: String?, preview: ImportPreview?) {
+        var previewPointer: UnsafeMutablePointer<CChar>?
+        let error = path.withCString { take(importPreviewFunction($0, &previewPointer)) }
+        let preview = take(previewPointer).flatMap(ImportPreview.parse)
+        if error == nil && preview == nil { return ("取り込む前の確認の結果を読めませんでした。Meltype を入れ直してください。", nil) }
+        return (error, preview)
+    }
+
     /// Microsoft IME の形式 (UTF-16) で書き出す。
     public func exportFile(path: String) -> (error: String?, count: Int) {
         var count: Int32 = 0
         let error = path.withCString { take(exportFunction($0, &count)) }
         return (error, Int(count))
+    }
+
+    /// 形式を選んで書き出す (要件 109)。skipped はその形式で書けないため飛ばした語の数。書き出し先の検めは本体がどの形式でも通す。
+    public func exportFile(path: String, format: ExportFormat) -> (error: String?, count: Int, skipped: Int) {
+        var count: Int32 = 0
+        var skipped: Int32 = 0
+        let error = path.withCString { take(exportFormatFunction($0, format.rawValue, &count, &skipped)) }
+        return (error, Int(count), Int(skipped))
     }
 
     /// 読みの入力をひらがなにしたもの (ローマ字・カタカナ → ひらがな)。取れなければ元のまま。

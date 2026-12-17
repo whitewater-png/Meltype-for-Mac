@@ -40,6 +40,8 @@ public sealed class TermDictionary
     private readonly Dictionary<char, int> _userForcedMaxByFirst = [];
     // 自作の専門用語集の語を、読み込んだ順 (古い分野から、ファイルの順) に並べたもの。予測変換用 (ユーザー辞書の語と同じく、ファイルの順に探す)
     private readonly (string Reading, string Word)[] _userAll;
+    // _userAll の読みの前方一致の索引 (予測変換で全件をなめないため。要件 098)。辞書と一緒に作り、辞書は変えないので作り直さない。
+    private readonly ReadingPrefixIndex _userPrefix;
     // 候補追加型: 読み → 語
     private readonly Dictionary<string, string[]> _candidates;
     // 予測変換用: 読みの昇順 (同じ読みはファイル順) に並べた全部の語。前方一致を二分探索で引く。
@@ -68,6 +70,7 @@ public sealed class TermDictionary
         _userForced = userForced;
         _userForcedLookup = userForced.GetAlternateLookup<ReadOnlySpan<char>>();
         _userAll = [.. userAll];
+        _userPrefix = new ReadingPrefixIndex(userAll.Select(e => e.Reading));
         foreach (var reading in userForced.Keys)
         {
             _userForcedMaxByFirst[reading[0]] = Math.Max(_userForcedMaxByFirst.GetValueOrDefault(reading[0]), reading.Length);
@@ -261,15 +264,18 @@ public sealed class TermDictionary
     /// <summary>読みがちょうど一致する、自作の専門用語集の語 (後に書いた語が先)。</summary>
     public IReadOnlyList<string> LookupUserForced(string reading) => _userForced.TryGetValue(reading, out var words) ? words : [];
 
-    /// <summary>読みが prefix で始まる、自作の専門用語集の語 (読み込んだ順)。ユーザー辞書の語の予測と同じく、数を絞らない。</summary>
+    /// <summary>
+    /// 読みが prefix で始まる、自作の専門用語集の語 (読み込んだ順)。ユーザー辞書の語の予測と同じく、数を絞らない。
+    /// 全件をなめずに、読みの順の索引を二分探索で引く (要件 098。結果と順は全件をなめていたときと同じ)。
+    /// </summary>
     public IEnumerable<string> UserStartingWith(string prefix)
     {
         if (prefix.Length == 0) yield break;
-        foreach (var (reading, word) in _userAll)
-        {
-            if (reading.StartsWith(prefix, StringComparison.Ordinal)) yield return word;
-        }
+        foreach (var position in _userPrefix.Positions(prefix)) yield return _userAll[position].Word;
     }
+
+    /// <summary>自作の専門用語集の語を、読み込んだ順に (テストが、変える前の全件をなめる探し方と照合するのに使う。要件 098)。</summary>
+    internal IReadOnlyList<(string Reading, string Word)> UserEntries => _userAll;
 
     /// <summary>読みがちょうど一致する強制型の語。</summary>
     public IReadOnlyList<string> LookupForced(string reading) => _forced.TryGetValue(reading, out var words) ? words : [];
