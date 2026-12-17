@@ -3,14 +3,14 @@
 > 1 枚だけの「今どこか」。ループの終わりと、文脈が圧縮される前に更新する。履歴は git に任せ、ここには最新だけを書く。
 > 話題ごとの詳しい引き継ぎは `docs/HANDOFF-*.md`、本家 PR の状態は `docs/UPSTREAM_PR_TRACKER.md`、設計と数字は `docs/IMPROVEMENT_PLAN.md`。
 
-## 基準の数字 (2026-12-17、リョウさんの Mac、main a51616f (PR #114 まで)。比べた base は PR #88〜#114 を入れる前の main cd9c9aa)
+## 基準の数字 (2026-12-17、リョウさんの Mac。Core・正解表・self-test は要件 119 のブランチ (コードは main 3a26b78 と同じ。その後の caf2f1c は文書だけ) で測った。それ以外の行は main a51616f (PR #114 まで) の値で、比べた base は PR #88〜#114 を入れる前の main cd9c9aa)
 | 項目 | 値 | コマンド |
 |---|---|---|
-| Core のテスト | 1674 / 1674 (base cd9c9aa は 1592 / 1592。スキップ件数は数えていない)。CLAUDE.md §3 の辞書・スクリプトの検査 (node・python3) も統合した状態で通った (件数の記録は残していない) | `dotnet run -c Release --project src/Meltype.Core.Tests` |
+| Core のテスト | 1685 / 1685 (要件 119 のブランチ。a51616f では 1674 / 1674、base cd9c9aa は 1592 / 1592。スキップ件数は数えていない)。CLAUDE.md §3 の辞書・スクリプトの検査 (node・python3) も統合した状態で通った (件数の記録は残していない) | `dotnet run -c Release --project src/Meltype.Core.Tests` |
 | 品質テスト | 今回は測っていない (2026-11-23 は 1295 / 1296、外れは `my name is taro` のみ) | `-- --eval` |
-| 正解表 (30 表) | 1180 / 1281。eval-compare (base cd9c9aa も 1180 / 1281) は broken 0 / fixed 0 / added 0 / removed 0。外れのある表: mac-device 40/41、mac-protected-spans 65/66、paren-space 10/12、short-words-in-english 379/455、upstream-only-misses 36/40、upstream-quality 199/216 (ほかの 24 表はすべて ok) | `tools/eval-compare.sh` |
+| 正解表 (31 表) | 1186 / 1287 (要件 118 の `law-titles-118.tsv` 6 行を含む)。eval-compare (base origin/main 65aa28b も 1186 / 1287) は broken 0 / fixed 0 / added 0 / removed 0。a51616f を入れる前の比較 (30 表、base cd9c9aa) も 1180 / 1281 で broken 0。外れのある表: mac-device 40/41、mac-protected-spans 65/66、paren-space 10/12、short-words-in-english 379/455、upstream-only-misses 36/40、upstream-quality 199/216 (ほかの 25 表はすべて ok) | `tools/eval-compare.sh` |
 | Mac のビルド | `mac/build.sh --no-install` 成功。刈り込みの警告 (IL) 0。Swift の警告は base と同じ (`InputController.swift` の conditional downcast 4 件。`InputController.swift` は 27 本で変わっていない)。dylib 16,402,880 B (base cd9c9aa は 12,710,224 B)。`tools/check-mac-aot-settings.py` は FAIL なし | `mac/build.sh` |
-| self-test | `Meltype --self-test` 228 件 PASS (base 90)、`MeltypeDictionary --self-test` 442 件 PASS (base 255) | `mac/build.sh` の後 |
+| self-test | `Meltype --self-test` 238 件 PASS (要件 119 で 10 件足した。a51616f では 228、base 90)、`MeltypeDictionary --self-test` 442 件 PASS (base 255) | `mac/build.sh` の後 |
 | 境界例の一括比較 | 今回は測っていない (2026-11-23: full 684,102 入力・1 本の木あたり約 16 分、light 35,862 入力・約 50〜70 秒) | `tools/boundary-sweep.sh` (使い方は `docs/DEVELOPMENT.md`) |
 | 規模 | 1 キー 0.086 ms (`[規模]`)。2026-10-24 の値。今回は測っていない | |
 
@@ -119,7 +119,32 @@
 
 ## 次の一手
 - (2026-12-17) PR #88〜#114 (要件 091〜117) を main に入れた (上の「進行中の要件」の先頭)。版の更新・タグ・公開はしていない。
-- 人: 要件 091〜117 の Mac 実機チェックリスト (各要件定義書と PR 本文) を確かめる。`mac/build.sh` で入れてから。問題があれば、その PR の revert の PR を作る。
+- (2026-12-17) AI が画面操作で、要件 091〜118 の Mac 実機チェックリストのうち、画面操作でできる項目を確かめた (TextEdit・「Meltype 辞書」、main 65aa28b を `mac/build.sh` で入れた版)。項目ごとの結果は要件定義書の `[ ]` に写していない。
+  - NG 1 件 (101): 縦の候補一覧を PageDown で動かしたあと、数字キーが画面の番号と違う語を確定した。→ 要件 119 で直した (PR #117)。
+  - 通った:
+    - 118: 法律の題名 3 つ。学習で題名が先頭へ。長い題名の表示。
+    - 093: もしかしての案内と Tab。
+    - 091・095・102: 格子の番号、「2 / 29」、格子の中の数字、Enter、マウスを乗せたときの塗り、切れた候補の全文。
+    - 101: Ctrl+J/K/;/L/'、PageDown で 9 個先、Ctrl+Shift+A の登録の画面に読みが入る。
+    - 111: `今日はgoogleで`、長い読みと BackSpace。
+    - 098: `osewa` の予測。
+    - 103: 1 打鍵あたりの割り当てが 3 回とも 13,857 B (予算 36 KB/打鍵の内)。
+    - self-test 228 件。
+    - 辞書アプリ: 強さの選択、区間を直す、絞り込み、複数選択と右クリック、書き出しの形式、取り込む前の確認 (113)、plist の取り込みと取り消し・バイナリの断り (096)、⌘V の登録と取り消し・やり直し (100)。
+  - 未確認:
+    - 114 の登録提案パネルと入力メニュー (画面操作の対象にできない)。
+    - 111 の Shift+↓ (ATOK スタイルが OFF)。
+    - 098 のユーザー辞書の予測。
+    - ドラッグ・ドロップ、GitHub の Issue の画面。
+  - 今回は扱わなかった (画面操作で確かめる範囲から外した): システム設定 (アクセントカラー・コントラスト・透明度・視差効果)、VoiceOver、体感の速さ。
+  - 副作用: 確かめに打った語 (日本語・meeting・橋・法律の題名・Hello・川・躱・皮・飼わ など) が実際の学習データに入った。
+- 人: 上の「未確認」と「今回は扱わなかった」の項目 (要件定義書と PR 本文の Mac 実機チェックリスト) を確かめる。問題があれば、その PR の revert の PR を作る。
+- (2026-12-17) Issue #119 (英字の `Kawa` が先に出て Tab で格子が開かない) は、格子の不具合ではなかったので閉じた (対応しない)。
+  - 原因: 実機の学習に「日本語の後の `kawa` は英語」(`kawa@j`) が入っていた。上の 101 の確認で英字に直すキーを試したときに覚えたと思われる (推測)。
+  - 英語の語なので、Space で変換を始めずに確定して空白を入れ、Tab がアプリへ渡っていた。`Kawa` の大文字は macOS の自動修正と思われる (推測。写しの再現で、綴り確認の自動修正が `Kawa` を返すようにすると同じ動きになった)。
+  - 設定と学習の写し (`MELTYPE_DATA_DIR`) と `MeltypeSession.CreateDefault` で再現した。
+  - 「Meltype 辞書」で `kawa` の学習を消した (文脈ごとの 2 項目とも消えた)。消す前の `languages.json` はリョウさんの Mac の `~/Documents/Meltype-backups/` に控えた。
+  - 同じ日の確認で、日本語の一覧が出た回と英語になった回があった理由 (前の文脈の取り方) は確かめていない。
 - 人 (判断): PR 本文の「判断してほしいこと」を実機を見て決める (例: 106 の窓のサブタイトル、107 の光りの色の濃さ)。
 - AI (任意。査読で出て直していない 2 件): (1) テキスト置換の plist の取り込みが base より少し遅い (9.5 MB のファイルで約 +40 ms。表示用の文字列を作る分)。(2) 取り込みの途中でも「すべての辞書から探す」を開ける。
 - (2026-12-04) Mac 版 1.4.0 を公開した (タグ `v1.4.0-mac` = 195b62a、PR #65 のマージ。Homebrew tap も 1.4.0、tap のコミット d87e37c)。中身は要件 051・054・061・063・065・066。公開後の `check-release.py --ref v1.4.0-mac` (digest つき) は PASS 102 / FAIL 0。配布物そのものを入れて、TextEdit で打つ確認はリョウさんが済ませた (2026-12-04「大丈夫そう」)。`brew upgrade` での更新は未確認。本家との比較は `docs/COMPARISON_UPSTREAM.md` §4 の 1.4.0 の行。未完了: azooKey への辞書の報告 (要件 065 の Zenzai OFF の 5 文) が投稿済みかどうかの記録 (リポジトリに記録が無い)。
