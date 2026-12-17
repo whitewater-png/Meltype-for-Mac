@@ -11,11 +11,10 @@ namespace Meltype.Composition;
 /// </summary>
 public sealed class TranslationDictionary
 {
-    // 書き方 (複雑) → 品詞ごとの英訳
-    private readonly Dictionary<string, List<(string Kind, string[] Words)>> _entries = new(StringComparer.Ordinal);
-    private int _maxLength;
+    // 書き方 (複雑) → 品詞ごとの英訳。読んだ文字列のまま持ち、書き方の索引だけを作る (要件 116。行ごとの文字列・リストに広げない)。英訳は引いたときに文字列にする。
+    private readonly TabbedLineIndex _index;
 
-    public int Count => _entries.Count;
+    public int Count => _index.Count;
 
     // プロセスで 1 回だけ読む。IME の初期化の直後に裏のスレッドで先に読み始める (SessionWarmup、要件 112)。最初の入力欄と重なっても二重に読まない。
     private static readonly SharedLoad<TranslationDictionary> SharedInstance = new(() => Parse(Detection.DictionarySource.ReadEmbedded("translations.txt")));
@@ -25,20 +24,21 @@ public sealed class TranslationDictionary
     /// <summary>共有の辞書を読み始めた回数 (テスト用。1 を超えないはず)。</summary>
     internal static int SharedLoadCount => SharedInstance.LoadCount;
 
-    public static TranslationDictionary Parse(string text)
+    /// <summary>空の辞書 (今までの既定のコンストラクターと同じ)。</summary>
+    public TranslationDictionary() : this("") { }
+
+    private TranslationDictionary(string text) => _index = new TabbedLineIndex(text);
+
+    /// <summary>辞書の中身 (書き方 [TAB] 品詞 [TAB] 英訳,英訳… の行) を読む。text はそのまま持つ (行ごとに文字列に広げない)。</summary>
+    public static TranslationDictionary Parse(string text) => new(text);
+
+    /// <summary>書き方の番号 group の行 (品詞・英訳) を、ファイルの順に文字列にする。</summary>
+    private List<(string Kind, string[] Words)> Entries(int group)
     {
-        var dictionary = new TranslationDictionary();
-        foreach (var rawLine in text.Split('\n'))
-        {
-            var line = rawLine.TrimEnd('\r');
-            if (line.Length == 0 || line[0] == '#') continue;
-            var fields = line.Split('\t');
-            if (fields.Length < 3) continue;
-            if (!dictionary._entries.TryGetValue(fields[0], out var list)) dictionary._entries[fields[0]] = list = [];
-            list.Add((fields[1], fields[2].Split(',', StringSplitOptions.RemoveEmptyEntries)));
-            dictionary._maxLength = Math.Max(dictionary._maxLength, fields[0].Length);
-        }
-        return dictionary;
+        var lines = _index.Lines(group);
+        var entries = new List<(string Kind, string[] Words)>(lines.Length);
+        foreach (var line in lines) entries.Add((_index.Field(line, 1), _index.Field(line, 2).Split(',', StringSplitOptions.RemoveEmptyEntries)));
+        return entries;
     }
 
     // 語の後ろに付いていてよい、助詞・「だ」など (複雑|な、会議|に、食べる|の)。これ以外が続くなら (食べ|ます) 英訳は出さない。
@@ -53,17 +53,17 @@ public sealed class TranslationDictionary
     /// </summary>
     public IReadOnlyList<string> Lookup(string text, string reading)
     {
-        var entries = _entries.GetAlternateLookup<ReadOnlySpan<char>>();
         var endings = Endings.GetAlternateLookup<ReadOnlySpan<char>>();
         for (var pass = 0; pass < 2; pass++)
         {
             var key = pass == 0 ? text : reading;
             var span = key.AsSpan();
-            for (var length = Math.Min(_maxLength, key.Length); length >= 1; length--)
+            for (var length = Math.Min(_index.MaxKeyLength, key.Length); length >= 1; length--)
             {
-                if (!entries.TryGetValue(span[..length], out var list)) continue;
+                if (!_index.TryFind(span[..length], out var group)) continue;
                 var endingSpan = span[length..];
                 if (!endings.Contains(endingSpan)) break;
+                var list = Entries(group);
                 var ending = endingSpan.Length == 0 ? "" : key[length..];
                 string[] order = ending switch
                 {
@@ -95,14 +95,13 @@ public sealed class TranslationDictionary
     public string? Meaning(string text)
     {
         if (!HasKanjiOrKatakana(text, 0)) return null;
-        var entries = _entries.GetAlternateLookup<ReadOnlySpan<char>>();
         var span = text.AsSpan();
-        for (var length = Math.Min(_maxLength, text.Length); length >= 1; length--)
+        for (var length = Math.Min(_index.MaxKeyLength, text.Length); length >= 1; length--)
         {
-            if (!entries.TryGetValue(span[..length], out var list)) continue;
+            if (!_index.TryFind(span[..length], out var group)) continue;
             if (HasKanjiOrKatakana(text, length)) return null;
             var words = new List<string>();
-            foreach (var (_, entryWords) in list)
+            foreach (var (_, entryWords) in Entries(group))
             {
                 foreach (var word in entryWords) if (!words.Contains(word) && words.Count < 4) words.Add(word);
             }
