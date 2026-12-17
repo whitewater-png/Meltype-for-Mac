@@ -395,11 +395,14 @@ internal static class MacSettingsCatalog
     private static MacSettingItem? Find(string key) => Items.FirstOrDefault(i => i.Key == key);
 
     /// <summary>
-    /// 画面に出す項目と今の値の JSON: {"items":[{"key","label","description","summary","example" (無い項目もある),"group","kind":"bool|choice|int","value", "options":[{"value","label"}] (choice), "min","max" (int)}]}。
+    /// 画面に出す項目と今の値の JSON: {"items":[{"key","label","description","summary","example" (無い項目もある),"group","kind":"bool|choice|int","value","defaultValue", "options":[{"value","label"}] (choice), "min","max" (int)}]}。
     /// 項目の並びと group の並びが、そのまま画面の並び。
+    /// defaultValue は既定値 (<c>new Settings()</c> の値。「既定値に戻す」と同じ) を value と同じ形で書く。画面が「既定から変えた」印に使う (要件 105)。
+    /// 画面に渡す JSON に足すだけで、config.json の形式・中身は変えない。古い画面は知らない欄を読み飛ばす。
     /// </summary>
     public static string ToJson(Settings settings)
     {
+        var defaults = new Settings();
         using var stream = new MemoryStream();
         using (var w = new Utf8JsonWriter(stream))
         {
@@ -417,6 +420,8 @@ internal static class MacSettingsCatalog
                 w.WriteString("kind", item.Kind switch { MacSettingKind.Bool => "bool", MacSettingKind.Choice => "choice", _ => "int" });
                 w.WritePropertyName("value");
                 item.WriteValue(w, settings);
+                w.WritePropertyName("defaultValue");
+                item.WriteValue(w, defaults);
                 if (item.Kind == MacSettingKind.Choice)
                 {
                     w.WriteStartArray("options");

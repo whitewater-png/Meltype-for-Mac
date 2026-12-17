@@ -25,6 +25,7 @@ public enum SelfTest {
         checkExplainLogic(check)
         checkWindowAndUndoLogic(check)
         checkPasteAndPollingLogic(check)
+        checkChangedSettingsLogic(check)
         checkToolbarLogic(check)
         log("ロジック: \(checks) 件")
 
@@ -446,6 +447,53 @@ public enum SelfTest {
         check(!WindowState.isReachable(frame: .zero, screens: [screen]) && !WindowState.isReachable(frame: CGRect(x: 0, y: 0, width: 900, height: 620), screens: []), "窓: 大きさ 0・画面が無いときは使わない")
     }
 
+    /// 設定タブの「既定から変えた」印と「変更した項目だけ」の絞り込み (要件 105 D9)。
+    static func checkChangedSettingsLogic(_ check: (Bool, String) -> Void) {
+        let json = """
+        {"items":[{"key":"Prediction","label":"予測変換","description":"予測を出す。","group":"g","kind":"bool","value":false,"defaultValue":true},
+        {"key":"PredictionMinLength","label":"予測変換を出す最小の文字数","description":"文字数。","group":"g","kind":"int","value":4,"defaultValue":2,"min":1,"max":5},
+        {"key":"DetectionLevel","label":"自動判定の強さ","description":"強さ。","group":"g","kind":"choice","value":"Balanced","defaultValue":"Balanced","options":[{"value":"Balanced","label":"標準"},{"value":"Manual","label":"手動"}]},
+        {"key":"Other","label":"ほか","description":"別の項目。","group":"g","kind":"bool","value":true,"defaultValue":true}]}
+        """
+        let items = SettingsCatalog.parse(json)?.items ?? []
+        check(items.count == 4 && items.compactMap(\.defaultValue) == [.bool(true), .int(2), .string("Balanced"), .bool(true)], "変更の印: JSON の既定値 (defaultValue) を読む")
+        check(SettingsLayout.knowsDefaults(items) && SettingsLayout.changedKeys(items, values: [:]) == ["Prediction", "PredictionMinLength"],
+              "変更の印: 既定のままなら変更なし、値が違えば変更あり (真偽・数・選択肢)")
+        let old = SettingsCatalog.parse("""
+        {"items":[{"key":"A","label":"名前","description":"説明","group":"g","kind":"bool","value":false}]}
+        """)?.items ?? []
+        check(old.count == 1 && old[0].defaultValue == nil && !SettingsLayout.knowsDefaults(old) && SettingsLayout.changedKeys(old, values: ["A": .bool(true)]).isEmpty,
+              "変更の印: 既定値の無い JSON (古い本体) も読め、印は付けない")
+        if items.count == 4 {
+            check(!SettingsLayout.isChanged(items[0], value: nil) && SettingsLayout.isChanged(items[2], value: .string("Manual")) && !SettingsLayout.isChanged(items[2], value: .string("Balanced")),
+                  "変更の印: 値が分からないときは変更なし・選択肢を変えたら変更あり")
+        } else {
+            check(false, "変更の印: 値が分からないときは変更なし・選択肢を変えたら変更あり")
+        }
+        // 画面が持つ今の値 (values) で決める (一覧の値は読んだときのまま古い)
+        let now: [String: SettingValue] = ["Prediction": .bool(true), "PredictionMinLength": .int(4), "DetectionLevel": .string("Manual"), "Other": .bool(true)]
+        check(SettingsLayout.changedKeys(items, values: now) == ["PredictionMinLength", "DetectionLevel"], "変更の印: 今の値 (values) で決め、読んだときの一覧の値では決めない")
+        check(SettingsLayout.shownKeys(items, query: "", changedOnly: true, values: now) == ["Prediction", "PredictionMinLength", "DetectionLevel"],
+              "変更した項目だけ: 変えた項目と、変えた子の親 (親は既定のままでも) を出す")
+        check(SettingsLayout.shownKeys(items, query: "強さ", changedOnly: true, values: now) == ["DetectionLevel"]
+              && SettingsLayout.shownKeys(items, query: "別の", changedOnly: true, values: now).isEmpty,
+              "変更した項目だけ: 検索と一緒に効く (両方に当てはまる項目だけ)")
+        check(SettingsLayout.shownKeys(items, query: "", changedOnly: false, values: now).count == 4 && SettingsLayout.shownKeys(items, query: "別の", values: now) == ["Other"],
+              "変更した項目だけ: OFF なら今までどおり (検索だけ)")
+        // ⌘Z で既定の値に戻したら、変えた項目でなくなる (印が消える)
+        var undone = now
+        for change in SettingsUndo.restoring(before: ["DetectionLevel": .string("Balanced")], after: ["DetectionLevel": .string("Manual")]) { undone[change.key] = change.value }
+        check(SettingsLayout.changedKeys(items, values: undone) == ["PredictionMinLength"] && SettingsLayout.shownKeys(items, query: "強さ", changedOnly: true, values: undone).isEmpty,
+              "変更の印: 取り消しで既定の値に戻すと、変えた項目でなくなる")
+        check(SettingsLayout.changedOnlyTitle(count: 3) == "変更した項目だけ (3)" && SettingsLayout.changedOnlyTitle(count: 0) == "変更した項目だけ (0)", "変更した項目だけ: 切り替えの名前に数を出す")
+        check(SettingsLayout.noMatchMessage(query: " 　", changedOnly: true) == "既定から変えた設定はありません"
+              && SettingsLayout.noMatchMessage(query: "強さ", changedOnly: true) == "変更した項目に一致する設定はありません"
+              && SettingsLayout.noMatchMessage(query: "強さ", changedOnly: false) == "一致する設定はありません",
+              "変更した項目だけ: 出す項目が無いときの文 (変えた項目が無い / 検索と合わせて一致なし / 検索だけ)")
+        check(SettingsLayout.changedAccessibilityLabel("ライブ変換", changed: true) == "ライブ変換、既定から変更" && SettingsLayout.changedAccessibilityLabel("ライブ変換", changed: false) == "ライブ変換",
+              "変更の印: 読み上げの名前に「既定から変更」を足す")
+    }
+
     /// ユーザー辞書の貼り付け・ドロップ (要件 100 D5) と、読み直しを選んでいるタブ・設定ファイルの変更に絞る決まり (要件 100 O17)。
     static func checkPasteAndPollingLogic(_ check: (Bool, String) -> Void) {
         let parsed = PastedWords.parse("きごう\t記号\t名詞\nめるたいぷ\tMeltype\n")
@@ -686,6 +734,8 @@ public enum SelfTest {
             }
         }
         check(catalog.items.allSatisfy { $0.summary?.isEmpty == false }, "本体の一覧は全項目に要約がある")
+        check(catalog.items.allSatisfy { $0.defaultValue != nil }, "変更の印: 本体の一覧は全項目に既定値がある")
+        check(SettingsLayout.changedKeys(catalog.items, values: [:]).isEmpty, "変更の印: 空の保存場所では、変えた項目が無い")
         if let tab = byKey["TabConversion"] {
             check(SettingsLayout.matches(tab, query: "ｔａｂ") && SettingsLayout.matches(tab, query: "Tab で変換"), "設定の検索: 全角の ｔａｂ で「Tab で変換」が見つかる")
         } else {
@@ -713,7 +763,10 @@ public enum SelfTest {
         check(dictionary.setSetting(key: "DetectionLevel", value: .string("Nope")) != nil, "知らない選択肢は理由を返す")
         check(dictionary.setSetting(key: "NoSuchKey", value: .bool(true)) != nil, "知らない項目は理由を返す")
         check(dictionary.setSetting(key: "LiveConversion", value: .int(1)) != nil, "型の違う値は理由を返す")
+        check((dictionary.settings().map { SettingsLayout.changedKeys($0.items, values: [:]) } ?? []) == ["LiveConversion", "DetectionLevel", "PredictionMinLength"],
+              "変更の印: 本体で変えた 3 項目だけが既定と違う")
         check(dictionary.resetSettings() == nil && item("LiveConversion")?.value == .bool(true) && item("PredictionMinLength")?.value == .int(2), "既定値に戻せる")
+        check(dictionary.settings().map { SettingsLayout.changedKeys($0.items, values: [:]).isEmpty } ?? false, "変更の印: 既定値に戻すと、変えた項目は無い")
     }
 
     /// 学習した語 (languages.json) を本体を通して。保存場所は checkNative と同じ一時フォルダー。
@@ -770,10 +823,10 @@ public enum SelfTest {
         check(explanation?.variants.count == 6 && explanation?.pending == ["go"], "条件と 2 回目待ちを読める")
         let lines = explanation?.lines ?? []
         check(lines.first?.text == "結果 (確定前の区間分け): きょうは [sushi] です", "結果の行 (英語は [ ] で囲む): \(lines.first?.text ?? "nil")")
-        check(lines.contains(ExplainLine("  学習した語「sushi」を外す → きょうはすしです", removableWord: "sushi")), "学習した語を外して変わる行には、消す語が付く")
+        check(lines.contains { $0.text == "  学習した語「sushi」を外す → きょうはすしです" && $0.removableWord == "sushi" && !$0.foldable }, "学習した語を外して変わる行には、消す語が付く")
         check(!lines.contains { $0.text.contains("「kyouha」") }, "外しても変わらない語の行は出さない")
         check(lines.contains(ExplainLine("  前の文字が日本語 → 変わりません")), "変わらない条件は「変わりません」")
-        check(lines.contains(ExplainLine("  判定の強さを「慎重」に → きょうはすしです")), "判定の強さは設定タブの呼び方")
+        check(lines.contains { $0.text == "  判定の強さを「慎重」に → きょうはすしです" && $0.removableWord == nil && !$0.foldable }, "判定の強さは設定タブの呼び方")
         check(!lines.contains { $0.text.contains("Unknown") || $0.text.contains("あ") }, "知らない条件の名前は出さない")
         check(lines.last?.text.hasPrefix("まだ効いていない学習") == true && lines.last?.text.contains("「go」") == true, "2 回目待ちの語")
         check(explanation?.displayText.contains("きょうはすしです   [この語を消す]") == true, "表示文には [この語を消す] が付く")
@@ -783,10 +836,79 @@ public enum SelfTest {
         check(DetectionExplanation.parse("") == nil && DetectionExplanation.parse("variant\tx\ty\t1") == nil, "segments の行が無ければ nil")
         check(DetectionExplanation.parse("segments\tEN:a\n\n壊れた\nvariant\tx\nfuture\t1")?.segments.count == 1, "知らない行・欄が足りない行は飛ばす")
 
+        // 区間の色分け (R9): つなげると行の文と同じ (読み上げ・コピーの文は英語を [ ] で囲んだまま)。英語は [ ] ごと、日本語は灰色、間の空白はふつう
+        check(lines.first?.runs == [ExplainRun("結果 (確定前の区間分け): "), ExplainRun("きょうは", .japanese), ExplainRun(" "), ExplainRun("[sushi]", .english),
+                                    ExplainRun(" "), ExplainRun("です", .japanese)], "色分け: 結果の行")
+        check(lines.allSatisfy { $0.runs.map(\.text).joined() == $0.text }, "色分け: つなげると行の文と同じ")
+        check(lines.first { $0.text.hasPrefix("  判定の強さ") }?.runs == [ExplainRun("  判定の強さを「慎重」に → "), ExplainRun("きょうはすしです", .japanese)], "色分け: 条件を変えた行の区間")
+        check(lines.first { $0.text.hasPrefix("  前の文字が日本語") }?.runs == [ExplainRun("  前の文字が日本語 → 変わりません")]
+              && lines.first { $0.text.hasPrefix("まだ効いていない") }?.runs.count == 1, "色分け: 区間の無い行は色を付けない")
+        check(DetectionExplanation.renderRuns([]) == [ExplainRun("(なし)")] && DetectionExplanation.render([]) == "(なし)"
+              && DetectionExplanation.parse("segments\t")?.lines.first?.runs.contains { $0.style != .plain } == false, "色分け: 区間が無ければ (なし) だけ")
+        check(DetectionExplanation.render([DetectionSegment(isEnglish: true, text: "api"), DetectionSegment(isEnglish: true, text: "key")]) == "[api] [key]", "色分け: 英語が続いても文は今までどおり")
+
+        // 区間を直す (D2): 出す項目と、学習した語に渡す語
+        func en(_ text: String) -> DetectionSegment { DetectionSegment(isEnglish: true, text: text) }
+        func ja(_ text: String) -> DetectionSegment { DetectionSegment(isEnglish: false, text: text) }
+        func fixWords(_ segments: [DetectionSegment], _ typed: String, learned: [String] = []) -> [String] {
+            DetectionExplanation(segments: segments, variants: [], pending: []).fixes(typed: typed, learned: learned).map { "\($0.word):\($0.english ? "E" : "J")" }
+        }
+        let fixes = explanation?.fixes(typed: "kyouhasushidesu", learned: []) ?? []
+        check(fixes == [SegmentFix(word: "kyouha", english: true, oldWord: nil, shown: "きょうは"), SegmentFix(word: "sushi", english: false, oldWord: nil, shown: "sushi"),
+                        SegmentFix(word: "desu", english: true, oldWord: nil, shown: "です")], "区間を直す: 日本語の区間は打った英字を英字のまま、英語の区間はかなにする (\(fixes.map(\.word)))")
+        check(fixes.map(\.title) == ["「kyouha」(きょうは) を英字のまま覚える", "「sushi」をかなにする", "「desu」(です) を英字のまま覚える"], "区間を直す: 項目の文字")
+        check(explanation?.fixes(typed: "kyouhasushidesu", learned: ["Sushi", "other"]).first { $0.word == "sushi" }?.oldWord == "sushi"
+              && fixes.allSatisfy { $0.oldWord == nil }, "区間を直す: もう学習した語にある語は oldWord を付ける (向きを直す)")
+        check(fixWords([ja("きょうは"), en("sushi"), ja("です")], "kyouhasushi") == ["sushi:J"], "区間を直す: 打った文字と合わなければ日本語の区間には出さない")
+        check(fixWords([ja("か"), en("ka"), ja("かか")], "kakakaka") == ["ka:J"], "区間を直す: 英語の区間の位置が 1 通りに決まらなければ日本語の区間には出さない")
+        check(fixWords([ja("あ"), ja("い"), en("ok")], "aiok") == ["ok:J"], "区間を直す: 日本語の区間が続けば、その区間には出さない")
+        check(fixWords([en("a"), ja("を"), en("c++")], "awoc++") == ["wo:E"], "区間を直す: 英字 (a〜z) だけで 2 文字以上の語だけ")
+        check(fixWords([ja("きょうは"), en("GitHub")], "kyouhaGitHub") == ["kyouha:E", "github:J"], "区間を直す: 大文字は小文字にして渡す")
+        check(fixWords([ja("すし"), en("sushi")], "sushisushi") == [], "区間を直す: 同じ語が英語と日本語の両方にあれば出さない")
+        check(fixWords([en("api"), ja("を"), en("api")], "apiwoapi") == ["api:J", "wo:E"], "区間を直す: 同じ語・同じ向きは 1 つにまとめる")
+        check(fixWords([en("x" + String(repeating: "a", count: 63))], "x" + String(repeating: "a", count: 63)) == ["x" + String(repeating: "a", count: 63) + ":J"], "区間を直す: ちょうど 64 文字の語は出す")
+        check(fixWords([en("x" + String(repeating: "a", count: 64))], "x" + String(repeating: "a", count: 64)) == [] && fixWords([], "abc") == [], "区間を直す: 64 文字を超える語・区間なしは出さない")
+        check(SegmentFix(word: "sushi", english: false, oldWord: nil, shown: "sushi").doneMessage == "「sushi」を「かなにする」で学習した語に追加しました"
+              && SegmentFix(word: "kyouha", english: true, oldWord: "kyouha", shown: "きょうは").doneMessage == "学習した語「kyouha」を「英字のまま」に直しました", "区間を直す: 足したあとの 1 行")
+        // 偽の学習で、画面と同じ呼び方 (setLearned に word・english・oldWord をそのまま渡す) が通る。oldWord が無いと「もうある」で断られる
+        let fakeLearned = FakeLearnedWords()
+        _ = fakeLearned.setLearned("sushi", english: true, oldWord: nil)
+        if let toKana = explanation?.fixes(typed: "kyouhasushidesu", learned: fakeLearned.learnedWords()?.map(\.word) ?? []).first(where: { !$0.english }) {
+            check(fakeLearned.setLearned(toKana.word, english: false, oldWord: nil) != nil, "区間を直す: もうある語を oldWord 無しで足すと断られる")
+            check(fakeLearned.setLearned(toKana.word, english: toKana.english, oldWord: toKana.oldWord) == nil && fakeLearned.words["sushi"]?.english == false,
+                  "区間を直す: もうある語は向きを直せる")
+        } else {
+            check(false, "区間を直す: 英語の区間の項目がある")
+        }
+
         // 学習した語の行が 10 件を超えたら、超えた分は折りたたみ (foldable)
         let many = DetectionExplanation.parse((["segments\tEN:abc"] + (0..<12).map { "variant\tmemory-without:w\($0)\tJA:あ\t1" }).joined(separator: "\n"))
         check(many?.lines.filter(\.foldable).count == 2 && many?.lines.filter { $0.removableWord != nil }.count == 12, "学習した語の行は 10 件まで、残りは折りたたみ")
         check(explanation?.lines.contains { $0.foldable } == false, "少ないときは折りたたまない")
+
+        // Mac のスペルチェッカーを使わない場合 (要件 104): 変わったら、今の結果がスペルチェッカーの答えによることを、同じ行の後ろに添える
+        let spellNoteMore = "  (Mac のスペルチェッカーが英単語と答えたため、今の結果は英字が多くなっています)"
+        let spellMore = DetectionExplanation.parse(["segments\tEN:residentsga", "variant\tspellchecker-off\tEN:residents|JA:が\t1",
+                                                     "variant\tlevel:Manual\tJA:れしでんつが\t1", "spellchecker-effect\tmore-english"].joined(separator: "\n"))
+        check(spellMore?.spellCheckerEffect == "more-english" && spellMore?.variants.count == 2, "スペルチェッカー: 向きと条件を読める")
+        check(spellMore?.lines.contains { $0.text == "  Mac のスペルチェッカーを使わない → [residents] が" + spellNoteMore } == true,
+              "スペルチェッカーが英単語と答えた: 使わない場合の区間と理由を 1 行に出す (\(spellMore?.lines.map(\.text) ?? []))")
+        check(spellMore?.lines.first { $0.text.hasPrefix("  Mac のスペルチェッカー") }?.runs
+              == [ExplainRun("  Mac のスペルチェッカーを使わない → "), ExplainRun("[residents]", .english), ExplainRun(" "), ExplainRun("が", .japanese), ExplainRun(spellNoteMore)],
+              "スペルチェッカー: 色分けは区間だけ、理由はふつうの色")
+        check(spellMore?.lines.first { $0.text.hasPrefix("  判定の強さ") }?.text == "  判定の強さを「手動」に → れしでんつが", "スペルチェッカー: 理由はほかの条件の行には添えない")
+        let spellLess = DetectionExplanation.parse(["segments\tEN:residents|JA:が", "variant\tspellchecker-off\tEN:residentsga\t1", "spellchecker-effect\tless-english"].joined(separator: "\n"))
+        check(spellLess?.lines.contains { $0.text == "  Mac のスペルチェッカーを使わない → [residentsga]  (Mac のスペルチェッカーが英単語と答えなかったため、今の結果は英字が少なくなっています)" } == true,
+              "スペルチェッカーが英単語と答えなかった: 理由")
+        let spellSame = DetectionExplanation.parse(["segments\tJA:きょうは|EN:github|JA:をつかう", "variant\tspellchecker-off\tJA:きょうは|EN:github|JA:をつかう\t0"].joined(separator: "\n"))
+        check(spellSame?.spellCheckerEffect == nil && spellSame?.lines.contains(ExplainLine("  Mac のスペルチェッカーを使わない → 変わりません")) == true
+              && spellSame?.lines.contains { $0.text.contains("答え") } == false, "スペルチェッカーの答えが同梱の英単語表と同じ: 「変わりません」だけ")
+        let spellUnknown = DetectionExplanation.parse(["segments\tEN:residentsga", "variant\tspellchecker-off\tEN:residents|JA:が\t1", "spellchecker-effect\tfuture"].joined(separator: "\n"))
+        check(spellUnknown?.lines.contains { $0.text == "  Mac のスペルチェッカーを使わない → [residents] が" } == true, "スペルチェッカー: 知らない向きは理由を添えない")
+        check(explanation?.lines.contains { $0.text.contains("スペルチェッカー") } == false, "スペルチェッカーの条件が無ければ (登録していない・古い本体) 行を出さない")
+        check(DetectionExplanation.spellCheckerNote("more-english") != nil && DetectionExplanation.spellCheckerNote("less-english") != nil
+              && DetectionExplanation.spellCheckerNote("split") == "Mac のスペルチェッカーの答えで、今の結果の区切り方が変わっています"
+              && DetectionExplanation.spellCheckerNote("") == nil, "スペルチェッカー: 向きごとの理由")
 
         // 前後の文字は IME と同じ 20 文字 (UTF-16) で切る
         let long = String(repeating: "あ", count: 30)
@@ -802,7 +924,8 @@ public enum SelfTest {
         check(result == tsv && fake.calls.count == 1 && fake.calls[0].level == .conservative, "偽の操作: 引数をそのまま受ける")
         check(DetectionExplainInput.guidance.contains("english.txt") && DetectionExplainInput.guidance.contains("propernouns.txt")
               && DetectionExplainInput.guidance.contains("入力欄の直前に何も無いとき")
-              && DetectionExplainInput.guidance.contains("ユーザー辞書と専門用語集は日英の判定には効きません"), "案内文")
+              && DetectionExplainInput.guidance.contains("ユーザー辞書と専門用語集は日英の判定には効きません")
+              && DetectionExplainInput.guidance.contains("「区間を直す」"), "案内文")
         check(DetectionExplainInput.kanaNotice == "かな入力の判定はこの画面では調べられません (ローマ字入力として調べています)", "かな入力の案内")
         check(DetectionExplainInput.problem(typed: "kyou ha") == "空白は打てません (Space は変換のキーです)"
               && DetectionExplainInput.problem(typed: "kyou\tha") != nil && DetectionExplainInput.problem(typed: "kyouha") == nil, "空白が入っていたら判定しない")
@@ -831,7 +954,28 @@ public enum SelfTest {
         check(before.0 != nil && before.0 == after.0 && before.1 == after.1, "languages.json は読むだけで変わらない (更新時刻・中身)")
         check(dictionary.learnedWords()?.map(\.word) == ["github"], "学習した語もそのまま")
         check(dictionary.removeLearned(["github"]) == nil, "後始末")
+
+        // Mac のスペルチェッカーを使わない場合 (要件 104)。画面は NSSpellChecker を登録するが、ここでは residentsga だけを英単語と答える関数を登録する
+        // (ほかの語は -1 = 本体が同梱の英単語表で答える)。登録を外す口は無いので、本体を通す確認の最後に置く。
+        dictionary.setWordChecker(selfTestWordChecker)
+        func spellCheckerOff(_ typed: String) -> (variant: DetectionVariant?, explanation: DetectionExplanation?) {
+            let explanation = dictionary.explainDetection(typed: typed, before: "", after: "", level: .balanced).flatMap(DetectionExplanation.parse)
+            return (explanation?.variants.first { $0.name == "spellchecker-off" }, explanation)
+        }
+        let answered = spellCheckerOff("residentsga")
+        check(answered.variant != nil, "スペルチェッカーを登録すると「使わない」条件がある")
+        check(answered.variant?.changed == (answered.explanation?.spellCheckerEffect != nil), "変わったときだけ向きがある")
+        check(answered.variant?.changed != true || answered.explanation?.lines.contains { $0.text.contains("  (Mac のスペルチェッカーが") } == true, "変わったら理由を添える")
+        let notAnswered = spellCheckerOff("kyouhagithubwotsukau")
+        check(notAnswered.variant?.changed == false && notAnswered.explanation?.spellCheckerEffect == nil,
+              "スペルチェッカーが同梱の英単語表と同じに答えるなら、変わらない")
     }
+}
+
+/// --self-test 用の英単語の関数 (要件 104): residentsga だけを英単語と答え、ほかは -1 (分からない = 本体が同梱の英単語表で答える)。
+private let selfTestWordChecker: @convention(c) (UnsafePointer<CChar>?) -> Int32 = { word in
+    guard let word else { return 0 }
+    return String(cString: word) == "residentsga" ? 1 : -1
 }
 
 /// --self-test 用の、判定を調べるの偽の操作 (呼ばれた引数を覚えて、決めた文字列を返す)。
