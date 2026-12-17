@@ -84,3 +84,4 @@ jobs:
           python3 tools/test_llm_rerank_eval.py
           python3 tools/test_llm_correct_eval.py
           python3 tools/test_right_context_items.py
+          python3 tools/test_check_mac_aot_trim.py

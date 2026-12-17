@@ -110,7 +110,7 @@ final class MeltypeConverter {
             sharedContainerURL: directory,
             textReplacer: TextReplacer(emojiDataProvider: { emojiDictionaryURL }),
             specialCandidateProviders: KanaKanjiConverter.defaultSpecialCandidateProviders,
-            metadata: .init(versionString: "Meltype 1.4.0")
+            metadata: .init(versionString: "Meltype 1.5.0")
         )
     }
 

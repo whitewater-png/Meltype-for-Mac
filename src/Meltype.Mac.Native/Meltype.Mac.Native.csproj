@@ -19,7 +19,15 @@
     <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
     <OptimizationPreference>Speed</OptimizationPreference>
   </PropertyGroup>
-  <ItemGroup>
+  <!--
+    Core 全体を刈り込みの根にする設定 (TrimmerRootAssembly) は、Mac (osx) のビルドでは使わない (要件 117)。
+    根にしていた理由の reflection の JSON は PR #84 でソース生成に変わった。Core に残る reflection
+    (ConfigSchema の属性の読み取り・ProjectInfo の版・埋め込みの辞書) は NativeAOT の解析で残るものだけ
+    (一覧と判断は docs/requirements/117-aot-trim-root.md)。刈り込みの警告 (IL2xxx・IL3xxx) は黙らせない。
+    Linux 版 (linux/build.sh) も同じ csproj を使うが、Linux では確かめられないので、今までどおり Core を根にする。
+    Mac で壊れたら、この Condition を外せば元に戻る (src/Meltype.Core.Tests/NativeAotTrimTests.cs も合わせて戻す)。
+  -->
+  <ItemGroup Condition="!$(RuntimeIdentifier.StartsWith('osx'))">
     <TrimmerRootAssembly Include="Meltype.Core" />
   </ItemGroup>
   <ItemGroup>

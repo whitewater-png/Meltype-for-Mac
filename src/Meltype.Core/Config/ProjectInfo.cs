@@ -28,7 +28,7 @@ public static class ProjectInfo
     public static bool IsPublicRelease(string version) => Version.TryParse(version, out var parsed) && parsed.Major >= 1;
 
     /// <summary>
-    /// 不具合報告を開く URL。os はフォームの OS の選択肢 (Windows 11 / Mac (プレビュー版) / Linux (プレビュー版))。
+    /// 不具合報告を開く URL。os はフォームの OS の選択肢 (Windows 11 / Mac / Linux (プレビュー版))。
     /// フォームがまだ無ければ GitHub の Issue の画面 (公開前はリポジトリが非公開なので、協力者だけが開ける)。
     /// </summary>
     public static string ReportUrl(string os, string version, string environment)
@@ -61,7 +61,7 @@ public static class ProjectInfo
     /// <summary>Mac 版・Linux 版の実行環境 (不具合報告に入れる。入力した文字は入れない)。</summary>
     public static string Environment(Settings settings, string platform) => string.Join("\n",
     [
-        $"Meltype: {CoreVersion} ({platform}、プレビュー版)",
+        platform == "Mac" ? $"Meltype: {CoreVersion} ({platform})" : $"Meltype: {CoreVersion} ({platform}、プレビュー版)",
         $"OS: {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})",
         $".NET: {System.Environment.Version}",
         $"自動判定の強さ: {settings.DetectionLevel}",

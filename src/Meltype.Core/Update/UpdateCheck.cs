@@ -69,7 +69,8 @@ public static class UpdateCheck
                 if (sha is null) return null;
 
                 var releaseUrl = GetString(root, "html_url");
-                if (releaseUrl is null || !releaseUrl.StartsWith(ReleasePagePrefix, StringComparison.Ordinal))
+                // 接頭辞のあとが "/" で続くものだけ (".../releasesEVIL" のような別のパスは使わない)
+                if (releaseUrl is null || !(releaseUrl == ReleasePagePrefix || releaseUrl.StartsWith(ReleasePagePrefix + "/", StringComparison.Ordinal)))
                     releaseUrl = ReleasePagePrefix;
                 return new UpdateInfo(versionText, url!, sha, size, releaseUrl);
             }

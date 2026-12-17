@@ -23,14 +23,21 @@
 #      すぐ反映される (変換の結果に出る・版が進む)。IME の側の登録 (meltype_add_user_word) も、管理画面の登録を消さない
 #   7. 学習した語の関数 (meltype_learned_*): 追加・入力チェック・編集・削除・一覧の形式。IME のつもりのプロセスが動いたまま、
 #      別のプロセスで消した語は IME の判定でも効かなくなり、IME の次の保存で書き戻されない
+#   8. 刈り込み (要件 117。Core 全体を根にする TrimmerRootAssembly を Mac では外した):
+#      src/Meltype.Mac.Native/Meltype.Mac.Native.csproj で、Mac (osx) のビルドに効く TrimmerRootAssembly が無く、警告を黙らせる設定 (SuppressTrimAnalysisWarnings・NoWarn の IL2xxx/IL3xxx など) が無い。
+#      ビルドの記録 (mac/build.sh が書く mac/build/native-publish.log。環境変数 MELTYPE_BUILD_LOG でも指定できる) に刈り込みの警告 (IL2xxx・IL3xxx) が 1 件も無く、ネイティブのコードの生成 (Generating native code) の行がある。
+#      刈り込みで消えうる reflection の結果が残っている: 不具合報告の URL の版 (アセンブリの属性) が Meltype.Core.csproj の <Version> と同じ、
+#      config.schema.json の各項目に Settings の DisplayName / Description (属性) が入る
 # 終了コード: 0 = 通った、1 = 失敗。
 import ctypes
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import time
+from xml.etree import ElementTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_LIB = os.path.join(HERE, "..", "mac", "build", "Meltype.app", "Contents", "Frameworks", "libMeltypeNative.dylib")
@@ -73,9 +80,11 @@ def load(lib_path):
         "meltype_userdict_remove": ([s, ctypes.POINTER(p)], p),
         "meltype_userdict_restore": ([s], p),
         "meltype_userdict_import": ([s, ctypes.POINTER(p), ctypes.POINTER(p)], p),
+        "meltype_userdict_import_preview": ([s, ctypes.POINTER(p)], p),
         "meltype_userdict_add_many": ([s, ctypes.POINTER(p)], p),
         "meltype_userdict_problem": ([], p),
         "meltype_userdict_export": ([s, ctypes.POINTER(i)], p),
+        "meltype_userdict_export_format": ([s, i, ctypes.POINTER(i), ctypes.POINTER(i)], p),
         "meltype_to_reading": ([s], p),
         "meltype_term_words": ([s], p),
         "meltype_term_excluded": ([], p),
@@ -91,6 +100,7 @@ def load(lib_path):
         "meltype_learned_set": ([s, i, s], p),
         "meltype_learned_remove": ([s], p),
         "meltype_cancel_toggle": ([p], p),
+        "meltype_report_url": ([s], p),
     }
     for name, (args, result) in signatures.items():
         function = getattr(lib, name)
@@ -441,6 +451,26 @@ def child_dict_ops(lib):
     count = ctypes.c_int()
     out["export"] = text(lib, lib.meltype_userdict_export(u(exported), ctypes.byref(count)))
     out["export_count"] = count.value
+    # 要件 109: 形式を選ぶ書き出し (1 = Google 日本語入力の UTF-8、2 = テキスト置換の plist。手で書く XML が AOT 版でも同じ中身になるか)
+    for name, number, suffix in (("google", 1, ".txt"), ("plist", 2, ".plist")):
+        target = os.path.join(directory, "export-" + name + suffix)
+        written = ctypes.c_int()
+        skipped = ctypes.c_int()
+        out["export_" + name] = text(lib, lib.meltype_userdict_export_format(u(target), number, ctypes.byref(written), ctypes.byref(skipped)))
+        out["export_" + name + "_counts"] = [written.value, skipped.value]
+        out["export_" + name + "_bytes"] = None
+        if os.path.exists(target):
+            with open(target, "rb") as f:
+                out["export_" + name + "_bytes"] = f.read().decode("utf-8")
+    unknown = ctypes.c_int()
+    out["export_unknown"] = text(lib, lib.meltype_userdict_export_format(u(os.path.join(directory, "export-unknown.txt")), 9, ctypes.byref(unknown), None))
+    # 要件 113: 取り込む前の確認 (JSON。Utf8JsonWriter が AOT 版でも同じ形を書くか。確認ではユーザー辞書を変えない)
+    preview = ctypes.c_void_p()
+    out["preview"] = text(lib, lib.meltype_userdict_import_preview(u(exported), ctypes.byref(preview)))
+    preview_json = text(lib, preview.value)
+    out["preview_json"] = json.loads(preview_json) if preview_json else None
+    out["after_preview"] = user_words(lib)
+    out["preview_missing"] = text(lib, lib.meltype_userdict_import_preview(u(os.path.join(directory, "none.txt")), ctypes.byref(ctypes.c_void_p())))
     summary = ctypes.c_void_p()
     imported = ctypes.c_void_p()
     out["import"] = text(lib, lib.meltype_userdict_import(u(exported), ctypes.byref(summary), ctypes.byref(imported)))
@@ -657,6 +687,20 @@ def child_toggle_ops(lib):
     return out
 
 
+def child_trim_ops(lib):
+    """刈り込みで消えうる reflection の結果 (版の属性・設定の属性) を、本体を通して取り出す。"""
+    out = {}
+    out["data_directory"], out["safe"] = data_directory(lib)
+    if not out["safe"]:
+        return out
+    # セッションを作ると、共有の設定 (SharedSettings) を初めて読んだときに config.json の隣へ config.schema.json を書く
+    out["session"] = bool(lib.meltype_create())
+    out["report_url"] = text(lib, lib.meltype_report_url(b"Mac"))
+    path = os.path.join(out["data_directory"], "config.schema.json")
+    out["schema"] = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else None
+    return out
+
+
 def child(lib_path, step, args):
     lib = load(lib_path)
     if step in ("write", "read"):
@@ -699,6 +743,8 @@ def child(lib_path, step, args):
         out = child_broken(lib)
     elif step == "toggle-ops":
         out = child_toggle_ops(lib)
+    elif step == "trim-ops":
+        out = child_trim_ops(lib)
     elif step == "learned-ops":
         out = child_learned_ops(lib)
     elif step == "learned-read":
@@ -955,6 +1001,19 @@ def check_dictionary(lib_path, failures):
         expect(ops["after_remove"] == [["めるたいぷ", "Meltype"]], f"削除のあとの一覧が違う: {ops['after_remove']}")
         expect(ops["restore"] is None and ops["after_restore"] == [["きごうとう", "記号党"], ["めるたいぷ", "Meltype"]], f"元の位置に戻らない: {ops['after_restore']}")
         expect(ops["export"] is None and ops["export_count"] == 2, f"書き出せない: {ops['export']}")
+        expect(ops["export_google"] is None and ops["export_google_counts"] == [2, 0] and ops["export_google_bytes"] == "きごうとう\t記号党\t名詞\t\nめるたいぷ\tMeltype\t名詞\t\n",
+               f"Google 日本語入力の形式の書き出しが違う: {ops['export_google']} / {ops['export_google_counts']} / {ops['export_google_bytes']!r}")
+        plist_text = ops["export_plist_bytes"] or ""
+        expect(ops["export_plist"] is None and ops["export_plist_counts"] == [2, 0] and plist_text.startswith("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")
+               and "<key>phrase</key>\n\t\t<string>記号党</string>\n\t\t<key>shortcut</key>\n\t\t<string>きごうとう</string>" in plist_text,
+               f"テキスト置換の形式の書き出しが違う: {ops['export_plist']} / {ops['export_plist_counts']} / {plist_text!r}")
+        expect(ops["export_unknown"] is not None, "知らない書き出しの形式で理由が返らない")
+        preview_json = ops["preview_json"] or {}
+        expect(ops["preview"] is None and preview_json.get("new") == 0 and preview_json.get("existing") == 2 and preview_json.get("skipped") == 0
+               and preview_json.get("encoding") == "UTF-16" and preview_json.get("newWords") == [] and preview_json.get("skippedLines") == [],
+               f"取り込む前の確認が違う: {ops['preview']} / {ops['preview_json']}")
+        expect(ops["after_preview"] == ops["after_restore"], f"取り込む前の確認でユーザー辞書が変わった: {ops['after_preview']}")
+        expect(ops["preview_missing"] is not None, "取り込む前の確認で、無いファイルの理由が返らない")
         expect(ops["import"] is None and ops["import_summary"] == "0\t2\t0\tUTF-16" and ops["import_added"] is None, f"取り込みの結果が違う: {ops['import']} / {ops['import_summary']}")
         expect(ops["add_many"] is None and ops["add_many_added"] == "まとめて\t纏めて" and ops["remove_many"] is None, f"まとめての登録の結果が違う: {ops['add_many']} / {ops['add_many_added']}")
         expect(ops["problem"] is None, f"読めているのに問題がある: {ops['problem']}")
@@ -1111,6 +1170,104 @@ def check_toggle(lib_path, failures):
         expect(ops["set_api"] is None and ops["languages_json"] and '"Reverse"' in ops["languages_json"], f"languages.json に Reverse を保存できない: {ops['languages_json']}")
 
 
+MAC_PROJECT = os.path.join(HERE, "..", "src", "Meltype.Mac.Native", "Meltype.Mac.Native.csproj")
+CORE_PROJECT = os.path.join(HERE, "..", "src", "Meltype.Core", "Meltype.Core.csproj")
+DEFAULT_BUILD_LOG = os.path.join(HERE, "..", "mac", "build", "native-publish.log")
+# Mac (osx) のビルドでは効かない、という条件 (Meltype.Mac.Native.csproj と src/Meltype.Core.Tests/NativeAotTrimTests.cs と同じ文字)
+NOT_MAC_CONDITION = "!$(RuntimeIdentifier.StartsWith('osx'))"
+TRIM_WARNING = re.compile(r"\bwarning (IL[23]\d{3})\b")
+
+
+def project_trim_problems(project_text):
+    """csproj の文字から、Mac のビルドで Core を根にしている・刈り込みの警告を黙らせている所を返す。"""
+    problems = []
+    root = ElementTree.fromstring(project_text)
+    parents = {child: parent for parent in root.iter() for child in parent}
+    for item in root.iter("TrimmerRootAssembly"):
+        conditions = []
+        node = item
+        while node is not None:
+            if node.get("Condition") is not None:
+                conditions.append(node.get("Condition"))
+            node = parents.get(node)
+        if NOT_MAC_CONDITION not in conditions:
+            problems.append(f"TrimmerRootAssembly Include=\"{item.get('Include')}\" が Mac (osx) のビルドでも効く (要件 117 で外した)")
+    for element in root.iter():
+        value = (element.text or "").strip()
+        if element.tag in ("SuppressTrimAnalysisWarnings", "SuppressAotAnalysisWarnings"):
+            problems.append(f"<{element.tag}> (刈り込みの警告を黙らせる)")
+        elif element.tag in ("EnableTrimAnalyzer", "EnableAotAnalyzer") and value.lower() == "false":
+            problems.append(f"<{element.tag}>false (解析を止める)")
+        elif element.tag in ("TrimmerSingleWarn", "IlcSingleWarn") and value.lower() == "true":
+            problems.append(f"<{element.tag}>true (警告をアセンブリごとに 1 つへまとめる)")
+        elif element.tag == "NoWarn" and re.search(r"\bIL[23]\d{3}\b", value):
+            problems.append(f"<NoWarn>{value} (刈り込みの警告を黙らせる)")
+    return problems
+
+
+def trim_warnings(log_text):
+    """ビルドの記録から刈り込みの警告 (IL2xxx・IL3xxx) の行を返す (dotnet は同じ警告を最後にもう一度まとめて出すので、同じ行は 1 つにする)。"""
+    seen = []
+    for line in log_text.splitlines():
+        if TRIM_WARNING.search(line) and line.strip() not in seen:
+            seen.append(line.strip())
+    return seen
+
+
+def core_version():
+    match = re.search(r"<Version>([^<]+)</Version>", open(CORE_PROJECT, encoding="utf-8").read())
+    return match.group(1).strip() if match else None
+
+
+def build_log_problems(log_text):
+    """ビルドの記録の問題 (刈り込みの警告と、ネイティブのコードの生成が飛ばされたこと)。無ければ []。"""
+    problems = []
+    warnings = trim_warnings(log_text)
+    if warnings:
+        problems.append(f"ビルドの記録に刈り込みの警告 (IL2xxx・IL3xxx) が {len(warnings)} 件: " + " / ".join(warnings[:10]))
+    # 変更が無いと、ネイティブのコードの生成 (ILC) が前の結果のまま飛ばされ、警告が出ない。そのときは警告 0 件を「数えられた」と見なさず、FAIL にする
+    if "Generating native code" not in log_text:
+        problems.append("ビルドの記録に「Generating native code」が無い。前のビルドの結果を使い、刈り込みの警告を数えられていない"
+                        " (src/Meltype.Mac.Native/obj と bin を消してから ./build.sh --no-install で作り直す)")
+    return problems
+
+
+def check_trim(lib_path, failures):
+    def expect(condition, message):
+        if not condition:
+            failures.append(message)
+
+    for problem in project_trim_problems(open(MAC_PROJECT, encoding="utf-8").read()):
+        failures.append(f"Meltype.Mac.Native.csproj: {problem}")
+    log_path = os.environ.get("MELTYPE_BUILD_LOG", DEFAULT_BUILD_LOG)
+    if not os.path.exists(log_path):
+        failures.append(f"ビルドの記録が無い: {log_path} (cd mac && ./build.sh --no-install で作り直す。別の場所なら MELTYPE_BUILD_LOG で指す)")
+    else:
+        log_text = open(log_path, encoding="utf-8", errors="replace").read()
+        print(f"INFO: ビルドの記録 {log_path}: 刈り込みの警告 {len(trim_warnings(log_text))} 件")
+        failures.extend(build_log_problems(log_text))
+
+    with tempfile.TemporaryDirectory(prefix="meltype-aot-trim-") as home:
+        ops = run(lib_path, home, "trim-ops")
+        if not ops["safe"]:
+            failures.append(f"保存場所が一時フォルダーの外: {ops['data_directory']}")
+            return
+        expect(ops["session"], "セッションを作れない (刈り込みの確認)")
+        version = core_version()
+        url = ops["report_url"] or ""
+        reported = re.search(r"[?&]version=([^&]*)", url)
+        expect(reported is not None and reported.group(1) == version,
+               f"不具合報告の URL の版が Meltype.Core.csproj の <Version> ({version}) と違う (版の属性が刈り込まれた?): {url[:200]}")
+        schema = ops["schema"]
+        properties = (schema or {}).get("properties") or {}
+        live = properties.get("LiveConversion") or {}
+        expect(schema is not None, "config.schema.json ができていない")
+        expect(live.get("title") == "ライブ変換" and "Space" in (live.get("description") or ""),
+               f"config.schema.json の LiveConversion に DisplayName / Description が入っていない (属性が刈り込まれた?): {live.get('title')!r}")
+        titled = sum(1 for node in properties.values() if isinstance(node, dict) and node.get("title"))
+        expect(titled >= 10, f"config.schema.json で title の入った項目が少ない ({titled} / {len(properties)} 件。属性が刈り込まれた?)")
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "--child":
         child(sys.argv[3], sys.argv[2], sys.argv[4:])
@@ -1128,6 +1285,7 @@ def main():
     check_dictionary(lib_path, failures)
     check_learned(lib_path, failures)
     check_toggle(lib_path, failures)
+    check_trim(lib_path, failures)
     for message in failures:
         print("FAIL:", message)
     if not failures:
@@ -1137,8 +1295,9 @@ def main():
         print("PASS: AOT 版で辞書の管理画面の操作・別プロセスへの反映・同時の登録ができた")
         print("PASS: AOT 版で学習した語の追加・編集・削除・別プロセスへの反映 (動いている IME の判定・保存) ができた")
         print("PASS: AOT 版で確定後の F10 (トグル由来の印・学習・取消・Reverse の保存) ができた")
+        print("PASS: AOT 版で Core を根にせず、刈り込みの警告が無く、版と設定の属性が残っている")
     else:
-        print(f"FAIL (設定 {settings_failures} 件・辞書 {len(failures) - settings_failures} 件)")
+        print(f"FAIL (設定 {settings_failures} 件・辞書と刈り込み {len(failures) - settings_failures} 件)")
     return 1 if failures else 0
 
 

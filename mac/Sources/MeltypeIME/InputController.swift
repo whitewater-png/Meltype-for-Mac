@@ -16,12 +16,6 @@ final class MeltypeInputController: IMKInputController {
     private var gridPanel: GridCandidatePanel?
     /// 格子を出したときの左上 (画面座標)。IMK の候補バーは隠すので、2 回目以降は測り直さずこの位置に置き直す。
     private var gridAnchor: NSPoint?
-    /// 入力メニューの項目 (tag = 番号) ごとの引数。menu() を作るたびに作り直す。
-    /// IMK はメニュー項目の action に NSMenuItem ではなく infoDictionary を渡すので、representedObject には頼らず、tag で引く。
-    private var menuPayloads: [[String]] = []
-    private var menuPayloadsByTitle: [String: [String]] = [:]
-    /// 同じタイトルの項目が 2 つ以上あるタイトル (タイトルでは引数を決められない)
-    private var ambiguousMenuTitles: Set<String> = []
     private var hasMarkedText = false
     /// 直前に本体から受け取った表示。候補ウィンドウのクリックが変換の候補か予測かを見分けるのに使う。
     private var lastView: CompositionView?
@@ -65,6 +59,7 @@ final class MeltypeInputController: IMKInputController {
     }
 
     deinit {
+        SuggestionPanel.shared.hide(ifOwner: ObjectIdentifier(self))
         NativeCore.shared.destroySession(session)
     }
 
@@ -398,45 +393,8 @@ final class MeltypeInputController: IMKInputController {
 
     // ---- メニュー (メニューバーの入力メニュー) ----
 
-    /// メニュー項目に引数を結びつける (tag に番号を入れ、menuPayloads に保存)。
-    /// tag は 1 から数える: IMK が項目を複製するとタグが 0 に戻るので、0 は「タグが落ちた」の目印にする。
-    private func attach(_ payload: [String], to item: NSMenuItem) {
-        menuPayloads.append(payload)
-        item.tag = menuPayloads.count
-        // タイトルでも引けるようにしておく (タグが落ちたときの備え)。同じタイトルが 2 つ以上あると取り違えるので、その場合はタイトルでは引かない。
-        if menuPayloadsByTitle[item.title] != nil || ambiguousMenuTitles.contains(item.title) {
-            menuPayloadsByTitle[item.title] = nil
-            ambiguousMenuTitles.insert(item.title)
-        } else {
-            menuPayloadsByTitle[item.title] = payload
-        }
-    }
-
-    /// action の sender (IMK は [kIMKCommandMenuItemName: NSMenuItem] の辞書を渡す。NSMenuItem が直接来ても読む) から、項目の引数を取り出す。
-    private func payload(from sender: Any?) -> [String]? {
-        let item: NSMenuItem?
-        if let direct = sender as? NSMenuItem {
-            item = direct
-        } else if let info = sender as? [AnyHashable: Any] {
-            item = info[kIMKCommandMenuItemName] as? NSMenuItem
-        } else {
-            item = nil
-        }
-        guard let item else {
-            NSLog("Meltype: メニュー項目を読めませんでした (sender: %@)", String(describing: sender))
-            return nil
-        }
-        // タグを優先する (タイトルは先頭 20 文字で省略するので、別の語が同じタイトルになりうる)。
-        if item.tag >= 1, item.tag <= menuPayloads.count { return menuPayloads[item.tag - 1] }
-        // IMK が項目を複製してタグを落とすことがあるので、そのときだけタイトルで引く (同じタイトルが複数ある項目は、取り違えるより何もしない)
-        return menuPayloadsByTitle[item.title]
-    }
-
     override func menu() -> NSMenu! {
         let menu = NSMenu()
-        menuPayloads = []
-        menuPayloadsByTitle = [:]
-        ambiguousMenuTitles = []
         // メニューを開いたとき、前の確認から 24 時間たっていれば裏で確認する (OFF のときは何もしない。メニューは待たせない)
         UpdateManager.shared.checkIfDue()
         // 新しい版が見つかっていれば先頭に出す (選ぶと確認のダイアログ。自動では入れない)
@@ -444,17 +402,12 @@ final class MeltypeInputController: IMKInputController {
             menu.addItem(withTitle: "新しい版があります (v\(offer.version))…", action: #selector(startUpdate(_:)), keyEquivalent: "")
             menu.addItem(.separator())
         }
-        // 何度も選び直した語の登録提案 (最大 3 件)。選ぶと辞書に登録、「登録しない」で以後提案しない。
+        // 何度も選び直した語の登録提案。入力メニューはクリックすると必ず閉じるため、連続で処理できるフローティングパネルを開く。
         let suggestions = NativeCore.shared.suggestions(session)
-        for suggestion in suggestions {
-            // 長い語は 20 文字で省略する (メニューが画面からはみ出さないように。登録する語自体は省略しない)
-            let shown = suggestion.word.count > 20 ? String(suggestion.word.prefix(20)) + "…" : suggestion.word
-            let accept = menu.addItem(withTitle: "『\(shown)』を辞書に登録 (\(suggestion.reading))", action: #selector(acceptSuggestion(_:)), keyEquivalent: "")
-            attach([suggestion.reading, suggestion.word], to: accept)
-            let reject = menu.addItem(withTitle: "    『\(shown)』は登録しない", action: #selector(rejectSuggestion(_:)), keyEquivalent: "")
-            attach([suggestion.reading, suggestion.word], to: reject)
+        if !suggestions.isEmpty {
+            menu.addItem(withTitle: "辞書の登録提案を確認…", action: #selector(openSuggestionPanel(_:)), keyEquivalent: "")
+            menu.addItem(.separator())
         }
-        if !suggestions.isEmpty { menu.addItem(.separator()) }
         // 設定 (変換後も続けて入力・Shift+Enter など)・専門用語集の分野の ON/OFF・データフォルダは「設定・辞書」の画面にまとめた (メニューの項目を減らす)。
         // 画面は別のアプリ「Meltype 辞書」で開く。ユーザー辞書・専門用語集の一覧・登録・編集・削除もそこで行う
         menu.addItem(withTitle: "設定・辞書…", action: #selector(openDictionaryManager(_:)), keyEquivalent: "")
@@ -464,7 +417,7 @@ final class MeltypeInputController: IMKInputController {
         let updateToggle = menu.addItem(withTitle: "更新を確認する", action: #selector(toggleUpdateCheck(_:)), keyEquivalent: "")
         updateToggle.state = UpdateManager.shared.isEnabled ? .on : .off
         menu.addItem(withTitle: "今すぐ更新を確認する", action: #selector(checkUpdateNow(_:)), keyEquivalent: "")
-        menu.addItem(withTitle: "不具合の報告・提案… (Mac 版はプレビュー版です)", action: #selector(openReport(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: "不具合の報告・提案…", action: #selector(openReport(_:)), keyEquivalent: "")
         return menu
     }
 
@@ -493,28 +446,38 @@ final class MeltypeInputController: IMKInputController {
         UpdateManager.shared.checkNow()
     }
 
-    @objc private func acceptSuggestion(_ sender: Any?) {
-        guard let pair = payload(from: sender), pair.count == 2 else { return }
-        if let error = NativeCore.shared.acceptSuggestion(session, reading: pair[0], word: pair[1]) {
-            let failure = NSAlert()
-            failure.messageText = "登録できませんでした"
-            failure.informativeText = error
-            NSApp.activate(ignoringOtherApps: true)
-            failure.runModal()
-        }
+    private func currentSuggestionItems() -> [SuggestionItem] {
+        NativeCore.shared.suggestions(session).map { SuggestionItem(reading: $0.reading, word: $0.word) }
     }
 
-    @objc private func rejectSuggestion(_ sender: Any?) {
-        guard let pair = payload(from: sender), pair.count == 2 else { return }
-        NativeCore.shared.rejectSuggestion(session, reading: pair[0], word: pair[1])
+    @objc private func openSuggestionPanel(_ sender: Any?) {
+        let items = currentSuggestionItems()
+        guard !items.isEmpty else { return }
+        SuggestionPanel.shared.show(
+            items: items,
+            at: NSEvent.mouseLocation,
+            owner: ObjectIdentifier(self),
+            onAccept: { [weak self] item in
+                guard let self else { return (nil, []) }
+                let error = NativeCore.shared.acceptSuggestion(self.session, reading: item.reading, word: item.word)
+                return (error, self.currentSuggestionItems())
+            },
+            onReject: { [weak self] item in
+                guard let self else { return [] }
+                NativeCore.shared.rejectSuggestion(self.session, reading: item.reading, word: item.word)
+                return self.currentSuggestionItems()
+            }
+        )
     }
 
     @objc private func clearSuggestions(_ sender: Any?) {
+        SuggestionPanel.shared.hide()
         NativeCore.shared.clearSuggestions(session)
     }
 
     /// 学習データをすべて消す (確認あり)。ユーザー辞書と設定は消さない。
     @objc private func clearLearningData(_ sender: Any?) {
+        SuggestionPanel.shared.hide()
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "学習データをすべて消去しますか？"
