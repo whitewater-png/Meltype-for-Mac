@@ -734,10 +734,10 @@ public enum SelfTest {
         check(explanation?.variants.count == 6 && explanation?.pending == ["go"], "条件と 2 回目待ちを読める")
         let lines = explanation?.lines ?? []
         check(lines.first?.text == "結果 (確定前の区間分け): きょうは [sushi] です", "結果の行 (英語は [ ] で囲む): \(lines.first?.text ?? "nil")")
-        check(lines.contains(ExplainLine("  学習した語「sushi」を外す → きょうはすしです", removableWord: "sushi")), "学習した語を外して変わる行には、消す語が付く")
+        check(lines.contains { $0.text == "  学習した語「sushi」を外す → きょうはすしです" && $0.removableWord == "sushi" && !$0.foldable }, "学習した語を外して変わる行には、消す語が付く")
         check(!lines.contains { $0.text.contains("「kyouha」") }, "外しても変わらない語の行は出さない")
         check(lines.contains(ExplainLine("  前の文字が日本語 → 変わりません")), "変わらない条件は「変わりません」")
-        check(lines.contains(ExplainLine("  判定の強さを「慎重」に → きょうはすしです")), "判定の強さは設定タブの呼び方")
+        check(lines.contains { $0.text == "  判定の強さを「慎重」に → きょうはすしです" && $0.removableWord == nil && !$0.foldable }, "判定の強さは設定タブの呼び方")
         check(!lines.contains { $0.text.contains("Unknown") || $0.text.contains("あ") }, "知らない条件の名前は出さない")
         check(lines.last?.text.hasPrefix("まだ効いていない学習") == true && lines.last?.text.contains("「go」") == true, "2 回目待ちの語")
         check(explanation?.displayText.contains("きょうはすしです   [この語を消す]") == true, "表示文には [この語を消す] が付く")
@@ -746,6 +746,51 @@ public enum SelfTest {
         check(empty?.segments == [] && empty?.lines.count == 1, "打った文字が空なら区間なし")
         check(DetectionExplanation.parse("") == nil && DetectionExplanation.parse("variant\tx\ty\t1") == nil, "segments の行が無ければ nil")
         check(DetectionExplanation.parse("segments\tEN:a\n\n壊れた\nvariant\tx\nfuture\t1")?.segments.count == 1, "知らない行・欄が足りない行は飛ばす")
+
+        // 区間の色分け (R9): つなげると行の文と同じ (読み上げ・コピーの文は英語を [ ] で囲んだまま)。英語は [ ] ごと、日本語は灰色、間の空白はふつう
+        check(lines.first?.runs == [ExplainRun("結果 (確定前の区間分け): "), ExplainRun("きょうは", .japanese), ExplainRun(" "), ExplainRun("[sushi]", .english),
+                                    ExplainRun(" "), ExplainRun("です", .japanese)], "色分け: 結果の行")
+        check(lines.allSatisfy { $0.runs.map(\.text).joined() == $0.text }, "色分け: つなげると行の文と同じ")
+        check(lines.first { $0.text.hasPrefix("  判定の強さ") }?.runs == [ExplainRun("  判定の強さを「慎重」に → "), ExplainRun("きょうはすしです", .japanese)], "色分け: 条件を変えた行の区間")
+        check(lines.first { $0.text.hasPrefix("  前の文字が日本語") }?.runs == [ExplainRun("  前の文字が日本語 → 変わりません")]
+              && lines.first { $0.text.hasPrefix("まだ効いていない") }?.runs.count == 1, "色分け: 区間の無い行は色を付けない")
+        check(DetectionExplanation.renderRuns([]) == [ExplainRun("(なし)")] && DetectionExplanation.render([]) == "(なし)"
+              && DetectionExplanation.parse("segments\t")?.lines.first?.runs.contains { $0.style != .plain } == false, "色分け: 区間が無ければ (なし) だけ")
+        check(DetectionExplanation.render([DetectionSegment(isEnglish: true, text: "api"), DetectionSegment(isEnglish: true, text: "key")]) == "[api] [key]", "色分け: 英語が続いても文は今までどおり")
+
+        // 区間を直す (D2): 出す項目と、学習した語に渡す語
+        func en(_ text: String) -> DetectionSegment { DetectionSegment(isEnglish: true, text: text) }
+        func ja(_ text: String) -> DetectionSegment { DetectionSegment(isEnglish: false, text: text) }
+        func fixWords(_ segments: [DetectionSegment], _ typed: String, learned: [String] = []) -> [String] {
+            DetectionExplanation(segments: segments, variants: [], pending: []).fixes(typed: typed, learned: learned).map { "\($0.word):\($0.english ? "E" : "J")" }
+        }
+        let fixes = explanation?.fixes(typed: "kyouhasushidesu", learned: []) ?? []
+        check(fixes == [SegmentFix(word: "kyouha", english: true, oldWord: nil, shown: "きょうは"), SegmentFix(word: "sushi", english: false, oldWord: nil, shown: "sushi"),
+                        SegmentFix(word: "desu", english: true, oldWord: nil, shown: "です")], "区間を直す: 日本語の区間は打った英字を英字のまま、英語の区間はかなにする (\(fixes.map(\.word)))")
+        check(fixes.map(\.title) == ["「kyouha」(きょうは) を英字のまま覚える", "「sushi」をかなにする", "「desu」(です) を英字のまま覚える"], "区間を直す: 項目の文字")
+        check(explanation?.fixes(typed: "kyouhasushidesu", learned: ["Sushi", "other"]).first { $0.word == "sushi" }?.oldWord == "sushi"
+              && fixes.allSatisfy { $0.oldWord == nil }, "区間を直す: もう学習した語にある語は oldWord を付ける (向きを直す)")
+        check(fixWords([ja("きょうは"), en("sushi"), ja("です")], "kyouhasushi") == ["sushi:J"], "区間を直す: 打った文字と合わなければ日本語の区間には出さない")
+        check(fixWords([ja("か"), en("ka"), ja("かか")], "kakakaka") == ["ka:J"], "区間を直す: 英語の区間の位置が 1 通りに決まらなければ日本語の区間には出さない")
+        check(fixWords([ja("あ"), ja("い"), en("ok")], "aiok") == ["ok:J"], "区間を直す: 日本語の区間が続けば、その区間には出さない")
+        check(fixWords([en("a"), ja("を"), en("c++")], "awoc++") == ["wo:E"], "区間を直す: 英字 (a〜z) だけで 2 文字以上の語だけ")
+        check(fixWords([ja("きょうは"), en("GitHub")], "kyouhaGitHub") == ["kyouha:E", "github:J"], "区間を直す: 大文字は小文字にして渡す")
+        check(fixWords([ja("すし"), en("sushi")], "sushisushi") == [], "区間を直す: 同じ語が英語と日本語の両方にあれば出さない")
+        check(fixWords([en("api"), ja("を"), en("api")], "apiwoapi") == ["api:J", "wo:E"], "区間を直す: 同じ語・同じ向きは 1 つにまとめる")
+        check(fixWords([en("x" + String(repeating: "a", count: 63))], "x" + String(repeating: "a", count: 63)) == ["x" + String(repeating: "a", count: 63) + ":J"], "区間を直す: ちょうど 64 文字の語は出す")
+        check(fixWords([en("x" + String(repeating: "a", count: 64))], "x" + String(repeating: "a", count: 64)) == [] && fixWords([], "abc") == [], "区間を直す: 64 文字を超える語・区間なしは出さない")
+        check(SegmentFix(word: "sushi", english: false, oldWord: nil, shown: "sushi").doneMessage == "「sushi」を「かなにする」で学習した語に追加しました"
+              && SegmentFix(word: "kyouha", english: true, oldWord: "kyouha", shown: "きょうは").doneMessage == "学習した語「kyouha」を「英字のまま」に直しました", "区間を直す: 足したあとの 1 行")
+        // 偽の学習で、画面と同じ呼び方 (setLearned に word・english・oldWord をそのまま渡す) が通る。oldWord が無いと「もうある」で断られる
+        let fakeLearned = FakeLearnedWords()
+        _ = fakeLearned.setLearned("sushi", english: true, oldWord: nil)
+        if let toKana = explanation?.fixes(typed: "kyouhasushidesu", learned: fakeLearned.learnedWords()?.map(\.word) ?? []).first(where: { !$0.english }) {
+            check(fakeLearned.setLearned(toKana.word, english: false, oldWord: nil) != nil, "区間を直す: もうある語を oldWord 無しで足すと断られる")
+            check(fakeLearned.setLearned(toKana.word, english: toKana.english, oldWord: toKana.oldWord) == nil && fakeLearned.words["sushi"]?.english == false,
+                  "区間を直す: もうある語は向きを直せる")
+        } else {
+            check(false, "区間を直す: 英語の区間の項目がある")
+        }
 
         // 学習した語の行が 10 件を超えたら、超えた分は折りたたみ (foldable)
         let many = DetectionExplanation.parse((["segments\tEN:abc"] + (0..<12).map { "variant\tmemory-without:w\($0)\tJA:あ\t1" }).joined(separator: "\n"))
@@ -766,7 +811,8 @@ public enum SelfTest {
         check(result == tsv && fake.calls.count == 1 && fake.calls[0].level == .conservative, "偽の操作: 引数をそのまま受ける")
         check(DetectionExplainInput.guidance.contains("english.txt") && DetectionExplainInput.guidance.contains("propernouns.txt")
               && DetectionExplainInput.guidance.contains("入力欄の直前に何も無いとき")
-              && DetectionExplainInput.guidance.contains("ユーザー辞書と専門用語集は日英の判定には効きません"), "案内文")
+              && DetectionExplainInput.guidance.contains("ユーザー辞書と専門用語集は日英の判定には効きません")
+              && DetectionExplainInput.guidance.contains("「区間を直す」"), "案内文")
         check(DetectionExplainInput.kanaNotice == "かな入力の判定はこの画面では調べられません (ローマ字入力として調べています)", "かな入力の案内")
         check(DetectionExplainInput.problem(typed: "kyou ha") == "空白は打てません (Space は変換のキーです)"
               && DetectionExplainInput.problem(typed: "kyou\tha") != nil && DetectionExplainInput.problem(typed: "kyouha") == nil, "空白が入っていたら判定しない")
