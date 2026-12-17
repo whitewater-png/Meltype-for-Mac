@@ -149,10 +149,11 @@ public sealed class ConversionHistory
     /// 回数が多いほど上、同じ回数なら新しいほど上になる。30 日で半分に減衰させるのは、「前によく使った語」が
     /// いつまでも居座らず、最近の使い方に追従するため (回数だけだと古い語が永久に勝つ、新しさだけだと 1 回きりの語が勝つ)。
     /// 式が単純なので、なぜこの並びなのか利用者にも説明できる。
+    /// 今の時刻 (now) は呼び出し側が 1 回だけ取って渡す (1 回の並べ替えの中で時刻がずれない。同じ時刻なら同じ点数になる。要件 098)。
     /// </summary>
-    private double Score(Entry entry)
+    private static double Score(Entry entry, DateTime now)
     {
-        var days = Math.Max(0, (Clock() - entry.Used).TotalDays);
+        var days = Math.Max(0, (now - entry.Used).TotalDays);
         return Math.Max(1, entry.Count) * Math.Pow(0.5, days / 30.0);
     }
 
@@ -174,7 +175,7 @@ public sealed class ConversionHistory
             foreach (var entry in _entries.Values)
             {
                 if (string.IsNullOrEmpty(entry.Text)) continue;
-                var score = Score(entry);
+                var score = Score(entry, now);
                 if (!usage.TryGetValue(entry.Text, out var best) || score > best) usage[entry.Text] = score;
             }
             _usageCache = (Version, now, usage);
@@ -236,14 +237,50 @@ public sealed class ConversionHistory
         lock (_gate) return _entries.Where(e => e.Value.Text == text).OrderByDescending(e => e.Value.Used).Select(e => e.Key).FirstOrDefault();
     }
 
-    /// <summary>読みが prefix で始まる学習済みの変換 (使用頻度のスコアが高い順、同点は新しく使った順)。予測変換に使う。</summary>
+    /// <summary>
+    /// 読みが prefix で始まる学習済みの変換 (使用頻度のスコアが高い順、同点は新しく使った順、それも同じなら _entries を列挙する順)。予測変換に使う。
+    /// 1 キーごとに呼ばれるので、全件 (最大 5000 件) をなめずに、読みの順の索引 (<see cref="PrefixIndex"/>) を二分探索で引く (要件 098)。
+    /// 一致した項目は _entries を列挙する順に並べ直してから安定に並べ替えるので、全件をなめていたときと同じものが同じ順に出る。今の時刻は 1 回だけ取る。
+    /// </summary>
     public IEnumerable<(string Reading, string Text)> StartingWith(string prefix)
     {
         lock (_gate)
         {
-            return _entries.Where(e => e.Key.StartsWith(prefix, StringComparison.Ordinal))
-                .OrderByDescending(e => Score(e.Value)).ThenByDescending(e => e.Value.Used).Select(e => (e.Key, e.Value.Text)).ToList();
+            var index = CurrentPrefixIndex();
+            var positions = index.Index.Positions(prefix);
+            var matches = new List<(string Reading, Entry Entry)>(positions.Count);
+            foreach (var position in positions)
+            {
+                var reading = index.Readings[position];
+                if (_entries.TryGetValue(reading, out var entry)) matches.Add((reading, entry));
+            }
+            var now = Clock();
+            return matches.OrderByDescending(m => Score(m.Entry, now)).ThenByDescending(m => m.Entry.Used).Select(m => (m.Reading, m.Entry.Text)).ToList();
         }
+    }
+
+    /// <summary>
+    /// 予測の前方一致の索引 (要件 098)。Readings は作ったときの _entries の読みを列挙する順に並べたもの、Index はその読みの前方一致の索引。
+    /// 作ったときの <see cref="Version"/> と件数を覚えておき、どちらかが違えば作り直す。
+    /// _entries の読みの集まりと列挙する順が変わるのは、項目を足す・消すとき (Remember・Undo・Forget・ForgetText・ForgetPair・Clear と、上限で古い項目を削るとき) だけで、
+    /// どれも Version を進める。Touch は項目の中身 (回数・時刻) だけを変え、索引には読みしか入れないので、作り直さなくてよい (点数は引くたびに今の中身から出す)。
+    /// </summary>
+    private sealed record PrefixIndex(int Version, int Count, string[] Readings, ReadingPrefixIndex Index);
+
+    private PrefixIndex? _prefixIndex;
+
+    // 呼び出し側が _gate を持っている。
+    private PrefixIndex CurrentPrefixIndex()
+    {
+        if (_prefixIndex is { } cached && cached.Version == Version && cached.Count == _entries.Count) return cached;
+        var readings = _entries.Keys.ToArray();
+        return _prefixIndex = new PrefixIndex(Version, _entries.Count, readings, new ReadingPrefixIndex(readings));
+    }
+
+    /// <summary>覚えている項目を、_entries を列挙する順に (テストが、変える前の全件をなめる探し方と照合するのに使う。要件 098)。中身は複製しない。</summary>
+    internal List<KeyValuePair<string, Entry>> StoredEntries()
+    {
+        lock (_gate) return [.. _entries];
     }
 
     /// <param name="fromPrediction">予測候補の確定から覚えるとき true。予測の並びには使うが、変換の最初の候補 (Get) にはしない (Q17)。
