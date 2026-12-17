@@ -16,6 +16,7 @@ import Carbon.HIToolbox
 ///   5. 入力モードの ID (InputSourceRegistration): 入力メニューの英数の辞書のキーを英数の ID にそろえる
 ///   6. クイック語句登録 (QuickAddWord): 登録キーの判定・読みの既定値の決め方 (要件 067)
 ///   7. 登録提案パネル (SuggestionPanel): 表示語の省略・高さ・表示枠の計算と上端固定
+///   8. パネルの動きと格子 (PanelMotion・GridCandidateView): 視差効果を減らすときの長さ・マスの位置と番号 (要件 091)
 enum IMESelfTest {
     /// すべて通れば true。出力は辞書の管理画面の self-test と同じ (群ごとの件数・FAIL の行・最後に合計)。
     static func run(log: (String) -> Void) -> Bool {
@@ -33,6 +34,7 @@ enum IMESelfTest {
             ("入力モードの ID", checkModeID),
             ("クイック語句登録", checkQuickAddWord),
             ("登録提案パネル", checkSuggestionPanel),
+            ("パネルの動きと格子", checkPanelMotion),
         ]
         for (name, body) in groups {
             let before = checks
@@ -74,6 +76,38 @@ enum IMESelfTest {
         check(QuickAddWord.defaultWord(viewText: String(repeating: "あ", count: 101), maxLength: 100) == "" && QuickAddWord.defaultWord(viewText: "a\nb", maxLength: 100) == "", "長すぎる・改行を含む文字は語の既定値にしない")
         check(QuickAddWord.normalized("き\u{3053}\u{3099}う\n") == "きごう" && QuickAddWord.normalized("が\u{3099}") != "", "ダイアログから返った濁点が分かれた文字は合成した形にそろえる (実機の不具合)")
         check(QuickAddWord.isHiragana("あー") && !QuickAddWord.isHiragana("ア") && !QuickAddWord.isHiragana("a") && !QuickAddWord.isHiragana(""), "ひらがな判定")
+    }
+
+    // ---- 8. パネルの動きと格子 (要件 091) ----
+
+    static func checkPanelMotion(_ check: (Bool, String) -> Void) {
+        check(PanelMotion.duration(0.12, reduceMotion: true) == 0, "視差効果を減らすなら動かさない (長さ 0)")
+        check(PanelMotion.duration(0.12, reduceMotion: false) == 0.12, "ふだんは決めた長さ")
+        check(PanelMotion.duration(-1, reduceMotion: false) == 0, "負の長さは 0")
+        check(PanelMotion.fadeInDuration > 0 && PanelMotion.fadeInDuration <= 0.15, "出すフェードは 0.15 秒以下 (打つ速さを邪魔しない)")
+        check(PanelMotion.fadeOutDuration > 0 && PanelMotion.fadeOutDuration <= PanelMotion.fadeInDuration, "消すフェードは出すより長くしない")
+        check(PanelMotion.selectionSlideDuration > 0 && PanelMotion.selectionSlideDuration <= 0.1, "選択の動きは 0.1 秒以下")
+
+        typealias G = GridCandidateView
+        check(G.cellRect(index: 0, columns: 5, cellWidth: 64, cellHeight: 22) == NSRect(x: 0, y: 0, width: 64, height: 22), "先頭のマスは左上")
+        check(G.cellRect(index: 7, columns: 5, cellWidth: 64, cellHeight: 22) == NSRect(x: 128, y: 22, width: 64, height: 22), "8 番目は 2 行目の 3 列目")
+        check(G.cellRect(index: -1, columns: 5, cellWidth: 64, cellHeight: 22) == .zero && G.cellRect(index: 0, columns: 0, cellWidth: 64, cellHeight: 22) == .zero,
+              "負の番号・列 0 は空の枠")
+        check(G.highlightRect(index: 0, columns: 5, cellWidth: 64, cellHeight: 22) == NSRect(x: 1, y: 1, width: 62, height: 20), "選択の角丸はマスの 1pt 内側")
+        check(G.index(at: NSPoint(x: 10, y: 5), count: 12, columns: 5, cellWidth: 64, cellHeight: 22) == 0, "左上の点は先頭")
+        check(G.index(at: NSPoint(x: 130, y: 30), count: 12, columns: 5, cellWidth: 64, cellHeight: 22) == 7, "2 行目の 3 列目は 7")
+        check(G.index(at: NSPoint(x: 200, y: 50), count: 12, columns: 5, cellWidth: 64, cellHeight: 22) == nil, "候補の数を超えるマス (13 番目) は無い")
+        check(G.index(at: NSPoint(x: -1, y: 5), count: 12, columns: 5, cellWidth: 64, cellHeight: 22) == nil
+              && G.index(at: NSPoint(x: 5, y: -1), count: 12, columns: 5, cellWidth: 64, cellHeight: 22) == nil, "外 (負の座標) は無い")
+        check(G.index(at: NSPoint(x: 321, y: 5), count: 12, columns: 5, cellWidth: 64, cellHeight: 22) == nil, "右端の列より右は無い")
+        check(G.index(at: NSPoint(x: 5, y: 5), count: 12, columns: 5, cellWidth: 0, cellHeight: 22) == nil, "マスの幅 0 なら無い")
+        let roundTrip = (0..<12).allSatisfy { i in
+            let cell = G.cellRect(index: i, columns: 5, cellWidth: 80, cellHeight: 22)
+            return G.index(at: NSPoint(x: cell.midX, y: cell.midY), count: 12, columns: 5, cellWidth: 80, cellHeight: 22) == i
+        }
+        check(roundTrip, "マスの真ん中の点は、そのマスの番号になる (12 マス)")
+        check(GridCandidatePanel.cellWidth(for: []) == 64 && GridCandidatePanel.cellWidth(for: ["あ"]) == 64, "短い候補のマスは 64pt")
+        check(GridCandidatePanel.cellWidth(for: [String(repeating: "あ", count: 40)]) == 120, "長い候補のマスは 120pt で止める")
     }
 
     // ---- 7. 登録提案パネル ----
