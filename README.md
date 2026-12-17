@@ -1,6 +1,7 @@
 
 # Meltype for Mac
-<img width="1536" height="1024" alt="Meltype_Logo_v2" src="https://github.com/user-attachments/assets/225ebf1c-925a-4e6b-bd27-bc7385cdcf82" />
+<img width="2496" height="1664" alt="Gemini_Generated_Image_c585789c" src="https://github.com/user-attachments/assets/e8bcf022-939d-45f1-b53a-4be462e1d931" />
+
 
 
 
