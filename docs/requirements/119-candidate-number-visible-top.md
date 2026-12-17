@@ -59,7 +59,7 @@ scope: swift (実機必須)
 - 2026-12-17 実装。Core に `CompositionController.SetCandidateListTop` と `MeltypeSession.SetCandidateListTop`、入口 `meltype_set_candidate_list_top` (try/catch で包む)、Swift に `CandidateListTop` (純粋な計算) と `InputController` の `listTop` を足した。
   - テスト: `CandidateListTop119Tests` 8 件。実装前 (入口だけ足した状態) で 3 件が赤、実装後に 8/8。Core のテスト 1685/1685。回帰ゲート broken 0 (1186/1287 のまま)。
   - `mac/build.sh` 通過。`Meltype --self-test` PASS 238 件 (足した 10 件を含む)。
-- 2026-12-17 実機 (TextEdit・macOS 27.2) で確かめた (縦の一覧):
+- 2026-12-17 実機 (TextEdit・macOS 27.2) で確かめた (縦の一覧)。確かめたのは、査読の指摘で直す前の版。直した版 (一覧を出さない文節へ移ったときに 0 を知らせる枝・`picked >= 0`) は実機では未確認 (画面操作の承認が時間内に取れなかった):
   - `kawa` Space Space → PageDown → 画面の番号 1 皮・2 買わ・3 躱・4 飼わ … 9 変わ (選択)。`4` → 飼わ が入った (画面の番号どおり)。
   - PageDown → `9` → 選んでいた語 (代わ) が入った。PageDown を 2 回 → `9` → 選んでいた語 (酤わ) が入った。
   - PageDown → ↑ 1 回 → `8` → 選んでいた語 (飼わ) が入った (一覧はずれない)。
