@@ -62,7 +62,7 @@ public static class UserDictionaryFile
     {
         var words = new List<UserWord>();
         var skipped = 0;
-        foreach (var (_, word, _, _) in ReadTextSubstitutions(text))
+        foreach (var (_, word, _, _) in ReadTextSubstitutions(text, lineInfo: false))
         {
             if (word is null) skipped++;
             else words.Add(word);
@@ -74,10 +74,11 @@ public static class UserDictionaryFile
 
     /// <summary>
     /// テキスト置換の plist の件を 1 件ずつ読む (取り込み <see cref="ParseTextSubstitutions"/> と、取り込む前の確認 <see cref="Preview"/> で共通)。
-    /// Line はその件の要素 (dict) の始まりの行 (1 始まり。ファイルの頭の BOM・空白の行も数える)。読めた件は Word、飛ばす件は Reason と、見せる中身 (読み ⇥ 語)。
+    /// Line はその件の要素 (dict) の始まりの行 (1 始まり。ファイルの頭の BOM・空白の行も数える)。lineInfo が false なら 0 (取り込みは行番号を使わない。
+    /// 行の情報を持たせると、大きな plist で読むときの割り当てが倍ほどになる)。読めた件は Word、飛ばす件は Reason と、見せる中身 (読み ⇥ 語)。
     /// 壊れた XML・形の違う plist は InvalidDataException (最初の件を読む前に投げる)。
     /// </summary>
-    private static IEnumerable<(int Line, UserWord? Word, string? Reason, string Text)> ReadTextSubstitutions(string text)
+    private static IEnumerable<(int Line, UserWord? Word, string? Reason, string Text)> ReadTextSubstitutions(string text, bool lineInfo = true)
     {
         var settings = new XmlReaderSettings
         {
@@ -89,16 +90,16 @@ public static class UserDictionaryFile
         };
         // XML 宣言は文書の先頭にしか置けないので、頭の BOM・空白は除いてから渡す (除いた分の改行は、行番号に足し戻す)
         var trimmed = text.TrimStart('\uFEFF').TrimStart();
-        var skippedLines = text.AsSpan(0, text.Length - trimmed.Length).Count('\n');
+        var skippedLines = LineBreaks(text.AsSpan(0, text.Length - trimmed.Length));
         XDocument document;
         try
         {
             using var reader = XmlReader.Create(new StringReader(trimmed), settings);
-            document = XDocument.Load(reader, LoadOptions.SetLineInfo);
+            document = XDocument.Load(reader, lineInfo ? LoadOptions.SetLineInfo : LoadOptions.None);
         }
         catch (XmlException ex)
         {
-            throw new InvalidDataException($"plist (XML) として読めませんでした ({ex.LineNumber} 行目)。テキスト置換の一覧から書き出したファイルを選んでください。");
+            throw new InvalidDataException($"plist (XML) として読めませんでした ({ex.LineNumber + skippedLines} 行目)。テキスト置換の一覧から書き出したファイルを選んでください。");
         }
         if (document.Root is not { Name.LocalName: "plist" } root || root.Elements().ToList() is not [{ Name.LocalName: "array" } array])
         {
@@ -110,7 +111,7 @@ public static class UserDictionaryFile
         {
             foreach (var item in array.Elements())
             {
-                var line = (((IXmlLineInfo)item).HasLineInfo() ? ((IXmlLineInfo)item).LineNumber : 0) + lineOffset;
+                var line = ((IXmlLineInfo)item).HasLineInfo() ? ((IXmlLineInfo)item).LineNumber + lineOffset : 0;
                 string? shortcut = null;
                 string? phrase = null;
                 if (item.Name.LocalName == "dict")
@@ -136,7 +137,7 @@ public static class UserDictionaryFile
                 var shown = shortcut + "\t" + phrase;
                 if (reading.Length < UserDictionary.MinReadingLength)
                 {
-                    yield return (line, null, ShortReadingReason, shown);
+                    yield return (line, null, reading.Length == 0 ? EmptyReadingReason : ShortReadingReason, shown);
                     continue;
                 }
                 if (UserDictionary.Validate(reading, word) is { } invalid)
@@ -147,6 +148,17 @@ public static class UserDictionaryFile
                 yield return (line, new UserWord(reading, word), null, shown);
             }
         }
+    }
+
+    /// <summary>改行の数 (XmlReader と同じく、\r\n・\r・\n をそれぞれ 1 つと数える)。</summary>
+    private static int LineBreaks(ReadOnlySpan<char> text)
+    {
+        var count = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] == '\n' || (text[i] == '\r' && (i + 1 == text.Length || text[i + 1] != '\n'))) count++;
+        }
+        return count;
     }
 
     /// <summary>飛ばす理由: テキスト置換の件に、読み (shortcut) か語 (phrase) が無い。</summary>
@@ -202,7 +214,7 @@ public static class UserDictionaryFile
     public sealed record SkippedLine(int Line, string Reason, string Text);
 
     /// <summary>
-    /// 取り込む前の確認の結果。NewCount + ExistingCount + SkippedCount は、数える行 (空の行・! と # で始まる行を除く) の数。
+    /// 取り込む前の確認の結果。NewCount + ExistingCount + SkippedCount は、数える行 (空の行・! と # で始まる行を除く) の数 (テキスト置換の plist なら件の数)。
     /// 取り込み (<see cref="Parse"/> → <see cref="UserDictionary.AddMany"/>) との関係: 同じファイル・同じ辞書なら、
     /// 登録した数 = NewCount、登録済み・登録できなかった数 + 飛ばした行の数 = ExistingCount + SkippedCount。
     /// </summary>
@@ -210,10 +222,10 @@ public static class UserDictionaryFile
         IReadOnlyList<PreviewWord> NewWords, IReadOnlyList<SkippedLine> SkippedLines);
 
     /// <summary>
-    /// 取り込む前の確認 (要件 113): 取り込みと同じ規則で 1 行ずつ数える。登録はしない。
-    /// 規則: 行の形・読み・単語 (<see cref="ReadLine"/>) → 登録と同じそろえ方と検め (<see cref="UserDictionary.PrepareForAdd"/>・<see cref="UserDictionary.Validate"/>)
+    /// 取り込む前の確認 (要件 113): 取り込みと同じ規則で 1 行ずつ (テキスト置換の plist は 1 件ずつ。行番号は件の dict の行) 数える。登録はしない。
+    /// 規則: 行の形・読み・単語 (<see cref="ReadLine"/>。plist は <see cref="ReadTextSubstitutions"/>) → 登録と同じそろえ方と検め (<see cref="UserDictionary.PrepareForAdd"/>・<see cref="UserDictionary.Validate"/>)
     /// → existing (今の辞書の語) にあれば登録済み → ファイルの前の行と同じなら飛ばす → 新しく入る語。
-    /// 文字コードを読めなければ、取り込みと同じ InvalidDataException。
+    /// 文字コードを読めない・バイナリの plist・壊れた plist は、取り込みと同じ InvalidDataException。
     /// </summary>
     public static ImportPreview Preview(byte[] bytes, IEnumerable<UserWord> existing, int sampleCount = PreviewSampleCount)
     {

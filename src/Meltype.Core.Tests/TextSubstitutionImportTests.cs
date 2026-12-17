@@ -170,6 +170,28 @@ internal static class TextSubstitutionImportTests
     }
 
     [Test]
+    public static void Plist_Preview_LineNumbersAfterLeadingBlankLines()
+    {
+        // 頭の空白の行 (\n・\r\n・\r だけ) は、XML に渡す前に除くが、行番号には足し戻す (XmlReader と同じく \r\n・\r・\n をそれぞれ 1 行と数える)
+        var body = Header + Plist(Entry("よろ", "よろしくお願いします"));
+        foreach (var (head, expected) in new[] { ("", 5), ("\n\n\n", 8), ("\r\n\r\n", 7), ("\r\r", 7), ("\uFEFF\n", 6) })
+        {
+            var preview = UserDictionaryFile.Preview(Utf8(head + body), []);
+            Assert.Equal(expected, preview.NewWords.Single().Line, $"頭に {head.Replace("\r", "\\r").Replace("\n", "\\n")} があるときの 1 件目の行");
+        }
+
+        // 壊れた XML の理由の行番号も、頭の空白の行を足し戻す (3 行の空白の後の 2 行目が壊れている → 5 行目)
+        var message = "";
+        try { UserDictionaryFile.Preview(Utf8("\n\n\n<plist>\n<array><dict></array>\n</plist>\n"), []); }
+        catch (InvalidDataException ex) { message = ex.Message; }
+        Assert.True(message.Contains("(5 行目)"), "壊れた XML の行: " + message);
+
+        // 入力 (shortcut) が空の件は、タブ区切りの行と同じく「読みが空です」
+        var empty = UserDictionaryFile.Preview(Utf8(Header + Plist(Entry("", "空の読み"))), []);
+        Assert.Equal(UserDictionaryFile.EmptyReadingReason, empty.SkippedLines.Single().Reason, "空の読みの理由");
+    }
+
+    [Test]
     public static void Plist_DeeplyNestedKey_IsSkippedWithoutStackOverflow()
     {
         // key の中を 10 万段入れ子にする (約 0.7 MB。取り込みの上限 20 MB より小さい)。

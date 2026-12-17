@@ -53,6 +53,9 @@ public struct ImportPreview: Hashable, Decodable {
         canImport ? "「\(fileName)」から \(newCount) 語を取り込みますか？" : "「\(fileName)」には、新しく入る語がありません"
     }
 
+    /// macOS のテキスト置換の plist か (本体の UserDictionaryFile が文字コードの欄に「(macOS のテキスト置換)」を添える)。
+    public var isTextSubstitution: Bool { encoding.contains("テキスト置換") }
+
     /// シートの説明 (数と文字コード、押したら何が起きるか)。
     public var summary: String {
         var lines = ["新しく入る語: \(newCount)"]
@@ -65,9 +68,14 @@ public struct ImportPreview: Hashable, Decodable {
         } else {
             lines.append("ユーザー辞書は変えていません。")
         }
-        // 飛ばす行が多いときは、文字コード・形式の間違いのことがある
+        // 飛ばす行が多いときは、文字コード・形式の間違いのことがある。
+        // テキスト置換の plist は、英字の置換 (omw → On my way! など) を飛ばすのがふつうなので、形の注意の代わりに取り込む決まりを書く
         if skippedCount > 0 && skippedCount >= newCount {
-            lines.append("飛ばす行が多いときは、ファイルの文字コード (UTF-8 か UTF-16) と形 (1 行に「読み」タブ「単語」) を確かめてください。")
+            if isTextSubstitution {
+                lines.append("テキスト置換は、入力 (読み) がひらがなの置換だけを取り込みます (英字の置換などは飛ばします)。")
+            } else {
+                lines.append("飛ばす行が多いときは、ファイルの文字コード (UTF-8 か UTF-16) と形 (1 行に「読み」タブ「単語」) を確かめてください。")
+            }
         }
         return lines.joined(separator: "\n")
     }

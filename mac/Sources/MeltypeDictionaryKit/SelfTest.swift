@@ -1002,6 +1002,12 @@ public enum SelfTest {
         let formNote = preview.summary.contains("文字コード (UTF-8 か UTF-16) と形")
         check(summaryHead && saysUnchanged && !formNote,
               "取り込みの確認: 説明に数・文字コード・押すまで変わらないこと (飛ばす行が少なければ形の注意は出さない) \(summaryLines)")
+        // テキスト置換の plist は英字の置換を飛ばすのがふつうなので、飛ばす行が多くても形の注意は出さず、取り込む決まりを書く
+        let substitution = ImportPreview.parse("{\"new\":1,\"existing\":0,\"skipped\":3,\"encoding\":\"UTF-8 (macOS のテキスト置換)\",\"newWords\":[],\"skippedLines\":[]}")
+        let substitutionSummary: String = substitution?.summary ?? ""
+        check(substitution?.isTextSubstitution == true && preview.isTextSubstitution == false
+              && !substitutionSummary.contains("文字コード (UTF-8 か UTF-16) と形") && substitutionSummary.contains("ひらがなの置換だけを取り込みます"),
+              "取り込みの確認: テキスト置換の plist で飛ばす件が多くても、形の注意でなく取り込む決まりを出す \(substitutionSummary)")
         let details = preview.details.components(separatedBy: "\n")
         let expectedDetails: [String] = ["新しく入る語 (先頭の 2 語):", "・1 行目: めるたいぷ → Meltype", "・3 行目: きごうとう → 記号等", "…ほか 6 語", "",
                                "飛ばす行 (先頭の 2 行):", "・4 行目: 形が合いません「タブの無い行」", "・7 行目: 単語が空です", "…ほか 2 行"]
