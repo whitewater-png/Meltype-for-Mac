@@ -125,12 +125,62 @@ public enum LearnedSortColumn: String, CaseIterable {
     case word, english, count, used, state
 }
 
-/// 学習した語の一覧: 全部の行と、検索・並べ替えをした見える行 (語は数百〜数千なので、毎回並べ直してよい)。
+/// 学習した語の一覧の、扱いでの絞り込み (画面のポップアップの並び。rawValue はポップアップの位置)。
+/// 「英字のまま」「かなにする」は扱いの列で分ける (2 回目を待っている語も含む)。「2 回目を待っている語」は、まだ効いていない語 (本体で 2 回目を待つのは英字の語だけ。LanguageMemory.NeedsTwice)。
+public enum LearnedFilter: Int, CaseIterable {
+    case all = 0, english, kana, waiting
+
+    /// ポップアップに出す名前 (専門用語集の「すべての語」「使う語だけ」と同じ言い方)。
+    public var title: String {
+        switch self {
+        case .all: return "すべての語"
+        case .english: return "英字のままの語だけ"
+        case .kana: return "かなにする語だけ"
+        case .waiting: return "2 回目を待っている語だけ"
+        }
+    }
+
+    public func includes(_ word: LearnedWord) -> Bool {
+        switch self {
+        case .all: return true
+        case .english: return word.english
+        case .kana: return !word.english
+        case .waiting: return !word.active
+        }
+    }
+}
+
+/// 選んだ複数の語の扱い (英字のまま / かなにする) を、まとめて切り替える。学習データの形式は変えず、1 語ずつ setLearned を呼ぶだけ。
+public enum LearnedBulk {
+    /// 実際に直す語 (もうその扱いになっている語は触らない。回数・状態をそのままにするため)。順は words のまま。
+    public static func wordsToSwitch(_ words: [LearnedWord], english: Bool) -> [String] {
+        words.filter { $0.english != english }.map(\.word)
+    }
+
+    /// words を english の扱いに直す (同じ語のまま扱いだけを変える。本体は最後に使った日を残し、回数は 2 から数え直して、すぐ効かせる)。
+    /// 1 語がだめでも残りは続ける。直せた語と、直せなかった語とその理由を返す。
+    public static func switchKind(_ words: [String], english: Bool, operations: LearnedWordOperations) -> (changed: [String], failures: [(word: String, reason: String)]) {
+        var changed: [String] = []
+        var failures: [(word: String, reason: String)] = []
+        for word in words {
+            if let reason = operations.setLearned(word, english: english, oldWord: word) {
+                failures.append((word: word, reason: reason))
+            } else {
+                changed.append(word)
+            }
+        }
+        return (changed, failures)
+    }
+}
+
+/// 学習した語の一覧: 全部の行と、検索・絞り込み・並べ替えをした見える行 (語は数百〜数千なので、毎回並べ直してよい)。
 public final class LearnedWordList {
     public private(set) var all: [LearnedWord] = []
     public private(set) var visible: [LearnedWord] = []
     /// 検索の文字 (語に含まれる行だけを見せる。大文字・全角は SearchText でそろえる)。
     public var query = ""
+    /// 扱いでの絞り込み (画面のポップアップ)。
+    public var filter: LearnedFilter = .all
     public var column: LearnedSortColumn
     public var ascending: Bool
 
@@ -146,7 +196,8 @@ public final class LearnedWordList {
 
     public func apply() {
         let needle = SearchText.normalize(query).trimmingCharacters(in: .whitespacesAndNewlines)
-        let rows = needle.isEmpty ? all : all.filter { SearchText.normalize($0.word).contains(needle) }
+        let filter = filter
+        let rows = all.filter { filter.includes($0) && (needle.isEmpty || SearchText.normalize($0.word).contains(needle)) }
         let column = column, ascending = ascending
         visible = rows.sorted { a, b in
             let order: Bool?
