@@ -16,7 +16,8 @@ namespace Meltype.Composition;
 /// 形式は中身の頭で見分ける (BOM と空白の後ろが &lt;?xml・&lt;!DOCTYPE plist・&lt;plist なら plist)。バイナリの plist (bplist) は読まない。
 /// 書き出しの既定は Microsoft IME の形式 (Microsoft IME・Google 日本語入力・ATOK のどれでも取り込める)。
 /// ほかに Google 日本語入力の形式 (UTF-8) と、macOS の「テキスト置換」の形式 (XML の plist) を選べる (要件 109。<see cref="UserDictionaryExportFormat"/>)。
-/// 取り込む前の確認 (<see cref="Preview"/>。要件 113) は、取り込み (<see cref="Parse"/>) と同じ 1 行の読み方 (<see cref="ReadLine"/>) で数える。
+/// 取り込む前の確認 (<see cref="Preview"/>。要件 113) は、取り込み (<see cref="Parse"/>) と同じ 1 行の読み方 (<see cref="ReadLine"/>) で数える
+/// (テキスト置換の plist は、取り込みと同じ件の読み方 (<see cref="ReadTextSubstitutions"/>) で、件の行番号を付けて数える)。
 /// </summary>
 public static class UserDictionaryFile
 {
@@ -59,6 +60,25 @@ public static class UserDictionaryFile
     /// </summary>
     private static ImportResult ParseTextSubstitutions(string text, string encoding)
     {
+        var words = new List<UserWord>();
+        var skipped = 0;
+        foreach (var (_, word, _, _) in ReadTextSubstitutions(text))
+        {
+            if (word is null) skipped++;
+            else words.Add(word);
+        }
+        return new ImportResult(words, skipped, TextSubstitutionsEncoding(encoding));
+    }
+
+    private static string TextSubstitutionsEncoding(string encoding) => $"{encoding} (macOS のテキスト置換)";
+
+    /// <summary>
+    /// テキスト置換の plist の件を 1 件ずつ読む (取り込み <see cref="ParseTextSubstitutions"/> と、取り込む前の確認 <see cref="Preview"/> で共通)。
+    /// Line はその件の要素 (dict) の始まりの行 (1 始まり。ファイルの頭の BOM・空白の行も数える)。読めた件は Word、飛ばす件は Reason と、見せる中身 (読み ⇥ 語)。
+    /// 壊れた XML・形の違う plist は InvalidDataException (最初の件を読む前に投げる)。
+    /// </summary>
+    private static IEnumerable<(int Line, UserWord? Word, string? Reason, string Text)> ReadTextSubstitutions(string text)
+    {
         var settings = new XmlReaderSettings
         {
             DtdProcessing = DtdProcessing.Ignore,
@@ -67,12 +87,14 @@ public static class UserDictionaryFile
             IgnoreProcessingInstructions = true,
             IgnoreWhitespace = true,
         };
+        // XML 宣言は文書の先頭にしか置けないので、頭の BOM・空白は除いてから渡す (除いた分の改行は、行番号に足し戻す)
+        var trimmed = text.TrimStart('\uFEFF').TrimStart();
+        var skippedLines = text.AsSpan(0, text.Length - trimmed.Length).Count('\n');
         XDocument document;
         try
         {
-            // XML 宣言は文書の先頭にしか置けないので、頭の BOM・空白は除いてから渡す
-            using var reader = XmlReader.Create(new StringReader(text.TrimStart('\uFEFF').TrimStart()), settings);
-            document = XDocument.Load(reader);
+            using var reader = XmlReader.Create(new StringReader(trimmed), settings);
+            document = XDocument.Load(reader, LoadOptions.SetLineInfo);
         }
         catch (XmlException ex)
         {
@@ -82,41 +104,53 @@ public static class UserDictionaryFile
         {
             throw new InvalidDataException("テキスト置換の書き出しの形 (plist の中に配列が 1 つ) ではないため、取り込めませんでした。");
         }
-        var words = new List<UserWord>();
-        var skipped = 0;
-        foreach (var item in array.Elements())
+        return ReadItems(array, skippedLines);
+
+        static IEnumerable<(int Line, UserWord? Word, string? Reason, string Text)> ReadItems(XElement array, int lineOffset)
         {
-            string? shortcut = null;
-            string? phrase = null;
-            if (item.Name.LocalName == "dict")
+            foreach (var item in array.Elements())
             {
-                // dict の中は「key の次に値」の並び。値が string のものだけ読む
-                var children = item.Elements().ToList();
-                for (var i = 0; i + 1 < children.Count; i++)
+                var line = (((IXmlLineInfo)item).HasLineInfo() ? ((IXmlLineInfo)item).LineNumber : 0) + lineOffset;
+                string? shortcut = null;
+                string? phrase = null;
+                if (item.Name.LocalName == "dict")
                 {
-                    if (children[i].Name.LocalName != "key" || children[i + 1].Name.LocalName != "string") continue;
-                    // key・string の中身は文字だけ。中に要素があるものは読まない (Value は子孫を再帰でたどるので、深い入れ子でスタックがあふれる)
-                    if (children[i].HasElements || children[i + 1].HasElements) continue;
-                    if (children[i].Value == "shortcut") shortcut = children[i + 1].Value;
-                    else if (children[i].Value == "phrase") phrase = children[i + 1].Value;
+                    // dict の中は「key の次に値」の並び。値が string のものだけ読む
+                    var children = item.Elements().ToList();
+                    for (var i = 0; i + 1 < children.Count; i++)
+                    {
+                        if (children[i].Name.LocalName != "key" || children[i + 1].Name.LocalName != "string") continue;
+                        // key・string の中身は文字だけ。中に要素があるものは読まない (Value は子孫を再帰でたどるので、深い入れ子でスタックがあふれる)
+                        if (children[i].HasElements || children[i + 1].HasElements) continue;
+                        if (children[i].Value == "shortcut") shortcut = children[i + 1].Value;
+                        else if (children[i].Value == "phrase") phrase = children[i + 1].Value;
+                    }
                 }
+                if (shortcut is null || phrase is null)
+                {
+                    yield return (line, null, TextSubstitutionShapeReason, item.Name.LocalName == "dict" ? "" : "<" + item.Name.LocalName + ">");
+                    continue;
+                }
+                var reading = UserDictionary.NormalizeReading(shortcut);
+                var word = phrase.Trim();
+                var shown = shortcut + "\t" + phrase;
+                if (reading.Length < UserDictionary.MinReadingLength)
+                {
+                    yield return (line, null, ShortReadingReason, shown);
+                    continue;
+                }
+                if (UserDictionary.Validate(reading, word) is { } invalid)
+                {
+                    yield return (line, null, invalid, shown);
+                    continue;
+                }
+                yield return (line, new UserWord(reading, word), null, shown);
             }
-            if (shortcut is null || phrase is null)
-            {
-                skipped++;
-                continue;
-            }
-            var reading = UserDictionary.NormalizeReading(shortcut);
-            var word = phrase.Trim();
-            if (reading.Length < UserDictionary.MinReadingLength || UserDictionary.Validate(reading, word) is not null)
-            {
-                skipped++;
-                continue;
-            }
-            words.Add(new UserWord(reading, word));
         }
-        return new ImportResult(words, skipped, $"{encoding} (macOS のテキスト置換)");
     }
+
+    /// <summary>飛ばす理由: テキスト置換の件に、読み (shortcut) か語 (phrase) が無い。</summary>
+    internal const string TextSubstitutionShapeReason = "形が合いません (テキスト置換の「入力」(shortcut) と「変換」(phrase) がありません)";
 
     // ---- 1 行の読み方 (取り込み Parse と、取り込む前の確認 Preview で共通) ----
 
@@ -183,18 +217,32 @@ public static class UserDictionaryFile
     /// </summary>
     public static ImportPreview Preview(byte[] bytes, IEnumerable<UserWord> existing, int sampleCount = PreviewSampleCount)
     {
+        // 取り込み (Parse) と同じ順で形を見分ける: バイナリの plist は断り、XML の plist (テキスト置換) は件ごとに数える
+        if (bytes is [0x62, 0x70, 0x6C, 0x69, 0x73, 0x74, ..]) throw new InvalidDataException(BinaryPlistMessage);
         var (text, encoding) = Decode(bytes);
+        IEnumerable<(int Line, UserWord? Word, string? Reason, string Text)> entries;
+        if (IsXmlPlist(text))
+        {
+            entries = ReadTextSubstitutions(text);
+            encoding = TextSubstitutionsEncoding(encoding);
+        }
+        else
+        {
+            entries = text.Split('\n').Select((raw, i) =>
+            {
+                var line = raw.TrimEnd('\r');
+                var (word, reason) = ReadLine(line);
+                return (Line: i + 1, Word: word, Reason: reason, Text: line);
+            });
+        }
         var registered = existing.ToHashSet();
         var firstLine = new Dictionary<UserWord, int>();
         var newWords = new List<PreviewWord>();
         var skippedLines = new List<SkippedLine>();
         int added = 0, already = 0, skipped = 0;
-        var lines = text.Split('\n');
-        for (var i = 0; i < lines.Length; i++)
+        foreach (var (number, parsed, parsedReason, shown) in entries)
         {
-            var line = lines[i].TrimEnd('\r');
-            var number = i + 1;
-            var (parsed, reason) = ReadLine(line);
+            var reason = parsedReason;
             if (parsed is null && reason is null) continue;
             UserWord? word = null;
             if (parsed is not null)
@@ -207,7 +255,7 @@ public static class UserDictionaryFile
             if (reason is not null)
             {
                 skipped++;
-                if (skippedLines.Count < sampleCount) skippedLines.Add(new SkippedLine(number, reason, Excerpt(line)));
+                if (skippedLines.Count < sampleCount) skippedLines.Add(new SkippedLine(number, reason, Excerpt(shown)));
             }
             else if (word is null)
             {
