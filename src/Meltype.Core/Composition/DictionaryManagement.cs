@@ -178,7 +178,10 @@ internal static class DictionaryManagement
     ///   segments \t 区間 (EN:語|JA:かな)
     ///   variant \t 条件の名前 \t その条件での区間 \t 変わったなら 1 (変わらなければ 0)
     ///   memory-pending \t 語 (学習したが 2 回目を待っていて、まだ効いていない語)
-    /// 条件は memory-off・memory-without:語・before-english/japanese/none・after-english/none・level:強さ。1 つずつ変え、組み合わせない。
+    ///   spellchecker-effect \t 向き (spellchecker-off で区間が変わったときだけ。SpellCheckerEffect の答え)
+    /// 条件は memory-off・memory-without:語・before-english/japanese/none・after-english/none・level:強さ・spellchecker-off。1 つずつ変え、組み合わせない。
+    /// spellchecker-off は、渡されたスペルチェッカー (Mac の NSSpellChecker) の代わりに同梱の英単語表 (BuiltInWordChecker。IME がスペルチェッカーを
+    /// 使えないときと同じ) で判定し直す。渡されたのが同梱の表そのものなら、比べるものが無いので試さない。判定そのものは変えない (調べる道だけ)。
     /// languages.json は読むだけで変えない (学習した語を外すのはメモリ上の写しで試す)。
     /// ローマ字入力としてだけ調べる (かな入力は IME が別の組み立て方 = AppendKana をするので、同じ答えにならない。常に KanaInput = false)。
     /// 打った文字に空白は入れない (Space は変換のキーなので、区間分けに現れない。画面が先に断る)。
@@ -209,7 +212,8 @@ internal static class DictionaryManagement
             {
                 detector.SpellChecker = spellChecker;
                 detector.Memory = memory;
-                var baseline = Segmented(detector, typed, before, after, level);
+                var baselineSegments = SegmentsOf(detector, typed, before, after, level);
+                var baseline = Format(baselineSegments);
                 lines.Add("segments\t" + baseline);
 
                 void Variant(string name, string segments) =>
@@ -244,6 +248,16 @@ internal static class DictionaryManagement
                     Variant("level:" + other, Segmented(detector, typed, before, after, other));
                 }
 
+                // Mac のスペルチェッカー: 同梱の英単語表に替えて判定し直す (K82-K84 のような、実機のスペルチェッカーが原因の外れを見分ける)
+                if (!ReferenceEquals(spellChecker, Detection.BuiltInWordChecker.Shared))
+                {
+                    detector.SpellChecker = Detection.BuiltInWordChecker.Shared;
+                    var withoutSegments = SegmentsOf(detector, typed, before, after, level);
+                    detector.SpellChecker = spellChecker;
+                    Variant(SpellCheckerOff, Format(withoutSegments));
+                    if (SpellCheckerEffect(baselineSegments, withoutSegments) is { } effect) lines.Add("spellchecker-effect\t" + effect);
+                }
+
                 foreach (var entry in learned.Where(e => !e.Active && raws.Any(r => r.Contains(e.Word, StringComparison.Ordinal))).Take(8))
                 {
                     lines.Add("memory-pending\t" + entry.Word);
@@ -258,9 +272,29 @@ internal static class DictionaryManagement
         return string.Join('\n', lines);
     }
 
+    /// <summary>スペルチェッカーの代わりに同梱の英単語表で判定し直す条件の名前。</summary>
+    internal const string SpellCheckerOff = "spellchecker-off";
+
+    /// <summary>
+    /// スペルチェッカーでの区間 (checkedSegments) と同梱の英単語表での区間 (listedSegments) が違うとき、どちらの向きに違うか。区間の文字列 (variant の欄と同じ書き方) が同じなら null。
+    /// 英語の区間の打った英字の数で比べる: スペルチェッカーの方が多ければ more-english (スペルチェッカーが英単語と答えた)、
+    /// 少なければ less-english (スペルチェッカーが英単語と答えなかった)、同じなら split (区切り方・かなだけが違う)。
+    /// 語ごとの原因は調べない (判定は理由を持たないので、結果の違いの向きだけを言う)。
+    /// </summary>
+    internal static string? SpellCheckerEffect(IReadOnlyList<CompositionSegment> checkedSegments, IReadOnlyList<CompositionSegment> listedSegments)
+    {
+        if (Format(checkedSegments) == Format(listedSegments)) return null;
+        static int EnglishLetters(IReadOnlyList<CompositionSegment> segments) => segments.Where(s => s.IsEnglish).Sum(s => s.Raw.Length);
+        var difference = EnglishLetters(checkedSegments) - EnglishLetters(listedSegments);
+        return difference > 0 ? "more-english" : difference < 0 ? "less-english" : "split";
+    }
+
     /// <summary>区間の文字列 (英語は打った英字、日本語はかな)。--segments と同じく CompositionText に 1 文字ずつ入れて、確定する前 (Enter の前) の区間を読む。</summary>
     private static string Segmented(CompositionDetector detector, string typed, string before, string after, DetectionLevel level) =>
-        string.Join('|', SegmentsOf(detector, typed, before, after, level).Select(s => s.IsEnglish ? "EN:" + s.Raw : "JA:" + s.Kana));
+        Format(SegmentsOf(detector, typed, before, after, level));
+
+    private static string Format(IReadOnlyList<CompositionSegment> segments) =>
+        string.Join('|', segments.Select(s => s.IsEnglish ? "EN:" + s.Raw : "JA:" + s.Kana));
 
     private static List<string> SegmentRaws(CompositionDetector detector, string typed, string before, string after, DetectionLevel level, LanguageMemory memory)
     {
@@ -341,7 +375,7 @@ internal static class DictionaryManagement
     // ---- 取り込み・書き出し (UserDictionaryFile の形式) ----
 
     /// <summary>
-    /// ほかの日本語入力の辞書 (Microsoft IME・Google 日本語入力・Meltype の userdict.txt) を取り込む。
+    /// ほかの日本語入力の辞書 (Microsoft IME・Google 日本語入力・macOS の「テキスト置換」の書き出し (plist)・Meltype の userdict.txt) を取り込む。
     /// summary は「登録した数 Tab 登録済み・登録できなかった数 Tab 飛ばした行の数 Tab 文字コード」。
     /// added は新しく登録した語 (画面が「取り込みの取り消し」で消す。取り込みの間に IME が登録した語は入らない)。だめなら理由を返す。
     /// </summary>
@@ -423,17 +457,26 @@ internal static class DictionaryManagement
     }
 
     /// <summary>Microsoft IME の形式 (UTF-16) で書き出す。書き出した語の数を count に返す。だめなら理由を返す。</summary>
-    public static string? Export(UserDictionary dictionary, string path, out int count)
+    public static string? Export(UserDictionary dictionary, string path, out int count) =>
+        Export(dictionary, path, UserDictionaryExportFormat.MsIme, out count, out _);
+
+    /// <summary>
+    /// 形式を選んで書き出す (要件 109)。書き出した語の数を count、その形式で書けないため飛ばした語の数を skipped に返す。だめなら理由を返す。
+    /// どの形式でも、書き出し先の検め (<see cref="CheckExportTarget(string)"/>) を先に通す。
+    /// </summary>
+    public static string? Export(UserDictionary dictionary, string path, UserDictionaryExportFormat format, out int count, out int skipped)
     {
         count = 0;
+        skipped = 0;
         if (CheckExportTarget(path) is { } invalid) return invalid;
         try
         {
             dictionary.Refresh();
-            var words = dictionary.Words;
+            var bytes = UserDictionaryFile.Export(dictionary.Words, format, out var written, out var dropped);
             // 打った語に近い内容なので、ほかのデータと同じく本人だけが読める権限で、置き換えで書く。
-            SafeFile.WriteAllBytes(path, UserDictionaryFile.Export(words));
-            count = words.Count;
+            SafeFile.WriteAllBytes(path, bytes);
+            count = written;
+            skipped = dropped;
             return null;
         }
         catch (Exception ex)

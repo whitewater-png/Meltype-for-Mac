@@ -119,9 +119,9 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         moveButton = UI.button("専門用語集へ移す…", target: self, action: #selector(moveToTermDomain(_:)))
         moveButton.setAccessibilityHelp("選んだ語を、自作の専門用語集へ移します (ユーザー辞書からは消えます。⌘Z で元に戻せます)")
         importButton = UI.button("取り込む…", target: self, action: #selector(importDictionary(_:)))
-        importButton.setAccessibilityHelp("Microsoft IME・Google 日本語入力の書き出したファイルや、Meltype の userdict.txt を取り込みます")
+        importButton.setAccessibilityHelp("Microsoft IME・Google 日本語入力・macOS のテキスト置換の書き出したファイルや、Meltype の userdict.txt を取り込みます")
         let exportButton = UI.button("書き出す…", target: self, action: #selector(exportDictionary(_:)))
-        exportButton.setAccessibilityHelp("Microsoft IME の形式で書き出します (Google 日本語入力・ATOK でも取り込めます)")
+        exportButton.setAccessibilityHelp("ユーザー辞書を書き出します (Microsoft IME・Google 日本語入力・macOS のテキスト置換の形式から選べます)")
 
         // 取り込みの間だけ出す (専門用語集のタブの読み込みと同じ小さい回る印)
         importSpinner.style = .spinning
@@ -190,6 +190,25 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
     /// ⌘F: 検索の欄へ。
     func focusSearch() {
         window?.makeFirstResponder(searchField)
+    }
+
+    /// 「すべての辞書から探す…」(要件 108) の結果から開いたとき: その語を選んで見せる。検索で隠れていたら検索の文字を消す。
+    /// 探した後に消えていたら (ほかの画面・IME で消した)、読み直してから確かめ、無ければそう出す。
+    func reveal(_ key: WordKey) {
+        _ = view   // まだ作っていなければ作る (viewDidLoad で読む)
+        if !list.all.contains(where: { $0.key == key }) { reload() }
+        guard list.all.contains(where: { $0.key == key }) else {
+            showStatus("「\(key.word)」(\(key.reading)) は、もうユーザー辞書にありません。")
+            return
+        }
+        if !list.visible.contains(where: { $0.key == key }) {
+            searchDebouncer.cancel()
+            searchField.stringValue = ""
+            list.query = ""
+            applyList(keepSelection: false)
+        }
+        UI.select([key], in: tableView, rows: list.visible.map(\.key), scroll: true)
+        window?.makeFirstResponder(tableView)
     }
 
     // ---- 読み込み ----
@@ -597,7 +616,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         guard let window, !importGate.isRunning else { return }
         let panel = NSOpenPanel()
         panel.title = "ほかの辞書を取り込む"
-        panel.message = "Microsoft IME・Google 日本語入力で書き出した辞書のファイル、または Meltype の userdict.txt を選んでください (UTF-8 か UTF-16)。"
+        panel.message = "Microsoft IME・Google 日本語入力で書き出した辞書のファイル、macOS の「テキスト置換」の一覧をデスクトップへドラッグして書き出したファイル (Text Substitutions.plist)、または Meltype の userdict.txt を選んでください (UTF-8 か UTF-16)。"
         panel.prompt = "取り込む"
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
@@ -695,22 +714,57 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         guard let window else { return }
         let panel = NSSavePanel()
         panel.title = "ユーザー辞書を書き出す"
-        panel.message = "Microsoft IME の形式 (UTF-16) で書き出します。Microsoft IME・Google 日本語入力・ATOK の辞書ツールで取り込めます。"
         panel.prompt = "書き出す"
+        // 拡張子は見せておく (形式を選び直すと .txt / .plist を付け替えるので、隠すと名前の欄と実際の名前が食い違って見える)
+        panel.isExtensionHidden = false
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyyMMdd"
-        panel.nameFieldStringValue = "Meltype-ユーザー辞書-\(formatter.string(from: Date())).txt"
-        panel.allowedContentTypes = [.plainText]
+        let initial = ExportFormat.msIme
+        panel.nameFieldStringValue = initial.defaultFileName(dateText: formatter.string(from: Date()))
+        // 形式のポップアップ (要件 109)。選び直すと、説明・選べる種類・名前の拡張子 (.txt / .plist) を合わせる
+        let popup = NSPopUpButton(frame: .zero, pullsDown: false)
+        for format in ExportFormat.allCases { popup.addItem(withTitle: format.title) }
+        popup.selectItem(at: ExportFormat.allCases.firstIndex(of: initial) ?? 0)
+        popup.setAccessibilityLabel("書き出す形式")
+        let label = NSTextField(labelWithString: "形式:")
+        let accessory = NSStackView(views: [label, popup])
+        accessory.orientation = .horizontal
+        accessory.spacing = 8
+        accessory.edgeInsets = NSEdgeInsets(top: 8, left: 16, bottom: 8, right: 16)
+        accessory.frame = NSRect(x: 0, y: 0, width: 420, height: 40)
+        panel.accessoryView = accessory
+        let watcher = ExportFormatWatcher()
+        func selected() -> ExportFormat {
+            let index = popup.indexOfSelectedItem
+            return ExportFormat.allCases.indices.contains(index) ? ExportFormat.allCases[index] : initial
+        }
+        func apply(_ format: ExportFormat, rename: Bool) {
+            panel.message = format.panelMessage
+            panel.allowedContentTypes = [format == .textSubstitution ? UTType.propertyList : UTType.plainText]
+            if rename { panel.nameFieldStringValue = format.renamed(panel.nameFieldStringValue) }
+        }
+        watcher.changed = { apply(selected(), rename: true) }
+        popup.target = watcher
+        popup.action = #selector(ExportFormatWatcher.popupChanged(_:))
+        apply(initial, rename: false)
         panel.beginSheetModal(for: window) { [weak self] response in
+            _ = watcher
             guard let self, response == .OK, let url = panel.url else { return }
-            let result = self.dictionary.exportFile(path: url.path)
+            let format = selected()
+            let result = self.dictionary.exportFile(path: url.path, format: format)
             if let error = result.error {
                 UI.showError(error, title: "書き出せませんでした", in: window)
                 return
             }
-            self.showStatus("\(result.count) 語を書き出しました: \(url.lastPathComponent)")
+            self.showStatus(format.summary(count: result.count, skipped: result.skipped, fileName: url.lastPathComponent))
         }
     }
+}
+
+/// 書き出しの形式のポップアップの変更を受ける (NSPopUpButton の target は NSObject が要るため。保存パネルの間はパネルの完了の closure が持つ)。
+private final class ExportFormatWatcher: NSObject {
+    var changed: () -> Void = {}
+    @objc func popupChanged(_ sender: Any?) { changed() }
 }
 
 /// ユーザー辞書の一覧を読み直した結果 (版・行と検索の鍵・警告)。read は本体を呼ぶだけで画面に触れないので、裏のスレッドで呼んでよい (要件 110)。

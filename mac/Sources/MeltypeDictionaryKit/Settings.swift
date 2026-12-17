@@ -57,6 +57,9 @@ public struct SettingItem: Hashable, Decodable {
     public let group: String
     public let kind: SettingKind
     public let value: SettingValue
+    /// 既定値 (本体の「既定値に戻す」と同じ値。value と同じ形)。「既定から変えた」印と「変更した項目だけ」に使う (要件 105)。
+    /// 古い本体・テストの JSON には無いので省略できる (無ければ、どの項目にも印を付けない)。
+    public let defaultValue: SettingValue?
     /// kind == .choice のときの選択肢。
     public let options: [SettingOption]?
     /// kind == .int のときの範囲。
@@ -64,7 +67,8 @@ public struct SettingItem: Hashable, Decodable {
     public let max: Int?
 
     public init(key: String, label: String, description: String, group: String, kind: SettingKind, value: SettingValue,
-                options: [SettingOption]? = nil, min: Int? = nil, max: Int? = nil, summary: String? = nil, example: String? = nil) {
+                options: [SettingOption]? = nil, min: Int? = nil, max: Int? = nil, summary: String? = nil, example: String? = nil,
+                defaultValue: SettingValue? = nil) {
         self.key = key
         self.label = label
         self.description = description
@@ -73,6 +77,7 @@ public struct SettingItem: Hashable, Decodable {
         self.group = group
         self.kind = kind
         self.value = value
+        self.defaultValue = defaultValue
         self.options = options
         self.min = min
         self.max = max
@@ -150,13 +155,51 @@ public enum SettingsLayout {
     }
 
     /// 検索で出す項目の鍵: 一致した項目と、一致した子の親 (薄くした子だけが、何の子か分からないまま出ないように)。
-    public static func shownKeys(_ items: [SettingItem], query: String) -> Set<String> {
+    /// changedOnly のときは、検索に一致し、かつ既定から変えた項目だけ (と、その子の親。親は既定のままでも出す)。
+    /// 変えたかどうかは values (画面が持つ今の値) で決める。values に無い項目は、一覧の値 (読んだときの値) で決める。
+    public static func shownKeys(_ items: [SettingItem], query: String, changedOnly: Bool = false, values: [String: SettingValue] = [:]) -> Set<String> {
         let present = Set(items.map(\.key))
-        var keys = Set(items.filter { matches($0, query: query) }.map(\.key))
+        var keys = Set(items.filter { item in
+            matches(item, query: query) && (!changedOnly || isChanged(item, value: values[item.key] ?? item.value))
+        }.map(\.key))
         for key in keys {
             if let parent = parents[key], present.contains(parent) { keys.insert(parent) }
         }
         return keys
+    }
+
+    // ---- 既定から変えた印と「変更した項目だけ」(要件 105) ----
+
+    /// value が既定値と違うか。既定値が分からない (古い本体) ・値が分からないときは、変えていない側にする (印を付けない)。
+    public static func isChanged(_ item: SettingItem, value: SettingValue?) -> Bool {
+        guard let defaultValue = item.defaultValue, let value else { return false }
+        return value != defaultValue
+    }
+
+    /// 既定から変えた項目の鍵。values (画面が持つ今の値) に無い項目は、一覧の値で決める。
+    public static func changedKeys(_ items: [SettingItem], values: [String: SettingValue]) -> Set<String> {
+        Set(items.filter { isChanged($0, value: values[$0.key] ?? $0.value) }.map(\.key))
+    }
+
+    /// 一覧に既定値が 1 つでもあるか。無ければ (古い本体)「変更した項目だけ」は使えない。
+    public static func knowsDefaults(_ items: [SettingItem]) -> Bool {
+        items.contains { $0.defaultValue != nil }
+    }
+
+    /// 「変更した項目だけ」の切り替えの名前 (変えた項目の数を添える)。
+    public static func changedOnlyTitle(count: Int) -> String {
+        "変更した項目だけ (\(count))"
+    }
+
+    /// 部品の読み上げの名前。既定から変えた項目は「、既定から変更」を足す (画面の ● は読み上げの要素にしていないので、部品の名前で伝える)。
+    public static func changedAccessibilityLabel(_ label: String, changed: Bool) -> String {
+        changed ? "\(label)、既定から変更" : label
+    }
+
+    /// 出す項目が 1 つも無いときの文。「変更した項目だけ」で検索も空なら、変えた項目が無いことを言う。
+    public static func noMatchMessage(query: String, changedOnly: Bool) -> String {
+        guard changedOnly else { return "一致する設定はありません" }
+        return isEmptyQuery(query) ? "既定から変えた設定はありません" : "変更した項目に一致する設定はありません"
     }
 
     private static func searchWords(_ query: String) -> [String] {
