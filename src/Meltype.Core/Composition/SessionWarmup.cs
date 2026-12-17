@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Yukishiro
 
+using System.Diagnostics.CodeAnalysis;
+
 namespace Meltype.Composition;
 
 /// <summary>
@@ -8,8 +10,9 @@ namespace Meltype.Composition;
 /// 2 つのスレッドが同時に初めて読もうとしても、読むのは 1 回だけ (後から来た側は、先に読み始めた側が読み終わるのを待って同じものを受け取る)。
 /// 読んだ回数を数える (先読みと最初の入力欄が重なっても二重に読んでいないことを、テストで確かめる)。
 /// 読むときの例外は Lazy と同じく覚えておき、次からも同じ例外を投げる (今までの Lazy と同じ扱い)。
+/// T の注釈は <see cref="Lazy{T}"/> の型引数と同じもの (無いと NativeAOT の刈り込みの解析が IL2091 を出す。Mac の dylib の刈り込みの検査で見る)。
 /// </summary>
-internal sealed class SharedLoad<T> where T : class
+internal sealed class SharedLoad<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] T> where T : class
 {
     private readonly Lazy<T> _value;
     private int _loadCount;
