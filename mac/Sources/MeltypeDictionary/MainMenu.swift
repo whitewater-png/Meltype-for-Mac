@@ -51,6 +51,9 @@ enum MainMenu {
         edit.addItem(withTitle: "すべてを選択", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         edit.addItem(.separator())
         edit.addItem(withTitle: "検索", action: #selector(MainWindowController.focusSearch(_:)), keyEquivalent: "f")
+        // すべての辞書をまとめて探す (要件 108)。⇧⌘F はこのアプリのほかの項目では使っていない (全画面表示は ⌃⌘F で別のキー)
+        let searchAll = edit.addItem(withTitle: "すべての辞書から探す…", action: #selector(MainWindowController.searchAllDictionaries(_:)), keyEquivalent: "f")
+        searchAll.keyEquivalentModifierMask = [.command, .shift]
 
         let view = submenu("表示", in: main)
         view.addItem(withTitle: "ユーザー辞書", action: #selector(MainWindowController.showUserDictionary(_:)), keyEquivalent: "1")

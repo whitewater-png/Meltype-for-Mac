@@ -28,6 +28,7 @@ public enum SelfTest {
         checkChangedSettingsLogic(check)
         checkToolbarLogic(check)
         checkRowFlashLogic(check)
+        checkGlobalSearchLogic(check)
         log("ロジック: \(checks) 件")
 
         let beforeApp = checks
@@ -673,6 +674,93 @@ public enum SelfTest {
         empty.set([])
         empty.start(at: 0)
         check(!empty.isWaiting && empty.isFinished(at: 0) && empty.level(at: 0, reduceMotion: false) == 0, "状態: 光らせる語が無ければ時計を動かさない")
+    }
+
+    /// すべての辞書から探す (要件 108 D11): 出どころの文字・開くタブ・探す・並べる・件数の上限。
+    static func checkGlobalSearchLogic(_ check: (Bool, String) -> Void) {
+        let it = TermDomainInfo(id: "it", name: "IT・情報処理", count: 3, enabled: true)
+        let medical = TermDomainInfo(id: "medical", name: "医療", count: 1, enabled: false)
+        let mine = TermDomainInfo(id: "user-1", name: "仕事", count: 1, enabled: true, isUser: true)
+        let origins: [GlobalSearchOrigin] = [
+            .user,
+            .term(domainID: "it", domainName: "IT・情報処理", enabled: true, isUser: false, excluded: false),
+            .term(domainID: "it", domainName: "IT・情報処理", enabled: false, isUser: false, excluded: true),
+            .term(domainID: "user-1", domainName: "仕事", enabled: true, isUser: true, excluded: false),
+            .term(domainID: "noname", domainName: "", enabled: true, isUser: false, excluded: true),
+            .excluded,
+            .learned(english: true, active: true),
+            .learned(english: false, active: false),
+        ]
+        let labels = origins.map(\.label)
+        check(labels == ["ユーザー辞書", "専門用語: IT・情報処理", "専門用語: IT・情報処理 (分野が OFF・除外中)", "自作の専門用語: 仕事", "専門用語: noname (除外中)",
+                         "除外中 (今の分野には無い語)", "学習: 英字のまま", "学習: かなにする (2 回目待ち)"],
+              "すべての辞書から探す: 出どころの文字 (分野の名前・OFF・除外中・自作・学習の扱い・2 回目待ち) \(labels)")
+        check(origins.map(\.tabIdentifier) == ["user", "term", "term", "term", "term", "term", "learned", "learned"]
+              && origins.allSatisfy { ToolbarTabs.identifiers.contains($0.tabIdentifier) },
+              "すべての辞書から探す: 行を開くタブは、ユーザー辞書・専門用語集 (除外した語も)・学習した語のどれか")
+
+        let index = GlobalSearchIndex(
+            user: [UserEntry(key: WordKey(reading: "ぎっとはぶ", word: "GitHub"), order: 0), UserEntry(key: WordKey(reading: "ぎっと", word: "Git"), order: 1),
+                   UserEntry(key: WordKey(reading: "あいう", word: "愛宇"), order: 2)],
+            terms: [
+                (domain: it, words: [TermWord(key: WordKey(reading: "ぎっとはぶ", word: "GitHub"), note: "", excluded: true, order: 0),
+                                     TermWord(key: WordKey(reading: "あぎっと", word: "アギット"), note: "", excluded: false, order: 1),
+                                     TermWord(key: WordKey(reading: "りぽじとり", word: "リポジトリ"), note: "gitの置き場", excluded: false, order: 2)]),
+                (domain: medical, words: [TermWord(key: WordKey(reading: "ぎっと", word: "ギット"), note: "", excluded: false, order: 0)]),
+                (domain: mine, words: [TermWord(key: WordKey(reading: "ぎっとらぼ", word: "GitLab"), note: "", excluded: false, order: 0)]),
+            ],
+            excluded: [WordKey(reading: "ぎっとはぶ", word: "GitHub"), WordKey(reading: "ぎっとはぶ", word: "GitHub"), WordKey(reading: "ふるいご", word: "古い語")],
+            learned: [LearnedWord(word: "git", english: true, count: 3, used: .distantPast, active: true),
+                      LearnedWord(word: "gitto", english: false, count: 1, used: .distantPast, active: false)])
+        check(index.count == 3 + 5 + 1 + 2, "すべての辞書から探す: 出どころごとに 1 行 (分野の語として出た除外中の語は、除外した語の一覧から重ねて出さない) \(index.count)")
+        let git = index.search("ぎっと")
+        check(git.rows.map(\.match) == [.exact, .exact, .prefix, .prefix, .prefix, .contains] && git.total == 6,
+              "すべての辞書から探す: 完全一致 → 前方一致 → 部分一致の順 \(git.rows.map(\.word))")
+        check(git.rows.map(\.word) == ["Git", "ギット", "GitHub", "GitHub", "GitLab", "アギット"],
+              "すべての辞書から探す: 同じ合い方の中は出どころの順 (ユーザー辞書 → 専門用語集の分野の順)・同じ出どころは読みの順 \(git.rows.map(\.word))")
+        check(git.rows.filter { $0.word == "GitHub" }.map(\.origin.label) == ["ユーザー辞書", "専門用語: IT・情報処理 (除外中)"],
+              "すべての辞書から探す: ユーザー辞書と専門用語集の同じ語は 2 行で並び、除外中が分かる (「登録したのに出ない」の原因)")
+        check(git.rows.contains { $0.origin.label == "専門用語: 医療 (分野が OFF)" }, "すべての辞書から探す: OFF の分野の語も探す (OFF と分かる)")
+        check(index.search("ギット") == git,
+              "すべての辞書から探す: カタカナで探してもひらがなの読みに当たる (各タブの検索と同じそろえ方)")
+        let letters = index.search("ＧＩＴ")
+        check(letters.rows.first?.word == "Git" && letters.rows.first?.match == .exact && letters.rows.contains { $0.origin == .learned(english: true, active: true) },
+              "すべての辞書から探す: 全角・大文字の英字でも、語・学習した語 (小文字) に当たる \(letters.rows.map(\.word))")
+        check(index.search("gitto").rows.map(\.origin.label) == ["学習: かなにする (2 回目待ち)"] && index.search("gitto").rows.first?.reading == ""
+              && index.search("gitto").rows.first.map(GlobalSearch.readingText) == "—",
+              "すべての辞書から探す: 学習した語は読みが無い (読みの列は「—」)")
+        check(index.search("ふるいご").rows.map(\.origin) == [.excluded], "すべての辞書から探す: 今の分野に無い除外した語も出す (「除外中 (今の分野には無い語)」)")
+        // 本体の除外は (読み, 語) の完全一致 (大文字小文字も区別) なので、大文字小文字だけ違う除外語は分野の語とは別の語として出す
+        let caseIndex = GlobalSearchIndex(
+            user: [],
+            terms: [(domain: it, words: [TermWord(key: WordKey(reading: "ぎっとはぶ", word: "GitHub"), note: "", excluded: true, order: 0)])],
+            excluded: [WordKey(reading: "ぎっとはぶ", word: "GitHub"), WordKey(reading: "ぎっとはぶ", word: "github")],
+            learned: [])
+        let caseRows = caseIndex.search("github").rows
+        check(caseIndex.count == 2 && caseRows.map(\.word) == ["GitHub", "github"]
+              && caseRows.map(\.origin.label) == ["専門用語: IT・情報処理 (除外中)", "除外中 (今の分野には無い語)"],
+              "すべての辞書から探す: 大文字小文字だけ違う除外語 (github) は、分野の GitHub と別に「今の分野には無い語」として出る (本体と同じ完全一致) \(caseRows.map(\.word))")
+        check(index.search("置き場").rows.map(\.word) == ["リポジトリ"] && index.search("置き場").rows.first?.match == .note,
+              "すべての辞書から探す: 専門用語の注記だけに含む語は、いちばん下 (注記だけの一致)")
+        check(index.search("ぎっと はぶ").rows.map(\.word) == ["GitHub", "GitHub"] && index.search("ぎっと ない").total == 0,
+              "すべての辞書から探す: 空白で区切ると、すべてを含む語だけ (各タブの検索と同じ)")
+        check(index.search("").total == 0 && index.search(" \u{3000} ").rows.isEmpty, "すべての辞書から探す: 検索の文字が空なら何も出さない")
+
+        // 件数の上限: 何万語でも上から 200 件まで出し、残りは数だけ。完全一致の行は、出どころの順で後ろ (学習した語) にあっても先頭に来る
+        let many = (0..<30_000).map { UserEntry(key: WordKey(reading: "かき\($0)", word: "柿\($0)"), order: $0) }
+        let big = GlobalSearchIndex(user: many, terms: [], excluded: [], learned: [LearnedWord(word: "かき", english: false, count: 1, used: .distantPast, active: true)])
+        let capped = big.search("かき")
+        check(capped.rows.count == GlobalSearchIndex.defaultLimit && GlobalSearchIndex.defaultLimit == 200 && capped.total == 30_001 && capped.more == 29_801,
+              "すべての辞書から探す: 数万語でも上から 200 件まで、残りは「さらに n 件」 (\(capped.rows.count) / \(capped.total))")
+        check(capped.rows.first?.origin == .learned(english: false, active: true) && capped.rows.first?.match == .exact
+              && capped.rows.dropFirst().allSatisfy { $0.match == .prefix && $0.origin == .user },
+              "すべての辞書から探す: 上限で切っても、完全一致の行が先頭に残る")
+        check(big.search("かき", limit: 3).rows.count == 3 && big.search("かき", limit: 0).rows.isEmpty, "すべての辞書から探す: 上限を変えられる (0 なら出さない)")
+
+        check(GlobalSearch.summary(.empty, query: "").hasPrefix("読み・語を入れると") && GlobalSearch.summary(.empty, query: "ぎっと") == "見つかりません"
+              && GlobalSearch.summary(git, query: "ぎっと") == "6 件"
+              && GlobalSearch.summary(capped, query: "かき") == "30001 件のうち上から 200 件 (さらに 29801 件。語を足すと絞れます)",
+              "すべての辞書から探す: 件数の文 (空・見つからない・n 件・さらに n 件)")
     }
 
     // ---- 2. 本体を通した操作 ----

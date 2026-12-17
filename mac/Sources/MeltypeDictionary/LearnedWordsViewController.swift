@@ -141,6 +141,26 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
         window?.makeFirstResponder(searchField)
     }
 
+    /// 「すべての辞書から探す…」(要件 108) の結果から開いたとき: その語を選んで見せる。検索・扱いの絞り込みで隠れていたら、どちらも外す。
+    /// 探した後に消えていたら (IME が消した・ほかで消した)、読み直してから確かめ、無ければそう出す。
+    func reveal(word: String) {
+        _ = view   // まだ作っていなければ作る (viewDidLoad で読む)
+        if !list.all.contains(where: { $0.word == word }) { reload() }
+        guard list.all.contains(where: { $0.word == word }) else {
+            showStatus("「\(word)」は、もう学習した語にありません。")
+            return
+        }
+        if !list.visible.contains(where: { $0.word == word }) {
+            searchField.stringValue = ""
+            list.query = ""
+            filterPopup.selectItem(at: LearnedFilter.all.rawValue)
+            list.filter = .all
+            applyList()
+        }
+        UI.select([word], in: tableView, rows: list.visible.map(\.word), scroll: true)
+        window?.makeFirstResponder(tableView)
+    }
+
     // ---- 読み込み ----
 
     /// IME (ほかのプロセス) が覚えた・消したら読み直す (1.5 秒ごと・アプリが前に出たとき)。

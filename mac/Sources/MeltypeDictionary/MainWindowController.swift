@@ -4,7 +4,7 @@
 import AppKit
 import MeltypeDictionaryKit
 
-/// メインのウインドウ: 「ユーザー辞書」「専門用語集」「学習した語」「判定を調べる」「設定」のタブ。メニューの独自の項目 (登録・取り込み・書き出し・検索・タブの切り替え) を受ける
+/// メインのウインドウ: 「ユーザー辞書」「専門用語集」「学習した語」「判定を調べる」「設定」のタブ。メニューの独自の項目 (登録・取り込み・書き出し・検索・すべての辞書から探す・タブの切り替え) を受ける
 /// (ウインドウの delegate はアクションの responder chain に入る)。取り消す (⌘Z) は、ユーザー辞書・専門用語集のタブで 1 つの NSUndoManager を共有する
 /// (専門用語集の「直す」はユーザー辞書も変えるので、2 つのタブの変更は 1 本の履歴で戻す)。
 /// 「学習した語」「設定」「判定を調べる」のタブは辞書の取り消しを積まないので、そのタブを選んでいる間はタブごとに別の NSUndoManager を返す
@@ -26,6 +26,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private let learnedUndoManager = UndoManager()
     private let settingsUndoManager = UndoManager()
     private let judgeUndoManager = UndoManager()
+    /// 「すべての辞書から探す…」(要件 108) で最後に入れた検索の文字 (次に開いたときに入れておく。メモリーだけで、アプリを終えれば残らない)。
+    private var lastGlobalQuery = ""
     /// 覚えていた窓の位置・大きさを使ったか (使っていなければ、初めて出すときに真ん中に置く。AppDelegate.showMainWindow)。
     private(set) var restoredFrame = false
 
@@ -202,6 +204,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
         case #selector(focusSearch(_:)): return tabs.selectedTabViewItemIndex != Tab.judge.rawValue
+        // ほかのシート (登録・編集など) を出している間は出さない (シートは 1 枚ずつ)
+        case #selector(searchAllDictionaries(_:)): return window?.attachedSheet == nil
         case #selector(moveToTermDomain(_:)): return tabs.selectedTabViewItemIndex == 0 && userController.hasSelection
         case #selector(exportTermDomain(_:)): return tabs.selectedTabViewItemIndex == 1 && termController.hasUserDomainSelected
         default: return true
@@ -230,6 +234,34 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         case Tab.learned.rawValue: learnedController.focusSearch()
         case Tab.settings.rawValue: settingsController.focusSearch()
         default: break   // 判定を調べるのタブに検索は無い
+        }
+    }
+
+    /// 「すべての辞書から探す…」(⇧⌘F。要件 108): ユーザー辞書・専門用語集のすべての分野・除外した語・学習した語を同時に探すシートを出す。
+    /// 読むだけ。結果の行を開くと、その語のあるタブを開いてその語を選ぶ (reveal)。
+    @objc func searchAllDictionaries(_ sender: Any?) {
+        guard let window, window.attachedSheet == nil else { return }
+        let sheet = GlobalSearchSheet(dictionary: dictionary, initialQuery: lastGlobalQuery,
+                                      reveal: { [weak self] row in self?.reveal(row) },
+                                      didClose: { [weak self] query in self?.lastGlobalQuery = query })
+        sheet.begin(on: window)
+    }
+
+    /// 探した結果の行の語を、そのタブで選んで見せる (タブを選んでから、そのタブの reveal を呼ぶ。タブを選ぶと willSelect が読み直す)。
+    private func reveal(_ row: GlobalSearchRow) {
+        switch row.origin {
+        case .user:
+            tabs.selectedTabViewItemIndex = Tab.user.rawValue
+            userController.reveal(row.key)
+        case let .term(domainID, _, _, _, _):
+            tabs.selectedTabViewItemIndex = Tab.term.rawValue
+            termController.reveal(row.key, domainID: domainID)
+        case .excluded:
+            tabs.selectedTabViewItemIndex = Tab.term.rawValue
+            termController.reveal(row.key, domainID: nil)
+        case .learned:
+            tabs.selectedTabViewItemIndex = Tab.learned.rawValue
+            learnedController.reveal(word: row.word)
         }
     }
 
