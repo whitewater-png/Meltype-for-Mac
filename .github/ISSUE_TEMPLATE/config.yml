@@ -1,1 +1,5 @@
 blank_issues_enabled: true
+contact_links:
+  - name: 脆弱性・セキュリティの問題 (非公開で報告)
+    url: https://github.com/whitewater-png/Meltype-for-Mac/security/advisories/new
+    about: 打った文字が漏れる・ほかのアプリに勝手に入力される・権限が上がる など、悪用できそうな問題は、公開の Issue ではなくこちらから報告してください (GitHub の非公開の報告。リポジトリの管理者だけに届きます。詳しくは SECURITY.md)。

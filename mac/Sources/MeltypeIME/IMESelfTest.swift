@@ -8,7 +8,8 @@ import Carbon.HIToolbox
 /// コマンドライン ツールだけの環境では Swift のテスト (XCTest / swift-testing) が動かないので、実行ファイルに組み込んでおく。
 /// IMKServer は立てず、本体 (libMeltypeNative.dylib) も macOS の辞書も読まず、通信もしない。
 /// 利用者のデータ (保存場所のファイル) と設定 (UserDefaults) は読み書きしない。
-/// 更新の確認 (Updater・UpdateSettings) と Zenzai (ZenzaiModel・ZenzaiSelfTest。こちらは `--zenzai-self-test`) は対象にしない。
+/// 更新の確認 (Updater・UpdateSettings) と Zenzai (ZenzaiModel・ZenzaiSelfTest。こちらは `--zenzai-self-test`) は対象にしない
+/// (ただし 8 の、Zenzai の設定の見張りの間隔と知らせのまとめ方は、時計・ファイルに触らない純粋な計算なのでここで見る)。
 ///   1. キー対応 (KeyMapping): 特別なキー・英数字・記号・JIS かなの物理キー・修飾キーのビット
 ///   2. 候補の意味の整え (CandidateDictionary): 引く語の判定・定義からの 1 文の取り出し
 ///   3. 案内の置き直し (SuggestionHint): 候補ウィンドウを避ける位置 (右 → 上 → 下)
@@ -16,6 +17,11 @@ import Carbon.HIToolbox
 ///   5. 入力モードの ID (InputSourceRegistration): 入力メニューの英数の辞書のキーを英数の ID にそろえる
 ///   6. クイック語句登録 (QuickAddWord): 登録キーの判定・読みの既定値の決め方 (要件 067)
 ///   7. 登録提案パネル (SuggestionPanel): 表示語の省略・高さ・表示枠の計算と上端固定
+///   8. パネルの動きと格子 (PanelMotion・GridCandidateView): 視差効果を減らすときの長さ・マスの位置と番号 (要件 091)
+///   9. 格子の番号・位置・見やすさ (GridCandidateView・GridCandidatePanel・PanelDisplayOptions): マスの番号 1〜9 と文字の枠・「7 / 24」・高さ・コントラストを上げるときの塗り・読み上げのラベル (要件 095)
+///  10. 格子の長い候補の全文 (GridCandidateView・GridFullTextTip): 省略されたかの判定・出す文字列・待ち時間・全文のパネルの置き場所・読み上げは全文 (要件 102)
+///  11. 登録提案パネルの畳み (SuggestionPanel): 処理した行の見つけ方・次に選ぶ行・行の位置と高さ・動きの長さ・読み上げの文 (要件 114)
+///  12. Zenzai の設定の見張り (ZenzaiPollTiming・ZenzaiWatchCoalescer): タイマーの間隔と許容幅・続けて届く知らせを 1 回にまとめる (要件 115)
 enum IMESelfTest {
     /// すべて通れば true。出力は辞書の管理画面の self-test と同じ (群ごとの件数・FAIL の行・最後に合計)。
     static func run(log: (String) -> Void) -> Bool {
@@ -33,6 +39,11 @@ enum IMESelfTest {
             ("入力モードの ID", checkModeID),
             ("クイック語句登録", checkQuickAddWord),
             ("登録提案パネル", checkSuggestionPanel),
+            ("パネルの動きと格子", checkPanelMotion),
+            ("格子の番号と位置", checkGridNumbers),
+            ("格子の長い候補の全文", checkGridFullText),
+            ("登録提案パネルの畳み", checkSuggestionCollapse),
+            ("Zenzai の設定の見張り", checkZenzaiPollTiming),
         ]
         for (name, body) in groups {
             let before = checks
@@ -42,6 +53,72 @@ enum IMESelfTest {
         for failure in failures { log("FAIL: \(failure)") }
         log(failures.isEmpty ? "PASS: \(checks) 件" : "FAIL: \(failures.count) / \(checks) 件")
         return failures.isEmpty
+    }
+
+    // ---- 8. Zenzai の設定の見張り (要件 115) ----
+
+    /// 知らせの時刻の並びを流し、poll した時刻を返す (期限が来たら fire を呼ぶ。end まで)。
+    private static func coalescedPolls(events: [TimeInterval], until end: TimeInterval) -> [TimeInterval] {
+        var coalescer = ZenzaiWatchCoalescer()
+        var polls: [TimeInterval] = []
+        var next: TimeInterval?
+        var pending = events.sorted()
+        while true {
+            let upcoming = pending.first
+            if let due = next, due <= end, upcoming.map({ due < $0 }) ?? true {
+                let result = coalescer.fire(at: due)
+                if result.poll { polls.append(due) }
+                next = result.next
+                continue
+            }
+            guard let event = upcoming, event <= end else { break }
+            pending.removeFirst()
+            next = coalescer.note(at: event)
+        }
+        return polls
+    }
+
+    static func checkZenzaiPollTiming(_ check: (Bool, String) -> Void) {
+        let off = ZenzaiPollTiming.timing(enabled: false, watching: true)
+        let on = ZenzaiPollTiming.timing(enabled: true, watching: true)
+        let offBlind = ZenzaiPollTiming.timing(enabled: false, watching: false)
+        let onBlind = ZenzaiPollTiming.timing(enabled: true, watching: false)
+        check(on.interval == 2 && onBlind.interval == 2, "ON のあいだは今までどおり 2 秒ごと (取得・先読みを待つ)")
+        check(offBlind.interval == 2, "知らせを受けられないときは今までどおり 2 秒ごと")
+        check(off.interval > on.interval && off.interval <= 60, "OFF で知らせを受けられるときは、保険として長い間隔 (60 秒以下)")
+        check([off, on, offBlind, onBlind].allSatisfy { $0.tolerance > 0 && $0.tolerance >= $0.interval * 0.1 && $0.tolerance < $0.interval },
+              "どの間隔にも許容幅を付ける (間隔の 1 割以上、間隔より短い)")
+        check(on.interval + on.tolerance <= 3 && offBlind.interval + offBlind.tolerance <= 3, "ON のあいだ・見張りが無いあいだは 3 秒以内に見直す (準備ができてからの先読み・見張りが無いときの ON の拾いは今と同じ)")
+        check(ZenzaiWatchCoalescer.settle > 0.5, "知らせから poll まで、本体が config.json を調べ直す間隔 (0.5 秒) より長く待つ")
+        check(ZenzaiWatchCoalescer.settle + ZenzaiWatchCoalescer.slack < ZenzaiWatchCoalescer.maxWait && ZenzaiWatchCoalescer.maxWait <= 5,
+              "まとめる上限は落ち着くまでの待ちより長く、5 秒以下")
+
+        var empty = ZenzaiWatchCoalescer()
+        let none = empty.fire(at: 10)
+        check(empty.deadline == nil && !none.poll && none.next == nil, "知らせが無ければ poll しない")
+        let settle = ZenzaiWatchCoalescer.settle
+        let maxWait = ZenzaiWatchCoalescer.maxWait
+        check(coalescedPolls(events: [1], until: 100) == [1 + settle], "1 回の知らせは、落ち着いてから 1 回 poll する")
+        check(coalescedPolls(events: [1, 1.001], until: 100) == [1.001 + settle], "保存 1 回分の 2 つの知らせ (一時ファイルを作る・置き換える) は 1 回にまとめる")
+        check(coalescedPolls(events: [1, 1.2, 1.4, 1.6], until: 100) == [1.6 + settle], "続けて届く知らせは、最後の知らせから落ち着いてから 1 回だけ poll する")
+        check(coalescedPolls(events: [1, 1 + settle + 1], until: 100).count == 2, "間の空いた 2 回の知らせは 2 回 poll する")
+        let stream = stride(from: 0.0, through: 10.0, by: 0.5).map { $0 }
+        let streamPolls = coalescedPolls(events: stream, until: 100)
+        check(streamPolls.first.map { abs($0 - maxWait) < 0.0001 } == true, "知らせが途切れなくても、最初から上限の時間で 1 回 poll する")
+        check(streamPolls.last.map { abs($0 - (10 + settle)) < 0.0001 } == true, "途切れなく届いた最後の知らせも、落ち着いてから poll する (最後の書き込みを読み落とさない)")
+        check(streamPolls.count <= Int(10 / maxWait) + 2, "途切れなく届いても poll は上限の時間に 1 回ほど")
+        check(zip(streamPolls, streamPolls.dropFirst()).allSatisfy { $1 - $0 > settle / 2 }, "poll が続けて起きない")
+
+        var early = ZenzaiWatchCoalescer()
+        let due = early.note(at: 5)
+        let tooEarly = early.fire(at: due - 0.2)
+        check(!tooEarly.poll && tooEarly.next == due, "期限より早く呼ばれたら poll せず、同じ期限を返す")
+        let onTime = early.fire(at: due - ZenzaiWatchCoalescer.slack / 2)
+        check(onTime.poll && onTime.next == nil && early.deadline == nil, "期限のわずか前 (時計の誤差の内) なら poll して、まとめを空にする")
+        var late = ZenzaiWatchCoalescer()
+        _ = late.note(at: 5)
+        _ = late.note(at: 4)
+        check(late.deadline == 5 + settle, "時刻が戻った知らせが来ても、最後の知らせは戻さない")
     }
 
     // ---- 6. クイック語句登録 (要件 067) ----
@@ -76,6 +153,158 @@ enum IMESelfTest {
         check(QuickAddWord.isHiragana("あー") && !QuickAddWord.isHiragana("ア") && !QuickAddWord.isHiragana("a") && !QuickAddWord.isHiragana(""), "ひらがな判定")
     }
 
+    // ---- 8. パネルの動きと格子 (要件 091) ----
+
+    static func checkPanelMotion(_ check: (Bool, String) -> Void) {
+        check(PanelMotion.duration(0.12, reduceMotion: true) == 0, "視差効果を減らすなら動かさない (長さ 0)")
+        check(PanelMotion.duration(0.12, reduceMotion: false) == 0.12, "ふだんは決めた長さ")
+        check(PanelMotion.duration(-1, reduceMotion: false) == 0, "負の長さは 0")
+        check(PanelMotion.fadeInDuration > 0 && PanelMotion.fadeInDuration <= 0.15, "出すフェードは 0.15 秒以下 (打つ速さを邪魔しない)")
+        check(PanelMotion.fadeOutDuration > 0 && PanelMotion.fadeOutDuration <= PanelMotion.fadeInDuration, "消すフェードは出すより長くしない")
+        check(PanelMotion.selectionSlideDuration > 0 && PanelMotion.selectionSlideDuration <= 0.1, "選択の動きは 0.1 秒以下")
+
+        typealias G = GridCandidateView
+        check(G.cellRect(index: 0, columns: 5, cellWidth: 64, cellHeight: 22) == NSRect(x: 0, y: 0, width: 64, height: 22), "先頭のマスは左上")
+        check(G.cellRect(index: 7, columns: 5, cellWidth: 64, cellHeight: 22) == NSRect(x: 128, y: 22, width: 64, height: 22), "8 番目は 2 行目の 3 列目")
+        check(G.cellRect(index: -1, columns: 5, cellWidth: 64, cellHeight: 22) == .zero && G.cellRect(index: 0, columns: 0, cellWidth: 64, cellHeight: 22) == .zero,
+              "負の番号・列 0 は空の枠")
+        check(G.highlightRect(index: 0, columns: 5, cellWidth: 64, cellHeight: 22) == NSRect(x: 1, y: 1, width: 62, height: 20), "選択の角丸はマスの 1pt 内側")
+        check(G.index(at: NSPoint(x: 10, y: 5), count: 12, columns: 5, cellWidth: 64, cellHeight: 22) == 0, "左上の点は先頭")
+        check(G.index(at: NSPoint(x: 130, y: 30), count: 12, columns: 5, cellWidth: 64, cellHeight: 22) == 7, "2 行目の 3 列目は 7")
+        check(G.index(at: NSPoint(x: 200, y: 50), count: 12, columns: 5, cellWidth: 64, cellHeight: 22) == nil, "候補の数を超えるマス (13 番目) は無い")
+        check(G.index(at: NSPoint(x: -1, y: 5), count: 12, columns: 5, cellWidth: 64, cellHeight: 22) == nil
+              && G.index(at: NSPoint(x: 5, y: -1), count: 12, columns: 5, cellWidth: 64, cellHeight: 22) == nil, "外 (負の座標) は無い")
+        check(G.index(at: NSPoint(x: 321, y: 5), count: 12, columns: 5, cellWidth: 64, cellHeight: 22) == nil, "右端の列より右は無い")
+        check(G.index(at: NSPoint(x: 5, y: 5), count: 12, columns: 5, cellWidth: 0, cellHeight: 22) == nil, "マスの幅 0 なら無い")
+        let roundTrip = (0..<12).allSatisfy { i in
+            let cell = G.cellRect(index: i, columns: 5, cellWidth: 80, cellHeight: 22)
+            return G.index(at: NSPoint(x: cell.midX, y: cell.midY), count: 12, columns: 5, cellWidth: 80, cellHeight: 22) == i
+        }
+        check(roundTrip, "マスの真ん中の点は、そのマスの番号になる (12 マス)")
+        check(GridCandidatePanel.cellWidth(for: []) == 64 && GridCandidatePanel.cellWidth(for: ["あ"]) == 64, "短い候補のマスは 64pt")
+        check(GridCandidatePanel.cellWidth(for: [String(repeating: "あ", count: 40)]) == 120, "長い候補のマスは 120pt で止める")
+    }
+
+    // ---- 9. 格子の番号と位置 (要件 095) ----
+
+    static func checkGridNumbers(_ check: (Bool, String) -> Void) {
+        typealias G = GridCandidateView
+        typealias P = GridCandidatePanel
+        // 番号: Core の数字キー n は一覧の先頭から n 番目 (Index = n - 1) を選ぶ。格子は先頭から全部並べるので、マス i の番号は i + 1。
+        check((0..<9).allSatisfy { G.numberLabel(index: $0) == String($0 + 1) }, "先頭の 9 マスの番号は 1〜9 (数字キーが選ぶ候補と同じ順)")
+        check(G.numberLabel(index: 9) == nil && G.numberLabel(index: 23) == nil, "10 番目から先は番号なし (数字キーは 1〜9 だけ)")
+        check(G.numberLabel(index: -1) == nil, "負の番号は無い")
+        check(G.numberedCount == 9, "番号を出すのは 9 マス")
+
+        // 番号の位置と文字の枠
+        let cell = G.cellRect(index: 7, columns: 5, cellWidth: 80, cellHeight: 22)
+        let numberRect = G.numberRect(cell: cell, lineHeight: 13)
+        let numbered = G.textRect(cell: cell, lineHeight: 16, numbered: true)
+        let plain = G.textRect(cell: cell, lineHeight: 16, numbered: false)
+        check(cell.contains(numberRect), "番号はマスの中")
+        check(numberRect.minX - cell.minX < G.numberGutter && numberRect.maxX <= numbered.minX, "番号はマスの左の欄で、文字の枠と重ならない")
+        check(abs(numberRect.midY - cell.midY) < 0.001, "番号は上下の真ん中")
+        check(abs(numbered.midX - cell.midX) < 0.001 && abs(plain.midX - cell.midX) < 0.001, "番号のあるマスも無いマスも、文字の真ん中はマスの真ん中 (行で文字がずれない)")
+        check(plain == NSRect(x: cell.minX + 4, y: cell.minY + 3, width: 72, height: 16), "番号の無いマスの文字の枠は今までどおり左右 4pt")
+        check(numbered.width == cell.width - G.numberGutter * 2, "番号のあるマスの文字の枠は左右に番号の欄の幅を空ける")
+        check(G.textRect(cell: NSRect(x: 0, y: 0, width: 10, height: 22), lineHeight: 16, numbered: true).width == 0, "狭すぎるマスでも幅は負にならない")
+        let medium = "あいうえお"
+        let mediumWidth = (medium as NSString).size(withAttributes: [.font: G.font]).width
+        check(P.cellWidth(for: [medium]) - G.numberGutter * 2 >= mediumWidth, "120pt に収まる候補は、番号のあるマスでも省略されない")
+
+        // 「7 / 24」
+        check(P.positionText(selected: 6, count: 24) == "7 / 24", "7 番目を選んでいれば 7 / 24")
+        check(P.positionText(selected: 0, count: 2) == "1 / 2", "先頭は 1")
+        check(P.positionText(selected: 99, count: 5) == "5 / 5" && P.positionText(selected: -3, count: 5) == "1 / 5", "位置は範囲に収める")
+        check(P.positionText(selected: 0, count: 0) == "", "候補が無ければ空")
+
+        // 高さ (候補の数 → 行の数 → 中身の大きさ)。下の端に「7 / 24」の帯がある。
+        let l24 = P.layout(count: 24, cellWidth: 64)
+        check(l24.contentSize == NSSize(width: 64 * 5 + P.inset * 2, height: 22 * 5 + P.footerHeight + P.inset * 2), "24 個は 5 行 + 下の帯")
+        check(P.layout(count: 5, cellWidth: 64).contentSize.height == 22 + P.footerHeight + P.inset * 2, "5 個は 1 行")
+        check(P.layout(count: 6, cellWidth: 64).contentSize.height - P.layout(count: 5, cellWidth: 64).contentSize.height == 22, "6 個で 2 行になる (1 行分高くなる)")
+        check(P.layout(count: 0, cellWidth: 64) == P.layout(count: 1, cellWidth: 64), "候補が 0 でも 1 行")
+        check(l24.footerFrame.minY == P.inset && l24.footerFrame.height == P.footerHeight, "帯はいちばん下")
+        check(l24.gridFrame.minY == l24.footerFrame.maxY && l24.gridFrame.maxY + P.inset == l24.contentSize.height, "格子は帯のすぐ上で、上の余白は今までどおり")
+        check(l24.footerFrame.maxX <= l24.gridFrame.maxX && l24.footerFrame.minX >= l24.gridFrame.minX, "帯は格子の幅の中")
+        check(l24.gridFrame.size == NSSize(width: 64 * 5, height: 22 * 5), "格子の大きさはマスの数どおり")
+
+        // コントラストを上げる (ふだんは 091 のまま)
+        check(PanelDisplayOptions.hoverAlpha(increaseContrast: false) == 0.08, "ふだんのマウスの塗りは今までどおり 0.08")
+        check(PanelDisplayOptions.hoverAlpha(increaseContrast: true) > PanelDisplayOptions.hoverAlpha(increaseContrast: false), "コントラストを上げるならマウスの塗りを濃く")
+        check(PanelDisplayOptions.selectionBorderWidth(increaseContrast: false) == 0, "ふだんは選んだマスに縁なし")
+        check(PanelDisplayOptions.selectionBorderWidth(increaseContrast: true) > 0, "コントラストを上げるなら選んだマスに縁")
+
+        // 読み上げのラベル
+        check(G.accessibilityLabel(text: "川", index: 0) == "川、1 番", "番号のあるマスは文字と番号を読む")
+        check(G.accessibilityLabel(text: "皮", index: 9) == "皮", "番号の無いマスは文字だけ")
+    }
+
+    // ---- 10. 格子の長い候補の全文 (要件 102) ----
+
+    static func checkGridFullText(_ check: (Bool, String) -> Void) {
+        typealias G = GridCandidateView
+        typealias P = GridCandidatePanel
+        typealias T = GridFullTextTip
+        // 省略されたか: 文字の幅が、マスの文字の枠 (番号のあるマスは左右 12pt ずつ、無いマスは 4pt ずつ空ける) より広いか。
+        let long = String(repeating: "あ", count: 40)
+        let longWidth = P.cellWidth(for: [long])
+        check(longWidth == 120 && G.fullText(text: long, index: 12, cellWidth: longWidth) == long, "120pt で切れる長い候補は全文を出す (番号の無いマス)")
+        check(G.fullText(text: long, index: 0, cellWidth: longWidth) == long, "120pt で切れる長い候補は全文を出す (番号のあるマス)")
+        let short = "川"
+        let shortWidth = P.cellWidth(for: [short, long])
+        check(G.fullText(text: short, index: 0, cellWidth: shortWidth) == nil && G.fullText(text: short, index: 12, cellWidth: shortWidth) == nil, "収まる候補は出さない")
+        check(G.isTruncated(textWidth: 100, cellWidth: 120, numbered: true) && !G.isTruncated(textWidth: 100, cellWidth: 120, numbered: false),
+              "番号のあるマスは枠が狭い (96pt) ので、番号の無いマス (112pt) より先に省略になる")
+        check(!G.isTruncated(textWidth: 96, cellWidth: 120, numbered: true) && !G.isTruncated(textWidth: 112, cellWidth: 120, numbered: false)
+              && G.isTruncated(textWidth: 112.5, cellWidth: 120, numbered: false), "ちょうど枠の幅なら省略しない (超えたら省略)")
+        check(G.isTruncated(textWidth: 1, cellWidth: 0, numbered: false) && !G.isTruncated(textWidth: 0, cellWidth: 0, numbered: true), "マスが狭すぎても判定は崩れない (幅 0 の文字は省略しない)")
+        let medium = "あいうえお"
+        let mediumWidth = P.cellWidth(for: [medium])
+        check(G.fullText(text: medium, index: 0, cellWidth: mediumWidth) == nil && G.fullText(text: medium, index: 12, cellWidth: mediumWidth) == nil,
+              "マスの幅を決めた候補 (いちばん広い候補) は、番号のあるマスでも省略にならない")
+        check(G.fullText(text: "   ", index: 12, cellWidth: 0) == nil && G.fullText(text: "", index: 0, cellWidth: 0) == nil, "空・空白だけの候補は出さない")
+
+        // 待ち時間
+        check(T.showDelay >= 0.3 && T.showDelay <= 0.6, "全文を出すまでの待ち時間は 0.4 秒ほど")
+        check(T.hoverStep(wasShowing: false, nextTruncated: true) == .showAfter(T.showDelay), "全文を出していなければ待ってから出す")
+        check(T.hoverStep(wasShowing: true, nextTruncated: true) == .replaceNow,
+              "全文を出したまま隣の切れたマスへ動かしたら待たずに、消さずにその場で替える (ちらつかない)")
+        check(T.hoverStep(wasShowing: true, nextTruncated: false) == .hide && T.hoverStep(wasShowing: false, nextTruncated: false) == .hide,
+              "切れていないマス (かマスの外) へ動かしたら全文を消す")
+
+        // 全文のパネルの大きさ (折り返しの幅の上限・余白)
+        check(T.maxTextWidth == 480 && T.maxLines == 3, "全文は 480pt で折り返し、3 行まで")
+        let size = T.panelSize(textSize: NSSize(width: 100.2, height: 15.6))
+        check(size == NSSize(width: 101 + T.horizontalPadding * 2, height: 16 + T.verticalPadding * 2), "パネルは文字の大きさ (切り上げ) + 余白")
+        check(T.panelSize(textSize: NSSize(width: 900, height: 16)).width == T.maxTextWidth + T.horizontalPadding * 2, "全文のパネルの幅は 480pt + 余白で止める")
+
+        // 全文のパネルの置き場所 (画面の座標。左下が原点)
+        let screen = NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let cell = NSRect(x: 600, y: 500, width: 120, height: 22)
+        let tipSize = NSSize(width: 200, height: 22)
+        let below = T.frame(size: tipSize, cell: cell, visibleFrame: screen)
+        check(abs(below.midX - cell.midX) < 0.001 && below.maxY == cell.minY - T.gap, "全文はマスの真ん中の下")
+        check(!below.intersects(cell), "全文はマスに重ならない (切れた文字と見比べられる)")
+        let bottomCell = NSRect(x: 600, y: 10, width: 120, height: 22)
+        let above = T.frame(size: tipSize, cell: bottomCell, visibleFrame: screen)
+        check(above.minY == bottomCell.maxY + T.gap && screen.contains(above), "下に入らなければマスの上")
+        let right = T.frame(size: tipSize, cell: NSRect(x: 1400, y: 500, width: 40, height: 22), visibleFrame: screen)
+        check(right.maxX == screen.maxX && screen.contains(right), "右の端からはみ出さない")
+        let left = T.frame(size: tipSize, cell: NSRect(x: 0, y: 500, width: 40, height: 22), visibleFrame: screen)
+        check(left.minX == screen.minX && screen.contains(left), "左の端からはみ出さない")
+        let narrow = NSRect(x: 100, y: 0, width: 150, height: 900)
+        check(T.frame(size: tipSize, cell: NSRect(x: 150, y: 500, width: 40, height: 22), visibleFrame: narrow).minX == narrow.minX, "画面より広ければ左の端にそろえる")
+
+        // 読み上げ (095 の要素): 描くときの省略に関わらず全文を読む
+        check(G.accessibilityLabel(text: long, index: 0) == long + "、1 番", "読み上げは切れたマスでも全文と番号を読む")
+        check(G.accessibilityLabel(text: long, index: 12) == long, "番号の無い切れたマスも全文を読む")
+
+        // コントラストを上げる (ふだんは縁なし)
+        check(PanelDisplayOptions.tipBorderWidth(increaseContrast: false) == 0, "ふだんは全文のパネルに縁なし")
+        check(PanelDisplayOptions.tipBorderWidth(increaseContrast: true) > 0, "コントラストを上げるなら全文のパネルに縁")
+    }
+
     // ---- 7. 登録提案パネル ----
 
     static func checkSuggestionPanel(_ check: (Bool, String) -> Void) {
@@ -104,6 +333,59 @@ enum IMESelfTest {
 
         let clamped = SuggestionPanel.panelFrame(size: size3, anchor: NSPoint(x: 10, y: 10), topRight: nil, visibleFrame: screen)
         check(screen.contains(clamped), "画面左下端のクリックでも画面内に収まる")
+    }
+
+    // ---- 8. 登録提案パネルの畳み (要件 114) ----
+
+    static func checkSuggestionCollapse(_ check: (Bool, String) -> Void) {
+        typealias P = SuggestionPanel
+        let a = SuggestionItem(reading: "めるたいぷ", word: "Meltype")
+        let b = SuggestionItem(reading: "きごうとう", word: "記号等")
+        let c = SuggestionItem(reading: "ぎっと", word: "Git")
+        let d = SuggestionItem(reading: "ぎっと", word: "git")
+        // 処理した行の見つけ方 (抜いただけなら番号、そうでなければ nil で全部作り直す)
+        check(P.removedIndices(old: [a, b, c], new: [a, c]) == [1], "真ん中の行を処理したら 1 番を抜く")
+        check(P.removedIndices(old: [a, b, c], new: [b, c]) == [0] && P.removedIndices(old: [a, b, c], new: [a, b]) == [2], "先頭・最後の行も抜ける")
+        check(P.removedIndices(old: [a, b, c], new: [a, b, c]) == [], "何も減らなければ空 (登録に失敗して行が残るとき)")
+        check(P.removedIndices(old: [a, b, c], new: [c]) == [0, 1], "2 行いっぺんに減っても抜いた行を全部返す")
+        check(P.removedIndices(old: [a], new: []) == [0], "最後の 1 件を抜く")
+        check(P.removedIndices(old: [a, b], new: [a, b, c]) == nil, "新しい提案が加わったら作り直す")
+        check(P.removedIndices(old: [a, b, c], new: [c, a]) == nil, "順番が変わったら作り直す")
+        check(P.removedIndices(old: [c, b], new: [d]) == nil, "読みが同じでも語が違えば別の提案 (作り直す)")
+        check(P.removedIndices(old: [a, a, b], new: [a, b]) == [1], "同じ提案が 2 つあれば後ろを抜く")
+        // 次に選ぶ行 (残りの並びの中の番号)
+        check(P.indexAfterRemoval(clickedIndex: 1, removed: [1], remainingCount: 2) == 1, "押した行が消えたら、その位置に繰り上がった次の行")
+        check(P.indexAfterRemoval(clickedIndex: 0, removed: [0], remainingCount: 2) == 0, "先頭を押したら新しい先頭")
+        check(P.indexAfterRemoval(clickedIndex: 2, removed: [2], remainingCount: 2) == 1, "最後の行を押したら新しい最後の行")
+        check(P.indexAfterRemoval(clickedIndex: 1, removed: [], remainingCount: 3) == 1, "行が残れば (登録に失敗) 同じ行")
+        check(P.indexAfterRemoval(clickedIndex: 2, removed: [0], remainingCount: 2) == 1, "上の行が消えれば、押した行の番号は 1 つ上がる")
+        check(P.indexAfterRemoval(clickedIndex: 2, removed: [0, 2], remainingCount: 1) == 0, "押した行と上の行が消えたら、残った行")
+        check(P.indexAfterRemoval(clickedIndex: 0, removed: [0], remainingCount: 0) == nil, "残りが 0 件なら選ぶ行は無い (パネルを閉じる)")
+        // 行の位置とパネルの高さ (1 行消えると、パネルは 1 行分 = 行の高さ + 区切り線 1pt だけ縮む)
+        for count in 1...5 {
+            let rowsEnd = P.rowTop(index: count) - 1
+            check(abs(rowsEnd + P.padding - P.panelHeight(itemCount: count, hasError: false)) < 0.01, "\(count) 件: 最後の行の下端 + 余白 = パネルの高さ")
+            check(abs(rowsEnd + 4 + P.errorHeight + P.padding - P.panelHeight(itemCount: count, hasError: true)) < 0.01, "\(count) 件: エラーの枠を足した高さも合う")
+            check(P.errorLabelTop(itemCount: count) > rowsEnd && P.errorLabelTop(itemCount: count) + 16 <= P.panelHeight(itemCount: count, hasError: true) - P.padding,
+                  "\(count) 件: エラーの文は最後の行の下、パネルの中に収まる")
+            check(abs((P.panelHeight(itemCount: count + 1, hasError: false) - P.panelHeight(itemCount: count, hasError: false))
+                      - (P.rowTop(index: count) - P.rowTop(index: count - 1))) < 0.01, "\(count + 1) → \(count) 件: 縮む高さ = 行の間隔")
+        }
+        check(abs(P.rowTop(index: 0) - (P.padding + P.headerHeight)) < 0.01, "先頭の行はヘッダーのすぐ下")
+        // 動きの長さ
+        check(P.collapseDuration(reduceMotion: true) == 0, "視差効果を減らすなら動かさない")
+        check(P.collapseDuration(reduceMotion: false) > 0 && P.collapseDuration(reduceMotion: false) <= 0.25, "畳む長さは 0.25 秒以下")
+        // VoiceOver の読み上げ
+        let accepted = P.announcement(word: "Meltype", accepted: true, error: nil, remaining: 2)
+        check(accepted.contains("「Meltype」を登録しました") && accepted.contains("残り 2 件"), "登録したら語と残りの件数")
+        check(P.announcement(word: "Git", accepted: false, error: nil, remaining: 1).contains("「Git」は登録しません")
+              && P.announcement(word: "Git", accepted: false, error: nil, remaining: 1).contains("残り 1 件"), "登録しないときも残りの件数")
+        check(P.announcement(word: "Git", accepted: true, error: nil, remaining: 0).contains("提案はもうありません"), "最後の 1 件なら、もう無いと伝える")
+        let failed = P.announcement(word: "Git", accepted: true, error: "保存できません", remaining: 3)
+        check(failed.contains("登録できませんでした") && failed.contains("保存できません") && !failed.contains("登録しました"), "失敗したらエラーの文を伝える")
+        check(P.announcement(word: "Git", accepted: true, error: "", remaining: 1).contains("登録しました"), "空のエラーは失敗にしない")
+        let long = String(repeating: "あ", count: 25)
+        check(P.announcement(word: long, accepted: true, error: nil, remaining: 1).contains(String(repeating: "あ", count: 20) + "…」"), "長い語は表示と同じく省略して読む")
     }
 
     // ---- 5. 入力モードの ID (入力メニューから来るモードの文字列。fork issue #22) ----
