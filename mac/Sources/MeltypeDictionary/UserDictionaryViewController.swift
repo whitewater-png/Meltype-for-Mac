@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 
 /// 「ユーザー辞書」のタブ: 一覧 (読み・単語・登録順。検索・並べ替え・複数選択)、登録・編集・削除 (確認あり・⌘Z で元に戻す)、取り込み・書き出し。
 /// 一覧での ⌘V は「読み<Tab>単語」の行をまとめて登録し、一覧へ落とした .txt は「取り込む…」と同じ道で取り込む (どちらも 1 回の ⌘Z で戻せる。要件 100 D5)。
+/// 登録・取り込み・貼り付け・ドロップで増えた行は、背景を 0.6 秒ほど光らせて薄くしていく (視差効果を減らすなら出さない。要件 107)。
 /// 変更はすぐ userdict.txt に保存され (本体がロックの中で読み直してから書く)、動いている IME にもすぐ反映される。
 final class UserDictionaryViewController: NSViewController, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate, NSMenuItemValidation {
     private let dictionary: NativeDictionary
@@ -32,6 +33,13 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
     /// 辞書の変更を積む undoManager (MainWindowController が専門用語集のタブと共有のものを渡す)。
     /// window.undoManager は選んでいるタブで変わるので経由しない (隠れている間や別のタブを選んでいる間に積んでも同じ履歴に入る)。
     var dictionaryUndoManager: UndoManager?
+    /// 増えた行を光らせる (要件 107)。語で覚えて、今の一覧 (検索・並べ替えの後) で画面に出ている行だけを光らせる。
+    private lazy var flasher = RowFlasher<WordKey>(tableView: tableView, window: { [weak self] in self?.window },
+                                                   rowCount: { [weak self] in self?.list.visible.count ?? 0 },
+                                                   key: { [weak self] row in
+                                                       guard let self, row >= 0, row < self.list.visible.count else { return nil }
+                                                       return self.list.visible[row].key
+                                                   })
 
     init(dictionary: NativeDictionary) {
         self.dictionary = dictionary
@@ -95,7 +103,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         moveButton = UI.button("専門用語集へ移す…", target: self, action: #selector(moveToTermDomain(_:)))
         moveButton.setAccessibilityHelp("選んだ語を、自作の専門用語集へ移します (ユーザー辞書からは消えます。⌘Z で元に戻せます)")
         let importButton = UI.button("取り込む…", target: self, action: #selector(importDictionary(_:)))
-        importButton.setAccessibilityHelp("Microsoft IME・Google 日本語入力の書き出したファイルや、Meltype の userdict.txt を取り込みます")
+        importButton.setAccessibilityHelp("Microsoft IME・Google 日本語入力・macOS のテキスト置換の書き出したファイルや、Meltype の userdict.txt を取り込みます")
         let exportButton = UI.button("書き出す…", target: self, action: #selector(exportDictionary(_:)))
         exportButton.setAccessibilityHelp("Microsoft IME の形式で書き出します (Google 日本語入力・ATOK でも取り込めます)")
 
@@ -280,6 +288,15 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         return cell
     }
 
+    /// 行の view は、増えた行を光らせられるもの (要件 107)。使い回すので、濃さは didAdd で語から決め直す。
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        FlashRowView.make(in: tableView)
+    }
+
+    func tableView(_ tableView: NSTableView, didAdd rowView: NSTableRowView, forRow row: Int) {
+        flasher.prepare(rowView, row: row)
+    }
+
     func tableView(_ tableView: NSTableView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) {
         guard let descriptor = tableView.sortDescriptors.first, let key = descriptor.key, let column = SortColumn(rawValue: key) else { return }
         list.sort = SortSpec(column: column, ascending: descriptor.ascending)
@@ -343,8 +360,9 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
     // ---- 変更 (元に戻せる) ----
 
     /// 変更を行い、元に戻す操作を積む。だめなら理由を返す (呼び出し側が出す)。
+    /// flash: 選んだ語 (select) の行を光らせる (登録で増えたとき。要件 107)。
     @discardableResult
-    private func perform(_ change: DictionaryChange, message: String, hiddenMessage: String? = nil, select: [WordKey] = []) -> String? {
+    private func perform(_ change: DictionaryChange, message: String, hiddenMessage: String? = nil, select: [WordKey] = [], flash: Bool = false) -> String? {
         let result = change.perform(on: dictionary)
         if let error = result.error {
             reload()
@@ -360,6 +378,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
                 // 前の選択を残さず、登録した語だけを選ぶ
                 tableView.deselectAll(nil)
                 UI.select(Set(select), in: tableView, rows: visibleKeys, scroll: true)
+                if flash { flasher.flash(Set(select)) }
             } else if let hiddenMessage {
                 shownMessage = hiddenMessage
             }
@@ -393,7 +412,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         guard let window else { return }
         let editor = WordEditor(.init(title: "単語を登録", explanation: "登録した語は、変換で最優先に使われます (専門用語集・変換エンジンより先)。ただし読みが 2 文字以下の語は、変換エンジンが文節の途中と判断した場所では使われません。", confirmTitle: "登録", key: WordKey(reading: "", word: "")),
                                 validate: { [dictionary] in dictionary.check($0, except: nil) },
-                                submit: { [weak self] key in self?.perform(.add(key), message: "「\(key.word)」(\(key.reading)) を登録しました", hiddenMessage: "登録しました (検索条件に合わないため表示されていません)", select: [key]) },
+                                submit: { [weak self] key in self?.perform(.add(key), message: "「\(key.word)」(\(key.reading)) を登録しました", hiddenMessage: "登録しました (検索条件に合わないため表示されていません)", select: [key], flash: true) },
                                 toReading: { [dictionary] in dictionary.toReading($0) })
         editor.begin(on: window)
     }
@@ -544,6 +563,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
             if visibleKeys.contains(where: addedSet.contains) {
                 tableView.deselectAll(nil)
                 UI.select(addedSet, in: tableView, rows: visibleKeys, scroll: true)
+                flasher.flash(addedSet)
             }
         }
         didChange?()
@@ -556,7 +576,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         guard let window else { return }
         let panel = NSOpenPanel()
         panel.title = "ほかの辞書を取り込む"
-        panel.message = "Microsoft IME・Google 日本語入力で書き出した辞書のファイル、または Meltype の userdict.txt を選んでください (UTF-8 か UTF-16)。"
+        panel.message = "Microsoft IME・Google 日本語入力で書き出した辞書のファイル、macOS の「テキスト置換」の一覧をデスクトップへドラッグして書き出したファイル (Text Substitutions.plist)、または Meltype の userdict.txt を選んでください (UTF-8 か UTF-16)。"
         panel.prompt = "取り込む"
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
@@ -588,7 +608,11 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         let alert = NSAlert()
         alert.messageText = "辞書を取り込みました"
         alert.informativeText = message + (added.isEmpty ? "" : "\n\n「編集」→「取り消す」(⌘Z) で、取り込んだ語をまとめて消せます。")
-        alert.beginSheetModal(for: window)
+        // 取り込んだ語の行は、知らせのシートを閉じてから光らせる (シートの下で光り終わらないように。画面に出ている行だけ。要件 107)
+        alert.beginSheetModal(for: window) { [weak self] _ in
+            guard !added.isEmpty else { return }
+            DispatchQueue.main.async { self?.flasher.flash(Set(added)) }
+        }
     }
 
     @objc func exportDictionary(_ sender: Any?) {

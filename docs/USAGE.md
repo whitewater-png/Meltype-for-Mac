@@ -2,6 +2,8 @@
 
 [README](../README.md) の続きです。インストールは README を見てください。
 
+> この文書は本家 (Windows 版) の説明も含みます (タスクトレイ・`%LOCALAPPDATA%` など、Mac には無いものがあります)。Mac のキー操作は [USAGE_MAC.md](USAGE_MAC.md) に 1 枚にまとめています。
+
 ## 動作モード
 
 タスクトレイのメニューで切り替えます。
