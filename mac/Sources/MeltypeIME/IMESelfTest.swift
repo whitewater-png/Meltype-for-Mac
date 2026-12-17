@@ -22,6 +22,7 @@ import Carbon.HIToolbox
 ///  10. 格子の長い候補の全文 (GridCandidateView・GridFullTextTip): 省略されたかの判定・出す文字列・待ち時間・全文のパネルの置き場所・読み上げは全文 (要件 102)
 ///  11. 登録提案パネルの畳み (SuggestionPanel): 処理した行の見つけ方・次に選ぶ行・行の位置と高さ・動きの長さ・読み上げの文 (要件 114)
 ///  12. Zenzai の設定の見張り (ZenzaiPollTiming・ZenzaiWatchCoalescer): タイマーの間隔と許容幅・続けて届く知らせを 1 回にまとめる (要件 115)
+///  13. 縦の候補一覧の見えている先頭 (CandidateListTop): 範囲の中の移動・下へ出る・上へ出る・1 つずつ動かしたときと同じ (要件 119)
 enum IMESelfTest {
     /// すべて通れば true。出力は辞書の管理画面の self-test と同じ (群ごとの件数・FAIL の行・最後に合計)。
     static func run(log: (String) -> Void) -> Bool {
@@ -44,6 +45,7 @@ enum IMESelfTest {
             ("格子の長い候補の全文", checkGridFullText),
             ("登録提案パネルの畳み", checkSuggestionCollapse),
             ("Zenzai の設定の見張り", checkZenzaiPollTiming),
+            ("縦の候補一覧の見えている先頭", checkCandidateListTop),
         ]
         for (name, body) in groups {
             let before = checks
@@ -53,6 +55,34 @@ enum IMESelfTest {
         for failure in failures { log("FAIL: \(failure)") }
         log(failures.isEmpty ? "PASS: \(checks) 件" : "FAIL: \(failures.count) / \(checks) 件")
         return failures.isEmpty
+    }
+
+    // ---- 13. 縦の候補一覧の見えている先頭 (要件 119) ----
+
+    private static func checkCandidateListTop(_ check: (Bool, String) -> Void) {
+        typealias T = CandidateListTop
+        check(T.visibleRows == 9, "見えている行は 9 行 (番号 1〜9。実機で確かめた値)")
+        check(T.after(top: 0, selected: 0) == 0 && T.after(top: 0, selected: 8) == 0, "範囲の中 (1〜9 行目) ではずれない")
+        check(T.after(top: 0, selected: 9) == 1, "PageDown で 0 → 9: 選択が一番下の行になり、見えている先頭は 1 (実機の 2〜10 番目)")
+        check(T.after(top: 1, selected: 8) == 1, "見えている範囲の中へ ↑ で戻ってもずれない")
+        check(T.after(top: 1, selected: 18) == 10, "さらに PageDown で 9 → 18: 見えている先頭は 10")
+        check(T.after(top: 10, selected: 4) == 4, "見えている範囲の上へ出たら、選択が一番上の行になる")
+        check(T.after(top: -3, selected: 2) == 0, "負の先頭は 0 として扱う")
+        check(T.after(top: 5, selected: -1) == 5, "選択が無い (-1) ときは変えない")
+        // 1 つずつ動かす (Swift は moveDown / moveUp を 1 回ずつ送る) のと、まとめて数え直すのが同じになる (下へも上へも)
+        var stepped = 0
+        var stepAgree = true
+        for selected in 0...30 {
+            stepped = T.after(top: stepped, selected: selected)
+            if stepped != max(0, selected - 8) { stepAgree = false }
+        }
+        for selected in stride(from: 29, through: 0, by: -1) {
+            let expected = min(stepped, selected)
+            stepped = T.after(top: stepped, selected: selected)
+            if stepped != expected { stepAgree = false }
+        }
+        check(stepAgree, "1 つずつ下へ・上へ動かしたときも、上の決まりのとおりにずれる")
+        check(T.after(top: 22, selected: 30) == 22, "範囲の一番下 (9 行目) まではずれない")
     }
 
     // ---- 8. Zenzai の設定の見張り (要件 115) ----

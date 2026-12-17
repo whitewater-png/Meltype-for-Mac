@@ -590,6 +590,12 @@ public sealed class MeltypeSession
         return _host.Result(consumed: true);
     });
 
+    /// <summary>
+    /// 縦の候補一覧で、いま 1 行目に見えている候補の位置を知らせる (Mac の Swift が一覧を読み直す・動かすたびに呼ぶ。要件 119)。
+    /// 数字キーはこの位置から数える。入力欄には何も書かない (結果を返さない)。
+    /// </summary>
+    public void SetCandidateListTop(int top) => _controller.SetCandidateListTop(top);
+
     /// <summary>候補ウィンドウで候補をクリックしたとき。</summary>
     public SessionResult SelectCandidate(int index) => Safely(() =>
     {
