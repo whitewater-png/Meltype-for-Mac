@@ -28,7 +28,7 @@ public sealed record UserWord(string Reading, string Word);
 /// </summary>
 public sealed class UserDictionary
 {
-    /// <summary>ほかの辞書 (Microsoft IME・Google 日本語入力・macOS の plist) から取り込む読みの最小の長さ。</summary>
+    /// <summary>ほかの辞書 (Microsoft IME・Google 日本語入力・macOS の「テキスト置換」の書き出し (plist)) から取り込む読みの最小の長さ (UserDictionaryFile.Parse)。</summary>
     public const int MinReadingLength = 2;
 
     /// <summary>自分で登録する (画面・userdict.txt) 読みの最小の長さ (本家 #763)。</summary>
