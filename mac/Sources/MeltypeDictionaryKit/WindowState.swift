@@ -30,4 +30,17 @@ public enum WindowState {
             return !shown.isNull && shown.width >= needed && shown.height >= titleBarHeight / 2
         }
     }
+
+    /// 窓の大きさをタブで変えないための決まり (要件 106)。タブを切り替える前 (または覚えていた位置を使った直後) の窓の枠 expected と、
+    /// 今の枠 actual から、窓を置き直す先の枠を返す (今のままでよければ nil = 何もしない)。
+    /// 置き直す先は expected の大きさ。ただし minimum (今の窓の最小の枠の大きさ) より小さければ minimum まで広げ、
+    /// そのときも窓の上端 (タイトルバーの位置) は expected のまま動かさない。今の大きさとの差が 0.5pt 未満なら丸めの違いとして nil。
+    /// expected が分からない (大きさ 0) ときも nil。座標は AppKit と同じ (原点は左下、y は上へ増える)。
+    public static func frameToKeep(expected: CGRect, actual: CGRect, minimum: CGSize) -> CGRect? {
+        guard expected.width > 0, expected.height > 0 else { return nil }
+        let width = max(expected.width, minimum.width)
+        let height = max(expected.height, minimum.height)
+        guard abs(width - actual.width) >= 0.5 || abs(height - actual.height) >= 0.5 else { return nil }
+        return CGRect(x: expected.minX, y: expected.maxY - height, width: width, height: height)
+    }
 }
