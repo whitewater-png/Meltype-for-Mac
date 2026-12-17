@@ -9,9 +9,11 @@ import Foundation
 ///   1. ロジック: FFI の文字列の形式・検索のそろえ方・一覧の検索と並べ替え・元に戻す (偽の操作で)
 ///   2. 本体 (libMeltypeNative.dylib) を通した操作: 環境変数 MELTYPE_DATA_DIR が一時フォルダー (の中の空のフォルダー) を指すときだけ。
 ///      実際の ~/Library/Application Support/Meltype には書かない (保存場所が一時フォルダーでなければ、本体の確認は飛ばす)。
+///   画面の部品: AppKit を読める側 (MeltypeDictionary の main.swift) が appChecks で渡す確認 (このモジュールは AppKit を読まない)。
 public enum SelfTest {
-    /// 失敗の一覧 (空なら成功) と、出力した行。
-    public static func run(libraryPath: String?, environment: [String: String] = ProcessInfo.processInfo.environment, log: (String) -> Void) -> Bool {
+    /// 失敗の一覧 (空なら成功) と、出力した行。appChecks は、画面の側から渡す確認 (渡されなければ 0 件で、その行は出さない)。
+    public static func run(libraryPath: String?, environment: [String: String] = ProcessInfo.processInfo.environment,
+                           appChecks: ((Bool, String) -> Void) -> Void = { _ in }, log: (String) -> Void) -> Bool {
         var failures: [String] = []
         var checks = 0
         func check(_ condition: Bool, _ message: String) {
@@ -24,7 +26,12 @@ public enum SelfTest {
         checkWindowAndUndoLogic(check)
         checkPasteAndPollingLogic(check)
         checkChangedSettingsLogic(check)
+        checkToolbarLogic(check)
         log("ロジック: \(checks) 件")
+
+        let beforeApp = checks
+        appChecks(check)
+        if checks > beforeApp { log("画面の部品 (AppKit): \(checks - beforeApp) 件") }
 
         let before = checks
         if let directory = environment["MELTYPE_DATA_DIR"], isSafeTemporary(directory) {
@@ -571,6 +578,35 @@ public enum SelfTest {
             check(false, "ファイルの印: 一時フォルダーを作れない (無いときは nil、触らなければ同じ)")
             check(false, "ファイルの印: 一時フォルダーを作れない (書き換え・置き換えで変わる)")
         }
+    }
+
+    /// 辞書アプリのタブをアイコン付きのツールバーにする (要件 106): タブ→記号の表と、窓の大きさをタブで変えない決まり。
+    static func checkToolbarLogic(_ check: (Bool, String) -> Void) {
+        let symbols = ToolbarTabs.identifiers.map { ToolbarTabs.symbolName(for: $0) }
+        check(ToolbarTabs.identifiers.count == 5 && symbols.allSatisfy { $0?.isEmpty == false }, "ツールバー: 全タブに記号がある \(symbols)")
+        check(Set(symbols.compactMap { $0 }).count == ToolbarTabs.identifiers.count, "ツールバー: タブの記号が重ならない")
+        check(ToolbarTabs.symbolName(for: "removed") == nil && ToolbarTabs.symbolName(for: "") == nil, "ツールバー: 知らないタブは記号なし (文字だけで出す)")
+        // 並び (⌘1〜⌘5・画面の Tab の順) は、画面の側の確認 (MainWindowController.selfTestChecks) で見る。ここは覚えたタブとしての往復だけ
+        check(Set(ToolbarTabs.identifiers).count == ToolbarTabs.identifiers.count && !ToolbarTabs.identifiers.contains("")
+              && ToolbarTabs.identifiers.indices.allSatisfy { WindowState.tabIndex(saved: ToolbarTabs.identifiers[$0], identifiers: ToolbarTabs.identifiers) == $0 },
+              "ツールバー: タブの識別子は重ならず、どれも覚えたタブとして同じ位置に戻る")
+
+        let minimum = CGSize(width: 780, height: 532)
+        let before = CGRect(x: 270, y: 127, width: 900, height: 700)
+        check(WindowState.frameToKeep(expected: before, actual: before, minimum: minimum) == nil
+              && WindowState.frameToKeep(expected: before, actual: CGRect(x: 270, y: 127, width: 900.3, height: 699.8), minimum: minimum) == nil,
+              "窓の大きさ: 変わっていない・0.5pt 未満の差なら何もしない")
+        check(WindowState.frameToKeep(expected: before, actual: CGRect(x: 270, y: 127, width: 768, height: 700), minimum: minimum) == before,
+              "窓の大きさ: タブを選んで窓が縮んだら、前の大きさに戻す")
+        check(WindowState.frameToKeep(expected: before, actual: CGRect(x: 270, y: 75, width: 900, height: 752), minimum: minimum) == before,
+              "窓の大きさ: ツールバーの分だけ下へ伸びたら、前の枠に戻す (開くたびに伸びない)")
+        // 前の版で最小 (枠 780×480) にして覚えた枠: ツールバーの付いた今の最小より小さいので、最小まで広げる (広げた後はそのまま)
+        let small = CGRect(x: 100, y: 300, width: 780, height: 480)
+        let raised = WindowState.frameToKeep(expected: small, actual: small, minimum: minimum)
+        check(raised == CGRect(x: 100, y: 248, width: 780, height: 532) && raised?.maxY == small.maxY
+              && WindowState.frameToKeep(expected: small, actual: CGRect(x: 100, y: 248, width: 780, height: 532), minimum: minimum) == nil,
+              "窓の大きさ: 前の枠が今の最小より小さければ最小まで (上端は動かさない)")
+        check(WindowState.frameToKeep(expected: .zero, actual: before, minimum: minimum) == nil, "窓の大きさ: 前の枠が分からない (大きさ 0) なら何もしない")
     }
 
     // ---- 2. 本体を通した操作 ----
