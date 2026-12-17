@@ -237,6 +237,8 @@ final class NativeCore {
     private let selectFunction: SelectFunction?
     private let selectPredictionFunction: SelectFunction?
     private let setDirectFunction: SetDirectFunction?
+    /// 縦の候補一覧の見えている 1 行目を知らせる (要件 119)。古い本体には無い (nil のときは呼ばない)。
+    private let setCandidateListTopFunction: SetDirectFunction?
     /// 無い (古い dylib) ときは何もしない。ABI 版数は上げない。
     private let forgetLastCommitFunction: ForgetFunction?
     private let cancelToggleFunction: CancelToggleFunction?
@@ -313,6 +315,8 @@ final class NativeCore {
         selectFunction = symbol("meltype_select_candidate", as: SelectFunction.self)
         selectPredictionFunction = symbol("meltype_select_prediction", as: SelectFunction.self)
         setDirectFunction = symbol("meltype_set_direct", as: SetDirectFunction.self)
+        // ABI 版数は上げていない (古い本体には無い)。無ければ数字キーは今までどおり一覧の先頭から数える
+        setCandidateListTopFunction = symbol("meltype_set_candidate_list_top", as: SetDirectFunction.self)
         forgetLastCommitFunction = symbol("meltype_forget_last_commit", as: ForgetFunction.self)
         cancelToggleFunction = symbol("meltype_cancel_toggle", as: CancelToggleFunction.self)
         reconvertFunction = symbol("meltype_reconvert", as: ReconvertFunction.self)
@@ -418,6 +422,12 @@ final class NativeCore {
     func cancelToggle(_ session: UnsafeMutableRawPointer?) -> SessionResult? {
         guard isCompatible, let cancelToggleFunction else { return nil }
         return decode(cancelToggleFunction(session))
+    }
+
+    /// 縦の候補一覧 (IMKCandidates) で、いま 1 行目に見えている候補の位置を本体に知らせる。数字キーはここから数える (要件 119)。
+    func setCandidateListTop(_ session: UnsafeMutableRawPointer?, _ top: Int) {
+        guard isCompatible else { return }
+        setCandidateListTopFunction?(session, Int32(clamping: top))
     }
 
     func setDirect(_ session: UnsafeMutableRawPointer?, _ direct: Bool) {

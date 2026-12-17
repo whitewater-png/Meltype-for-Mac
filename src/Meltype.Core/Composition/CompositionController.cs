@@ -540,6 +540,7 @@ public sealed partial class CompositionController
         _candidatesMoved = false;
         _clauseMoved = false;
         _gridCandidates = false;
+        _candidateListTop = 0;
         _tabStartedConversion = false;
         _spaceStartedConversion = false;
         _basePrecedingEnglish = _text.PrecedingEnglish;
@@ -679,6 +680,13 @@ public sealed partial class CompositionController
         Pump();
     }
 
+    /// <summary>
+    /// 縦の候補一覧 (Mac の IMKCandidates) で、いま 1 行目に見えている候補の位置 (0 始まり) を受け取る (要件 119)。
+    /// 一覧を PageDown・矢印で動かすと、IMKCandidates は見えている行に 1〜9 を振り直すので、数字キーはここから数える。
+    /// 一覧を描くのは Swift なので、Swift が一覧を読み直す・動かすたびに知らせる。負の値は 0 として扱う。
+    /// </summary>
+    public void SetCandidateListTop(int top) => _candidateListTop = Math.Max(0, top);
+
     /// <summary>変換中の文節の候補を番号で選ぶ (Mac の候補ウィンドウをクリックしたときなど)。</summary>
     public void SelectCandidate(int index)
     {
@@ -781,6 +789,7 @@ public sealed partial class CompositionController
         _reconvertRomaji = true;
         _tabStartedConversion = false;
         _gridCandidates = false;
+        _candidateListTop = 0;
         foreach (var c in converted) _text.AppendKana(c, c);
         _text.Mode = DisplayMode.Hiragana;
         // 候補を開くだけなので、Expanded にして変換エンジンの追加候補 (読み = 日本語にした文) を引かない
@@ -1078,6 +1087,7 @@ public sealed partial class CompositionController
         _clauseMoved = false;
         _tabStartedConversion = false;
         _gridCandidates = false;
+        _candidateListTop = 0;
         _clauses = [];
         _headCount = 0;
         _fixedUnits = [];
@@ -1677,12 +1687,14 @@ public sealed partial class CompositionController
             case var typed when VirtualKeys.IsDigit(typed) && !shift && !_candidatesMoved && !_reconvertRomaji && _options.TypeDigitsAfterConversion():
                 return false;
             // 候補ウィンドウの番号どおりに選んで、そのまま確定する (範囲外の番号はキーだけ消費して何もしない)。
+            // 縦の一覧は、見えている 1 行目から数える (一覧を動かすと番号が振り直されるため。要件 119)。格子は先頭から数える。
             case var digit when VirtualKeys.IsDigit(digit) && !shift:
                 if (!clause.IsEnglish && !clause.Expanded) Expand(clause);
                 var n = digit - 0x30;
-                if (n >= 1 && n <= clause.Candidates.Count)
+                var picked = (_gridCandidates ? 0 : _candidateListTop) + n - 1;
+                if (n >= 1 && picked >= 0 && picked < clause.Candidates.Count)
                 {
-                    clause.Index = n - 1;
+                    clause.Index = picked;
                     clause.Changed = true;
                     TakeLongerReading(clause);
                     Commit();
@@ -2050,6 +2062,7 @@ public sealed partial class CompositionController
     {
         _tabStartedConversion = false;
         _gridCandidates = false;
+        _candidateListTop = 0;
         _clauseMoved = false;
         // 設定「計算式を変換すると結果を候補に出す」: 数字と + - * / ^ ( ) だけの式 (本家 #796。^ は要件 006)
         if (_options.CalculatorCandidates() && !_text.KanaInput && _text.Mode == DisplayMode.Auto && Calculator.Evaluate(_text.Raw) is { } result)
@@ -3769,6 +3782,13 @@ public sealed partial class CompositionController
     /// 格子状 (5 列) に広げる。変換を始め直すと false に戻す (本家 #1016)。
     /// </summary>
     private bool _gridCandidates;
+
+    /// <summary>
+    /// 縦の候補一覧で 1 行目に見えている候補の位置 (SetCandidateListTop で受け取る。要件 119)。数字キー n は「この位置 + n - 1」で選ぶ。
+    /// 格子 (_gridCandidates) の番号は先頭の 9 マスに固定なので使わない。変換を始めるとき (StartConversion など) に 0 に戻す
+    /// (Swift も一覧を読み直すたびに 0 を知らせる)。
+    /// </summary>
+    private int _candidateListTop;
 
     /// <summary>変換を始めてから、候補を動かす操作 (Space・↓・↑・PageUp/Down・← →) をしたか。TypeDigitsAfterConversion が ON のとき、動かす前の数字は入力になる。</summary>
     private bool _candidatesMoved;

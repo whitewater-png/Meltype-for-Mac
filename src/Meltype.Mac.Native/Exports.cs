@@ -300,6 +300,23 @@ public static unsafe class Exports
     [UnmanagedCallersOnly(EntryPoint = "meltype_select_candidate")]
     public static byte* SelectCandidate(IntPtr handle, int index) => Run(handle, session => session.SelectCandidate(index));
 
+    /// <summary>
+    /// 縦の候補一覧 (IMKCandidates) で、いま 1 行目に見えている候補の位置 (0 始まり) を知らせる。数字キーはここから数える (要件 119)。
+    /// ABI 版数は上げていない (古い本体には無い。無ければ Swift は呼ばず、数字キーは今までどおり先頭から数える)。
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_set_candidate_list_top")]
+    public static void SetCandidateListTop(IntPtr handle, int top)
+    {
+        try
+        {
+            if (handle != IntPtr.Zero && GCHandle.FromIntPtr(handle).Target is MeltypeSession session) session.SetCandidateListTop(top);
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log.Warn($"候補の一覧の見えている先頭の知らせに失敗しました: {ex.Message}");
+        }
+    }
+
     /// <summary>予測候補をクリックで選んで確定する。</summary>
     [UnmanagedCallersOnly(EntryPoint = "meltype_select_prediction")]
     public static byte* SelectPrediction(IntPtr handle, int index) => Run(handle, session => session.SelectPrediction(index));

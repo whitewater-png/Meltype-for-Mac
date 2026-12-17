@@ -364,6 +364,16 @@ final class MeltypeInputController: IMKInputController {
     /// 候補ウィンドウで今選ばれている (青いバーの) 候補の位置。
     private var shownIndex = 0
 
+    /// 縦の候補一覧で、いま 1 行目に見えている候補の位置 (CandidateListTop で数える)。数字キーを画面の番号どおりに選ぶため、
+    /// 変わるたびに本体へ知らせる (要件 119)。格子・予測候補では使わない。
+    private var listTop = 0
+
+    /// 見えている 1 行目を、選択の位置から数え直して本体へ知らせる。
+    private func syncListTop() {
+        listTop = CandidateListTop.after(top: listTop, selected: shownIndex)
+        NativeCore.shared.setCandidateListTop(session, listTop)
+    }
+
     override func candidateSelected(_ candidateString: NSAttributedString!) {
         guard !isSelectingProgrammatically,
               let client = self.client() as? IMKTextInput,
@@ -385,6 +395,8 @@ final class MeltypeInputController: IMKInputController {
               let string = candidateString?.string,
               let index = candidateList.firstIndex(of: string) else { return }
         shownIndex = index
+        // クリックで見えている行を選んでも一覧はずれない (数え直しても変わらない)。変換中の一覧のときだけ知らせる
+        if lastView?.converting == true, lastView?.grid != true { syncListTop() }
         Self.trace("candidateSelectionChanged: index=\(index) core=\(lastView?.selectedIndex.description ?? "nil")")
         // 利用者が選択を動かして Core の選択と食い違ったら、出している意味・待っているタイマー・辞書の completion を止める。
         // 同じなら何もしない (プログラムで動かした通知が遅れて届いても、正しいタイマーを消さない)。
@@ -871,6 +883,8 @@ final class MeltypeInputController: IMKInputController {
         candidateList = view.candidates
         let selected = min(max(view.selectedIndex, 0), view.candidates.count - 1)
         shownIndex = selected
+        // 格子の番号は先頭の 9 マスに固定 (本体も格子では見えている 1 行目を使わない)。縦の一覧に戻ると読み直すので 0 から
+        listTop = 0
         let panel: GridCandidatePanel
         if let existing = gridPanel {
             panel = existing
@@ -949,6 +963,7 @@ final class MeltypeInputController: IMKInputController {
                 sendKeyEventsToServerFirst(columnWindow)
                 AnnotationPanel.raiseCandidateWindow()
                 shownIndex = 0
+                listTop = 0
             }
             // 本体側で選んでいる候補に、候補ウィンドウの選択 (青いバー) を合わせる。
             // candidateIdentifier(atLineNumber:) は 0 しか返さず使えないので、候補ウィンドウ自身の上下移動で動かす。
@@ -960,14 +975,20 @@ final class MeltypeInputController: IMKInputController {
                 // 先頭に近い候補へ戻るとき (最後の候補から先頭に戻ったときなど) は、上へ何十回も動かさずに一覧を読み直す
                 columnWindow.update()
                 shownIndex = 0
+                listTop = 0
                 sendKeyEventsToServerFirst(columnWindow)
             }
             moveSelection(of: columnWindow, from: &shownIndex, to: target)
+            // 一覧を動かしたら、見えている 1 行目も数え直して本体へ知らせる (数字キーは見えている番号で選ぶ。要件 119)
+            syncListTop()
             scheduleMeaning(view)
         } else {
             meaningKey = nil
             candidateList = []
             shownIndex = 0
+            listTop = 0
+            // 一覧を出さない文節 (候補が 1 つ以下) へ移ったときも、前の文節の値が本体に残らないよう 0 を知らせる
+            if view.converting { NativeCore.shared.setCandidateListTop(session, 0) }
             AnnotationPanel.shared.hide()
             hideCandidateWindows()
         }
