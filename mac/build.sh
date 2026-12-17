@@ -53,9 +53,11 @@ mkdir -p "$BUILD"
 
 echo "== 1/3 本体 (C#, NativeAOT) をビルド"
 # リポジトリの nuget.config は NuGet を使わない設定 (Windows の開発環境用) なので、NativeAOT のコンパイラを取るために nuget.org を指定する。
+# 出力は build/native-publish.log にも残す (刈り込みの警告 IL2xxx・IL3xxx を tools/check-mac-aot-settings.py が数える。要件 117)。
+# 失敗したときは pipefail で止まる。
 dotnet publish ../src/Meltype.Mac.Native/Meltype.Mac.Native.csproj -c Release -r "$RID" \
     -p:PublishAot=true -p:NativeLib=Shared -p:StripSymbols=true \
-    --source https://api.nuget.org/v3/index.json -o "$BUILD/native"
+    --source https://api.nuget.org/v3/index.json -o "$BUILD/native" 2>&1 | tee "$BUILD/native-publish.log"
 
 echo "== 2/3 IME (Swift) をビルド (初回は azooKey の変換エンジンと辞書のダウンロードに時間がかかります)"
 # ビルドしたマシンのフォルダーの絶対パス (/Users/<名前>/…/mac/.build/checkouts/…) が、実行ファイルの文字列 (assert・エラーの __FILE__ や #filePath) に残る。
