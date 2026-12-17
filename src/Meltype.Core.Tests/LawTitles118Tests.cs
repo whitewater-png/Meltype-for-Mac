@@ -7,11 +7,11 @@ using Meltype.Input;
 namespace Meltype.Tests;
 
 /// <summary>
-/// 要件 090: 法律の略称の読み (だんじょこようきかいきんとうほう) で Space を押しても、変換の候補に正式な題名が無かった (本家 #3120 から)。
+/// 要件 118: 法律の略称の読み (だんじょこようきかいきんとうほう) で Space を押しても、変換の候補に正式な題名が無かった (本家 #3120 から)。
 /// 補助辞書 (candidates.txt) に、読み → 略称・正式な題名を足し、候補に出すだけにする。最初の候補と Enter の確定は今までどおり。
-/// 文書: docs/requirements/090-law-official-titles.md
+/// 文書: docs/requirements/118-law-official-titles.md
 /// </summary>
-internal static class LawTitles090Tests
+internal static class LawTitles118Tests
 {
     // 読み・略称・正式な題名 (2026-12-15 に e-Gov 法令 API の現行の題名と照合。独占禁止法は括弧の中の名前)
     private static readonly (string Reading, string Abbrev, string Title)[] Laws =
@@ -53,7 +53,7 @@ internal static class LawTitles090Tests
     }
 
     [Test]
-    public static void Req090_LawReadings_AreInCandidateDictionary()
+    public static void Req118_LawReadings_AreInCandidateDictionary()
     {
         var dictionary = CandidateDictionary.Load(null);
         foreach (var (reading, abbrev, title) in Laws)
@@ -64,7 +64,7 @@ internal static class LawTitles090Tests
     }
 
     [Test]
-    public static void Req090_LawThenSpace_OffersOfficialTitle()
+    public static void Req118_LawThenSpace_OffersOfficialTitle()
     {
         var equal = SpaceCandidates("danjokoyoukikaikintouhou");
         Assert.True(equal.Contains("雇用の分野における男女の均等な機会及び待遇の確保等に関する法律"), "danjokoyoukikaikintouhou + Space の候補に正式な題名: " + string.Join(" ", equal));
@@ -75,7 +75,7 @@ internal static class LawTitles090Tests
     }
 
     [Test]
-    public static void Req090_Guards_KeepCurrentCommit()
+    public static void Req118_Guards_KeepCurrentCommit()
     {
         // 守る: Enter の確定・Space のあと Enter の確定は今までどおり (候補に足すだけ)。語の途中の読みには当たらない
         foreach (var (typed, expected) in new[]

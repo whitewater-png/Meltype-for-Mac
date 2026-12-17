@@ -5,7 +5,9 @@ source: docs/voice/2026-12-14.md 候補 1 (ブランチ voice/2026-12-14。本�
 scope: dictionary
 ---
 
-# 090 法律の略称の読みで、正式な題名を候補に出す
+# 118 法律の略称の読みで、正式な題名を候補に出す
+
+> 番号は最初 090 だったが、main の要件 090 (`090-mac-live-enter-fixes.md`) と重なったので、2026-12-17 に 118 に付け直した (旧 090)。ブランチ名 `req/090-law-official-titles` と PR #85 はそのまま。
 
 ## 背景 (誰が、何に困っているか)
 - 本家 #3120 (1.8.0、提案): 行政・法務の文書で、法律の略称の読み (`だんじょこようきかいきんとうほう`) から正式な題名 (雇用の分野における男女の均等な機会及び待遇の確保等に関する法律) を出したい。正式な題名は長く、毎回打ち切るのは手間。
@@ -61,11 +63,11 @@ scope: dictionary
 - 専門用語集 (`terms-*.txt`) の新しい分野。
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [x] テスト: `src/Meltype.Core.Tests/LawTitles090Tests.cs` を足す。実装前は 3 件のうち 2 件が赤 (守る 1 件は緑)、実装後は 3/3。
-  - `Req090_LawReadings_AreInCandidateDictionary`: 24 の読みのそれぞれで、`CandidateDictionary.Lookup(読み)` に略称と正式な題名がある。
-  - `Req090_LawThenSpace_OffersOfficialTitle`: テスト用キーボードで `danjokoyoukikaikintouhou` + Space の候補に正式な題名があり、最初の候補は今までどおり。`kojinjouhouhogohouni` + Space の候補に `個人情報の保護に関する法律に` がある。
-  - `Req090_Guards_KeepCurrentCommit`: Enter の確定、Space のあと Enter の確定が今までどおり (`danjokoyoukikaikintouhou`・`dokkinhou`・`fuueihouni`)。語の途中の読み (`fuueihoushin` → `ふうえいほうしん`・`bangouhoukouza` → `ばんごうほうこうざ`) は確定が変わらず、Space の候補にも略称・題名が足されない。
-- [x] 正解表: `eval/cases/law-titles-090.tsv` を作り、守る行 (Enter の確定が今と同じ) を足す。正解表は確定の文字だけを見るので、候補に足したことはテストで見る。実装前も後も当たる。
+- [x] テスト: `src/Meltype.Core.Tests/LawTitles118Tests.cs` を足す。実装前は 3 件のうち 2 件が赤 (守る 1 件は緑)、実装後は 3/3。
+  - `Req118_LawReadings_AreInCandidateDictionary`: 24 の読みのそれぞれで、`CandidateDictionary.Lookup(読み)` に略称と正式な題名がある。
+  - `Req118_LawThenSpace_OffersOfficialTitle`: テスト用キーボードで `danjokoyoukikaikintouhou` + Space の候補に正式な題名があり、最初の候補は今までどおり。`kojinjouhouhogohouni` + Space の候補に `個人情報の保護に関する法律に` がある。
+  - `Req118_Guards_KeepCurrentCommit`: Enter の確定、Space のあと Enter の確定が今までどおり (`danjokoyoukikaikintouhou`・`dokkinhou`・`fuueihouni`)。語の途中の読み (`fuueihoushin` → `ふうえいほうしん`・`bangouhoukouza` → `ばんごうほうこうざ`) は確定が変わらず、Space の候補にも略称・題名が足されない。
+- [x] 正解表: `eval/cases/law-titles-118.tsv` を作り、守る行 (Enter の確定が今と同じ) を足す。正解表は確定の文字だけを見るので、候補に足したことはテストで見る。実装前も後も当たる。
 - [x] 辞書検査: `node tools/check-dictionaries.mjs` が通る。
 - [x] 回帰なし: `tools/eval-compare.sh` (base = origin/main) の broken 0、Core のテスト全件通過。
 
