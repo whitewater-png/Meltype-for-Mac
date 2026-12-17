@@ -76,6 +76,7 @@ def load(lib_path):
         "meltype_userdict_add_many": ([s, ctypes.POINTER(p)], p),
         "meltype_userdict_problem": ([], p),
         "meltype_userdict_export": ([s, ctypes.POINTER(i)], p),
+        "meltype_userdict_export_format": ([s, i, ctypes.POINTER(i), ctypes.POINTER(i)], p),
         "meltype_to_reading": ([s], p),
         "meltype_term_words": ([s], p),
         "meltype_term_excluded": ([], p),
@@ -441,6 +442,19 @@ def child_dict_ops(lib):
     count = ctypes.c_int()
     out["export"] = text(lib, lib.meltype_userdict_export(u(exported), ctypes.byref(count)))
     out["export_count"] = count.value
+    # 要件 109: 形式を選ぶ書き出し (1 = Google 日本語入力の UTF-8、2 = テキスト置換の plist。手で書く XML が AOT 版でも同じ中身になるか)
+    for name, number, suffix in (("google", 1, ".txt"), ("plist", 2, ".plist")):
+        target = os.path.join(directory, "export-" + name + suffix)
+        written = ctypes.c_int()
+        skipped = ctypes.c_int()
+        out["export_" + name] = text(lib, lib.meltype_userdict_export_format(u(target), number, ctypes.byref(written), ctypes.byref(skipped)))
+        out["export_" + name + "_counts"] = [written.value, skipped.value]
+        out["export_" + name + "_bytes"] = None
+        if os.path.exists(target):
+            with open(target, "rb") as f:
+                out["export_" + name + "_bytes"] = f.read().decode("utf-8")
+    unknown = ctypes.c_int()
+    out["export_unknown"] = text(lib, lib.meltype_userdict_export_format(u(os.path.join(directory, "export-unknown.txt")), 9, ctypes.byref(unknown), None))
     summary = ctypes.c_void_p()
     imported = ctypes.c_void_p()
     out["import"] = text(lib, lib.meltype_userdict_import(u(exported), ctypes.byref(summary), ctypes.byref(imported)))
@@ -955,6 +969,13 @@ def check_dictionary(lib_path, failures):
         expect(ops["after_remove"] == [["めるたいぷ", "Meltype"]], f"削除のあとの一覧が違う: {ops['after_remove']}")
         expect(ops["restore"] is None and ops["after_restore"] == [["きごうとう", "記号党"], ["めるたいぷ", "Meltype"]], f"元の位置に戻らない: {ops['after_restore']}")
         expect(ops["export"] is None and ops["export_count"] == 2, f"書き出せない: {ops['export']}")
+        expect(ops["export_google"] is None and ops["export_google_counts"] == [2, 0] and ops["export_google_bytes"] == "きごうとう\t記号党\t名詞\t\nめるたいぷ\tMeltype\t名詞\t\n",
+               f"Google 日本語入力の形式の書き出しが違う: {ops['export_google']} / {ops['export_google_counts']} / {ops['export_google_bytes']!r}")
+        plist_text = ops["export_plist_bytes"] or ""
+        expect(ops["export_plist"] is None and ops["export_plist_counts"] == [2, 0] and plist_text.startswith("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")
+               and "<key>phrase</key>\n\t\t<string>記号党</string>\n\t\t<key>shortcut</key>\n\t\t<string>きごうとう</string>" in plist_text,
+               f"テキスト置換の形式の書き出しが違う: {ops['export_plist']} / {ops['export_plist_counts']} / {plist_text!r}")
+        expect(ops["export_unknown"] is not None, "知らない書き出しの形式で理由が返らない")
         expect(ops["import"] is None and ops["import_summary"] == "0\t2\t0\tUTF-16" and ops["import_added"] is None, f"取り込みの結果が違う: {ops['import']} / {ops['import_summary']}")
         expect(ops["add_many"] is None and ops["add_many_added"] == "まとめて\t纏めて" and ops["remove_many"] is None, f"まとめての登録の結果が違う: {ops['add_many']} / {ops['add_many_added']}")
         expect(ops["problem"] is None, f"読めているのに問題がある: {ops['problem']}")

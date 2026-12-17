@@ -14,7 +14,8 @@ namespace Meltype.Composition;
 /// (UTF-8、「読み[Tab]単語[Tab]品詞[Tab]コメント」)、Meltype の userdict.txt (「読み[Tab]単語」)。! と # で始まる行は飛ばす。
 /// macOS の「テキスト置換」の書き出し (Text Substitutions.plist。XML の plist で、最上位の配列の dict の shortcut が読み・phrase が語)。
 /// 形式は中身の頭で見分ける (BOM と空白の後ろが &lt;?xml・&lt;!DOCTYPE plist・&lt;plist なら plist)。バイナリの plist (bplist) は読まない。
-/// 書き出しは Microsoft IME の形式 (Microsoft IME・Google 日本語入力・ATOK のどれでも取り込める)。
+/// 書き出しの既定は Microsoft IME の形式 (Microsoft IME・Google 日本語入力・ATOK のどれでも取り込める)。
+/// ほかに Google 日本語入力の形式 (UTF-8) と、macOS の「テキスト置換」の形式 (XML の plist) を選べる (要件 109。<see cref="UserDictionaryExportFormat"/>)。
 /// </summary>
 public static class UserDictionaryFile
 {
@@ -144,6 +145,119 @@ public static class UserDictionaryFile
         return [.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes(builder.ToString())];
     }
 
+    /// <summary>
+    /// 形式を選んで書き出す (要件 109)。written に書いた語の数、skipped にその形式で書けないため飛ばした語の数を返す。
+    /// Microsoft IME の形式は <see cref="Export(IEnumerable{UserWord})"/> とまったく同じ出力 (飛ばす語は無い)。
+    /// Google 日本語入力の形式・テキスト置換の形式は、1 行・1 要素に収まらない語 (空・タブ・改行・対になっていないサロゲートを含む。plist は XML 1.0 で書けない制御文字も) を飛ばす。
+    /// ユーザー辞書の語は登録のときの検め (<see cref="UserDictionary.Validate"/>) と読み込みのときの検めを通っているので、ふつうは 1 語も飛ばない。
+    /// </summary>
+    public static byte[] Export(IEnumerable<UserWord> words, UserDictionaryExportFormat format, out int written, out int skipped)
+    {
+        switch (format)
+        {
+            case UserDictionaryExportFormat.Google:
+                return ExportGoogle(words, out written, out skipped);
+            case UserDictionaryExportFormat.TextSubstitutionPlist:
+                return ExportTextSubstitutions(words, out written, out skipped);
+            case UserDictionaryExportFormat.MsIme:
+                var list = words as IReadOnlyCollection<UserWord> ?? words.ToList();
+                written = list.Count;
+                skipped = 0;
+                return Export(list);
+            default:
+                // FFI は FormatFromNumber で知らない数を先に断るので、ここへはコードの誤りでしか来ない
+                throw new ArgumentOutOfRangeException(nameof(format), format, "知らない書き出しの形式です。");
+        }
+    }
+
+    /// <summary>FFI (meltype_userdict_export_format) の数 → 形式。知らない数なら null。</summary>
+    public static UserDictionaryExportFormat? FormatFromNumber(int value) => value switch
+    {
+        0 => UserDictionaryExportFormat.MsIme,
+        1 => UserDictionaryExportFormat.Google,
+        2 => UserDictionaryExportFormat.TextSubstitutionPlist,
+        _ => null,
+    };
+
+    /// <summary>
+    /// Google 日本語入力の「エクスポート」と同じ形 (UTF-8・BOM なし、「読み[Tab]単語[Tab]品詞[Tab]コメント」の行、改行は LF)。品詞はすべて名詞、コメントは空。
+    /// Google 日本語入力の辞書ツールの「インポート」と、Meltype の取り込み (<see cref="Parse"/>) で読める。
+    /// </summary>
+    private static byte[] ExportGoogle(IEnumerable<UserWord> words, out int written, out int skipped)
+    {
+        var builder = new StringBuilder();
+        written = 0;
+        skipped = 0;
+        foreach (var word in words)
+        {
+            if (!IsWritable(word.Reading, xml: false) || !IsWritable(word.Word, xml: false))
+            {
+                skipped++;
+                continue;
+            }
+            builder.Append(word.Reading).Append('\t').Append(word.Word).Append("\t名詞\t\n");
+            written++;
+        }
+        return new UTF8Encoding(false).GetBytes(builder.ToString());
+    }
+
+    /// <summary>テキスト置換の plist の頭 (macOS がテキスト置換の一覧をドラッグで書き出したものと同じ宣言)。DTD の URL は書くだけで、読む側も取りに行かない。</summary>
+    private const string PlistHeader = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+        + "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
+        + "<plist version=\"1.0\">\n";
+
+    /// <summary>
+    /// macOS の「テキスト置換」の書き出し (Text Substitutions.plist) と同じ形の XML の plist (UTF-8・BOM なし)。
+    /// 最上位は配列で、1 語が 1 つの dict (phrase = 語、shortcut = 読み)。0 語なら空の配列 (&lt;array/&gt;)。
+    /// System.Xml は使わずに手で書く (NativeAOT のライブラリを大きくしないため。書く文字は決まっているので、エスケープは &amp; &lt; &gt; " の 4 つで足りる)。
+    /// </summary>
+    private static byte[] ExportTextSubstitutions(IEnumerable<UserWord> words, out int written, out int skipped)
+    {
+        var entries = new StringBuilder();
+        written = 0;
+        skipped = 0;
+        foreach (var word in words)
+        {
+            if (!IsWritable(word.Reading, xml: true) || !IsWritable(word.Word, xml: true))
+            {
+                skipped++;
+                continue;
+            }
+            entries.Append("\t<dict>\n\t\t<key>phrase</key>\n\t\t<string>").Append(EscapeXml(word.Word))
+                .Append("</string>\n\t\t<key>shortcut</key>\n\t\t<string>").Append(EscapeXml(word.Reading))
+                .Append("</string>\n\t</dict>\n");
+            written++;
+        }
+        var builder = new StringBuilder(PlistHeader);
+        if (entries.Length == 0) builder.Append("<array/>\n");
+        else builder.Append("<array>\n").Append(entries).Append("</array>\n");
+        builder.Append("</plist>\n");
+        return new UTF8Encoding(false).GetBytes(builder.ToString());
+    }
+
+    /// <summary>XML の文字データのエスケープ (&amp; を最初に置き換える)。</summary>
+    private static string EscapeXml(string text) =>
+        text.Replace("&", "&amp;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal)
+            .Replace(">", "&gt;", StringComparison.Ordinal).Replace("\"", "&quot;", StringComparison.Ordinal);
+
+    /// <summary>
+    /// 新しい 2 つの形式の 1 行・1 要素に書けるか: 空でなく、タブ・改行 (CR・LF) と対になっていないサロゲートを含まない。
+    /// xml なら、XML 1.0 で書けない文字 (U+0000〜U+001F・U+FFFE・U+FFFF) も含まない (文字参照 &amp;#x1; にしても XML 1.0 では不正のため、飛ばす)。
+    /// </summary>
+    private static bool IsWritable(string text, bool xml)
+    {
+        if (text.Length == 0) return false;
+        var span = text.AsSpan();
+        while (span.Length > 0)
+        {
+            if (Rune.DecodeFromUtf16(span, out var rune, out var consumed) != System.Buffers.OperationStatus.Done) return false;
+            if (rune.Value is 0x09 or 0x0A or 0x0D) return false;
+            if (xml && (rune.Value < 0x20 || rune.Value is 0xFFFE or 0xFFFF)) return false;
+            span = span[consumed..];
+        }
+        return true;
+    }
+
     /// <summary>BOM を見て UTF-16 (LE / BE) か UTF-8 として読む。BOM が無ければ UTF-8、それで読めなければ UTF-16 LE とみなす。</summary>
     private static (string Text, string Encoding) Decode(byte[] bytes)
     {
@@ -172,4 +286,19 @@ public static class UserDictionaryFile
             throw new InvalidDataException("文字コードを読めませんでした。UTF-8 か UTF-16 で保存したファイルを選んでください (Shift_JIS のファイルは、メモ帳などで UTF-8 で保存し直すと取り込めます)。");
         }
     }
+}
+
+/// <summary>
+/// ユーザー辞書の書き出しの形式 (要件 109)。数は FFI (meltype_userdict_export_format) と Mac の辞書アプリ (MeltypeDictionaryKit の ExportFormat) が使うので変えない。
+/// </summary>
+public enum UserDictionaryExportFormat
+{
+    /// <summary>Microsoft IME の一覧の形式 (UTF-16 LE・BOM 付き、品詞はすべて名詞)。今までの書き出し。</summary>
+    MsIme = 0,
+
+    /// <summary>Google 日本語入力の形式 (UTF-8・BOM なし、「読み[Tab]単語[Tab]名詞[Tab]」)。</summary>
+    Google = 1,
+
+    /// <summary>macOS の「テキスト置換」の形式 (XML の plist。phrase = 語、shortcut = 読み)。</summary>
+    TextSubstitutionPlist = 2,
 }

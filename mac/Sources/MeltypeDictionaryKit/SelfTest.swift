@@ -29,6 +29,7 @@ public enum SelfTest {
         checkToolbarLogic(check)
         checkRowFlashLogic(check)
         checkGlobalSearchLogic(check)
+        checkExportFormatLogic(check)
         log("ロジック: \(checks) 件")
 
         let beforeApp = checks
@@ -763,6 +764,27 @@ public enum SelfTest {
               "すべての辞書から探す: 件数の文 (空・見つからない・n 件・さらに n 件)")
     }
 
+    /// ユーザー辞書の書き出しの形式 (要件 109): 本体に渡す数・拡張子・形式を選び直したときの名前・状態の文。
+    static func checkExportFormatLogic(_ check: (Bool, String) -> Void) {
+        check(ExportFormat.allCases.map(\.rawValue) == [0, 1, 2], "書き出しの形式: 本体 (C# の UserDictionaryExportFormat) に渡す数 0・1・2")
+        check(ExportFormat.allCases.map(\.fileExtension) == ["txt", "txt", "plist"], "書き出しの形式: 拡張子は Microsoft IME・Google が .txt、テキスト置換が .plist")
+        check(Set(ExportFormat.allCases.map(\.title)).count == 3 && ExportFormat.allCases.allSatisfy({ !$0.panelMessage.isEmpty }), "書き出しの形式: ポップアップの名前が重ならず、説明がある")
+        check(ExportFormat.msIme.defaultFileName(dateText: "20261216") == "Meltype-ユーザー辞書-20261216.txt"
+              && ExportFormat.textSubstitution.defaultFileName(dateText: "20261216") == "Meltype-ユーザー辞書-20261216.plist", "書き出しの形式: 最初の名前は今までと同じ (plist は拡張子だけ違う)")
+        let name = "Meltype-ユーザー辞書-20261216.txt"
+        check(ExportFormat.textSubstitution.renamed(name) == "Meltype-ユーザー辞書-20261216.plist"
+              && ExportFormat.google.renamed(ExportFormat.textSubstitution.renamed(name)) == name && ExportFormat.msIme.renamed(name) == name,
+              "書き出しの形式: 選び直すと .txt と .plist を付け替える (同じ拡張子ならそのまま)")
+        check(ExportFormat.msIme.renamed("辞書.PLIST") == "辞書.txt" && ExportFormat.textSubstitution.renamed("辞書") == "辞書.plist"
+              && ExportFormat.textSubstitution.renamed("辞書.v2.csv") == "辞書.v2.csv.plist", "書き出しの形式: 大文字の拡張子も付け替え、拡張子なし・ほかの拡張子は後ろに足す")
+        check(ExportFormat.textSubstitution.renamed(".txt") == "Meltype-ユーザー辞書.plist" && ExportFormat.google.renamed("") == "Meltype-ユーザー辞書.txt",
+              "書き出しの形式: 拡張子を除くと空になる名前は、頭の名前を使う (点で始まる見えないファイルにしない)")
+        check(ExportFormat.google.summary(count: 2, skipped: 0, fileName: "a.txt") == "2 語を書き出しました (Google 日本語入力の形式): a.txt",
+              "書き出しの形式: 状態の文 (語の数・形式・ファイル名)")
+        check(ExportFormat.textSubstitution.summary(count: 1, skipped: 2, fileName: "b.plist").hasSuffix("(2 語は、この形式で書けない文字を含むため飛ばしました)"),
+              "書き出しの形式: 飛ばした語があれば数を添える")
+    }
+
     // ---- 2. 本体を通した操作 ----
 
     static func checkNative(_ dictionary: NativeDictionary, directory: String, _ check: (Bool, String) -> Void) {
@@ -795,6 +817,37 @@ public enum SelfTest {
         check(export.error == nil && export.count == 2, "書き出し")
         let imported = dictionary.importFile(path: exported)
         check(imported.error == nil && imported.summary?.added == 0 && imported.summary?.duplicates == 2 && imported.added.isEmpty, "取り込み (登録済みは増やさない)")
+        // 書き出しの形式 (要件 109): Google の形式は取り込みで読め、テキスト置換の plist は macOS の plist として読める
+        let googlePath = resolved + "/export-google.txt"
+        let google = dictionary.exportFile(path: googlePath, format: .google)
+        let googleText = (try? String(contentsOfFile: googlePath, encoding: .utf8)) ?? ""
+        let googleBack = dictionary.importFile(path: googlePath)
+        check(google.error == nil && google.count == 2 && google.skipped == 0 && googleText.contains("きごうとう\t記号党\t名詞\t\n")
+              && googleBack.error == nil && googleBack.summary?.duplicates == 2 && googleBack.summary?.encoding == "UTF-8",
+              "書き出し: Google 日本語入力の形式 (UTF-8 タブ区切り。取り込むと登録済み 2)")
+        let plistPath = resolved + "/export.plist"
+        let plist = dictionary.exportFile(path: plistPath, format: .textSubstitution)
+        let plistItems = (try? Data(contentsOf: URL(fileURLWithPath: plistPath))).flatMap { (try? PropertyListSerialization.propertyList(from: $0, format: nil)) as? [[String: String]] }
+        check(plist.error == nil && plist.count == 2 && plist.skipped == 0 && plistItems?.count == 2
+              && plistItems?.contains(["phrase": "記号党", "shortcut": "きごうとう"]) == true,
+              "書き出し: テキスト置換の plist (PropertyListSerialization で読め、各要素が phrase と shortcut) \(plistItems ?? [])")
+        // リンクはデータフォルダーの外 (一時フォルダーの別の場所) に作る。中に作ると「データフォルダー内のファイルは上書きしない」でも断られ、
+        // シンボリックリンクの判定を確かめたことにならないため。理由の文も本体 (CheckExportTarget) のシンボリックリンクの文言か確かめる
+        let linkFolder = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("meltype-selftest-export-link-\(UUID().uuidString)")
+        if (try? FileManager.default.createDirectory(at: linkFolder, withIntermediateDirectories: true)) != nil {
+            let linkTarget = linkFolder.appendingPathComponent("export-victim.txt").path
+            let linkPath = linkFolder.appendingPathComponent("export-link.plist").path
+            try? Data("元の内容".utf8).write(to: URL(fileURLWithPath: linkTarget))
+            try? FileManager.default.createSymbolicLink(atPath: linkPath, withDestinationPath: linkTarget)
+            let linked = dictionary.exportFile(path: linkPath, format: .textSubstitution)
+            check(linked.error?.contains("シンボリックリンク") == true && linked.count == 0
+                  && (try? String(contentsOfFile: linkTarget, encoding: .utf8)) == "元の内容",
+                  "書き出し: どの形式でも書き出し先の検めを通る (データフォルダーの外のシンボリックリンクへも書かない) \(linked.error ?? "nil")")
+            try? FileManager.default.removeItem(at: linkFolder)
+        } else {
+            // 作れたときと同じ数だけ数える (項目の数が環境で変わらないように)
+            check(false, "書き出し: 一時フォルダーを作れない (シンボリックリンクへは書かない)")
+        }
         let bulk = dictionary.addMany([WordKey(reading: "まとめて", word: "纏めて"), changed, WordKey(reading: "x", word: "短い")])
         check(bulk.error == nil && bulk.added == [WordKey(reading: "まとめて", word: "纏めて")], "まとめての登録は、新しい語だけを返す")
         // 貼り付け (要件 100 D5): 画面と同じく、読んだ行を addMany に渡し、取り消しは新しく登録した語の remove
