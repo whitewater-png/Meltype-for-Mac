@@ -771,6 +771,7 @@ public static unsafe class Exports
     /// before・after はキャレットの前後の文字 (NULL 可。20 文字で切る)、level は判定の強さ (0 積極的・1 標準・2 慎重・3 手動)。
     /// ローマ字入力としてだけ調べる (かな入力の判定は調べられない)。学習 (languages.json) は読むだけで変えない。取れなければ NULL。meltype_free で解放する。
     /// 登録したスペルチェッカー (NSSpellChecker) を呼ぶので、メインスレッドから呼ぶこと (それ以外では登録した関数が -1 =「分からない」を返し、同梱の英単語表で答える)。
+    /// 戻りの行の種類が増えても (要件 104 の spellchecker-off・spellchecker-effect)、引数と型は同じで、画面 (DetectionExplanation.parse) は知らない行を飛ばすので、AbiVersion は上げない。
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "meltype_explain_detection")]
     public static byte* ExplainDetection(byte* typed, byte* before, byte* after, int level) => Text("判定の調べもの", () =>

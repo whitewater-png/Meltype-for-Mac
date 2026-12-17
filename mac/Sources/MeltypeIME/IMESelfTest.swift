@@ -16,6 +16,9 @@ import Carbon.HIToolbox
 ///   5. 入力モードの ID (InputSourceRegistration): 入力メニューの英数の辞書のキーを英数の ID にそろえる
 ///   6. クイック語句登録 (QuickAddWord): 登録キーの判定・読みの既定値の決め方 (要件 067)
 ///   7. 登録提案パネル (SuggestionPanel): 表示語の省略・高さ・表示枠の計算と上端固定
+///   8. パネルの動きと格子 (PanelMotion・GridCandidateView): 視差効果を減らすときの長さ・マスの位置と番号 (要件 091)
+///   9. 格子の番号・位置・見やすさ (GridCandidateView・GridCandidatePanel・PanelDisplayOptions): マスの番号 1〜9 と文字の枠・「7 / 24」・高さ・コントラストを上げるときの塗り・読み上げのラベル (要件 095)
+///  10. 格子の長い候補の全文 (GridCandidateView・GridFullTextTip): 省略されたかの判定・出す文字列・待ち時間・全文のパネルの置き場所・読み上げは全文 (要件 102)
 enum IMESelfTest {
     /// すべて通れば true。出力は辞書の管理画面の self-test と同じ (群ごとの件数・FAIL の行・最後に合計)。
     static func run(log: (String) -> Void) -> Bool {
@@ -33,6 +36,9 @@ enum IMESelfTest {
             ("入力モードの ID", checkModeID),
             ("クイック語句登録", checkQuickAddWord),
             ("登録提案パネル", checkSuggestionPanel),
+            ("パネルの動きと格子", checkPanelMotion),
+            ("格子の番号と位置", checkGridNumbers),
+            ("格子の長い候補の全文", checkGridFullText),
         ]
         for (name, body) in groups {
             let before = checks
@@ -74,6 +80,158 @@ enum IMESelfTest {
         check(QuickAddWord.defaultWord(viewText: String(repeating: "あ", count: 101), maxLength: 100) == "" && QuickAddWord.defaultWord(viewText: "a\nb", maxLength: 100) == "", "長すぎる・改行を含む文字は語の既定値にしない")
         check(QuickAddWord.normalized("き\u{3053}\u{3099}う\n") == "きごう" && QuickAddWord.normalized("が\u{3099}") != "", "ダイアログから返った濁点が分かれた文字は合成した形にそろえる (実機の不具合)")
         check(QuickAddWord.isHiragana("あー") && !QuickAddWord.isHiragana("ア") && !QuickAddWord.isHiragana("a") && !QuickAddWord.isHiragana(""), "ひらがな判定")
+    }
+
+    // ---- 8. パネルの動きと格子 (要件 091) ----
+
+    static func checkPanelMotion(_ check: (Bool, String) -> Void) {
+        check(PanelMotion.duration(0.12, reduceMotion: true) == 0, "視差効果を減らすなら動かさない (長さ 0)")
+        check(PanelMotion.duration(0.12, reduceMotion: false) == 0.12, "ふだんは決めた長さ")
+        check(PanelMotion.duration(-1, reduceMotion: false) == 0, "負の長さは 0")
+        check(PanelMotion.fadeInDuration > 0 && PanelMotion.fadeInDuration <= 0.15, "出すフェードは 0.15 秒以下 (打つ速さを邪魔しない)")
+        check(PanelMotion.fadeOutDuration > 0 && PanelMotion.fadeOutDuration <= PanelMotion.fadeInDuration, "消すフェードは出すより長くしない")
+        check(PanelMotion.selectionSlideDuration > 0 && PanelMotion.selectionSlideDuration <= 0.1, "選択の動きは 0.1 秒以下")
+
+        typealias G = GridCandidateView
+        check(G.cellRect(index: 0, columns: 5, cellWidth: 64, cellHeight: 22) == NSRect(x: 0, y: 0, width: 64, height: 22), "先頭のマスは左上")
+        check(G.cellRect(index: 7, columns: 5, cellWidth: 64, cellHeight: 22) == NSRect(x: 128, y: 22, width: 64, height: 22), "8 番目は 2 行目の 3 列目")
+        check(G.cellRect(index: -1, columns: 5, cellWidth: 64, cellHeight: 22) == .zero && G.cellRect(index: 0, columns: 0, cellWidth: 64, cellHeight: 22) == .zero,
+              "負の番号・列 0 は空の枠")
+        check(G.highlightRect(index: 0, columns: 5, cellWidth: 64, cellHeight: 22) == NSRect(x: 1, y: 1, width: 62, height: 20), "選択の角丸はマスの 1pt 内側")
+        check(G.index(at: NSPoint(x: 10, y: 5), count: 12, columns: 5, cellWidth: 64, cellHeight: 22) == 0, "左上の点は先頭")
+        check(G.index(at: NSPoint(x: 130, y: 30), count: 12, columns: 5, cellWidth: 64, cellHeight: 22) == 7, "2 行目の 3 列目は 7")
+        check(G.index(at: NSPoint(x: 200, y: 50), count: 12, columns: 5, cellWidth: 64, cellHeight: 22) == nil, "候補の数を超えるマス (13 番目) は無い")
+        check(G.index(at: NSPoint(x: -1, y: 5), count: 12, columns: 5, cellWidth: 64, cellHeight: 22) == nil
+              && G.index(at: NSPoint(x: 5, y: -1), count: 12, columns: 5, cellWidth: 64, cellHeight: 22) == nil, "外 (負の座標) は無い")
+        check(G.index(at: NSPoint(x: 321, y: 5), count: 12, columns: 5, cellWidth: 64, cellHeight: 22) == nil, "右端の列より右は無い")
+        check(G.index(at: NSPoint(x: 5, y: 5), count: 12, columns: 5, cellWidth: 0, cellHeight: 22) == nil, "マスの幅 0 なら無い")
+        let roundTrip = (0..<12).allSatisfy { i in
+            let cell = G.cellRect(index: i, columns: 5, cellWidth: 80, cellHeight: 22)
+            return G.index(at: NSPoint(x: cell.midX, y: cell.midY), count: 12, columns: 5, cellWidth: 80, cellHeight: 22) == i
+        }
+        check(roundTrip, "マスの真ん中の点は、そのマスの番号になる (12 マス)")
+        check(GridCandidatePanel.cellWidth(for: []) == 64 && GridCandidatePanel.cellWidth(for: ["あ"]) == 64, "短い候補のマスは 64pt")
+        check(GridCandidatePanel.cellWidth(for: [String(repeating: "あ", count: 40)]) == 120, "長い候補のマスは 120pt で止める")
+    }
+
+    // ---- 9. 格子の番号と位置 (要件 095) ----
+
+    static func checkGridNumbers(_ check: (Bool, String) -> Void) {
+        typealias G = GridCandidateView
+        typealias P = GridCandidatePanel
+        // 番号: Core の数字キー n は一覧の先頭から n 番目 (Index = n - 1) を選ぶ。格子は先頭から全部並べるので、マス i の番号は i + 1。
+        check((0..<9).allSatisfy { G.numberLabel(index: $0) == String($0 + 1) }, "先頭の 9 マスの番号は 1〜9 (数字キーが選ぶ候補と同じ順)")
+        check(G.numberLabel(index: 9) == nil && G.numberLabel(index: 23) == nil, "10 番目から先は番号なし (数字キーは 1〜9 だけ)")
+        check(G.numberLabel(index: -1) == nil, "負の番号は無い")
+        check(G.numberedCount == 9, "番号を出すのは 9 マス")
+
+        // 番号の位置と文字の枠
+        let cell = G.cellRect(index: 7, columns: 5, cellWidth: 80, cellHeight: 22)
+        let numberRect = G.numberRect(cell: cell, lineHeight: 13)
+        let numbered = G.textRect(cell: cell, lineHeight: 16, numbered: true)
+        let plain = G.textRect(cell: cell, lineHeight: 16, numbered: false)
+        check(cell.contains(numberRect), "番号はマスの中")
+        check(numberRect.minX - cell.minX < G.numberGutter && numberRect.maxX <= numbered.minX, "番号はマスの左の欄で、文字の枠と重ならない")
+        check(abs(numberRect.midY - cell.midY) < 0.001, "番号は上下の真ん中")
+        check(abs(numbered.midX - cell.midX) < 0.001 && abs(plain.midX - cell.midX) < 0.001, "番号のあるマスも無いマスも、文字の真ん中はマスの真ん中 (行で文字がずれない)")
+        check(plain == NSRect(x: cell.minX + 4, y: cell.minY + 3, width: 72, height: 16), "番号の無いマスの文字の枠は今までどおり左右 4pt")
+        check(numbered.width == cell.width - G.numberGutter * 2, "番号のあるマスの文字の枠は左右に番号の欄の幅を空ける")
+        check(G.textRect(cell: NSRect(x: 0, y: 0, width: 10, height: 22), lineHeight: 16, numbered: true).width == 0, "狭すぎるマスでも幅は負にならない")
+        let medium = "あいうえお"
+        let mediumWidth = (medium as NSString).size(withAttributes: [.font: G.font]).width
+        check(P.cellWidth(for: [medium]) - G.numberGutter * 2 >= mediumWidth, "120pt に収まる候補は、番号のあるマスでも省略されない")
+
+        // 「7 / 24」
+        check(P.positionText(selected: 6, count: 24) == "7 / 24", "7 番目を選んでいれば 7 / 24")
+        check(P.positionText(selected: 0, count: 2) == "1 / 2", "先頭は 1")
+        check(P.positionText(selected: 99, count: 5) == "5 / 5" && P.positionText(selected: -3, count: 5) == "1 / 5", "位置は範囲に収める")
+        check(P.positionText(selected: 0, count: 0) == "", "候補が無ければ空")
+
+        // 高さ (候補の数 → 行の数 → 中身の大きさ)。下の端に「7 / 24」の帯がある。
+        let l24 = P.layout(count: 24, cellWidth: 64)
+        check(l24.contentSize == NSSize(width: 64 * 5 + P.inset * 2, height: 22 * 5 + P.footerHeight + P.inset * 2), "24 個は 5 行 + 下の帯")
+        check(P.layout(count: 5, cellWidth: 64).contentSize.height == 22 + P.footerHeight + P.inset * 2, "5 個は 1 行")
+        check(P.layout(count: 6, cellWidth: 64).contentSize.height - P.layout(count: 5, cellWidth: 64).contentSize.height == 22, "6 個で 2 行になる (1 行分高くなる)")
+        check(P.layout(count: 0, cellWidth: 64) == P.layout(count: 1, cellWidth: 64), "候補が 0 でも 1 行")
+        check(l24.footerFrame.minY == P.inset && l24.footerFrame.height == P.footerHeight, "帯はいちばん下")
+        check(l24.gridFrame.minY == l24.footerFrame.maxY && l24.gridFrame.maxY + P.inset == l24.contentSize.height, "格子は帯のすぐ上で、上の余白は今までどおり")
+        check(l24.footerFrame.maxX <= l24.gridFrame.maxX && l24.footerFrame.minX >= l24.gridFrame.minX, "帯は格子の幅の中")
+        check(l24.gridFrame.size == NSSize(width: 64 * 5, height: 22 * 5), "格子の大きさはマスの数どおり")
+
+        // コントラストを上げる (ふだんは 091 のまま)
+        check(PanelDisplayOptions.hoverAlpha(increaseContrast: false) == 0.08, "ふだんのマウスの塗りは今までどおり 0.08")
+        check(PanelDisplayOptions.hoverAlpha(increaseContrast: true) > PanelDisplayOptions.hoverAlpha(increaseContrast: false), "コントラストを上げるならマウスの塗りを濃く")
+        check(PanelDisplayOptions.selectionBorderWidth(increaseContrast: false) == 0, "ふだんは選んだマスに縁なし")
+        check(PanelDisplayOptions.selectionBorderWidth(increaseContrast: true) > 0, "コントラストを上げるなら選んだマスに縁")
+
+        // 読み上げのラベル
+        check(G.accessibilityLabel(text: "川", index: 0) == "川、1 番", "番号のあるマスは文字と番号を読む")
+        check(G.accessibilityLabel(text: "皮", index: 9) == "皮", "番号の無いマスは文字だけ")
+    }
+
+    // ---- 10. 格子の長い候補の全文 (要件 102) ----
+
+    static func checkGridFullText(_ check: (Bool, String) -> Void) {
+        typealias G = GridCandidateView
+        typealias P = GridCandidatePanel
+        typealias T = GridFullTextTip
+        // 省略されたか: 文字の幅が、マスの文字の枠 (番号のあるマスは左右 12pt ずつ、無いマスは 4pt ずつ空ける) より広いか。
+        let long = String(repeating: "あ", count: 40)
+        let longWidth = P.cellWidth(for: [long])
+        check(longWidth == 120 && G.fullText(text: long, index: 12, cellWidth: longWidth) == long, "120pt で切れる長い候補は全文を出す (番号の無いマス)")
+        check(G.fullText(text: long, index: 0, cellWidth: longWidth) == long, "120pt で切れる長い候補は全文を出す (番号のあるマス)")
+        let short = "川"
+        let shortWidth = P.cellWidth(for: [short, long])
+        check(G.fullText(text: short, index: 0, cellWidth: shortWidth) == nil && G.fullText(text: short, index: 12, cellWidth: shortWidth) == nil, "収まる候補は出さない")
+        check(G.isTruncated(textWidth: 100, cellWidth: 120, numbered: true) && !G.isTruncated(textWidth: 100, cellWidth: 120, numbered: false),
+              "番号のあるマスは枠が狭い (96pt) ので、番号の無いマス (112pt) より先に省略になる")
+        check(!G.isTruncated(textWidth: 96, cellWidth: 120, numbered: true) && !G.isTruncated(textWidth: 112, cellWidth: 120, numbered: false)
+              && G.isTruncated(textWidth: 112.5, cellWidth: 120, numbered: false), "ちょうど枠の幅なら省略しない (超えたら省略)")
+        check(G.isTruncated(textWidth: 1, cellWidth: 0, numbered: false) && !G.isTruncated(textWidth: 0, cellWidth: 0, numbered: true), "マスが狭すぎても判定は崩れない (幅 0 の文字は省略しない)")
+        let medium = "あいうえお"
+        let mediumWidth = P.cellWidth(for: [medium])
+        check(G.fullText(text: medium, index: 0, cellWidth: mediumWidth) == nil && G.fullText(text: medium, index: 12, cellWidth: mediumWidth) == nil,
+              "マスの幅を決めた候補 (いちばん広い候補) は、番号のあるマスでも省略にならない")
+        check(G.fullText(text: "   ", index: 12, cellWidth: 0) == nil && G.fullText(text: "", index: 0, cellWidth: 0) == nil, "空・空白だけの候補は出さない")
+
+        // 待ち時間
+        check(T.showDelay >= 0.3 && T.showDelay <= 0.6, "全文を出すまでの待ち時間は 0.4 秒ほど")
+        check(T.hoverStep(wasShowing: false, nextTruncated: true) == .showAfter(T.showDelay), "全文を出していなければ待ってから出す")
+        check(T.hoverStep(wasShowing: true, nextTruncated: true) == .replaceNow,
+              "全文を出したまま隣の切れたマスへ動かしたら待たずに、消さずにその場で替える (ちらつかない)")
+        check(T.hoverStep(wasShowing: true, nextTruncated: false) == .hide && T.hoverStep(wasShowing: false, nextTruncated: false) == .hide,
+              "切れていないマス (かマスの外) へ動かしたら全文を消す")
+
+        // 全文のパネルの大きさ (折り返しの幅の上限・余白)
+        check(T.maxTextWidth == 480 && T.maxLines == 3, "全文は 480pt で折り返し、3 行まで")
+        let size = T.panelSize(textSize: NSSize(width: 100.2, height: 15.6))
+        check(size == NSSize(width: 101 + T.horizontalPadding * 2, height: 16 + T.verticalPadding * 2), "パネルは文字の大きさ (切り上げ) + 余白")
+        check(T.panelSize(textSize: NSSize(width: 900, height: 16)).width == T.maxTextWidth + T.horizontalPadding * 2, "全文のパネルの幅は 480pt + 余白で止める")
+
+        // 全文のパネルの置き場所 (画面の座標。左下が原点)
+        let screen = NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let cell = NSRect(x: 600, y: 500, width: 120, height: 22)
+        let tipSize = NSSize(width: 200, height: 22)
+        let below = T.frame(size: tipSize, cell: cell, visibleFrame: screen)
+        check(abs(below.midX - cell.midX) < 0.001 && below.maxY == cell.minY - T.gap, "全文はマスの真ん中の下")
+        check(!below.intersects(cell), "全文はマスに重ならない (切れた文字と見比べられる)")
+        let bottomCell = NSRect(x: 600, y: 10, width: 120, height: 22)
+        let above = T.frame(size: tipSize, cell: bottomCell, visibleFrame: screen)
+        check(above.minY == bottomCell.maxY + T.gap && screen.contains(above), "下に入らなければマスの上")
+        let right = T.frame(size: tipSize, cell: NSRect(x: 1400, y: 500, width: 40, height: 22), visibleFrame: screen)
+        check(right.maxX == screen.maxX && screen.contains(right), "右の端からはみ出さない")
+        let left = T.frame(size: tipSize, cell: NSRect(x: 0, y: 500, width: 40, height: 22), visibleFrame: screen)
+        check(left.minX == screen.minX && screen.contains(left), "左の端からはみ出さない")
+        let narrow = NSRect(x: 100, y: 0, width: 150, height: 900)
+        check(T.frame(size: tipSize, cell: NSRect(x: 150, y: 500, width: 40, height: 22), visibleFrame: narrow).minX == narrow.minX, "画面より広ければ左の端にそろえる")
+
+        // 読み上げ (095 の要素): 描くときの省略に関わらず全文を読む
+        check(G.accessibilityLabel(text: long, index: 0) == long + "、1 番", "読み上げは切れたマスでも全文と番号を読む")
+        check(G.accessibilityLabel(text: long, index: 12) == long, "番号の無い切れたマスも全文を読む")
+
+        // コントラストを上げる (ふだんは縁なし)
+        check(PanelDisplayOptions.tipBorderWidth(increaseContrast: false) == 0, "ふだんは全文のパネルに縁なし")
+        check(PanelDisplayOptions.tipBorderWidth(increaseContrast: true) > 0, "コントラストを上げるなら全文のパネルに縁")
     }
 
     // ---- 7. 登録提案パネル ----

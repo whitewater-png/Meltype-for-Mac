@@ -4760,7 +4760,7 @@ public sealed partial class CompositionController
         if (_headCount == 0 && _options.Prediction() && _text.Mode is DisplayMode.Auto or DisplayMode.Hiragana && !_text.IsAlphanumeric && !EndsWithEnglish(final: false) &&
             reading.Length >= _options.PredictionMinLength())
         {
-            _predictions = CollectPredictions(reading);
+            _predictions = CollectPredictions(reading, _options.UserDictionary, _options.History, _options.Predictions, _forgottenPredictions);
         }
         else _predictions = [];
         if (_predictions.Count == 0) _predicting = false;
@@ -4772,31 +4772,35 @@ public sealed partial class CompositionController
     /// 出どころの順は崩さず、同じ出どころの中を使用頻度 (回数が多い・最近使った) の順にする。
     /// ユーザー辞書とエンジンの予測は、履歴に使用実績のある語を上に引き上げ (実績の無い語は元の順のまま)、
     /// 履歴由来の予測は頻度スコア順 (ConversionHistory.StartingWith) で並ぶ。
+    /// ユーザー辞書・自作の専門用語集・履歴の前方一致は、全件をなめずに読みの順の索引で引く (要件 098。結果と順は変えていない)。
+    /// static にしてあるのは、テストが変える前の写し (LegacyPrediction098) と同じ入力で照合するため。予測のエンジン (predictions) は、
+    /// 今までどおり、ユーザー辞書・専門用語集で 8 個に満たないときだけ呼ぶ。
     /// </summary>
-    private List<string> CollectPredictions(string reading)
+    internal static List<string> CollectPredictions(string reading, UserDictionary? userDictionary, ConversionHistory? conversionHistory,
+        Func<string, IReadOnlyList<string>>? predictions, IReadOnlySet<string> forgotten)
     {
-        var usage = _options.History?.Usage() ?? [];
+        var usage = conversionHistory?.Usage() ?? [];
         double Used(string word) => usage.TryGetValue(word, out var score) ? score : 0;
         // OrderByDescending は安定なので、実績の無い語 (スコア 0) は元の並びを保つ。
         IEnumerable<string> Sources()
         {
-            if (_options.UserDictionary is { } dictionary)
+            if (userDictionary is { } dictionary)
             {
-                foreach (var word in dictionary.Words.Where(w => w.Reading.StartsWith(reading, StringComparison.Ordinal)).Select(w => w.Word).OrderByDescending(Used)) yield return word;
+                foreach (var word in dictionary.PredictWords(reading).OrderByDescending(Used)) yield return word;
             }
-            if (_options.UserDictionary is { } termSource)
+            if (userDictionary is { } termSource)
             {
                 // 自作の専門用語集の語は、ユーザー辞書の語の次 (同梱の専門用語集の語の使用実績に負けない)
                 foreach (var word in termSource.PredictUserTerms(reading).OrderByDescending(Used)) yield return word;
                 foreach (var word in termSource.PredictTerms(reading).OrderByDescending(Used)) yield return word;
             }
-            if (reading.Length <= MaxPredictionReadingLength && _options.Predictions?.Invoke(reading) is { } engine)
+            if (reading.Length <= MaxPredictionReadingLength && predictions?.Invoke(reading) is { } engine)
             {
-                foreach (var word in engine.OrderByDescending(Used).Where(w => !_forgottenPredictions.Contains(w))) yield return word;
+                foreach (var word in engine.OrderByDescending(Used).Where(w => !forgotten.Contains(w))) yield return word;
             }
-            if (_options.History is { } history)
+            if (conversionHistory is { } history)
             {
-                foreach (var (_, text) in history.StartingWith(reading).Where(e => !_forgottenPredictions.Contains(e.Text))) yield return text;
+                foreach (var (_, text) in history.StartingWith(reading).Where(e => !forgotten.Contains(e.Text))) yield return text;
             }
         }
         return Sources().Where(w => w.Length > 0 && w != reading).Distinct().Take(MaxPredictions).ToList();

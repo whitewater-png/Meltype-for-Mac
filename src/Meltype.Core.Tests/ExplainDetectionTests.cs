@@ -266,6 +266,102 @@ internal static class ExplainDetectionTests
         finally { cleanup(); }
     }
 
+    // ---- スペルチェッカーを使わない場合 (要件 104、改善案 D7) ----
+
+    /// <summary>
+    /// 実機の NSSpellChecker のまね: 決めた語も英単語と答え、それ以外は同梱の英単語表と同じに答える。
+    /// 同梱の表そのもの (BuiltInWordChecker.Shared) とは別の物なので、「スペルチェッカーを使わない」条件を試す。
+    /// </summary>
+    private sealed class ExtraWordsChecker(params string[] words) : IWordChecker
+    {
+        public bool IsAvailable => true;
+        public bool IsWord(string lower) => words.Contains(lower) || BuiltInWordChecker.Shared.IsWord(lower);
+    }
+
+    private static string ExplainWith(IWordChecker checker, string typed, string before = "", string after = "") =>
+        DictionaryManagement.ExplainDetection(typed, before, after, DetectionLevel.Balanced, CompositionTests.Detector, new LanguageMemory(null), checker);
+
+    private static string? SpellCheckerEffectLine(string result) =>
+        result.Split('\n').Select(l => l.Split('\t')).Where(f => f.Length == 2 && f[0] == "spellchecker-effect").Select(f => f[1]).SingleOrDefault();
+
+    /// <summary>区間の文字列 (EN:語|JA:かな) の、英語の区間の英字の数。</summary>
+    private static int EnglishLetters(string segments) =>
+        segments.Split('|').Where(p => p.StartsWith("EN:", StringComparison.Ordinal)).Sum(p => p.Length - 3);
+
+    [Test]
+    public static void SpellCheckerOff_AnswersWordForWholeInput_ChangesResult()
+    {
+        // K84 (NSSpellChecker の答えの表での比較): 日本語を含む入力全体をスペルチェッカーが英単語と答え、英字のままになる。
+        // スペルチェッカーが入力全体を英単語と答える場合、同梱の英単語表で判定し直すと区間が変わり、変わった向き (英字が多い) を出す。
+        var inputs = new[] { "residentsga", "konosugarwo", "beginsmo", "bokumoexplains", "senseidefaculty", "kyoutotelevision" };
+        var moreEnglish = 0;
+        foreach (var typed in inputs)
+        {
+            var result = ExplainWith(new ExtraWordsChecker(typed), typed);
+            var variant = Variant(result, "spellchecker-off") ?? Array.Empty<string>();
+            Assert.Equal(4, variant.Length, typed + ": スペルチェッカーを使わない条件がある");
+            if (variant.Length != 4) continue;
+            // 同梱の英単語表での区間 = 同梱の表を渡したときの 1 行目 (判定そのものは変えていない)
+            var listed = Segments(Explain(typed, new LanguageMemory(null)));
+            Assert.Equal(listed, variant[2], typed + ": 同梱の英単語表で判定し直した区間");
+            var changed = Segments(result) != listed;
+            Assert.Equal(changed ? "1" : "0", variant[3], typed + ": 変わったかの印");
+            var effect = SpellCheckerEffectLine(result);
+            Assert.True(changed == (effect is not null), $"{typed}: 変わったときだけ向きを出す ({effect ?? "なし"})");
+            if (!changed) continue;
+            var difference = EnglishLetters(Segments(result)) - EnglishLetters(listed);
+            Assert.Equal(difference > 0 ? "more-english" : difference < 0 ? "less-english" : "split", effect, typed + ": 向き");
+            if (effect == "more-english") moreEnglish++;
+        }
+        Assert.True(moreEnglish > 0, "スペルチェッカーが英単語と答えたために英字が多くなる入力がある");
+    }
+
+    [Test]
+    public static void SpellCheckerOff_SameAnswersAsList_DoesNotChange()
+    {
+        // スペルチェッカーが同梱の英単語表と同じに答える (英単語と答えない語がある) なら、区間は変わらず、向きの行も出さない
+        foreach (var typed in new[] { "kyouhagithubwotsukau", "residentsga", "repo", "hello" })
+        {
+            var result = ExplainWith(new ExtraWordsChecker(), typed);
+            var variant = Variant(result, "spellchecker-off");
+            Assert.True(variant is { } && variant[3] == "0" && variant[2] == Segments(result), typed + ": 変わらない");
+            Assert.True(SpellCheckerEffectLine(result) is null, typed + ": 向きの行は出さない");
+            Assert.Equal(Segments(Explain(typed, new LanguageMemory(null))), Segments(result), typed + ": 1 行目も同梱の表と同じ");
+        }
+    }
+
+    [Test]
+    public static void SpellCheckerOff_NotTriedWithTheBundledList()
+    {
+        // 渡されたのが同梱の英単語表そのもの (Linux・テスト・画面がスペルチェッカーを登録していない) なら、比べるものが無いので試さない
+        var result = Explain("residentsga", new LanguageMemory(null));
+        Assert.True(Variant(result, "spellchecker-off") is null && SpellCheckerEffectLine(result) is null, "同梱の表なら試さない");
+    }
+
+    [Test]
+    public static void SpellCheckerEffect_Direction()
+    {
+        static CompositionSegment En(string raw) => new(true, "", raw);
+        static CompositionSegment Ja(string raw, string kana) => new(false, kana, raw);
+        Assert.Equal("more-english", DictionaryManagement.SpellCheckerEffect([En("residentsga")], [En("residents"), Ja("ga", "が")]), "スペルチェッカーで英字が多い");
+        Assert.Equal("less-english", DictionaryManagement.SpellCheckerEffect([En("residents"), Ja("ga", "が")], [En("residentsga")]), "スペルチェッカーで英字が少ない");
+        Assert.Equal("split", DictionaryManagement.SpellCheckerEffect([En("ab"), Ja("cd", "こ")], [Ja("ab", "あ"), En("cd")]), "英字の数が同じで区切り方が違う");
+        Assert.Equal(null, DictionaryManagement.SpellCheckerEffect([En("ab"), Ja("cd", "こ")], [En("ab"), Ja("cd", "こ")]), "同じなら null");
+        Assert.Equal(null, DictionaryManagement.SpellCheckerEffect([], []), "区間なしも null");
+    }
+
+    [Test]
+    public static void SpellCheckerOff_RestoresDetectorChecker()
+    {
+        // 同梱の表に替えて判定し直したあとも、渡したスペルチェッカーで残りを調べ、判定器の設定は元に戻す
+        var detector = CompositionDetector.CreateDefault();
+        var mine = new ExtraWordsChecker("residentsga");
+        detector.SpellChecker = mine;
+        var checker = new ExtraWordsChecker("residentsga");
+        DictionaryManagement.ExplainDetection("residentsga", "", "", DetectionLevel.Balanced, detector, new LanguageMemory(null), checker);
+        Assert.True(ReferenceEquals(detector.SpellChecker, mine), "判定器のスペルチェッカーは元に戻す");
+    }
+
     [Test]
     public static void ContextIsCutLikeTheIme()
     {
