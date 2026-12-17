@@ -1,0 +1,9 @@
+# 要件 118: 法律の略称の読みで Space を押すと、変換の候補に正式な題名を出す (docs/requirements/118-law-official-titles.md)。
+# 候補に足すだけで、Enter の確定は変えない。この表は確定の文字だけを見るので、全部が守る行。候補に出ることは LawTitles118Tests で見る。
+# 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打って Enter した結果を測る。実機の記録ではない。
+danjokoyoukikaikintouhou	だんじょこようきかいきんとうほう	full	要件 118 Core 2026-12-15 (守る: Enter の確定は今までどおり)
+kojinjouhouhogohouwo	こじんじょうほうほごほうを	full	要件 118 Core 2026-12-15 (守る: Enter の確定は今までどおり)
+dokkinhou	どっきんほう	full	要件 118 Core 2026-12-15 (守る: Enter の確定は今までどおり)
+fuueihoushin	ふうえいほうしん	full	要件 118 Core 2026-12-15 (守る: 語の途中の読みには当たらない)
+bangouhoukouza	ばんごうほうこうざ	full	要件 118 Core 2026-12-15 (守る: 語の途中の読みには当たらない)
+fuueihouni	ふうえいほうに	full	要件 118 Core 2026-12-15 (守る: Enter の確定は今までどおり)
