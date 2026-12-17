@@ -42,15 +42,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         windowController = controller
         showMainWindow()
         // IME (別のプロセス) が登録・分野の切り替えをしたら、一覧に反映する (本体は版を比べるだけなので軽い)。
+        // 読み直すのは、窓が見えている間の、選んでいるタブだけ (MainWindowController.pollChanges。要件 100 O17)。
         let timer = Timer(timeInterval: 1.5, repeats: true) { [weak self] _ in self?.windowController?.pollChanges() }
         RunLoop.main.add(timer, forMode: .common)
         pollTimer = timer
     }
 
     /// ウインドウを前に出す (入力メニューから開いたとき・Dock から開き直したとき)。
+    /// 初めて出すときは真ん中に置く。ただし前に閉じたときの位置・大きさを覚えていれば、そこに出す (MainWindowController)。
     private func showMainWindow() {
-        guard let window = windowController?.window else { return }
-        if !window.isVisible { window.center() }
+        guard let controller = windowController, let window = controller.window else { return }
+        if !window.isVisible && !controller.restoredFrame { window.center() }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -70,6 +72,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// ウインドウを閉じたら終わる (設定アプリと同じ。次に開くときは入力メニューから)。
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+
+    /// ユーザー辞書の取り込み (裏のスレッド) の途中なら、終わるまで待ってから終える (窓を閉じた・⌘Q。取り込んだ語を、知らせずに失わないため。要件 110)。
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let controller = windowController else { return .terminateNow }
+        let now = controller.quitWhenIdle { NSApp.reply(toApplicationShouldTerminate: true) }
+        return now ? .terminateNow : .terminateLater
+    }
 
     func applicationWillTerminate(_ notification: Notification) {
         pollTimer?.invalidate()

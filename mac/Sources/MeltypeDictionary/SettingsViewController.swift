@@ -6,9 +6,13 @@ import MeltypeDictionaryKit
 
 /// 「設定」のタブ: Mac で効く Meltype の設定 (ライブ変換・自動判定の強さ・句読点・予測変換など) を、グループごとのカードで編集する。
 /// 項目・名前・要約・説明・範囲は本体 (libMeltypeNative の MacSettingsCatalog) が決める。変更はすぐ config.json に保存され (OK ボタンは無い)、
-/// 動いている IME の入力欄にも少し待つと反映される。入力メニューの切り替え (別のプロセス) は、定期的に読み直して画面に反映する。
+/// 動いている IME の入力欄にも少し待つと反映される。入力メニューの切り替え (別のプロセス) は、定期的に読み直して画面に反映する
+/// (このタブを選んでいる間だけ。config.json の更新時刻・大きさ・ファイルの番号が変わったときだけ中身を読む。要件 100 O17)。
 /// 見た目は Mac の「システム設定」に寄せる: 左に検索とグループの一覧、右にグループごとの見出しと角の丸いカード。
 /// 各項目は名前・1 行の要約・例を常に出し、全文の説明は「詳しく」で開く (説明が長い項目が多く、全部を出すと一覧が長くなりすぎるため)。
+/// 変更と「既定値に戻す」は ⌘Z で取り消せる (前の値を setSetting で書き戻す。既定値に戻したときは 1 回の ⌘Z で全部戻す)。
+/// 既定から変えた項目は、名前の左に小さな ● (アクセントカラー) を付け、部品の読み上げの名前に「既定から変更」を足す。
+/// 左の「変更した項目だけ」で、変えた項目だけに絞れる (検索と一緒に効く)。既定値は本体の一覧の defaultValue (要件 105)。
 final class SettingsViewController: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
     /// 項目 1 つ分の画面の部品。
     private final class Row {
@@ -36,6 +40,10 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         var userOpen = false
         /// 検索中に利用者が「詳しく」を押した状態 (nil = 検索の結果に任せる)。検索を消すと忘れる。
         var searchOpen: Bool?
+        /// 既定から変えたときに名前の左に出す ●。
+        var changedMark: NSTextField?
+        /// 部品 (controls と同じ並び) の、もとの読み上げの名前。既定から変えたあいだは「、既定から変更」を足して部品に入れる。
+        var controlLabels: [String] = []
 
         init(item: SettingItem) { self.item = item }
 
@@ -72,6 +80,8 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
     private let problemLabel = UI.wrapping("", secondary: false)
     private let noMatchLabel = UI.label("一致する設定はありません", secondary: true)
     private let searchField = NSSearchField()
+    /// 既定から変えた項目だけを出す切り替え (検索と一緒に効く)。名前に変えた項目の数を添える。
+    private let changedOnlyButton = NSButton(checkboxWithTitle: SettingsLayout.changedOnlyTitle(count: 0), target: nil, action: nil)
     private let groupTable = NSTableView()
     /// グループの一覧の選択を、画面のスクロールに合わせて変えている最中か (そのときは選択でスクロールし直さない)。
     private var syncingSelection = false
@@ -79,6 +89,19 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
     /// このタブを入れているウインドウ (タブを切り替えると view.window が nil になるので、シートはこちらを使う)。
     weak var hostWindow: NSWindow?
     private var window: NSWindow? { view.window ?? hostWindow }
+    /// 設定の変更の取り消しを積む undoManager (MainWindowController が設定のタブ用のものを渡す。このタブを選んでいる間の ⌘Z がこれを使う)。
+    /// window.undoManager は選んでいるタブで変わるので経由しない。
+    var settingsUndoManager: UndoManager?
+    /// config.json の印 (変わったときだけ、定期的な読み直しで中身を読む)。
+    private var configWatch = FileChangeWatch()
+    /// 保存場所は動いている間は変わらないので、1 回だけ本体に聞く。取れないとき (nil) は、今までどおり毎回読む。
+    private lazy var configPath: String? = dictionary.dataDirectory.map { ($0 as NSString).appendingPathComponent("config.json") }
+
+    /// 定期的な読み直しで、config.json の中身を読むか (印が変わった・初めて・前に反映しきれなかった)。
+    private func configNeedsReload() -> Bool {
+        guard let configPath else { return true }
+        return configWatch.changed(FileStamp.read(path: configPath))
+    }
 
     private static let zenzaiKey = "Zenzai"
     /// Zenzai のモデルの状態 (「● ダウンロード中 (xx%)」「● 失敗: …」「● 準備できました」)。状態が無いときは隠す。長い文は折り返す。
@@ -208,7 +231,9 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         ])
         problemTop = scrollView.topAnchor.constraint(equalTo: problemLabel.bottomAnchor, constant: 8)
         view = root
-        reload()
+        // 印を先に覚えてから読む (読んだ後に書き換わったら、次の確認で印が違って読み直す)
+        _ = configNeedsReload()
+        if !reload() { configWatch.invalidate() }
     }
 
     /// 理由の文を出しているあいだ、一覧をその下に下げる。
@@ -228,6 +253,13 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         searchField.target = self
         searchField.action = #selector(searchChanged(_:))
         searchField.translatesAutoresizingMaskIntoConstraints = false
+
+        changedOnlyButton.target = self
+        changedOnlyButton.action = #selector(changedOnlyChanged(_:))
+        changedOnlyButton.controlSize = .small
+        changedOnlyButton.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        changedOnlyButton.setAccessibilityHelp("既定から変えた設定だけを出します。検索と一緒に使えます")
+        changedOnlyButton.translatesAutoresizingMaskIntoConstraints = false
 
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("group"))
         column.resizingMask = .autoresizingMask
@@ -254,12 +286,16 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         let sidebar = NSView()
         sidebar.translatesAutoresizingMaskIntoConstraints = false
         sidebar.addSubview(searchField)
+        sidebar.addSubview(changedOnlyButton)
         sidebar.addSubview(tableScroll)
         NSLayoutConstraint.activate([
             searchField.topAnchor.constraint(equalTo: sidebar.topAnchor, constant: 10),
             searchField.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor),
             searchField.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor),
-            tableScroll.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: 8),
+            changedOnlyButton.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: 8),
+            changedOnlyButton.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 2),
+            changedOnlyButton.trailingAnchor.constraint(lessThanOrEqualTo: sidebar.trailingAnchor),
+            tableScroll.topAnchor.constraint(equalTo: changedOnlyButton.bottomAnchor, constant: 8),
             tableScroll.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor),
             tableScroll.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor),
             tableScroll.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor),
@@ -339,6 +375,9 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
             }
             sections.append(section)
         }
+        // 既定値を返さない本体 (古い版) では、変えた項目を見分けられないので、切り替えを使えなくする
+        changedOnlyButton.isEnabled = SettingsLayout.knowsDefaults(catalog.items)
+        if !changedOnlyButton.isEnabled { changedOnlyButton.state = .off }
         groupTable.reloadData()
         applySearch()
     }
@@ -488,6 +527,8 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         }
         // 読み上げの補足は、どの種類の部品 (スイッチ・選択・数の欄・ステッパー) も同じ文 (要約 + 例 + 全文の説明)
         for part in row.controls { part.setAccessibilityHelp(row.help) }
+        // もとの読み上げの名前を覚えておく (既定から変えたあいだは「、既定から変更」を足す。updateChangedMarks)
+        row.controlLabels = row.controls.map { $0.accessibilityLabel() ?? item.label }
         control.translatesAutoresizingMaskIntoConstraints = false
         control.setContentHuggingPriority(.required, for: .horizontal)
         control.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -509,6 +550,21 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
             control.bottomAnchor.constraint(lessThanOrEqualTo: rowView.bottomAnchor, constant: -5),
         ])
         row.view = rowView
+
+        // 既定から変えた印 (●)。名前の 1 行目の左、行の余白 (12pt) に置く。読み上げは部品の名前で伝えるので、要素にしない
+        let mark = NSTextField(labelWithString: "●")
+        mark.font = .systemFont(ofSize: 8)
+        mark.textColor = .controlAccentColor
+        mark.toolTip = "既定から変更"
+        mark.isHidden = true
+        Self.hideFromAccessibility(mark)
+        mark.translatesAutoresizingMaskIntoConstraints = false
+        rowView.addSubview(mark)
+        NSLayoutConstraint.activate([
+            mark.trailingAnchor.constraint(equalTo: left.leadingAnchor, constant: -2),
+            mark.centerYAnchor.constraint(equalTo: name.topAnchor, constant: 8),
+        ])
+        row.changedMark = mark
 
         // 行の上の区切り線 (左右を 12pt あける)
         let separatorBox = NSBox()
@@ -581,10 +637,13 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
     /// 検索の文字で行を絞る。一致しない行・その区切り線・一致の無いグループ (見出しとカード) を隠し、左の一覧では薄くする。
     /// 子が一致したら親も出す (薄くした子だけが、何の子か分からないまま出ないように)。
     /// 隠れている全文の説明でだけ一致した行は、説明を開いて一致した理由を見せる (検索を消すと、利用者が開いていた / 閉じていた状態に戻す)。
+    /// 「変更した項目だけ」のときは、既定から変えた項目 (と、その子の親) に限る。絞り込みを決めるのは、検索を変えたとき・切り替えたときだけ
+    /// (出しているあいだに既定の値へ戻した行は、印だけ消えて行は残る。押した部品が手元から消えないように)。
     private func applySearch() {
         let query = searchField.stringValue
         let searching = !SettingsLayout.isEmptyQuery(query)
-        let shown = SettingsLayout.shownKeys(sections.flatMap { $0.rows.map(\.item) }, query: query)
+        let changedOnly = changedOnlyButton.isEnabled && changedOnlyButton.state == .on
+        let shown = SettingsLayout.shownKeys(sections.flatMap { $0.rows.map(\.item) }, query: query, changedOnly: changedOnly, values: values)
         let wasNoMatch = !noMatchLabel.isHidden
         var anyMatch = false
         for section in sections {
@@ -607,11 +666,19 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
             section.view.isHidden = first
             anyMatch = anyMatch || !first
         }
+        noMatchLabel.stringValue = SettingsLayout.noMatchMessage(query: query, changedOnly: changedOnly)
         noMatchLabel.isHidden = anyMatch || sections.isEmpty
         // 読み上げは、一致があった状態から無くなったときだけ (一致の無いまま打ち続けても、1 文字ごとに読ませない)
         if !noMatchLabel.isHidden && !wasNoMatch { UI.announce(noMatchLabel.stringValue, in: window) }
         groupTable.reloadData()
         syncSelectionToScroll()
+    }
+
+    /// 「変更した項目だけ」を切り替えた。検索と同じく絞り込み直して、先頭から見せる。
+    @objc private func changedOnlyChanged(_ sender: NSButton) {
+        applySearch()
+        scrollView.contentView.scroll(to: .zero)
+        scrollView.reflectScrolledClipView(scrollView.contentView)
     }
 
     // ---- 左のグループの一覧 ----
@@ -704,21 +771,29 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
     // ---- 読み込み ----
 
     /// 本体から読み直して画面に反映する。config.json が読めなければ、理由を出して操作できなくする。
-    private func reload() {
+    /// 返り値: 読んだ値を全部画面に反映できたか。操作中の部品を書き換えずに残したとき・config.json を読めなかったときは false
+    /// (定期的な読み直しで、印が同じでも次にもう一度読む。読めないあいだは今までどおり毎回読む)。
+    @discardableResult
+    private func reload() -> Bool {
         guard let catalog = dictionary.settings() else {
             showProblem("設定ファイル (config.json) を読めません。ファイルが壊れていないか確認してください (「ファイル」メニューの「データフォルダを開く」)。壊れたままの設定は書き換えません。")
             setEnabled(false)
-            return
+            return false
         }
         showProblem(nil)
         if rows.isEmpty {
             build(catalog)
             setEnabled(true, force: true)
-            return
+            return true
         }
         var changed = false
+        var deferred = false
         for item in catalog.items {
-            guard let row = rows[item.key], values[item.key] != item.value, !row.isBusy() else { continue }
+            guard let row = rows[item.key], values[item.key] != item.value else { continue }
+            if row.isBusy() {
+                deferred = true
+                continue
+            }
             row.refresh(item.value)
             values[item.key] = item.value
             changed = true
@@ -726,6 +801,7 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         // 値が変わったとき (親の値が変わったかもしれない) と、読めない状態から戻ったときだけ、子の操作可否を合わせ直す
         // (1.5 秒ごとの読み直しのたびに全部の部品を塗り直さない)
         setEnabled(true, force: changed)
+        return !deferred
     }
 
     /// config.json を読めるかどうかで、全体を操作できる / できないにする。読めるときも、親が OFF の子は操作できないまま。
@@ -752,19 +828,44 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
             row.unavailableNote?.isHidden = !controlsEnabled || available
             row.detailsButton?.contentTintColor = available ? .controlAccentColor : .tertiaryLabelColor
         }
+        // 値が変わったときに呼ばれるので、既定から変えた印もここで合わせる (変更・⌘Z・既定値に戻す・読み直し)
+        updateChangedMarks()
     }
 
-    /// ほかのプロセス (入力メニュー) の変更を拾う。
+    /// 既定から変えた項目に ● を出し、部品の読み上げの名前に「既定から変更」を足す。切り替えの名前の数も合わせる。
+    /// 絞り込み (「変更した項目だけ」) はここでは決め直さない (applySearch の説明)。
+    private func updateChangedMarks() {
+        var count = 0
+        for row in rows.values {
+            let changed = SettingsLayout.isChanged(row.item, value: values[row.item.key])
+            if changed { count += 1 }
+            row.changedMark?.isHidden = !changed
+            for (control, label) in zip(row.controls, row.controlLabels) {
+                let text = SettingsLayout.changedAccessibilityLabel(label, changed: changed)
+                if control.accessibilityLabel() != text { control.setAccessibilityLabel(text) }
+            }
+        }
+        let title = SettingsLayout.changedOnlyTitle(count: count)
+        if changedOnlyButton.title != title { changedOnlyButton.title = title }
+    }
+
+    /// ほかのプロセス (入力メニュー) の変更を拾う (このタブを選んでいる間の 1.5 秒ごと・選ばれる直前・アプリが前に出たとき)。
+    /// config.json は印が変わったときだけ読む (約 28 項目の JSON を毎回作って読まない)。自分で書いたときも印が変わるので 1 回読むが、値が同じなら画面は変えない。
+    /// Zenzai の状態は時間で文が変わる (止まったダウンロード) ので毎回出し直す (小さいファイルを読むだけ)。
     func pollChanges() {
         // タブの画面は、初めて開くまで作られない (作る前に組み立てると、loadView で順番が崩れる)
         guard isViewLoaded else { return }
-        reload()
+        if configNeedsReload(), !reload() {
+            configWatch.invalidate()
+        }
         updateZenzaiStatus()
     }
 
     /// 入力中の数の欄を、内容を保存せずに閉じる (閉じるときに action が送られて、古い値を書き戻さないように)。
-    private func abortEditing() {
+    /// keys を渡したときは、その項目の欄を入力中のときだけ閉じる (取り消しで書き戻さない項目の入力は残す)。
+    private func abortEditing(keys: Set<String>? = nil) {
         guard let editor = window?.firstResponder as? NSText, let field = editor.delegate as? NSTextField else { return }
+        if let keys, !keys.contains(field.identifier?.rawValue ?? "") { return }
         field.abortEditing()
     }
 
@@ -776,6 +877,7 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
     private func commit(_ row: Row, _ value: SettingValue) {
         let key = row.item.key
         if values[key] == value { return }
+        let before = values
         if let reason = dictionary.setSetting(key: key, value: value) {
             UI.showError(reason, title: "「\(row.item.label)」を変更できませんでした", in: window)
             UI.announce(reason, in: window)
@@ -783,8 +885,49 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
             return
         }
         values[key] = value
+        // ⌘Z で前の値に戻せるようにする
+        registerUndo(SettingsUndo.restoring(before: before, after: values), name: "設定「\(row.item.label)」の変更")
         // 親を切り替えたら、子の操作可否も変わる
         updateAvailability()
+    }
+
+    // ---- 取り消し (⌘Z) ----
+
+    /// changes (鍵と、書き戻す値) を書き戻す操作を積む。1 回の ⌘Z で changes を全部書き戻す (既定値に戻したときも 1 回で戻る)。
+    /// 書き戻すときに、その時点の値へ戻す操作 (やり直し) を同じ undoManager に積む。
+    private func registerUndo(_ changes: [(key: String, value: SettingValue)], name: String, on manager: UndoManager? = nil) {
+        guard !changes.isEmpty, let undoManager = manager ?? settingsUndoManager else { return }
+        // undoManager は弱く持つ (積んだ操作が undoManager を持ち、undoManager が操作を持つ循環を作らない)
+        undoManager.registerUndo(withTarget: self) { [weak undoManager] target in
+            target.restore(changes, name: name, undoing: undoManager?.isUndoing ?? true, on: undoManager)
+        }
+        undoManager.setActionName(name)
+    }
+
+    /// 取り消し・やり直し: changes を 1 項目ずつ setSetting で書き戻し、画面を合わせる。
+    private func restore(_ changes: [(key: String, value: SettingValue)], name: String, undoing: Bool, on undoManager: UndoManager?) {
+        // 書き戻す項目の数を入力中なら、保存せずに閉じる (戻したあとに、入力中の値が書き戻されないように)
+        abortEditing(keys: Set(changes.map { $0.key }))
+        // ほかのプロセス (入力メニュー) の変更を先に拾う (やり直しで戻す値を、今のファイルの値にするため)
+        reload()
+        let before = values
+        var failure: String?
+        for change in changes {
+            if let reason = dictionary.setSetting(key: change.key, value: change.value) {
+                failure = failure ?? reason
+                continue
+            }
+            values[change.key] = change.value
+            rows[change.key]?.refresh(change.value)
+        }
+        if let undoManager { registerUndo(SettingsUndo.restoring(before: before, after: values), name: name, on: undoManager) }
+        updateAvailability()
+        if let failure {
+            UI.showError(failure, title: undoing ? "元に戻せませんでした" : "やり直せませんでした", in: window)
+            reload()
+            return
+        }
+        UI.announce(undoing ? "\(name)を取り消しました" : "\(name)をやり直しました", in: window)
     }
 
     private func revert(_ row: Row) {
@@ -829,8 +972,8 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "設定を既定値に戻しますか?"
-        alert.informativeText = "このタブにある設定をすべて、初めの状態に戻します。ユーザー辞書・専門用語集・ほかの設定は変わりません。"
-        // 取り消せない操作なので、Return で押される先頭のボタンはキャンセルにする (入力メニューの「学習データをすべて消去」と同じ方針)。
+        alert.informativeText = "このタブにある設定をすべて、初めの状態に戻します。ユーザー辞書・専門用語集・ほかの設定は変わりません。「編集」→「取り消す」(⌘Z) で、戻す前の設定にまとめて戻せます。"
+        // 多くの項目を一度に変えるので、Return で押される先頭のボタンはキャンセルにする (入力メニューの「学習データをすべて消去」と同じ方針)。
         alert.addButton(withTitle: "キャンセル")
         let reset = alert.addButton(withTitle: "既定値に戻す")
         reset.hasDestructiveAction = true
@@ -839,6 +982,9 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
             guard response == .alertSecondButtonReturn, let self else { return }
             // 数を入力中なら、保存せずに閉じる (戻したあとに、入力中の値が書き戻されないように)
             self.abortEditing()
+            // 戻す前の値を、今のファイルの値で覚える (⌘Z でまとめて書き戻す)
+            self.reload()
+            let before = self.values
             if let reason = self.dictionary.resetSettings() {
                 UI.showError(reason, title: "既定値に戻せませんでした", in: self.window)
                 return
@@ -846,6 +992,7 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
             // 画面を本体の値に合わせる (子の操作可否も reload の中で合わせ直す)
             self.values = [:]
             self.reload()
+            self.registerUndo(SettingsUndo.restoring(before: before, after: self.values), name: "設定を既定値に戻す")
         }
     }
 }

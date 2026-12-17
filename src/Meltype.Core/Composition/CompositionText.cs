@@ -32,7 +32,8 @@ public readonly record struct CompositionSegment(bool IsEnglish, string Kana, st
 /// </summary>
 public sealed class CompositionText
 {
-    private readonly List<CompositionUnit> _units = [];
+    // 単位の列。変える操作はすべて UnitList を通り、そのたびに版 (Version) が進む (要件 111: 区間分けの覚えの鍵に使う)。
+    private readonly UnitList _units = new();
     private readonly StringBuilder _pending = new();
     private readonly CompositionDetector _detector;
 
@@ -1190,16 +1191,24 @@ public sealed class CompositionText
     public IReadOnlyList<CompositionSegment> Segments(bool final = false)
     {
         // 1 キーごとに、表示・打ち間違いの直し・Space の扱いなどで何度も呼ばれる。区間分けは重い (打った文字のあらゆる区間を調べる) ので、
-        // 打った内容と判定の条件が同じなら前の結果を使い回す。
-        var key = SegmentsKey(final);
+        // 打った内容と判定の条件が同じなら前の結果を使い回す。鍵は文字列を作らず、単位の列の版と条件の組で比べる (要件 111)。
+        var key = CurrentSegmentsKey(final);
         var slot = final ? 1 : 0;
-        if (_segmentsCache[slot] is { } cached && cached.Key == key && ReferenceEquals(cached.Memory, _detector.Memory) && ReferenceEquals(cached.SpellChecker, _detector.SpellChecker))
+        if (_segmentsCache[slot] is { } cached && cached.Key.SameAs(key) && _pending.Equals(cached.Pending.AsSpan()))
         {
             return cached.Segments;
         }
+        var pending = _pending.ToString();
+        var result = SegmentsWithoutCache(final);
+        _segmentsCache[slot] = (key, pending, result);
+        return result;
+    }
+
+    /// <summary>覚えを使わずに区間分けを計算する (<see cref="Segments"/> の中身。要件 111 の照合のテストも、覚えた結果と比べるために呼ぶ)。</summary>
+    internal IReadOnlyList<CompositionSegment> SegmentsWithoutCache(bool final)
+    {
         var result = ComputeSegments(final);
         if (LaughterAfterKana) result = SplitLaughter(result);
-        _segmentsCache[slot] = (key, _detector.Memory, _detector.SpellChecker, result);
         return result;
     }
 
@@ -1271,10 +1280,59 @@ public sealed class CompositionText
         return PrecedingEnglishSentence || PrecedingEnglish == true;
     }
 
-    private readonly (string Key, LanguageMemory? Memory, Detection.IWordChecker? SpellChecker, IReadOnlyList<CompositionSegment> Segments)?[] _segmentsCache = new (string, LanguageMemory?, Detection.IWordChecker?, IReadOnlyList<CompositionSegment>)?[2];
+    /// <summary>区間分けの覚え (0: 打っている途中、1: 打ち終わり)。入力途中の子音は、鍵とは別に覚えた文字列と中身で比べる (StringBuilder のまま比べるので、当たったときは文字列を作らない)。</summary>
+    private readonly (SegmentsCacheKey Key, string Pending, IReadOnlyList<CompositionSegment> Segments)?[] _segmentsCache = new (SegmentsCacheKey, string, IReadOnlyList<CompositionSegment>)?[2];
 
-    /// <summary>区間分けの結果を決めるもの (打った単位・入力途中の子音・前後・判定の強さ・学習した語の版) をつないだもの。</summary>
-    private string SegmentsKey(bool final)
+    /// <summary>
+    /// 今の区間分けの鍵 (要件 111)。今までの文字列の鍵 (<see cref="LegacySegmentsKey"/>) に入っていたものを、次の形で全部持つ。
+    /// ・打った単位 (読みと英字): 単位の列の版 (<see cref="UnitList.Version"/>。列を変えるたびに進む)
+    /// ・1 音確定の固定 (先頭の単位の英語 / 日本語と、入力途中の子音の英語 / 日本語): 固定の一覧そのもの (差し替えるだけで中は変えない) と、入力途中の子音の固定の値
+    /// ・入力途中の子音: 鍵の外で、覚えた文字列と中身で比べる (<see cref="Segments"/>)
+    /// ・前後・判定の強さ・学習の版など: <see cref="SegmentsConditions"/>
+    /// ・学習 (LanguageMemory) とスペルチェッカー: 今までどおり同じものか (参照) で比べる
+    /// 文字列の鍵に無かったが区間分けの計算が読んでいる 3 つ (キャレットの前が数字か・記号の幅・句読点) も条件に足した (足すと覚えが外れることが増えるだけで、結果は覚えを使わない計算と同じ)。
+    /// </summary>
+    internal SegmentsCacheKey CurrentSegmentsKey(bool final) => new(
+        _units.Version, _frozen, _frozenPending,
+        new SegmentsConditions(
+            final, PrecedingEnglish, FollowingEnglish, PrecedingEnglishSentence, PrecedingWordStart, CompositionDetector.IsNewlineAfter(PrecedingTail),
+            PrecedingOpener, KanaInput, CodeApp(), LaughterAfterKana, EnglishContinuation, EffectiveLevel, _detector.Memory?.Version ?? -1,
+            CompositionDetector.IsNumberAfter(PrecedingTail), SymbolWidth(), Punctuation()),
+        _detector.Memory, _detector.SpellChecker);
+
+    /// <summary>
+    /// 区間分けの結果を決める条件のうち、打った内容・学習とスペルチェッカーの参照以外のもの (要件 111)。値で比べる (record struct の ==)。
+    /// Final から MemoryVersion までは、今までの文字列の鍵の後半 (前後・判定の強さ・学習の版) と同じ並び。
+    /// AfterNumber・SymbolWidth・Punctuation は文字列の鍵に無かったもの (区間分けが読む: 数字の直後の判定・/ : などの幅・数字の後ろの , を読点にするときの字)。
+    /// </summary>
+    internal readonly record struct SegmentsConditions(
+        bool Final, bool? PrecedingEnglish, bool? FollowingEnglish, bool PrecedingEnglishSentence, bool PrecedingWordStart, bool AfterNewline,
+        string? PrecedingOpener, bool KanaInput, bool CodeApp, bool LaughterAfterKana, bool EnglishContinuation, DetectionLevel Level, int MemoryVersion,
+        bool AfterNumber, SymbolWidthStyle SymbolWidth, PunctuationStyle Punctuation);
+
+    /// <summary>区間分けの覚えの鍵 (要件 111)。<see cref="SameAs"/> で比べる。入力途中の子音は入っていない (<see cref="Segments"/> が別に比べる)。</summary>
+    internal readonly struct SegmentsCacheKey(
+        long unitsVersion, List<(string Raw, bool English)>? frozen, (string Pending, bool English)? frozenPending,
+        SegmentsConditions conditions, LanguageMemory? memory, Detection.IWordChecker? spellChecker)
+    {
+        public long UnitsVersion { get; } = unitsVersion;
+        public List<(string Raw, bool English)>? Frozen { get; } = frozen;
+        public (string Pending, bool English)? FrozenPending { get; } = frozenPending;
+        public SegmentsConditions Conditions { get; } = conditions;
+        public LanguageMemory? Memory { get; } = memory;
+        public Detection.IWordChecker? SpellChecker { get; } = spellChecker;
+
+        /// <summary>同じ鍵か。固定の一覧・学習・スペルチェッカーは同じもの (参照) かで比べる。</summary>
+        public bool SameAs(SegmentsCacheKey other) =>
+            UnitsVersion == other.UnitsVersion && ReferenceEquals(Frozen, other.Frozen) && Nullable.Equals(FrozenPending, other.FrozenPending) &&
+            Conditions == other.Conditions && ReferenceEquals(Memory, other.Memory) && ReferenceEquals(SpellChecker, other.SpellChecker);
+    }
+
+    /// <summary>
+    /// 要件 111 より前の、区間分けの結果を決めるもの (打った単位・入力途中の子音・前後・判定の強さ・学習した語の版) をつないだ文字列の鍵。
+    /// 今の鍵 (<see cref="CurrentSegmentsKey"/>) が、これに入っていたものを 1 つも落としていないことを照合のテストで確かめるために残す (製品では呼ばない)。
+    /// </summary>
+    internal string LegacySegmentsKey(bool final)
     {
         var key = new StringBuilder();
         foreach (var unit in _units) key.Append(unit.Kana).Append('\u0001').Append(unit.Raw).Append('\u0002');
@@ -1287,6 +1345,80 @@ public sealed class CompositionText
             .Append(PrecedingEnglishSentence ? 'S' : '-').Append(PrecedingWordStart ? 'W' : '-').Append(CompositionDetector.IsNewlineAfter(PrecedingTail) ? 'N' : '-').Append(PrecedingOpener ?? "-").Append(KanaInput ? 'K' : '-').Append(CodeApp() ? 'C' : '-').Append(final ? 'F' : '-').Append(LaughterAfterKana ? 'L' : '-').Append(EnglishContinuation ? 'P' : '-')
             .Append((int)EffectiveLevel).Append(':').Append(_detector.Memory?.Version ?? -1);
         return key.ToString();
+    }
+
+    /// <summary>
+    /// 単位の列 (要件 111)。中身を変える操作 (足す・差し込む・消す・置き換える・空にする) のたびに <see cref="Version"/> を進める。
+    /// 区間分けの覚えの鍵はこの版を使うので、列を変える操作はすべてここを通す (List を直接持たないので、版の進め忘れが起きない)。
+    /// 中身が同じに戻っても版は戻らない (覚えが外れて計算し直すだけで、結果は変わらない)。
+    /// </summary>
+    private sealed class UnitList : IReadOnlyList<CompositionUnit>
+    {
+        private readonly List<CompositionUnit> _items = [];
+
+        /// <summary>中身を変えた回数。</summary>
+        public long Version { get; private set; }
+
+        public int Count => _items.Count;
+
+        public CompositionUnit this[int index]
+        {
+            get => _items[index];
+            set
+            {
+                _items[index] = value;
+                Version++;
+            }
+        }
+
+        public void Add(CompositionUnit unit)
+        {
+            _items.Add(unit);
+            Version++;
+        }
+
+        public void AddRange(IEnumerable<CompositionUnit> units)
+        {
+            _items.AddRange(units);
+            Version++;
+        }
+
+        public void Insert(int index, CompositionUnit unit)
+        {
+            _items.Insert(index, unit);
+            Version++;
+        }
+
+        public void InsertRange(int index, IEnumerable<CompositionUnit> units)
+        {
+            _items.InsertRange(index, units);
+            Version++;
+        }
+
+        public void RemoveAt(int index)
+        {
+            _items.RemoveAt(index);
+            Version++;
+        }
+
+        public void RemoveRange(int index, int count)
+        {
+            _items.RemoveRange(index, count);
+            Version++;
+        }
+
+        public void Clear()
+        {
+            _items.Clear();
+            Version++;
+        }
+
+        /// <summary>foreach で割り当てを作らないよう、List の列挙子をそのまま返す。</summary>
+        public List<CompositionUnit>.Enumerator GetEnumerator() => _items.GetEnumerator();
+
+        IEnumerator<CompositionUnit> IEnumerable<CompositionUnit>.GetEnumerator() => _items.GetEnumerator();
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => _items.GetEnumerator();
     }
 
     private IReadOnlyList<CompositionSegment> ComputeSegments(bool final)
@@ -1372,9 +1504,9 @@ public sealed class CompositionText
     private List<CompositionUnit>? HalfWidthOpeners(IReadOnlyList<CompositionSegment> segments, bool final = false)
     {
         var adjusted = HalfWidthOpenersCore(segments);
-        if (HalfWidthWikiLinks(adjusted ?? _units) is { } linked) adjusted = linked;
-        if (HalfWidthAddressSymbols(adjusted ?? _units, segments) is { } addressed) adjusted = addressed;
-        return HalfWidthLeadingBang(adjusted ?? _units, segments, final) is { } banged ? banged : adjusted;
+        if (HalfWidthWikiLinks(adjusted ?? (IReadOnlyList<CompositionUnit>)_units) is { } linked) adjusted = linked;
+        if (HalfWidthAddressSymbols(adjusted ?? (IReadOnlyList<CompositionUnit>)_units, segments) is { } addressed) adjusted = addressed;
+        return HalfWidthLeadingBang(adjusted ?? (IReadOnlyList<CompositionUnit>)_units, segments, final) is { } banged ? banged : adjusted;
     }
 
     /// <summary>URL・パス・時刻・日付で使う記号。「記号の幅」がすべて全角でも、英字・数字と隣り合うときは打ったままの半角にする (要件 069)。</summary>

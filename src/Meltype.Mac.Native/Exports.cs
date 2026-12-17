@@ -75,6 +75,8 @@ public static unsafe class Exports
     /// 11: 確定した直後の語の F10 / F6 の取消 (meltype_cancel_toggle) を足し、結果の JSON にトグル由来の印 (toggle) を足した。
     /// 12: クリップボードの文字 (meltype_init の clipboard) を足した。
     /// 13: 予測の Delete で azooKey の学習を消す (meltype_init の forget) を足した。
+    /// 13 のまま: ユーザー辞書の書き出しの形式を選ぶ meltype_userdict_export_format を足した (109。既存の関数の引数と意味は変えていない)。
+    /// 13 のまま: ユーザー辞書の取り込む前の確認 meltype_userdict_import_preview を足した (113。既存の関数の引数と意味は変えていない)。
     /// </summary>
     public const int AbiVersion = 13;
 
@@ -184,18 +186,32 @@ public static unsafe class Exports
         }
     }
 
-    /// <summary>Swift 側の関数を登録する (最初に 1 回)。</summary>
+    /// <summary>
+    /// Swift 側の関数を登録する (最初に 1 回)。続けて、最初の入力欄 (meltype_create) で読む同梱の重い辞書 (意味・英訳) を
+    /// 裏のスレッドで読み始める (要件 112。引数も FFI の版数も変えない)。
+    /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "meltype_init")]
     public static int Init(delegate* unmanaged<byte*, byte*, byte*> clauses, delegate* unmanaged<byte*, byte*> candidates, delegate* unmanaged<byte*, int> isWord, delegate* unmanaged<byte*, byte*, void> learn, delegate* unmanaged<byte*, byte*> predictions, delegate* unmanaged<byte*> clipboard, delegate* unmanaged<byte*, void> forget)
     {
-        s_clauses = clauses;
-        s_candidates = candidates;
-        s_isWord = isWord;
-        s_learn = learn;
-        s_predictions = predictions;
-        s_clipboard = clipboard;
-        s_forget = forget;
-        return 1;
+        try
+        {
+            s_clauses = clauses;
+            s_candidates = candidates;
+            s_isWord = isWord;
+            s_learn = learn;
+            s_predictions = predictions;
+            s_clipboard = clipboard;
+            s_forget = forget;
+            // 先読みは待たない (Start はすぐ戻り、例外も中で握る)。読み終わる前に meltype_create が来ても、同じ読み込みを待つだけで二重には読まない。
+            SessionWarmup.Start();
+            return 1;
+        }
+        catch (Exception ex)
+        {
+            // 関数の登録は済んでいる (先読みを始められなかっただけで、辞書は最初の入力欄で今までどおり読む)。
+            Diagnostics.Log.Error($"Mac: meltype_init で例外: {ex}");
+            return 1;
+        }
     }
 
     /// <summary>
@@ -213,6 +229,8 @@ public static unsafe class Exports
             s_mozc = new MozcConverter(path, FromUtf8(profile) ?? Path.Combine(Config.AppPaths.DataDirectory, "mozc"));
             if (!s_mozc.IsInstalled) return 0;
             s_mozc.WarmUp();
+            // meltype_init と同じく、最初の入力欄で読む同梱の辞書を裏のスレッドで読み始める (要件 112)。
+            SessionWarmup.Start();
             return 1;
         }
         catch (Exception ex)
@@ -594,6 +612,28 @@ public static unsafe class Exports
         }
     }
 
+    /// <summary>
+    /// 取り込む前の確認 (要件 113。「Meltype 辞書」の画面だけが使う)。ファイル (path) を読み、meltype_userdict_import と同じ規則で数えた結果の JSON を *preview に返す
+    /// (形は DictionaryManagement.FormatImportPreview)。ユーザー辞書は変えない。だめなら理由 (取り込みと同じ文)、できたら NULL。
+    /// この関数を足しただけで既存の関数は変えていないので、FFI の版数 (AbiVersion) は変えない。
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_userdict_import_preview")]
+    public static byte* UserDictImportPreview(byte* path, byte** preview)
+    {
+        if (preview != null) *preview = null;
+        try
+        {
+            var error = DictionaryManagement.PreviewImport(DictionaryManagement.UserWords, FromUtf8(path) ?? "", out var json);
+            if (error is not null) return ToUtf8(error);
+            if (preview != null) *preview = ToUtf8(json);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return Failure("ユーザー辞書の取り込みの確認", ex);
+        }
+    }
+
     /// <summary>ユーザー辞書を Microsoft IME の形式 (UTF-16) で path に書き出す。*count に書き出した語の数。だめなら理由、できたら NULL。</summary>
     [UnmanagedCallersOnly(EntryPoint = "meltype_userdict_export")]
     public static byte* UserDictExport(byte* path, int* count)
@@ -603,6 +643,30 @@ public static unsafe class Exports
         {
             var error = DictionaryManagement.Export(DictionaryManagement.UserWords, FromUtf8(path) ?? "", out var written);
             if (count != null) *count = written;
+            return error is null ? null : ToUtf8(error);
+        }
+        catch (Exception ex)
+        {
+            return Failure("ユーザー辞書の書き出し", ex);
+        }
+    }
+
+    /// <summary>
+    /// ユーザー辞書を、形式を選んで path に書き出す (要件 109。「Meltype 辞書」の画面だけが使う)。format: 0 = Microsoft IME (UTF-16)、1 = Google 日本語入力 (UTF-8)、
+    /// 2 = macOS のテキスト置換 (XML の plist)。*count に書き出した語の数、*skipped にその形式で書けないため飛ばした語の数。だめなら理由、できたら NULL。
+    /// meltype_userdict_export は引数も意味も変えずに残し、この関数を足しただけなので、FFI の版数 (AbiVersion) は変えない。
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_userdict_export_format")]
+    public static byte* UserDictExportFormat(byte* path, int format, int* count, int* skipped)
+    {
+        if (count != null) *count = 0;
+        if (skipped != null) *skipped = 0;
+        try
+        {
+            if (UserDictionaryFile.FormatFromNumber(format) is not { } chosen) return ToUtf8("知らない書き出しの形式です。Meltype を入れ直してください。");
+            var error = DictionaryManagement.Export(DictionaryManagement.UserWords, FromUtf8(path) ?? "", chosen, out var written, out var dropped);
+            if (count != null) *count = written;
+            if (skipped != null) *skipped = dropped;
             return error is null ? null : ToUtf8(error);
         }
         catch (Exception ex)
@@ -771,6 +835,7 @@ public static unsafe class Exports
     /// before・after はキャレットの前後の文字 (NULL 可。20 文字で切る)、level は判定の強さ (0 積極的・1 標準・2 慎重・3 手動)。
     /// ローマ字入力としてだけ調べる (かな入力の判定は調べられない)。学習 (languages.json) は読むだけで変えない。取れなければ NULL。meltype_free で解放する。
     /// 登録したスペルチェッカー (NSSpellChecker) を呼ぶので、メインスレッドから呼ぶこと (それ以外では登録した関数が -1 =「分からない」を返し、同梱の英単語表で答える)。
+    /// 戻りの行の種類が増えても (要件 104 の spellchecker-off・spellchecker-effect)、引数と型は同じで、画面 (DetectionExplanation.parse) は知らない行を飛ばすので、AbiVersion は上げない。
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "meltype_explain_detection")]
     public static byte* ExplainDetection(byte* typed, byte* before, byte* after, int level) => Text("判定の調べもの", () =>
