@@ -31,7 +31,7 @@ scope: core
 守りの行なので、今の main で最初から当たる。「先に赤」の代わりに、**わざと崩した木 (一時的に変えて戻す) で、足した行とテストが外れること**を確かめる。
 - [x] 正解表: 新しい表 `eval/cases/upstream-guards-1217.tsv` に上の 6 形の行を足し、今の main でも当たる。
 - [x] テスト: `src/Meltype.Core.Tests/FeedbackTests.cs` に `Req120_NitimeShapes_StayKana` を足す。
-- [x] わざと崩した木で、`timeout` 以外の 5 行が外れ、テストが赤になる (崩し方と結果は記録欄。`timeout` は英字のまま確定する向きの守りで、外れる崩し方は見つけていない)。
+- [x] わざと崩した木で、`timeout` 以外の 5 行が外れ、テストが赤になる (「め」の崩しで 5 行、「ち」の崩しでは `mikkame` 以外の 4 行。崩し方と結果は記録欄。`timeout` は英字のまま確定する向きの守りで、外れる崩し方は見つけていない)。
 - [x] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過。
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
@@ -45,4 +45,4 @@ scope: core
 ## 記録 (ループが書く)
 - わざと崩した木 (`src/Meltype.Core/Detection/RomajiDetector.cs` の `("ち", ["chi", "ti"])` を `["chiq"]` に一時的に変え、`git checkout` で戻した。2026-12-18): `Req120_NitimeShapes_StayKana` が赤。`--repro` で `nitime` → `につめ`、`nitimeda` → `につめだ`、`ichinitime` → `ichinitime`、`kyouhanitimedesu` → `きょうはにtimeです` に崩れた (`mikkame`・`timeout` は変わらない)。
 - 検証 (クラウド、base origin/main 08d66e6): Core 1686/1686、eval-compare broken 0 / fixed 0 (1192/1293。新しい表は比べ側の表の一覧にも入るので added には出ない)、`check-dictionaries` エラー 0 (辞書は変えていない)。
-- 別の崩し方 (査読員。`RomajiDetector.cs` の `("め", ["me"])` を `["meq"]` に): `nitime` → `にtime` (本家 #3237 と同じ症状) など `mikkame` を含む 5 行が外れた。`timeout` は、辞書から `time` 系の語を消しても、3 通りの崩しでも変わらなかった (3 文字目で英語に決まる)。
+- 別の崩し方 (査読員。`RomajiDetector.cs` の `("め", ["me"])` を `["meq"]` に): `nitime` → `にtime` (本家 #3237 と同じ症状) など `mikkame` を含む 5 行が外れた。`timeout` は、辞書から `time` 系の語を消しても、3 通りの崩しでも変わらなかった (`--explain` では 3 文字目で英語に決まっている。仕組みの説明は推測)。
