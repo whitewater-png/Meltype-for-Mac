@@ -13,7 +13,7 @@ scope: dictionary
   - 単独の `hostname` → `hostname` (英字のまま)。
   - 助詞が付くと割れる: `hostnamewo` → `hostなめを`、`filenamewo` → `fileなめを`、`pathnamewo` → `pathなめを`、`classnamega` → `classなめが`。
   - `usernamewo` → `usernameを`、`nicknamewo` → `nicknameを` は期待どおり (`username` は `english.txt` の技術用語に、`nickname` は `english-words.txt` にある)。
-- 同じ形の語 (英単語 + `name`/`names`、96 の前半 × 単独・`wo`・`ga`・`no`・`ha`・`mo`・`de`・`ni`・`toka`) を打つと、192 語のうち 103 語が崩れた (2026-12-19、Core の `--expect`)。
+- 同じ形の語を打つと、192 語のうち 103 語が崩れた (2026-12-19、Core の `--expect`)。192 語は、IT・仕事でよく使う英単語の前半 96 個 (`host`・`file`・`class`・`table`・`branch` など) のそれぞれに `name` と `names` を付けたもの。単数形は単独と `wo`・`ga`・`no`・`ha`・`mo`・`de`・`ni`・`toka` の 9 形、複数形は単独と `wo` の 2 形を打った。
 
 ## 今の動き (既に分かっていること)
 - 関係する場所: `dictionaries/english.txt` (`CompositionDetector`・`ScoreEngine` が `EnglishDetector` に読む英語の辞書)。ここにある語は、後ろに助詞が続いても英字の語 + かなの助詞に分かれる (`usernamewo` の形)。
@@ -23,12 +23,14 @@ scope: dictionary
 ## minimum の要件 (これだけは満たす)
 1. `dictionaries/english.txt` の末尾に「〜name の複合語」の段落を作り、足して直ると測れた 92 語を足す:
    `hostname filename pathname dirname basenames classname typename servername tablename columnname keyname fieldname appname appnames devicename displayname firstname lastname fullname screenname codename nodenames tagname packagename varname funcname funcnames projectname modulename functionname methodname variablename propertyname attributename objectname instancename indexname schemaname bucketname branchname reponames repositoryname clustername servicename imagenames containername volumename networkname interfacename printername computername machinenames brandname productname companyname accountname teamname channelname groupname rolename labelname foldername sheetname layername elementname eventname commandname aliasname headername cookiename bundlename pluginname libraryname fontname colorname componentname stylename themename jobname taskname queuename topicname streamname zonenames entityname recordname viewname modelname pagenames sitenames orgname orgnames`
-2. 足した語 + 助詞 (`wo`・`ga`・`no`・`ha`・`mo`・`de`・`ni`・`toka`) は、英字の語 + かなの助詞で確定する (`hostnamewo` → `hostnameを`)。
+2. 足した語 + 助詞 (`wo`・`ga`・`no`・`desu`。単数形はさらに `ha`・`mo`・`de`・`ni`・`toka`) は、英字の語 + かなの助詞で確定する (`hostnamewo` → `hostnameを`)。
 3. `name` だけの語 (`namewokaku` → `なめをかく`) と、日本語の語は今までどおり。
 4. `node tools/check-dictionaries.mjs` が通る。
 
 ## 非目標 (今回はやらない)
 - ローマ字で最後まで読める 8 語 (`basename`・`nodename`・`reponame`・`imagename`・`machinename`・`zonename`・`pagename`・`sitename`) と、`nn` を含む 3 語 (`domainname`・`databasename`・`regionname`)。辞書に足しても直らなかった (判定の規則の話になるので、別の要件にする)。複数形 (`basenames` など) は直るので足す。
+- 複数形 + `ha` (`basenamesha` → `ばせなめしゃ`、`appnamesha` → `appnamesha`)。`names` + `ha` が `なめしゃ` と読めるため、base でも足した後でも崩れる (査読 1 周目で見つけた)。正解表に今の確定を固定する。
+- `made` が続く形 (`hostnamemade`)。base は `hostなめまで`、足した後は `hostnamemade` (`made` を英単語と読むと思われる。推測)。どちらも期待 (`hostnameまで`) と違い、日本語の語は消えない。
 - 判定のロジック (`src/Meltype.Core/Detection/`・`Composition/`) の変更。
 - かなで打って英字の候補を出すこと (変換エンジンの話で測れない)。
 
