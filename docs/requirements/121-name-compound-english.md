@@ -59,4 +59,4 @@ scope: dictionary
 - 数字: Core のテスト 1687/1687、eval-compare broken 0 / fixed 12、`check-dictionaries.mjs` エラー 0。
 - boundary-sweep (full、684747 入力): 日本語の損失 0、「英語の損失」4、その他の変化 374。「英語の損失」4 件は `appnameswo`・`appnamesga`・`appnamesno`・`appnamesdesu` で、base は助詞まで英字 (`appnameswo`)、足した後は `appnamesを`。英字の語 + かなの助詞にするこの要件のねらいどおりの変化なので受け入れる (完成条件の「英語の損失 0」は、この 4 件を除いて満たす)。その他の変化 374 件はどれも足した語を含む入力。
 - 隣のキーの打ち間違い (8848 入力): 変わったのは 77 件。どれも base で英字とかなが混ざって崩れていた形か、意味の無いかなの並び (`あっぷなめあ`・`いんでんあめ`) で、日本語の語が消えた形は無い。
-- PR: (作成後に書く)
+- PR: https://github.com/whitewater-png/Meltype-for-Mac/pull/123
