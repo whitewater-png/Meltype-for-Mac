@@ -267,3 +267,14 @@ autoremove autopurge autoclean dep gencaches rdepends madison unhold showauto un
 checksig delsign setugids nodeps nosignature nodigest docfiles noscripts notriggers noplugins nofiledigest nobuild undefine
 zenz ngrok
 addon wiki
+# --- 〜name の複合語 (hostname・filename。助詞が続くと name が なめ に割れていた。basename・sitename のようにローマ字で最後まで読める語は、ここに足しても直らないので入れない) (要件 121) ---
+hostname filename pathname dirname basenames classname typename servername tablename columnname keyname
+fieldname appname appnames devicename displayname firstname lastname fullname screenname codename nodenames
+tagname packagename varname funcname funcnames projectname modulename functionname methodname variablename
+propertyname attributename objectname instancename indexname schemaname bucketname branchname reponames
+repositoryname clustername servicename imagenames containername volumename networkname interfacename
+printername computername machinenames brandname productname companyname accountname teamname channelname
+groupname rolename labelname foldername sheetname layername elementname eventname commandname aliasname
+headername cookiename bundlename pluginname libraryname fontname colorname componentname stylename themename
+jobname taskname queuename topicname streamname zonenames entityname recordname viewname modelname pagenames
+sitenames orgname orgnames
