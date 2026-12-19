@@ -30,7 +30,7 @@ scope: dictionary
 ## 非目標 (今回はやらない)
 - ローマ字で最後まで読める 8 語 (`basename`・`nodename`・`reponame`・`imagename`・`machinename`・`zonename`・`pagename`・`sitename`) と、`nn` を含む 3 語 (`domainname`・`databasename`・`regionname`)。辞書に足しても直らなかった (判定の規則の話になるので、別の要件にする)。複数形 (`basenames` など) は直るので足す。
 - 複数形 + `ha` (`basenamesha` → `ばせなめしゃ`、`appnamesha` → `appnamesha`)。`names` + `ha` が `なめしゃ` と読めるため、base でも足した後でも崩れる (査読 1 周目で見つけた)。正解表に今の確定を固定する。
-- `made` が続く形 (`hostnamemade`)。base は `hostなめまで`、足した後は `hostnamemade` (`made` を英単語と読むと思われる。推測)。どちらも期待 (`hostnameまで`) と違い、日本語の語は消えない。
+- `made` が続く形 (`hostnamemade`)。base は `hostなめまで`、足した後は `hostnamemade` (`made` を英単語と読むと思われる。推測)。足した後は `まで` も英字のまま確定する (`なめ` には割れない)。どちらも期待 (`hostnameまで`) と違う。足した 92 語すべてで同じ (査読 2 周目)。
 - 判定のロジック (`src/Meltype.Core/Detection/`・`Composition/`) の変更。
 - かなで打って英字の候補を出すこと (変換エンジンの話で測れない)。
 
