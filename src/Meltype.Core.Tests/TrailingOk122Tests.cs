@@ -31,8 +31,7 @@ internal static class TrailingOk122Tests
         // Space の直前も同じ打ち間違いの直しを通る。k が消えない
         var k = new CompositionTests.Keyboard();
         k.Type("naraok ");
-        var after = k.Host.Document + k.Showing;
-        Assert.True(after.Contains('k'), "naraok + Space: " + after);
+        Assert.Equal("ならok ", k.Host.Document + k.Showing, "naraok + Space");
     }
 
     [Test]
@@ -44,6 +43,8 @@ internal static class TrailingOk122Tests
             ("zenbuok", "ぜんぶok"), ("ok", "ok"), ("okdesu", "okです"),
             // o の後ろの k 以外 (隣のキー p・l) は今までどおり消す
             ("naraop", "ならお"), ("naraol", "ならお"),
+            // o 以外の後ろの k は今までどおり消す (条件の o 側を外す改造で落ちる)
+            ("naraik", "ならい"), ("sorehaik", "それはい"),
             // o 以外の後ろの余計な 1 文字も今までどおり消す
             ("yoroshikuy", "よろしく"), ("desuh", "です"),
             // ほかの打ち間違いの直しも今までどおり
