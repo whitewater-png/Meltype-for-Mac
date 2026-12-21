@@ -25,8 +25,8 @@ scope: core
 
 ## 完成条件
 - [x] テスト: `DateTimeCandidatesTests` の期待にドット区切りを足し (base で赤)、`Req123_DotDate_RightAfterHyphenDate_ForAllDateReadings`・学習しない行を足す
-- [x] 回帰なし: Core のテスト全件通過、`tools/eval-compare.sh` の broken 0
-- [ ] 文書: 不要
+- [x] 回帰なし: Core のテスト 1686/1686 通過、`tools/eval-compare.sh` の broken 0
+- [x] 文書: 不要 (利用者向け文書に候補の一覧は無い)
 
 ## Mac 実機チェックリスト
 - [ ] TextEdit: `kyou` Space で候補を送り、`yyyy-MM-dd` の次に `yyyy.MM.dd` が出る
