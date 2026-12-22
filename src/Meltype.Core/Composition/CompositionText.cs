@@ -430,11 +430,19 @@ public sealed class CompositionText
         {
             letters = _units[i].Raw + letters;
             if (!WordsBeforeApuri.Contains(letters, StringComparer.OrdinalIgnoreCase)) continue;
+            if (UrlBeforeWord.IsMatch(string.Concat(_units.Take(i).Select(u => u.Raw)))) return;
             _units[^3] = new CompositionUnit(consonant.ToString(), consonant.ToString());
             _units.InsertRange(_units.Count - 2, SplitIntoUnits("a"));
             return;
         }
     }
+
+    /// <summary>
+    /// これより後ろは URL・ドメイン・ドライブ名の中と見る打った形 (:// 、www. 、.com/ 、C:/)。打ったまま英字で確定できているので割り直さない (要件 124)。
+    /// / だけ (iosapuri/androidapuri) は URL と見ない。
+    /// </summary>
+    private static readonly System.Text.RegularExpressions.Regex UrlBeforeWord = new(
+        @"://|www\.|\.[A-Za-z]{2,}/|(?<![A-Za-z])[A-Za-z]:[/\\]", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     /// <summary>
     /// 英単語の最後の l + tu / tsu を、英単語 + つ ではなく、英単語 + 小書きの っ で読み直す (moral|ltu|te = もらって)。

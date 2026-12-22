@@ -30,3 +30,11 @@ chromeapuri	chromeあぷり	full	要件 124 の守り
 linuxapuri	linuxあぷり	full	要件 124 の守り
 iOSapuri	iOSあぷり	full	要件 124 の守り
 hanapuri	はなぷり	full	要件 124 の守り
+http://example.com/androidapuri	http://example.com/androidapuri	full	要件 124 の守り (URL・ドメイン・ドライブ名の中は割り直さない。査読)
+https://github.com/foo/androidapuri/	https://github.com/foo/androidapuri/	full	要件 124 の守り (URL・ドメイン・ドライブ名の中は割り直さない。査読)
+example.com/androidapuri	example.com/androidapuri	full	要件 124 の守り (URL・ドメイン・ドライブ名の中は割り直さない。査読)
+www.androidapuri	www.androidapuri	full	要件 124 の守り (URL・ドメイン・ドライブ名の中は割り直さない。査読)
+http://example.com/Androidapuri	http://example.com/Androidapuri	full	要件 124 の守り (URL・ドメイン・ドライブ名の中は割り直さない。査読)
+C:/Macapuri	C:/Macapuri	full	要件 124 の守り (URL・ドメイン・ドライブ名の中は割り直さない。査読)
+C:/Iosapuri	C:/Iosapuri	full	要件 124 の守り (URL・ドメイン・ドライブ名の中は割り直さない。査読)
+iosapuri/androidapuri	iosあぷり/androidあぷり	full	要件 124 (/ だけでは URL と見ない)

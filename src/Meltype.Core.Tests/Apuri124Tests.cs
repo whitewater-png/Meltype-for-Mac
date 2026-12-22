@@ -57,6 +57,17 @@ internal static class Apuri124Tests
         }
     }
 
+    // 査読で見つかった回帰: URL の中の androidapuri が androidあぷり になっていた
+    [Test]
+    public static void Req124_InsideUrl_IsKeptAsTyped()
+    {
+        foreach (var typed in new[] { "http://example.com/androidapuri", "https://github.com/foo/androidapuri/", "example.com/androidapuri", "www.androidapuri", "http://example.com/Androidapuri", "C:/Macapuri", "C:/Iosapuri" })
+        {
+            AssertCommits(typed, typed);
+        }
+        AssertCommits("iosapuri/androidapuri", "iosあぷり/androidあぷり");
+    }
+
     [Test]
     public static void Req124_WhileTyping_ChangesAtTheLastI() => WithKeyboard(k =>
     {
@@ -70,7 +81,7 @@ internal static class Apuri124Tests
     public static void Req124_Space_KeepsEnglishInComposition() => WithKeyboard(k =>
     {
         k.Type("macapuri ");
-        Assert.True((k.Showing ?? k.Host.Document).StartsWith("mac", StringComparison.Ordinal), k.Showing ?? k.Host.Document);
+        Assert.Equal("macあぷり", k.Showing);
     });
 
     [Test]
