@@ -42,7 +42,9 @@ scope: core
 - [x] 境界例を査読員が作って base と比べる
 
 ## Mac 実機チェックリスト (人が確かめる)
-- [ ] TextEdit: `lan` Enter → `lan`、`wifitolan` Enter → `wifiとlan`、`uwalan` Enter → `うわぁん`
+- [x] `lan` Enter → `lan` — 2026-12-22 リョウさんが実機で確認 (main c196dda。結果の文字の報告。どのアプリかは聞いていない)
+- [x] `uwalan` Enter → `うわぁん` — 2026-12-22 リョウさんが実機で確認 (main c196dda。結果の文字の報告。どのアプリかは聞いていない)
+- [ ] TextEdit: `wifitolan` Enter → `wifiとlan`
 - [ ] TextEdit: `laos` `lagos` Enter → 英字のまま
 - [ ] ターミナル (zsh): `lanke-buru` Enter → `lanけーぶる`
 
