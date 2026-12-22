@@ -607,6 +607,8 @@ public sealed partial class CompositionDetector
                     ParticleBeforeCapitalEnd(units, i) == j && Memory?.Get(table.Raw(i, j).ToLowerInvariant()) == true &&
                     // 前の英語の区間が覚えた助詞の語そのもの (no|de|Modules、mo|de|Change) なら、語の途中なので使わない (査読で見つけた nodeModules の崩れ)
                     !IsParticle(segments[^1].Raw.ToLowerInvariant())) continue;
+                // lan・laos・lagos は、泣き声や ふぁ などの形、長い英単語の頭なら、ここでは英語の区間にしない (要件 124)
+                if (!kanaInput && KeepsSmallKana(units, i, table.Raw(i, j) + (j == n ? pending : ""), j < n ? table.Raw(j, n) + pending : "", PrecededByEnglish(i) == true, final)) continue;
                 var english = kanaInput
                     ? IsEnglishSpanKana(table.Raw(i, j), table.Kana(i, j), atEnd: j == n, BeforeScore(i), after, level, final)
                     : IsEnglishSpan(table.Raw(i, j) + (j == n ? pending : ""), atEnd: j == n, BeforeScore(i), after, startOfInput: i == 0, level, final, endsWord: symbolsAfter,
@@ -1017,6 +1019,33 @@ public sealed partial class CompositionDetector
         if (run + span.Length > MaxEnglishSpanLength) return false;
         if (IsBundledEnglishWord(span) || !IsSpellWord(span)) return false;
         return IsTableOnlySpelling(span + rest[..run]);
+    }
+
+    /// <summary>
+    /// 小書きの ぁ (la) と同じ綴りで始まる英単語 (lan・laos・lagos。lago は打っている途中) を、英語の区間にしないか (要件 124)。
+    /// 英語と覚えた語は、いつも英語の区間にできる。
+    /// </summary>
+    private bool KeepsSmallKana(IReadOnlyList<CompositionUnit> units, int i, string span, string rest, bool afterEnglish, bool final)
+    {
+        var lower = span.ToLowerInvariant();
+        if (lower is not ("lan" or "laos" or "lago" or "lagos") || Memory?.Get(lower) is true) return false;
+        // 泣き声 (うわぁん・きゃーぁん) や ふぁ・つぁ・ゔぁ は、小文字の綴りなら日本語のまま。大文字で打った Lan は固有名詞。
+        if (span == lower && !afterEnglish && KanaBefore(units, i) is { } kana && "あかさたなはまやらわがざだばぱぁゃふつゔ".Contains(kana)) return true;
+        // 後ろの英字がローマ字としても同梱の英単語としても読めないなら、長い英単語 (langley・lanthanum) の頭。
+        var letters = new string(rest.TakeWhile(char.IsAsciiLetter).ToArray()).ToLowerInvariant();
+        if (letters.Length == 0 || IsBundledEnglishWord(letters)) return false;
+        var analysis = _romaji.AnalyzeFragment(letters);
+        return !analysis.IsValid || final && analysis.Partial is not ("" or "n");
+    }
+
+    /// <summary>単位 i のすぐ前のかな。長音 (ー) は、のばしている前の音を見る。</summary>
+    private static char? KanaBefore(IReadOnlyList<CompositionUnit> units, int i)
+    {
+        for (var k = i - 1; k >= 0; k--)
+        {
+            if (units[k].Kana is [.., var last] && last != 'ー') return last;
+        }
+        return null;
     }
 
     private readonly Dictionary<(string Span, string? Next, int Flags), bool> _spanCache = [];

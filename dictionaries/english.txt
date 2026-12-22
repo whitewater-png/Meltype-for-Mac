@@ -278,3 +278,6 @@ groupname rolename labelname foldername sheetname layername elementname eventnam
 headername cookiename bundlename pluginname libraryname fontname colorname componentname stylename themename
 jobname taskname queuename topicname streamname zonenames entityname recordname viewname modelname pagenames
 sitenames orgname orgnames
+
+# --- 小書きの ぁ (la) と同じ綴りで始まる語 (要件 124: lan → ぁん になっていた。ア段のかなの後ろは泣き声として日本語のまま) ---
+lan laos lagos
