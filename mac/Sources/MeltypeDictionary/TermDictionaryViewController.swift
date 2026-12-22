@@ -78,7 +78,9 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
 
     override func loadView() {
         // 左: 分野
-        let sourceColumn = UI.column("source", title: "分野", width: 250, sortKey: nil)
+        // 列の幅は枠より小さく作り、枠に合わせて伸ばす (設定のグループの一覧と同じ)。.sourceList は左右に余白が付くので、
+        // 枠に近い幅 (250) で作ると一覧が枠 (260) より広くなり、右端の語数の「語」が切れる (要件 106 の実機の確認で見つけた)
+        let sourceColumn = UI.column("source", title: "分野", width: 100, sortKey: nil)
         sourceColumn.resizingMask = .autoresizingMask
         sourceTable.addTableColumn(sourceColumn)
         sourceTable.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
