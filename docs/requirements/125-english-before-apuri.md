@@ -143,10 +143,10 @@ scope: core
 - [ ] TextEdit: `iosapuri`・`webapuri`・`androidapuri` + Enter → 英単語が崩れない
 - [x] `windowsapuri` + Space → 英字の `windows` は変換されず、後ろだけ変換される (`windowsアプリ`) — 2026-12-22 リョウさんが実機で確認 (main c196dda。結果の文字の報告。どのアプリかは聞いていない)
 - [ ] TextEdit: `windowsapuri` を 1 文字ずつ打つ → 最後の `i` で表示が切り替わるのが気にならない
-- [x] `sapuri` + Space → `サプリ` が出る (今までどおり) — 2026-12-22 リョウさんが実機で確認 (main c196dda。結果の文字の報告。どのアプリかは聞いていない)
+- [x] `sapuri` + Space → `サプリ` が出る — 2026-12-22 リョウさんが実機で確認 (main c196dda。結果の文字の報告。どのアプリかは聞いていない)
 - [ ] TextEdit: `studysapuri` + Enter → `studyさぷり` (今までどおり)
-- [ ] Safari のフォーム: `windowsapuri` + Enter → TextEdit と同じ
-- [ ] ターミナル (zsh): `macapuri` + Enter → TextEdit と同じ
+- [ ] Safari のフォーム: `windowsapuri` + Enter → `windowsアプリ` か `windowsあぷり`
+- [ ] ターミナル (zsh): `macapuri` + Enter → `macアプリ` か `macあぷり`
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - 割り直しが Swift・IMK の入力経路の変更を必要とする。
@@ -159,6 +159,7 @@ scope: core
   - 得: 影響が読める / 損: `github`・`zoom`・`git`・`teams`・`news`・`kids` などは崩れたまま。
   - 辞書の英単語すべてにしない理由: `proteinsapuri` (`proteins` も英単語) や `dogsapuri` が「アプリ」に化けうる。
 - 2026-12-22 (リョウさん):「このまま進める」。「『新しいmacアプリ』を続けて打つと『あたらしimacあぷり』になる点は、このままでいいですか？」への答え。この要件では直さない。
+- 2026-12-22 (リョウさん):「両方マージして」。PR #128 (要件 124) と PR #129 (この要件) を、CI の成功を確かめて main にマージしてよいかへの答え。
 - `apuri` 以外の母音で始まる語へは広げない。
 - 打っている途中の表示が最後の `i` で切り替わることを受け入れる。
 

@@ -3,10 +3,10 @@
 > 1 枚だけの「今どこか」。ループの終わりと、文脈が圧縮される前に更新する。履歴は git に任せ、ここには最新だけを書く。
 > 話題ごとの詳しい引き継ぎは `docs/HANDOFF-*.md`、本家 PR の状態は `docs/UPSTREAM_PR_TRACKER.md`、設計と数字は `docs/IMPROVEMENT_PLAN.md`。
 
-## 基準の数字 (Core・正解表・Mac のビルド・self-test は、2026-12-22 に main c196dda と同じコードをリョウさんの Mac で測った。それ以外の行は 2026-12-17 の main a51616f (PR #114 まで) の値で、比べた base は PR #88〜#114 を入れる前の main cd9c9aa)
+## 基準の数字 (Core・正解表・Mac のビルド・self-test は、2026-12-22 に main c196dda と同じコードをリョウさんの Mac で測った。それ以外の行は、各行に書いた日付の値)
 | 項目 | 値 | コマンド |
 |---|---|---|
-| Core のテスト | 1703 / 1703。クラスごとに 154 回に分けて流し、重複を除いて数えた。うち 2 件は、実機データの写しを渡していないので中身をスキップ。1 回で全件流す GitHub の CI (Linux、main c196dda) も 1703/1703。CLAUDE.md §3 の辞書・スクリプトの検査 (node 2 本・python3 5 本) も 2026-12-22 に通った (エラー 0) | `dotnet run -c Release --project src/Meltype.Core.Tests` |
+| Core のテスト | 1703 / 1703。クラスごとに 154 回に分けて流し、重複を除いて数えた。うち 2 件は、実機データの写しを渡していないので中身をスキップ。1 回で全件流す GitHub の CI (Linux、main c196dda) も 1703 / 1703 (中身のスキップは 3 件)。CLAUDE.md §3 の辞書・スクリプトの検査 (node 2 本・python3 5 本) も 2026-12-22 に通った (エラー 0) | `dotnet run -c Release --project src/Meltype.Core.Tests` |
 | 品質テスト | 今回は測っていない (2026-11-23 は 1295 / 1296、外れは `my name is taro` のみ) | `-- --eval` |
 | 正解表 (36 表) | 1321 / 1422。eval-compare (base c58b915 は 1288 / 1422) は broken 0 / fixed 33 / added 0 / removed 0。外れのある表: mac-device 40/41、mac-protected-spans 65/66、paren-space 10/12、short-words-in-english 379/455、upstream-only-misses 36/40、upstream-quality 199/216 (ほかの 30 表はすべて ok) | `tools/eval-compare.sh` |
 | Mac のビルド | `mac/build.sh --no-install` 成功。刈り込みの警告 (IL) 0。Swift の警告は `InputController.swift` の conditional downcast 4 件 (前と同じ)。`libMeltypeNative.dylib` 16,419,392 B。`tools/check-mac-aot-settings.py` は FAIL なし | `mac/build.sh` |
