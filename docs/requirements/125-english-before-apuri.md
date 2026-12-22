@@ -137,12 +137,14 @@ scope: core
 - [x] 文書: `docs/KNOWN_LIMITS.md` の K10 に、この 5 語 + `apuri` は割り直すことを足す
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
-実機は、この下書きの時点ではどれも未確認。`アプリ` のカタカナは azooKey の変換次第。
-- [ ] TextEdit: `windowsapuri` + Enter → `windowsアプリ` か `windowsあぷり`
-- [ ] TextEdit: `iosapuri`・`macapuri`・`webapuri`・`androidapuri` + Enter → 英単語が崩れない
-- [ ] TextEdit: `windowsapuri` + Space → 英字の `windows` は変換されず、後ろだけ変換される
+`[ ]` の項目は未確認。`アプリ` のカタカナは azooKey の変換次第。
+- [x] `windowsapuri` + Enter → `windowsあぷり` — 2026-12-22 リョウさんが実機で確認 (main c196dda。結果の文字の報告。どのアプリかは聞いていない)
+- [x] `macapuri` + Enter → `macあぷり` — 2026-12-22 リョウさんが実機で確認 (main c196dda。結果の文字の報告。どのアプリかは聞いていない)
+- [ ] TextEdit: `iosapuri`・`webapuri`・`androidapuri` + Enter → 英単語が崩れない
+- [x] `windowsapuri` + Space → 英字の `windows` は変換されず、後ろだけ変換される (`windowsアプリ`) — 2026-12-22 リョウさんが実機で確認 (main c196dda。結果の文字の報告。どのアプリかは聞いていない)
 - [ ] TextEdit: `windowsapuri` を 1 文字ずつ打つ → 最後の `i` で表示が切り替わるのが気にならない
-- [ ] TextEdit: `sapuri` + Space → `サプリ` が出る / `studysapuri` + Enter → `studyさぷり` (今までどおり)
+- [x] `sapuri` + Space → `サプリ` が出る (今までどおり) — 2026-12-22 リョウさんが実機で確認 (main c196dda。結果の文字の報告。どのアプリかは聞いていない)
+- [ ] TextEdit: `studysapuri` + Enter → `studyさぷり` (今までどおり)
 - [ ] Safari のフォーム: `windowsapuri` + Enter → TextEdit と同じ
 - [ ] ターミナル (zsh): `macapuri` + Enter → TextEdit と同じ
 
