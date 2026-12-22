@@ -32,13 +32,14 @@ scope: core
 - `つ`・`ふ` で終わる語 + LAN は `ぁん` のまま。
 - `く`・`ぐ` の後ろの小さい `ぁ` (`kulan`・`gulan`) は英字の lan になる (`tsunagulan` = つなぐlan を取った)。
 - 大文字の `Lankaniiku` は `Lanかにいく` になる。
+- ローマ字で読まれる英単語の後ろ (`agendalan` → `あげんだぁん`・`area-lan`)。前がかなで表示されるので泣き声の守りに当たる。
 - `srilanka`・`sri lanka` (候補 2)。
 
 ## 完成条件
-- [ ] 正解表: `eval/cases/la-words-124.tsv` を足し、直す行は実装前に外れ、実装後は全行が当たる
-- [ ] テスト: `src/Meltype.Core.Tests/LaEnglishWords124Tests.cs` を足し、実装前は赤
-- [ ] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過、`check-dictionaries.mjs`・`check-terms.mjs`
-- [ ] 境界例を査読員が作って base と比べる
+- [x] 正解表: `eval/cases/la-words-124.tsv` を足し、直す行は実装前に外れ、実装後は全行が当たる
+- [x] テスト: `src/Meltype.Core.Tests/LaEnglishWords124Tests.cs` を足し、実装前は赤
+- [x] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過、`check-dictionaries.mjs`・`check-terms.mjs`
+- [x] 境界例を査読員が作って base と比べる
 
 ## Mac 実機チェックリスト (人が確かめる)
 - [ ] TextEdit: `lan` Enter → `lan`、`wifitolan` Enter → `wifiとlan`、`uwalan` Enter → `うわぁん`
@@ -49,3 +50,6 @@ scope: core
 - Swift・IMK の入力経路、設定・学習データの形式に及ぶとき
 
 ## 記録 (ループが書く)
+- 実装 1 周 + 直し 2 回、査読 3 周 (指摘は 1 周目 止める 3・直す 5、2 周目 直す 1、3 周目 なし)。モデルは実行時に選ばれたもの 1 つ (上位・下位の区別は不明)。
+- 手戻りの原因: 辞書に語を足すだけの影響 (大文字・覚えた英語・ふぁ/つぁ・長い英単語の頭・`lanka` が「LAN か…」を食う) を、最初の正解表に入れていなかった。
+- 数字: Core のテスト 1695/1695、eval-compare broken 0 / fixed 17 (合計 1283/1384)。
