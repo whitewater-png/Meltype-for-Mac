@@ -607,6 +607,8 @@ public sealed partial class CompositionDetector
                     ParticleBeforeCapitalEnd(units, i) == j && Memory?.Get(table.Raw(i, j).ToLowerInvariant()) == true &&
                     // 前の英語の区間が覚えた助詞の語そのもの (no|de|Modules、mo|de|Change) なら、語の途中なので使わない (査読で見つけた nodeModules の崩れ)
                     !IsParticle(segments[^1].Raw.ToLowerInvariant())) continue;
+                // ア段のかなの後ろの lan・lanka などは、泣き声 (uwalan = うわぁん、nalanka = なぁんか) なので英語にしない (要件 124)
+                if (!kanaInput && i > 0 && PrecededByEnglish(i) != true && IsSmallKanaCry(units[i - 1], table.Raw(i, j) + (j == n ? pending : ""))) continue;
                 var english = kanaInput
                     ? IsEnglishSpanKana(table.Raw(i, j), table.Kana(i, j), atEnd: j == n, BeforeScore(i), after, level, final)
                     : IsEnglishSpan(table.Raw(i, j) + (j == n ? pending : ""), atEnd: j == n, BeforeScore(i), after, startOfInput: i == 0, level, final, endsWord: symbolsAfter,
@@ -1018,6 +1020,15 @@ public sealed partial class CompositionDetector
         if (IsBundledEnglishWord(span) || !IsSpellWord(span)) return false;
         return IsTableOnlySpelling(span + rest[..run]);
     }
+
+    /// <summary>
+    /// 小書きの ぁ で始まる読みと同じ綴りの英単語 (lan = ぁん) で、すぐ前のかながア段か ゃ・ぁ か。
+    /// そのときは泣き声や語尾の伸ばし (うわぁん・きゃぁん・なぁんか) と打鍵で区別できないので、日本語のままにする。
+    /// lank・lago は lanka・lagos を打っている途中。
+    /// </summary>
+    private static bool IsSmallKanaCry(CompositionUnit previous, string span) =>
+        previous.Kana is [.., var last] && "あかさたなはまやらわがざだばぱぁゃ".Contains(last) &&
+        span.ToLowerInvariant() is "lan" or "lank" or "lanka" or "laos" or "lago" or "lagos";
 
     private readonly Dictionary<(string Span, string? Next, int Flags), bool> _spanCache = [];
     private LanguageMemory? _spanCacheMemory;
