@@ -1,0 +1,43 @@
+# 要件 125: 英単語のすぐ後ろの apuri (アプリ) で、英単語の最後の子音をかなに取られない (docs/requirements/125-english-before-apuri.md)。
+# 本家 #3353 (docs/voice/2026-12-20.md 候補 2)。対象は windows・ios・mac・web・android の 5 語。
+# 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打って Enter した結果を測る。実機の記録ではない。
+# カテゴリ: 直す (要件 125)
+windowsapuri	windowsあぷり	full	要件 125
+iosapuri	iosあぷり	full	要件 125
+macapuri	macあぷり	full	要件 125
+webapuri	webあぷり	full	要件 125
+androidapuri	androidあぷり	full	要件 125
+windowsapuriwo	windowsあぷりを	full	要件 125
+kyouhawindowsapuri	きょうはwindowsあぷり	full	要件 125
+windowsapurike-shon	windowsあぷりけーしょん	full	要件 125
+webapurikaihatsu	webあぷりかいはつ	full	要件 125
+Windowsapuri	Windowsあぷり	full	要件 125
+Macapuri	Macあぷり	full	要件 125
+Webapuri	Webあぷり	full	要件 125
+Androidapuri	Androidあぷり	full	要件 125
+# カテゴリ: 守る (要件 125)
+sapuri	さぷり	full	要件 125 の守り
+kasapuri	かさぷり	full	要件 125 の守り
+apuri	あぷり	full	要件 125 の守り
+windowsnoapuri	windowsのあぷり	full	要件 125 の守り
+macnoapuri	macのあぷり	full	要件 125 の守り
+studysapuri	studyさぷり	full	要件 125 の守り
+proteinsapuri	proteinさぷり	full	要件 125 の守り
+dogsapuri	dogさぷり	full	要件 125 の守り
+bitaminsapuri	びたみんさぷり	full	要件 125 の守り
+shiosapuri	しおさぷり	full	要件 125 の守り
+chromeapuri	chromeあぷり	full	要件 125 の守り
+linuxapuri	linuxあぷり	full	要件 125 の守り
+iOSapuri	iOSあぷり	full	要件 125 の守り
+hanapuri	はなぷり	full	要件 125 の守り
+http://example.com/androidapuri	http://example.com/androidapuri	full	要件 125 の守り (URL・ドメイン・ドライブ名の中は割り直さない。査読)
+https://github.com/foo/androidapuri/	https://github.com/foo/androidapuri/	full	要件 125 の守り (URL・ドメイン・ドライブ名の中は割り直さない。査読)
+example.com/androidapuri	example.com/androidapuri	full	要件 125 の守り (URL・ドメイン・ドライブ名の中は割り直さない。査読)
+www.androidapuri	www.androidapuri	full	要件 125 の守り (URL・ドメイン・ドライブ名の中は割り直さない。査読)
+http://example.com/Androidapuri	http://example.com/Androidapuri	full	要件 125 の守り (URL・ドメイン・ドライブ名の中は割り直さない。査読)
+C:/Macapuri	C:/Macapuri	full	要件 125 の守り (URL・ドメイン・ドライブ名の中は割り直さない。査読)
+C:/Iosapuri	C:/Iosapuri	full	要件 125 の守り (URL・ドメイン・ドライブ名の中は割り直さない。査読)
+iosapuri/androidapuri	iosあぷり/androidあぷり	full	要件 125 (/ だけでは URL と見ない)
+example.com:8080/Webapuri	example.com:8080/Webapuri	full	要件 125 の守り (ポート番号の後ろ。査読 2 周目)
+desu.webapuri/androidapuri	です。webあぷり/androidあぷり	full	要件 125 (句点の後ろはドメインと見ない。査読 2 周目)
+awww.webapuri	あwww。webあぷり	full	要件 125 (語の途中の www はドメインと見ない)
