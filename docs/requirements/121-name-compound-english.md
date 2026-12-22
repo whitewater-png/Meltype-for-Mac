@@ -43,7 +43,7 @@ scope: dictionary
 - [ ] 損失なし: `tools/boundary-sweep.sh` (full) の日本語の損失 0・英語の損失 0。足した語の各文字を隣のキーにした形 (8848 入力) で、base で日本語の語として確定していたものが変わらない。
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
-- [ ] TextEdit: `hostnamewo` + Enter → `hostnameを`
+- [x] `hostnamewo` + Enter → `hostnameを` — 2026-12-22 リョウさんが実機で確認 (main 58de85a。結果の文字の報告。どのアプリかは聞いていない)
 - [ ] TextEdit: `filenamega` + Enter → `filenameが`
 - [ ] ターミナル (zsh): `hostname` + Enter → `hostname` (今までどおり)
 - [ ] Safari のフォーム: `namewokaku` + Enter → `なめをかく` (今までどおり)

@@ -58,11 +58,11 @@ scope: core
 - [x] 境界例: 査読員が `o` + 隣のキー (`i p k l`) で終わる入力を自分で作り、base と比べて変わるのが `ok` で終わる形だけであることを確かめる。
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
-- [ ] TextEdit: `naraok` + Enter → `ならok` (`なら` は漢字になることがある。azooKey 次第)
+- [x] `naraok` + Enter → `ならok` (`なら` は漢字になることがある。azooKey 次第) — 2026-12-22 リョウさんが実機で確認 (main 58de85a。結果の文字の報告。どのアプリかは聞いていない)
 - [ ] TextEdit: `sorehaok` + Enter → `それはok`
 - [ ] TextEdit: `naraok` + Space → `ならok` と空白が確定する (`k` が消えない。変換候補は出ない)
 - [ ] TextEdit: `tokok` + Space → 変換ボックスが `とこk` になる (受け入れる変化の型 1。前は `とこ`)
-- [ ] TextEdit: `yoroshikuy` + Enter → `よろしく` (今までどおり)
+- [x] `yoroshikuy` + Enter → `よろしく` (今までどおり) — 2026-12-22 リョウさんが実機で確認 (main 58de85a。結果の文字の報告。どのアプリかは聞いていない)
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - `o` + `k` に絞った条件で、ほかの直し (`yoroshikuy` など) や英単語の判定が変わる。
