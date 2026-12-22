@@ -412,12 +412,12 @@ public sealed class CompositionText
         }
     }
 
-    /// <summary>後ろの apuri (アプリ) と 1 音にまとまった最後の子音を割り直す英単語 (要件 124)。</summary>
+    /// <summary>後ろの apuri (アプリ) と 1 音にまとまった最後の子音を割り直す英単語 (要件 125)。</summary>
     private static readonly string[] WordsBeforeApuri = ["windows", "ios", "mac", "web", "android"];
 
     /// <summary>
     /// 英単語の最後の子音と apuri の a が 1 音 (さ・か・ば・だ) にまとまると、区切りは単位の境目にしか置けないので、
-    /// windows + apuri が window + さぷり になる。apuri がそろった時点で、その音を子音 + あ に割り直す (要件 124、本家 #3353)。
+    /// windows + apuri が window + さぷり になる。apuri がそろった時点で、その音を子音 + あ に割り直す (要件 125、本家 #3353)。
     /// 一覧の語だけ、語の頭が単位の境目にあるときだけ (shi|o|sa の ios は対象にしない)。
     /// 一覧の語に限るのは、protein + サプリ・dog + サプリ のような形を「アプリ」にしないため。
     /// </summary>
@@ -438,7 +438,7 @@ public sealed class CompositionText
     }
 
     /// <summary>
-    /// これより後ろは URL・ドメイン・ドライブ名の中と見る打った形 (:// 、www. 、.com/ 、:8080/ 、C:/)。打ったまま英字で確定できているので割り直さない (要件 124)。
+    /// これより後ろは URL・ドメイン・ドライブ名の中と見る打った形 (:// 、www. 、.com/ 、:8080/ 、C:/)。打ったまま英字で確定できているので割り直さない (要件 125)。
     /// . の後ろはドメインの末尾の一覧だけ (desu.webapuri/ の . は句点)。/ だけ (iosapuri/androidapuri) は URL と見ない。
     /// </summary>
     private static readonly System.Text.RegularExpressions.Regex UrlBeforeWord = new(

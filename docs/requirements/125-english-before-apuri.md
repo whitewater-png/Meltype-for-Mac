@@ -5,7 +5,7 @@ source: docs/voice/2026-12-20.md 候補 2 (ブランチ voice/2026-12-20。本�
 scope: core
 ---
 
-# 124 英単語のすぐ後ろの apuri で、英単語を崩さない
+# 125 (旧 124) 英単語のすぐ後ろの apuri で、英単語を崩さない
 
 ## 背景 (誰が、何に困っているか)
 - 本家 #3353 (Windows・本家 main): `windowsapuri` + Enter が `windowサプリ` になる (期待 `Windowsアプリ`)。docs/voice/2026-12-20.md の要約から (本家のコードは読んでいない)。
@@ -85,6 +85,7 @@ scope: core
 | `iosapuri` | `いおさぷり` → `いおsあぷり` | `イオサプリ` → `イオsアプリ` |
 
 - URL・ドメイン・ドライブ名と見る打った形 (`://`・`www.`・ドメインの末尾の一覧の `.com/` など・`:8080/` のようなポート番号・`C:/`) より後ろは割り直さない (査読で見つかった回帰を直した)。同じ入力の後ろのほうも割り直さないので、`C:/Usersniaruwebapuri` は base と同じ `C:/Usersにあるうぇばぷり`。
+- 時刻や比の後ろ (`10:30/webapuri`) と `.ai/` の後ろ (`desu.ai/webapuri`) も割り直さない (base と同じ)。
 - 上の形に当たらない打ち方は、base では英字のままだったものが割り直される (査読 2 周目が打った)。まれと見て残す。
 
 | 打鍵 + Enter | base | new |
@@ -93,46 +94,47 @@ scope: core
 | `192.168.0.1/Macapuri` | 打ったまま | `192.168.0.1/Macあぷり` |
 | `src/main/Webapuri` | 打ったまま | `src/main/Webあぷり` |
 | `C:Macapuri` | 打ったまま | `C:Macあぷり` |
+| `twitch.tv/androidapuri` / `docs.rs/androidapuri` (一覧に無い末尾) | 打ったまま | `twitch.tv/androidあぷり` / `docs.rs/androidあぷり` |
 
 - 後ろに `.com` などが続く形は、base でも崩れている (`Webapuri.com` は base `Weばぷり。こm` → new `Webあぷり。こm`)。
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [ ] 正解表: `eval/cases/apuri-124.tsv` を足す。「直す」の行は実装前は外れ、実装後は当たる。「守る」の行は前後とも当たる (下の行は実装前に origin/main `634e388` の `--expect` で、直す 13 行が外れ・守る 14 行が当たることを確かめた。正解表には、査読の後で URL の守り 8 行と、割り直す 3 行 (`iosapuri/androidapuri`・`desu.webapuri/androidapuri`・`awww.webapuri`) も足した)
+- [x] 正解表: `eval/cases/apuri-125.tsv` を足す。「直す」の行は実装前は外れ、実装後は当たる。「守る」の行は前後とも当たる (下の行は実装前に origin/main `634e388` の `--expect` で、直す 13 行が外れ・守る 14 行が当たることを確かめた。正解表には、査読の後で URL の守り 8 行と、割り直す 3 行 (`iosapuri/androidapuri`・`desu.webapuri/androidapuri`・`awww.webapuri`) も足した)
   ```
-  # カテゴリ: 直す (要件 124)
-  windowsapuri	windowsあぷり	full	要件 124
-  iosapuri	iosあぷり	full	要件 124
-  macapuri	macあぷり	full	要件 124
-  webapuri	webあぷり	full	要件 124
-  androidapuri	androidあぷり	full	要件 124
-  windowsapuriwo	windowsあぷりを	full	要件 124
-  kyouhawindowsapuri	きょうはwindowsあぷり	full	要件 124
-  windowsapurike-shon	windowsあぷりけーしょん	full	要件 124
-  webapurikaihatsu	webあぷりかいはつ	full	要件 124
-  Windowsapuri	Windowsあぷり	full	要件 124
-  Macapuri	Macあぷり	full	要件 124
-  Webapuri	Webあぷり	full	要件 124
-  Androidapuri	Androidあぷり	full	要件 124
-  # カテゴリ: 守る (要件 124)
-  sapuri	さぷり	full	要件 124 の守り
-  kasapuri	かさぷり	full	要件 124 の守り
-  apuri	あぷり	full	要件 124 の守り
-  windowsnoapuri	windowsのあぷり	full	要件 124 の守り
-  macnoapuri	macのあぷり	full	要件 124 の守り
-  studysapuri	studyさぷり	full	要件 124 の守り
-  proteinsapuri	proteinさぷり	full	要件 124 の守り
-  dogsapuri	dogさぷり	full	要件 124 の守り
-  bitaminsapuri	びたみんさぷり	full	要件 124 の守り
-  shiosapuri	しおさぷり	full	要件 124 の守り
-  chromeapuri	chromeあぷり	full	要件 124 の守り
-  linuxapuri	linuxあぷり	full	要件 124 の守り
-  iOSapuri	iOSあぷり	full	要件 124 の守り
-  hanapuri	はなぷり	full	要件 124 の守り
+  # カテゴリ: 直す (要件 125)
+  windowsapuri	windowsあぷり	full	要件 125
+  iosapuri	iosあぷり	full	要件 125
+  macapuri	macあぷり	full	要件 125
+  webapuri	webあぷり	full	要件 125
+  androidapuri	androidあぷり	full	要件 125
+  windowsapuriwo	windowsあぷりを	full	要件 125
+  kyouhawindowsapuri	きょうはwindowsあぷり	full	要件 125
+  windowsapurike-shon	windowsあぷりけーしょん	full	要件 125
+  webapurikaihatsu	webあぷりかいはつ	full	要件 125
+  Windowsapuri	Windowsあぷり	full	要件 125
+  Macapuri	Macあぷり	full	要件 125
+  Webapuri	Webあぷり	full	要件 125
+  Androidapuri	Androidあぷり	full	要件 125
+  # カテゴリ: 守る (要件 125)
+  sapuri	さぷり	full	要件 125 の守り
+  kasapuri	かさぷり	full	要件 125 の守り
+  apuri	あぷり	full	要件 125 の守り
+  windowsnoapuri	windowsのあぷり	full	要件 125 の守り
+  macnoapuri	macのあぷり	full	要件 125 の守り
+  studysapuri	studyさぷり	full	要件 125 の守り
+  proteinsapuri	proteinさぷり	full	要件 125 の守り
+  dogsapuri	dogさぷり	full	要件 125 の守り
+  bitaminsapuri	びたみんさぷり	full	要件 125 の守り
+  shiosapuri	しおさぷり	full	要件 125 の守り
+  chromeapuri	chromeあぷり	full	要件 125 の守り
+  linuxapuri	linuxあぷり	full	要件 125 の守り
+  iOSapuri	iOSあぷり	full	要件 125 の守り
+  hanapuri	はなぷり	full	要件 125 の守り
   ```
-- [ ] テスト: `src/Meltype.Core.Tests/Apuri124Tests.cs` に `Req124_...` を足し、実装前に赤であることを確かめる。要点: Enter と Space、打っている途中の表示 (`windowsapur` まで今までどおり)、BackSpace、F10 で打った英字に戻る、かな入力・判定の強さ「手動」では変えない
-- [ ] 回帰なし: `tools/eval-compare.sh` (base origin/main) の broken 0、Core のテスト全件通過
-- [ ] 境界例: `tools/boundary-sweep.sh` の full で日本語の損失・英語の損失が 0 (出たら件数と形を「受け入れる変化」に書き、人が判断する)。査読員は、一覧の 5 語の綴りで終わる日本語 + `apuri` と、`X` + `sapuri` の形を自分で作り、base と比べる
-- [ ] 文書: `docs/KNOWN_LIMITS.md` の K10 に、この 5 語 + `apuri` は割り直すことを足す
+- [x] テスト: `src/Meltype.Core.Tests/Apuri125Tests.cs` に `Req125_...` を足し、実装前に赤であることを確かめる。要点: Enter と Space、打っている途中の表示 (`windowsapur` まで今までどおり)、BackSpace、F10 で打った英字に戻る、かな入力・判定の強さ「手動」では変えない
+- [x] 回帰なし: `tools/eval-compare.sh` (base origin/main) の broken 0、Core のテスト全件通過
+- [x] 境界例: `tools/boundary-sweep.sh` の full で日本語の損失・英語の損失が 0 (出たら件数と形を「受け入れる変化」に書き、人が判断する)。査読員は、一覧の 5 語の綴りで終わる日本語 + `apuri` と、`X` + `sapuri` の形を自分で作り、base と比べる
+- [x] 文書: `docs/KNOWN_LIMITS.md` の K10 に、この 5 語 + `apuri` は割り直すことを足す
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 実機は、この下書きの時点ではどれも未確認。`アプリ` のカタカナは azooKey の変換次第。
@@ -157,6 +159,11 @@ scope: core
 - `apuri` 以外の母音で始まる語へは広げない。
 - 打っている途中の表示が最後の `i` で切り替わることを受け入れる。
 
+## 測った結果 (2026-12-22、Core)
+- `apuri-125.tsv`: base 22/38 → new 38/38。eval-compare (base origin/main `c58b9152`) は broken 0 / fixed 16。
+- Core のテスト 1700/1700 (クラスごとに分けて流し、重複を除いて数えた。うち 2 件は実機データの写しを渡していないので中身をスキップ)。
+- `tools/boundary-sweep.sh` full: 684,747 入力で、日本語の損失 0・英語の損失 0・その他の変化 0。流したのは `71c88c32` のコード。その後の直し (URL の見分け) は、URL の形と `apuri` の両方を含む入力だけに効き、比較の入力にそういう行は 0 件。比較の入力は 5 語 + `apuri` の形をほぼ踏まないので、ねらいの効き目はこの比較では測れない。
+
 ## 測れていないこと
 - 漢字・カタカナの変換、実機の入力欄の挙動 (偽の変換エンジンのため)。
 - 実機の NSSpellChecker による英単語の判定 (Core のテストは同梱の一覧を使う)。
@@ -164,4 +171,5 @@ scope: core
 
 ## 記録 (ループが書く)
 - 2026-12-22 下書き 1 周 (別のエージェントの査読はしていない)。番号は全ブランチ・開いている PR を見て 124 を選んだ。
-- 2026-12-22 実装。別のエージェントの査読 1 周目: 止める 0・直す 3 (URL の中が崩れる、K10 と AGENT_STATE が未更新、この文書が実装前のまま)。直した。2 周目: 止める 0・直す 2 (句点の後ろの 2 つ目の語を割り直さない、この文書の URL の説明が実測より広い)。直した。
+- 2026-12-22 実装。別のエージェントの査読 1 周目: 止める 0・直す 3 (URL の中が崩れる、K10 と AGENT_STATE が未更新、この文書が実装前のまま)。直した。2 周目: 止める 0・直す 2 (句点の後ろの 2 つ目の語を割り直さない、この文書の URL の説明が実測より広い)。直した。3 周目: 止める 0・直す 0 (任意 2 件はこの文書に足した)。
+- 2026-12-22 番号を 124 → 125 に付け直した (push の前に、PR #128 の `124-la-english-words` が先に 124 を使っていた)。承認の言葉の「124」はこの要件を指す。コミット文の「124:」もこの要件。

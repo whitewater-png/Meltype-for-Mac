@@ -6,11 +6,11 @@ using Meltype.Input;
 namespace Meltype.Tests;
 
 /// <summary>
-/// 要件 124: windowsapuri が windowさぷり になっていた (本家 #3353)。英単語の最後の子音が apuri の a と 1 つのかなにまとまり、
+/// 要件 125: windowsapuri が windowさぷり になっていた (本家 #3353)。英単語の最後の子音が apuri の a と 1 つのかなにまとまり、
 /// 区切りは単位の境目にしか置けないため。windows・ios・mac・web・android のすぐ後ろの apuri は、そのかなを割り直す。
-/// 文書: docs/requirements/124-english-before-apuri.md
+/// 文書: docs/requirements/125-english-before-apuri.md
 /// </summary>
-internal static class Apuri124Tests
+internal static class Apuri125Tests
 {
     /// <summary>実機 (と --repro) と同じく、同梱の英単語の一覧をスペルチェッカーとして使って打つ。</summary>
     private static void WithKeyboard(Action<CompositionTests.Keyboard> action)
@@ -28,7 +28,7 @@ internal static class Apuri124Tests
     });
 
     [Test]
-    public static void Req124_ListedWordsBeforeApuri_StayEnglish()
+    public static void Req125_ListedWordsBeforeApuri_StayEnglish()
     {
         foreach (var (typed, expected) in new[]
         {
@@ -43,7 +43,7 @@ internal static class Apuri124Tests
     }
 
     [Test]
-    public static void Req124_OtherInputs_AreUnchanged()
+    public static void Req125_OtherInputs_AreUnchanged()
     {
         foreach (var (typed, expected) in new[]
         {
@@ -59,7 +59,7 @@ internal static class Apuri124Tests
 
     // 査読で見つかった回帰: URL の中の androidapuri が androidあぷり になっていた
     [Test]
-    public static void Req124_InsideUrl_IsKeptAsTyped()
+    public static void Req125_InsideUrl_IsKeptAsTyped()
     {
         foreach (var typed in new[] { "http://example.com/androidapuri", "https://github.com/foo/androidapuri/", "example.com/androidapuri", "www.androidapuri", "http://example.com/Androidapuri", "C:/Macapuri", "C:/Iosapuri", "example.com:8080/Webapuri" })
         {
@@ -72,7 +72,7 @@ internal static class Apuri124Tests
     }
 
     [Test]
-    public static void Req124_WhileTyping_ChangesAtTheLastI() => WithKeyboard(k =>
+    public static void Req125_WhileTyping_ChangesAtTheLastI() => WithKeyboard(k =>
     {
         k.Type("windowsapur");
         Assert.Equal("windowさぷr", k.Showing, "apuri がそろうまでは今までどおり");
@@ -81,14 +81,14 @@ internal static class Apuri124Tests
     });
 
     [Test]
-    public static void Req124_Space_KeepsEnglishInComposition() => WithKeyboard(k =>
+    public static void Req125_Space_KeepsEnglishInComposition() => WithKeyboard(k =>
     {
         k.Type("macapuri ");
         Assert.Equal("macあぷり", k.Showing);
     });
 
     [Test]
-    public static void Req124_Backspace_RemovesOneSound() => WithKeyboard(k =>
+    public static void Req125_Backspace_RemovesOneSound() => WithKeyboard(k =>
     {
         k.Type("windowsapuri\b");
         Assert.Equal("windowsあぷ", k.Showing);
@@ -97,7 +97,7 @@ internal static class Apuri124Tests
     });
 
     [Test]
-    public static void Req124_F10_RestoresTypedLetters() => WithKeyboard(k =>
+    public static void Req125_F10_RestoresTypedLetters() => WithKeyboard(k =>
     {
         k.Type("windowsapuri");
         k.Press(VirtualKeys.F10);
@@ -105,7 +105,7 @@ internal static class Apuri124Tests
     });
 
     [Test]
-    public static void Req124_KanaInputAndManualLevel_AreUnchanged()
+    public static void Req125_KanaInputAndManualLevel_AreUnchanged()
     {
         WithKeyboard(k =>
         {
