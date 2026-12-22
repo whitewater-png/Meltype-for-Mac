@@ -3,21 +3,22 @@
 > 1 枚だけの「今どこか」。ループの終わりと、文脈が圧縮される前に更新する。履歴は git に任せ、ここには最新だけを書く。
 > 話題ごとの詳しい引き継ぎは `docs/HANDOFF-*.md`、本家 PR の状態は `docs/UPSTREAM_PR_TRACKER.md`、設計と数字は `docs/IMPROVEMENT_PLAN.md`。
 
-## 基準の数字 (Core・正解表・Mac のビルド・self-test は、2026-12-22 に main c196dda と同じコードをリョウさんの Mac で測った。それ以外の行は、各行に書いた日付の値)
+## 基準の数字 (Core・正解表・Mac のビルド・self-test は、2026-12-22 にブランチ fix/dictionary-app-device-check (土台は main 2c4f1ae) をリョウさんの Mac で測った。それ以外の行は、各行に書いた日付の値)
 | 項目 | 値 | コマンド |
 |---|---|---|
-| Core のテスト | 1703 / 1703。クラスごとに 154 回に分けて流し、重複を除いて数えた。うち 2 件は、実機データの写しを渡していないので中身をスキップ。1 回で全件流す GitHub の CI (Linux、main c196dda) も 1703 / 1703 (中身のスキップは 3 件)。CLAUDE.md §3 の辞書・スクリプトの検査 (node 2 本・python3 5 本) も 2026-12-22 に通った (エラー 0) | `dotnet run -c Release --project src/Meltype.Core.Tests` |
+| Core のテスト | 1706 / 1706。クラスごとに 154 回に分けて流し、重複を除いて数えた。うち 2 件は、実機データの写しを渡していないので中身をスキップ。CLAUDE.md §3 の辞書・スクリプトの検査 (node 2 本・python3 5 本) も 2026-12-22 に通った (エラー 0) | `dotnet run -c Release --project src/Meltype.Core.Tests` |
 | 品質テスト | 今回は測っていない (2026-11-23 は 1295 / 1296、外れは `my name is taro` のみ) | `-- --eval` |
-| 正解表 (36 表) | 1321 / 1422。eval-compare (base c58b915 は 1288 / 1422) は broken 0 / fixed 33 / added 0 / removed 0。外れのある表: mac-device 40/41、mac-protected-spans 65/66、paren-space 10/12、short-words-in-english 379/455、upstream-only-misses 36/40、upstream-quality 199/216 (ほかの 30 表はすべて ok) | `tools/eval-compare.sh` |
+| 正解表 (36 表) | 1321 / 1422。eval-compare (base 2c4f1ae も 1321 / 1422) は broken 0 / fixed 0 / added 0 / removed 0。外れのある表: mac-device 40/41、mac-protected-spans 65/66、paren-space 10/12、short-words-in-english 379/455、upstream-only-misses 36/40、upstream-quality 199/216 (ほかの 30 表はすべて ok) | `tools/eval-compare.sh` |
 | Mac のビルド | `mac/build.sh --no-install` 成功。刈り込みの警告 (IL) 0。Swift の警告は `InputController.swift` の conditional downcast 4 件 (前と同じ)。`libMeltypeNative.dylib` 16,419,392 B。`tools/check-mac-aot-settings.py` は FAIL なし | `mac/build.sh` |
-| self-test | `Meltype --self-test` 238 件 PASS、`MeltypeDictionary --self-test` 442 件 PASS | `mac/build.sh` の後 |
+| self-test | `Meltype --self-test` 238 件 PASS、`MeltypeDictionary --self-test` 449 件 PASS | `mac/build.sh` の後 |
 | 境界例の一括比較 | 今回は測っていない (2026-11-23: full 684,102 入力・1 本の木あたり約 16 分、light 35,862 入力・約 50〜70 秒) | `tools/boundary-sweep.sh` (使い方は `docs/DEVELOPMENT.md`) |
 | 規模 | 1 キー 0.086 ms (`[規模]`)。2026-10-24 の値。今回は測っていない | |
 
 ## 進行中の要件
+- **辞書アプリの実機確認で見つかった 3 件の直し** (ブランチ `fix/dictionary-app-device-check`。2026-12-22 リョウさん「PR まで進めて」。main には入れていない)。108 学習した語・ユーザー辞書を読めないときに「読めなかった」と出す (`LanguageMemory.EntriesOrNull`・`GlobalSearch.unreadableNotice`。ABI の版・ファイルの形式は変えない)、113 取り込む前の確認の詳細を先頭から見せる、106 専門用語集の左の一覧で語数の「語」が切れない。094 の「検索欄に文字を残したままの ⌘Z」は、コードを変えずに要件書の期待を実際の動きに合わせた。108・106 は直した版をアプリの画面で確認、113 は `--self-test` で先頭が見えることを確認しただけで、アプリの画面では未確認。
 - **124 `lan`・`laos`・`lagos` を小書きの `ぁ` にしない** (ブランチ `req/124-la-english-words`、PR #128 で main に統合済み (2026-12-22、26c7541)。2026-12-22 の定期タスク、元は docs/voice/2026-12-22.md 候補 1。status は定期タスクによる自動承認)。クラウドの Linux で Core 1695/1695、正解表は broken 0 / fixed 17 (1283/1384)、境界例の一括比較 full は日本語の損失 0。「無線 LAN を」の形 (`musenlanwo`) は直らない。Mac 実機は `lan`・`uwalan` の Enter だけ確認 (2026-12-22)。残り 3 項目は未確認。
 - **122 日本語の後ろに打った `ok` の `k` を、余計な 1 文字として消さない (`naraok` → `ならok`)** (ブランチ `req/122-trailing-ok`、PR #124 で main に統合済み (2026-12-22、58de85a)。2026-12-20 の定期タスク、元は docs/voice/2026-12-20.md 候補 1・本家 #3350。status は定期タスクによる自動承認)。`RomajiTypoCorrector.Fix` の語末の枝で `o` + `k` を消さない 1 行。Core 1688/1688 passed、eval-compare (base origin/main 08d66e6) broken 0 / fixed 5 (1197/1303 → 1202/1303)、別エージェントの査読 2 周 (2 周目は指摘なし)。境界例 full で日本語の損失 402 件 (`dokok` どこ → `どこk` など、英語の損失 0) は受け入れ済み (2026-12-22、損 402 件を示した確認に、リョウさんが「両方マージして」と答えた)。実機では `naraok`・`yoroshikuy` の Enter だけ確認 (2026-12-22)。**未確認: 実機チェックリストの残り 3 項目・azooKey の漢字変換。**
-- **2026-12-17 に main に入れた 27 本 (PR #88〜#114、要件 091〜117)。** リョウさんの依頼「PR を手元で確かめて、問題なければマージ」で、土台から番号順にマージした (積んであった PR は base を main に付け替えてから)。統合した状態で、上の「基準の数字」の確認 (Mac のビルド・self-test 2 つ・Core・AOT 検査・回帰ゲート) と辞書・スクリプトの検査が通った。GitHub の CI は、24 本が最後の head で pass。#95・#102・#106 は最後の head の CI がマージで取り消され、その 1 つ前の head で pass。統合した main a51616f の CI は pass。組み合わせで見つけた 3 つは PR のブランチに直しを載せてからマージした (下の 113・112・117)。別の査読員の査読 2 回 (2 回目は止める・直すが 0)。**未確認: 各要件の Mac 実機チェックリスト (入力欄で打つ・見た目・VoiceOver・時間とメモリ・インストールしての入力の一巡)。** インストール済みの IME は入れ替えていない。status は 091 を approved にした以外は変えていない (done にするのは人)。中身は各要件定義書と PR 本文。
+- **2026-12-17 に main に入れた 27 本 (PR #88〜#114、要件 091〜117)。** リョウさんの依頼「PR を手元で確かめて、問題なければマージ」で、土台から番号順にマージした (積んであった PR は base を main に付け替えてから)。統合した状態で、上の「基準の数字」の確認 (Mac のビルド・self-test 2 つ・Core・AOT 検査・回帰ゲート) と辞書・スクリプトの検査が通った。GitHub の CI は、24 本が最後の head で pass。#95・#102・#106 は最後の head の CI がマージで取り消され、その 1 つ前の head で pass。統合した main a51616f の CI は pass。組み合わせで見つけた 3 つは PR のブランチに直しを載せてからマージした (下の 113・112・117)。別の査読員の査読 2 回 (2 回目は止める・直すが 0)。**Mac 実機チェックリストは、2026-12-22 に辞書アプリの操作と計測でできる分を確かめて各要件書に書いた (094・096・099〜101・104〜110・112・113・115〜117)。未確認: 手で打つ項目・VoiceOver・⌘V・ドロップなど、印の無い項目。** status は 091 を approved にした以外は変えていない (done にするのは人)。中身は各要件定義書と PR 本文。
   - 091 パネル (意味・案内・格子) の出し入れのフェードと格子の動き (PR #88)。2026-12-17 リョウさんの承認で approved にした。
   - 092 SECURITY.md の通信の一覧に Zenzai のモデルの取得 (PR #91)。文書だけ。
   - 093 「もしかして」探しの割り当てを減らす (PR #89)。O12 は作っていない (要件定義書)。
@@ -125,6 +126,7 @@
 
 ## 次の一手
 - (2026-12-22) PR #121 (実機確認の記録)・#122 (要件 120)・#123 (要件 121)・#125 (要件 123) を main に入れた (リョウさんの指示)。main 58de85a の CI は成功。PR #126 (この記録) と PR #124 (要件 122) も main に入れた。版の更新・タグ・公開はしていない。Mac のビルド (main 58de85a) は成功し、`Meltype --self-test` 238 件・`MeltypeDictionary --self-test` 442 件・`tools/check-mac-aot-settings.py` が PASS。その版をリョウさんの Mac に入れ、`naraok`・`yoroshikuy`・`hostnamewo`・`nitime` の Enter と、`kyou` + Space の `2026.12.22` が期待どおりになることをリョウさんが確かめた。要件 120〜123 の実機チェックリストの残りの項目は未確認。そのあと PR #127 (実機確認の記録)・#128 (要件 124)・#129 (要件 125) も main に入れ (リョウさんの指示)、main c196dda のビルドをリョウさんの Mac に入れた (self-test 238 件・442 件と `tools/check-mac-aot-settings.py` は PASS)。要件 124・125 の実機は、頼んだ 6 項目が期待どおりになることをリョウさんが確かめた。残りの項目は未確認。
+- (2026-12-22) 実機チェックリストの辞書アプリの操作 145 項目と計測 10 項目を、main 2c4f1ae の検査用アプリ (別の保存場所) で AI が確かめた: 期待どおり 76・期待と違う 4・一部だけ 33・未確認 42 (キーは押さず、同じ動きのメニューとボタンで操作した)。違った 4 件は上の「進行中の要件」の先頭。気づきのうち直していないもの: 「すべての辞書から探す」の出どころと案内の文が既定の幅で「…」になる、58 万語では 1 語の登録で約 1 秒止まる、Issue のテンプレートを選ぶ画面に脆弱性の行が 2 つ出る (101。外すかはリョウさんの判断)、使っている途中で languages.json が壊れると、前に読めた語が出たままで「学習した語」のタブに知らせが出ない、除外した語のファイル (`terms-excluded.txt`) を読めないことを画面に伝える道が無い (読んだだけ。確かめていない)。要件 112 の時間の測り方 (`time.sleep(1)`) は、手順どおりだと期待と逆の数字が出る (112 の要件書に数字)。
 - (2026-12-17) PR #88〜#114 (要件 091〜117) を main に入れた (上の「進行中の要件」の先頭)。版の更新・タグ・公開はしていない。
 - (2026-12-17) AI が画面操作で、要件 091〜118 の Mac 実機チェックリストのうち、画面操作でできる項目を確かめた (TextEdit・「Meltype 辞書」、main 65aa28b を `mac/build.sh` で入れた版)。項目ごとの結果は要件定義書の `[ ]` に写していない。
   - NG 1 件 (101): 縦の候補一覧を PageDown で動かしたあと、数字キーが画面の番号と違う語を確定した。→ 要件 119 で直した (PR #117)。

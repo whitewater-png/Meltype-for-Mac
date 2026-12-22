@@ -69,12 +69,12 @@ Mac で確かめる (**未確認**。刈り込みは Mac の `mac/build.sh` で�
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 前の版 (main) の dylib の大きさを先に測っておく:
-- [ ] main で `rm -rf src/Meltype.Mac.Native/obj src/Meltype.Mac.Native/bin && cd mac && ./build.sh --no-install` → `stat -f %z build/Meltype.app/Contents/Frameworks/libMeltypeNative.dylib` (前の大きさ)。警告の数: `grep -cE 'warning IL[23][0-9]{3}' build/native-publish.log` は main の build.sh では記録が無いので、`./build.sh --no-install 2>&1 | grep -E 'warning IL[23]'` で見る
-- [ ] このブランチで同じく `obj`・`bin` を消してから `./build.sh --no-install` → 同じ `stat` (後の大きさ。前より小さいこと) と `grep -E 'warning IL[23][0-9]{3}' build/native-publish.log` (0 件)。記録に「Generating native code」があること (無ければネイティブのコードの生成が飛ばされていて、`check-mac-aot-settings.py` は FAIL にする。.NET 10 の ILC が通常の詳細度でこの文字を出すかは未確認なので、clean のビルドでも FAIL なら、記録の中の ILC の行の言い方を確かめて検査の文字を合わせる)
+- [x] main で `rm -rf src/Meltype.Mac.Native/obj src/Meltype.Mac.Native/bin && cd mac && ./build.sh --no-install` → `stat -f %z build/Meltype.app/Contents/Frameworks/libMeltypeNative.dylib` (前の大きさ)。警告の数: `grep -cE 'warning IL[23][0-9]{3}' build/native-publish.log` は main の build.sh では記録が無いので、`./build.sh --no-install 2>&1 | grep -E 'warning IL[23]'` で見る — 2026-12-22 AI が計測で確認。この変更の前 (b7da318e) は 17,146,272 バイト。`build.sh` は通さず、NativeAOT の部分だけを作って測った
+- [x] このブランチで同じく `obj`・`bin` を消してから `./build.sh --no-install` → 同じ `stat` (後の大きさ。前より小さいこと) と `grep -E 'warning IL[23][0-9]{3}' build/native-publish.log` (0 件)。記録に「Generating native code」があること (無ければネイティブのコードの生成が飛ばされていて、`check-mac-aot-settings.py` は FAIL にする。.NET 10 の ILC が通常の詳細度でこの文字を出すかは未確認なので、clean のビルドでも FAIL なら、記録の中の ILC の行の言い方を確かめて検査の文字を合わせる) — 2026-12-22 AI が計測で確認。この変更の後 (a51616f8) は 16,498,624 バイト (前と同じく NativeAOT の部分だけ)。刈り込みの警告 0 と「Generating native code」は、いまのコードを `build.sh` でビルドした記録で確認 (いまの大きさは 16,419,392 バイト)
 - [ ] `python3 tools/check-mac-aot-settings.py` → すべて PASS (失敗した項目があれば、その行を PR に貼る)
 - [ ] `build/Meltype.app/Contents/MacOS/Meltype --self-test` → 全部通る
 - [ ] `./build.sh` でインストールし、TextEdit で入力の一巡: `nihongo` Space Enter → 日本語、`meeting` → 英字のまま、変換の候補を選んで確定、BackSpace
-- [ ] 「Meltype 辞書」を開き、ユーザー辞書の登録・設定タブの項目の表示と切り替え・専門用語集の一覧 (同梱の分野が出る) が今までどおり
+- [x] 「Meltype 辞書」を開き、ユーザー辞書の登録・設定タブの項目の表示と切り替え・専門用語集の一覧 (同梱の分野が出る) が今までどおり — 2026-12-22 AI が検査用の辞書アプリ (main 2c4f1ae と同じコード、別の保存場所) を画面操作で確認
 - [ ] 入力メニューの「不具合を報告…」で開く URL の版が今の版 (`?` でない)
 - [ ] `~/Library/Application Support/Meltype/config.schema.json` の項目に日本語の `title` が入っている (例: `"LiveConversion"` の `"title": "ライブ変換"`)
 - [ ] 設定タブで Zenzai を ON にしている場合は、ON のまま変換できる
@@ -85,3 +85,4 @@ Mac で確かめる (**未確認**。刈り込みは Mac の `mac/build.sh` で�
 
 ## 記録 (ループが書く)
 - 2026-12-16 クラウド: 一覧の調査・csproj の変更・検査の追加 (ブランチ req/117-aot-trim-root)。クラウドには .NET SDK も Swift も無いので、Core のテストのビルドと実行・`mac/build.sh`・AOT 検査・self-test・実機は**未確認**。`python3 tools/test_*.py` (新しい `test_check_mac_aot_trim.py` を含む 11 件) と `node tools/check-dictionaries.mjs`・`check-terms.mjs` は通った。
+- 2026-12-22 実機チェックリストのうち、AI が画面操作と計測でできる分を main 2c4f1ae で確かめ、項目ごとに書いた (印の無い項目は一部だけか未確認)。
