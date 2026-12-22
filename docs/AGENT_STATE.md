@@ -3,18 +3,19 @@
 > 1 枚だけの「今どこか」。ループの終わりと、文脈が圧縮される前に更新する。履歴は git に任せ、ここには最新だけを書く。
 > 話題ごとの詳しい引き継ぎは `docs/HANDOFF-*.md`、本家 PR の状態は `docs/UPSTREAM_PR_TRACKER.md`、設計と数字は `docs/IMPROVEMENT_PLAN.md`。
 
-## 基準の数字 (Core と正解表は 2026-12-22 に main 37bfb1e と同じ中身をリョウさんの Mac で測った。self-test は 2026-12-17 の要件 119 のブランチ。それ以外の行は 2026-12-17 の main a51616f (PR #114 まで) の値で、比べた base は PR #88〜#114 を入れる前の main cd9c9aa)
+## 基準の数字 (Core と正解表は 2026-12-22 に、main 37bfb1e に PR #124 を合わせたコードをリョウさんの Mac で測った。self-test は 2026-12-17 の要件 119 のブランチ。それ以外の行は 2026-12-17 の main a51616f (PR #114 まで) の値で、比べた base は PR #88〜#114 を入れる前の main cd9c9aa)
 | 項目 | 値 | コマンド |
 |---|---|---|
-| Core のテスト | 1689 / 1689。手元ではクラスごとに 151 回に分けて流し、重複を除いて数えた。1 回で全件流す GitHub の CI (Linux、main 37bfb1e) も 1689 / 1689。中身をスキップしたのは手元で 2 件 (実機データの写しを渡していない)、CI で 3 件 (加えて、ファイルの作成時刻に関わる 1 件)。CLAUDE.md §3 の辞書・スクリプトの検査 (node 2 本・python3 5 本) も 2026-12-22 に通った (エラー 0) | `dotnet run -c Release --project src/Meltype.Core.Tests` |
+| Core のテスト | 1692 / 1692。クラスごとに 152 回に分けて流し、重複を除いて数えた。うち 2 件は、実機データの写しを渡していないので中身をスキップ。PR #124 を合わせる前の main 37bfb1e は、1 回で全件流す GitHub の CI (Linux) で 1689 / 1689 (中身のスキップは 3 件)。CLAUDE.md §3 の辞書・スクリプトの検査 (node 2 本・python3 5 本) も 2026-12-22 に通った (エラー 0) | `dotnet run -c Release --project src/Meltype.Core.Tests` |
 | 品質テスト | 今回は測っていない (2026-11-23 は 1295 / 1296、外れは `my name is taro` のみ) | `-- --eval` |
-| 正解表 (33 表) | 1216 / 1317。eval-compare (base 08d66e6 は 1204 / 1317) は broken 0 / fixed 12 / added 0 / removed 0。外れのある表: mac-device 40/41、mac-protected-spans 65/66、paren-space 10/12、short-words-in-english 379/455、upstream-only-misses 36/40、upstream-quality 199/216 (ほかの 27 表はすべて ok) | `tools/eval-compare.sh` |
+| 正解表 (34 表) | 1232 / 1333。eval-compare (base 37bfb1e は 1227 / 1333) は broken 0 / fixed 5 / added 0 / removed 0。外れのある表: mac-device 40/41、mac-protected-spans 65/66、paren-space 10/12、short-words-in-english 379/455、upstream-only-misses 36/40、upstream-quality 199/216 (ほかの 28 表はすべて ok) | `tools/eval-compare.sh` |
 | Mac のビルド | `mac/build.sh --no-install` 成功。刈り込みの警告 (IL) 0。Swift の警告は base と同じ (`InputController.swift` の conditional downcast 4 件。`InputController.swift` は 27 本で変わっていない)。dylib 16,402,880 B (base cd9c9aa は 12,710,224 B)。`tools/check-mac-aot-settings.py` は FAIL なし | `mac/build.sh` |
 | self-test | `Meltype --self-test` 238 件 PASS (要件 119 で 10 件足した。a51616f では 228、base 90)、`MeltypeDictionary --self-test` 442 件 PASS (base 255) | `mac/build.sh` の後 |
 | 境界例の一括比較 | 今回は測っていない (2026-11-23: full 684,102 入力・1 本の木あたり約 16 分、light 35,862 入力・約 50〜70 秒) | `tools/boundary-sweep.sh` (使い方は `docs/DEVELOPMENT.md`) |
 | 規模 | 1 キー 0.086 ms (`[規模]`)。2026-10-24 の値。今回は測っていない | |
 
 ## 進行中の要件
+- **122 日本語の後ろに打った `ok` の `k` を、余計な 1 文字として消さない (`naraok` → `ならok`)** (ブランチ `req/122-trailing-ok`、PR #124。2026-12-20 の定期タスク、元は docs/voice/2026-12-20.md 候補 1・本家 #3350。status は定期タスクによる自動承認)。`RomajiTypoCorrector.Fix` の語末の枝で `o` + `k` を消さない 1 行。Core 1688/1688 passed、eval-compare (base origin/main 08d66e6) broken 0 / fixed 5 (1197/1303 → 1202/1303)、別エージェントの査読 2 周 (2 周目は指摘なし)。境界例 full で日本語の損失 402 件 (`dokok` どこ → `どこk` など、英語の損失 0) は受け入れ済み (2026-12-22、損 402 件を示した確認に、リョウさんが「両方マージして」と答えた)。**未確認: Mac 実機チェックリスト・azooKey の漢字変換。**
 - **2026-12-17 に main に入れた 27 本 (PR #88〜#114、要件 091〜117)。** リョウさんの依頼「PR を手元で確かめて、問題なければマージ」で、土台から番号順にマージした (積んであった PR は base を main に付け替えてから)。統合した状態で、上の「基準の数字」の確認 (Mac のビルド・self-test 2 つ・Core・AOT 検査・回帰ゲート) と辞書・スクリプトの検査が通った。GitHub の CI は、24 本が最後の head で pass。#95・#102・#106 は最後の head の CI がマージで取り消され、その 1 つ前の head で pass。統合した main a51616f の CI は pass。組み合わせで見つけた 3 つは PR のブランチに直しを載せてからマージした (下の 113・112・117)。別の査読員の査読 2 回 (2 回目は止める・直すが 0)。**未確認: 各要件の Mac 実機チェックリスト (入力欄で打つ・見た目・VoiceOver・時間とメモリ・インストールしての入力の一巡)。** インストール済みの IME は入れ替えていない。status は 091 を approved にした以外は変えていない (done にするのは人)。中身は各要件定義書と PR 本文。
   - 091 パネル (意味・案内・格子) の出し入れのフェードと格子の動き (PR #88)。2026-12-17 リョウさんの承認で approved にした。
   - 092 SECURITY.md の通信の一覧に Zenzai のモデルの取得 (PR #91)。文書だけ。
@@ -121,8 +122,7 @@
 - 121 hostname・filename など「〜name」の複合語に助詞が続くと name が なめ に割れていた (`hostnamewo` → `hostなめを`) のを、英語の辞書 `english.txt` に 92 語を足して直す (判定のロジックは変えない)。元: docs/voice/2026-12-19.md 候補 1 (X の利用者の投稿)。クラウドの定期タスクで自動承認。ブランチ req/121-name-compound-english、PR #123 で main に統合済み (2026-12-22、721427f)。正解表 `name-compound-121.tsv` は base 12/24 → 24/24、テスト `NameCompound121Tests` は辞書を足す前に赤、Core 1687/1687 (クラウド)、eval-compare (base origin/main 08d66e6) broken 0 / fixed 12、boundary-sweep full 日本語の損失 0 (「英語の損失」4 件は `appnameswo` → `appnamesを` の意図した変化)。別エージェントの査読 2 周 (1 周目: 直す 1・任意 3、2 周目: 任意 2。反映済み)。ローマ字で最後まで読める `basename`・`sitename` など 11 語と、複数形 + `ha` は直らない (非目標)。実機は未確認。
 
 ## 次の一手
-- (2026-12-22) PR #121 (実機確認の記録)・#122 (要件 120)・#123 (要件 121)・#125 (要件 123) を main に入れた (リョウさんの指示)。main 37bfb1e の CI は成功。版の更新・タグ・公開はしていない。Mac のビルドと要件 120・121・123 の実機チェックリストは未確認。
-- 人 (判断): PR #124 (要件 122、`naraok` → `ならok`)。`dokok` のような打ち間違いが直らなくなる損 (境界例 684,287 入力のうち 402 件) を受け入れるか。
+- (2026-12-22) PR #121 (実機確認の記録)・#122 (要件 120)・#123 (要件 121)・#125 (要件 123) を main に入れた (リョウさんの指示)。main 37bfb1e の CI は成功。PR #126 (この記録) と PR #124 (要件 122) も main に入れた。版の更新・タグ・公開はしていない。Mac のビルドと要件 120〜123 の実機チェックリストは未確認。
 - (2026-12-17) PR #88〜#114 (要件 091〜117) を main に入れた (上の「進行中の要件」の先頭)。版の更新・タグ・公開はしていない。
 - (2026-12-17) AI が画面操作で、要件 091〜118 の Mac 実機チェックリストのうち、画面操作でできる項目を確かめた (TextEdit・「Meltype 辞書」、main 65aa28b を `mac/build.sh` で入れた版)。項目ごとの結果は要件定義書の `[ ]` に写していない。
   - NG 1 件 (101): 縦の候補一覧を PageDown で動かしたあと、数字キーが画面の番号と違う語を確定した。→ 要件 119 で直した (PR #117)。

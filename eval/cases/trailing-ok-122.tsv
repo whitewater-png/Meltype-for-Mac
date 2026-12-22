@@ -1,0 +1,21 @@
+# 要件 122: 日本語の後ろに打った ok の k を、Enter の確定で消さない (docs/requirements/122-trailing-ok.md)。
+# 本家 #3350 (docs/voice/2026-12-20.md 候補 1)。o の隣のキー k を「一緒に押した余計な 1 文字」として消していた。
+# 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打って Enter した結果を測る。実機の記録ではない。
+# カテゴリ: 直した (2 音以上の日本語 + ok)
+naraok	ならok	full	本家 #3350 (fork の main では ならお)
+sorenaraok	それならok	full	本家 #3350 (fork の main では それならお)
+sorehaok	それはok	full	要件 122 (main では それはお)
+desuok	ですok	full	要件 122 (main では ですお)
+kyouhaok	きょうはok	full	要件 122 (main では きょうはお)
+# カテゴリ: 守る (今までどおり)
+zenbuok	ぜんぶok	full	要件 122 (u の後ろなので main でも消えない)
+ok	ok	full	要件 122
+okdesu	okです	full	要件 122
+yoroshikuy	よろしく	full	要件 122 (o 以外の後ろの余計な 1 文字は今までどおり直す)
+desuh	です	full	要件 122 (同上)
+naraop	ならお	full	要件 122 (o の後ろの k 以外は今までどおり直す)
+naraol	ならお	full	要件 122 (同上)
+naraik	ならい	full	要件 122 (o 以外の後ろの k は今までどおり直す)
+sorehaik	それはい	full	要件 122 (同上)
+onegaishimsu	おねがいします	full	要件 122 (ほかの打ち間違いの直し)
+arigatpu	ありがとう	full	要件 122 (ほかの打ち間違いの直し)
