@@ -207,6 +207,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             ToolbarTabs.symbolName(for: identifier).flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) } == nil
         }
         check(missing.isEmpty, "ツールバー: 全タブの記号をこの macOS の SF Symbols で読める (読めないタブ \(missing))")
+        // 取り込む前の確認の長い詳細は、先頭から見える (末尾ではない。要件 113 の実機の確認で見つけた)
+        let visible = MainActor.assumeIsolated {
+            (UserDictionaryViewController.previewDetailsView((1...60).map { "\($0) 行目" }.joined(separator: "\n")) as? NSScrollView)?.documentVisibleRect
+        }
+        check(visible?.minY == 0 && visible?.height == 240, "取り込む前の確認: 長い詳細は高さ 240 のスクロールで、先頭から見える (\(visible.map { "\($0)" } ?? "スクロールにならない"))")
     }
 
     /// 判定を調べるのタブには検索が無い。

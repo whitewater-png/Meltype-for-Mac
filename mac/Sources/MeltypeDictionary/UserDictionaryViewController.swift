@@ -648,6 +648,29 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         }
     }
 
+    /// 取り込む前の確認の詳細: 新しく入る語と飛ばす行の先頭 (行番号と理由)。選んでコピーできる文字にする (VoiceOver はそのまま読む)。
+    static func previewDetailsView(_ details: String) -> NSView {
+        let label = NSTextField(wrappingLabelWithString: details)
+        label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        label.isSelectable = true
+        let width: CGFloat = 400
+        label.preferredMaxLayoutWidth = width
+        let height = ceil(label.sizeThatFits(NSSize(width: width, height: CGFloat.greatestFiniteMagnitude)).height)
+        label.frame = NSRect(x: 0, y: 0, width: width, height: height)
+        let maxHeight: CGFloat = 240
+        guard height > maxHeight else { return label }
+        // 長い語が続くとシートが画面からはみ出すので、高さに上限を付けてスクロールにする (先頭から見せる)
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: width + 16, height: maxHeight))
+        scroll.hasVerticalScroller = true
+        scroll.drawsBackground = false
+        scroll.borderType = .noBorder
+        scroll.documentView = label
+        // NSTextField は上が原点 (isFlipped) なので、先頭は y = 0 (height - maxHeight だと末尾が見える)
+        scroll.contentView.scroll(to: .zero)
+        scroll.reflectScrolledClipView(scroll.contentView)
+        return scroll
+    }
+
     /// 裏のスレッドの確認が終わった (メインスレッド)。確認のシートを、このタブを入れている窓に出す。
     private func finishPreview(result: (error: String?, preview: ImportPreview?), url: URL) {
         let quitting = importGate.end()
@@ -669,29 +692,7 @@ final class UserDictionaryViewController: NSViewController, NSTableViewDataSourc
         alert.informativeText = preview.summary
         let details = preview.details
         if !details.isEmpty {
-            // 新しく入る語と飛ばす行の先頭 (行番号と理由)。選んでコピーできる文字にする (VoiceOver はそのまま読む)
-            let label = NSTextField(wrappingLabelWithString: details)
-            label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-            label.isSelectable = true
-            let width: CGFloat = 400
-            label.preferredMaxLayoutWidth = width
-            let size = label.sizeThatFits(NSSize(width: width, height: CGFloat.greatestFiniteMagnitude))
-            let height = ceil(size.height)
-            label.frame = NSRect(x: 0, y: 0, width: width, height: height)
-            let maxHeight: CGFloat = 240
-            if height > maxHeight {
-                // 長い語が続くとシートが画面からはみ出すので、高さに上限を付けてスクロールにする (先頭から見せる)
-                let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: width + 16, height: maxHeight))
-                scroll.hasVerticalScroller = true
-                scroll.drawsBackground = false
-                scroll.borderType = .noBorder
-                scroll.documentView = label
-                scroll.contentView.scroll(to: NSPoint(x: 0, y: height - maxHeight))
-                scroll.reflectScrolledClipView(scroll.contentView)
-                alert.accessoryView = scroll
-            } else {
-                alert.accessoryView = label
-            }
+            alert.accessoryView = Self.previewDetailsView(details)
         }
         if preview.canImport {
             alert.addButton(withTitle: "取り込む")

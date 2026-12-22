@@ -159,6 +159,7 @@ final class GlobalSearchSheet: NSObject, NSTableViewDataSource, NSTableViewDeleg
     /// 各タブと同じくメインのスレッドで、専門用語集の分野ごとの語は専門用語集のタブと同じく裏のスレッドで読む。
     private func load() {
         let user = dictionary.userEntries()
+        let userProblem = dictionary.userProblem()
         let domains = dictionary.termDomains()
         // 専門用語集のタブと同じ並び (同梱の分野 → 自作の分野)
         let ordered = domains.filter { !$0.isUser } + domains.filter(\.isUser)
@@ -181,12 +182,7 @@ final class GlobalSearchSheet: NSObject, NSTableViewDataSource, NSTableViewDeleg
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.spinner.stopAnimation(nil)
-                var notices: [String] = []
-                if user == nil { notices.append("ユーザー辞書") }
-                if learned == nil { notices.append("学習した語") }
-                notices += unreadable.map { "専門用語集「\($0)」" }
-                if !notices.isEmpty {
-                    let message = "読めなかったので探していないもの: \(notices.joined(separator: "、"))"
+                if let message = GlobalSearch.unreadableNotice(user: user, userProblem: userProblem, learned: learned, domains: unreadable) {
                     self.noticeLabel.stringValue = message
                     self.noticeLabel.isHidden = false
                     UI.announce(message, in: self.sheet)

@@ -228,6 +228,17 @@ public enum GlobalSearch {
         return "\(result.total) 件"
     }
 
+    /// 「読めなかったので探していないもの」の文。無ければ nil。domains は読めなかった専門用語集の分野の名前。
+    /// ユーザー辞書は、読めなくても空の一覧が返り、理由が userProblem に入る (NativeDictionary.userProblem)。
+    /// 使っている途中で読めなくなったときは、前に読めた語が残っていてそれを探すので、ここには出さない (理由はユーザー辞書のタブに出る)。
+    public static func unreadableNotice(user: [UserEntry]?, userProblem: String?, learned: [LearnedWord]?, domains: [String]) -> String? {
+        var names: [String] = []
+        if user == nil || (user?.isEmpty == true && userProblem != nil) { names.append("ユーザー辞書") }
+        if learned == nil { names.append("学習した語") }
+        names += domains.map { "専門用語集「\($0)」" }
+        return names.isEmpty ? nil : "読めなかったので探していないもの: \(names.joined(separator: "、"))"
+    }
+
     /// 読みの列に出す文字 (学習した語は読みが無いので「—」)。
     public static func readingText(_ row: GlobalSearchRow) -> String {
         row.reading.isEmpty ? "—" : row.reading

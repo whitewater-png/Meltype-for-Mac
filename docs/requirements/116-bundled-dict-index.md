@@ -68,7 +68,7 @@ scope: core
 - [ ] TextEdit: `motte` Space → 持って の意味 (持つ の意味) が出る。`utsukushikatta` Space → 美しかった の意味が出る (語幹で引く)。
 - [ ] TextEdit: `fukuzatsuna` Space → 英訳の候補が complex, complicated … の順 (今までどおり)。
 - [ ] TextEdit: 変換の履歴に無い 橋 (ほかのアプリからコピーして貼ったもの) を選んで Shift + Space (再変換) → 読み はし に戻って変換し直される (意味の辞書の `ReadingOf`。今までどおり)。
-- [ ] 常駐のメモリを比べる (同じ macOS・同じ手順で、この変更の前のビルドと後のビルド)。IME を入れ直し (またはログアウト・ログイン)、TextEdit で `kawa` Space → Enter を 1 回打って (辞書を読ませて) から 10 秒待ち、ターミナルで次を流す。
+- [ ] 常駐のメモリを比べる (同じ macOS・同じ手順で、この変更の前のビルドと後のビルド)。IME を入れ直し (またはログアウト・ログイン)、TextEdit で `kawa` Space → Enter を 1 回打って (辞書を読ませて) から 10 秒待ち、ターミナルで次を流す。 — 2026-12-22 一部だけ確認。ライブラリーだけを Python に読み込んで測ると、この変更の前 (263d6467) 48.0MB → 後 (b7da318e) 30.0MB。IME 本体での測定は残り (AI が計測)
   ```bash
   footprint -p "$(pgrep -x Meltype | head -1)" | grep -E 'phys_footprint|MALLOC'
   # footprint が無い・読めないとき
@@ -84,3 +84,4 @@ scope: core
 
 ## 記録 (ループが書く)
 - 2026-12-16 クラウド: 下書きと実装 (ブランチ req/116-bundled-dict-index。要件 112 の上に積んだ)。クラウドに .NET SDK が無く、ビルド・Core のテスト・回帰ゲートは CI で確かめる (この環境では**未確認**)。メモリの数字は見積もりで、実測していない。Mac のビルド・self-test・メモリの測定は**未確認**。Windows・Linux は対象外。
+- 2026-12-22 実機チェックリストのうち、AI が画面操作と計測でできる分を main 2c4f1ae で確かめ、項目ごとに書いた (印の無い項目は一部だけか未確認)。

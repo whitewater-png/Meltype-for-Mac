@@ -94,7 +94,9 @@ public sealed class LanguageMemory
         if (path is null) return;
         // 版を先に取ってから読む (読んでいる間に書き換わっても、次の確認で版が違うので読み直せる)。
         _stamp = FileStamp.Of(path);
-        if (Read(path, out _brokenOnDisk) is { } loaded) foreach (var (word, entry) in loaded) _entries[word] = entry;
+        var loaded = Read(path, out _brokenOnDisk);
+        _unreadable = loaded is null;
+        if (loaded is not null) foreach (var (word, entry) in loaded) _entries[word] = entry;
     }
 
     /// <summary>
@@ -169,7 +171,13 @@ public sealed class LanguageMemory
     // 最後に読んだファイルが壊れていて読めなかった (保存の前に .broken に残す)。
     private bool _brokenOnDisk;
 
-    /// <summary>ファイルが書き換わっていれば今すぐ読み直す (画面が一覧を出す前など)。内容が変わったら true (Version も増える)。</summary>
+    // 最後に読もうとしたファイルを読めなかった (壊れている・大きすぎる・権限)。保存できたら、読める内容になったので false に戻す。
+    private bool _unreadable;
+
+    /// <summary>
+    /// ファイルが書き換わっていれば今すぐ読み直す (画面が一覧を出す前など)。内容が変わったら true (Version も増える)。
+    /// 1 語も無いまま、読めなくなった・読めるようになったときも true (<see cref="EntriesOrNull"/> の答えが変わるため)。
+    /// </summary>
     public bool Refresh()
     {
         lock (_gate) return RefreshCore();
@@ -185,11 +193,18 @@ public sealed class LanguageMemory
         _stamp = stamp;
         // 読めないファイル (壊れている・大きすぎる・権限) なら今の内容のまま続ける (空にしない)。
         // 変更したときは、壊れたファイルを .broken に残してから今の内容に書き直す。
-        if (Read(_path, out _brokenOnDisk) is not { } loaded || SameAs(loaded)) return false;
-        _entries.Clear();
-        foreach (var (word, entry) in loaded) _entries[word] = entry;
-        Version++;
-        return true;
+        var loaded = Read(_path, out _brokenOnDisk);
+        // 1 語も無いときは、読めたか読めなかったかで画面に出すもの (EntriesOrNull) が変わるので、版を上げて画面に読み直させる。
+        var changed = _entries.Count == 0 && _unreadable != (loaded is null);
+        _unreadable = loaded is null;
+        if (loaded is not null && !SameAs(loaded))
+        {
+            _entries.Clear();
+            foreach (var (word, entry) in loaded) _entries[word] = entry;
+            changed = true;
+        }
+        if (changed) Version++;
+        return changed;
     }
 
     private bool SameAs(Dictionary<string, Entry> other) =>
@@ -435,15 +450,31 @@ public sealed class LanguageMemory
         lock (_gate)
         {
             RefreshCore();
-            return _entries.OrderByDescending(e => e.Value.Used)
-                .Select(e =>
-                {
-                    var word = BaseWord(e.Key);
-                    var context = e.Key.EndsWith("@e", StringComparison.Ordinal) ? true
-                        : e.Key.EndsWith("@j", StringComparison.Ordinal) ? false : (bool?)null;
-                    return new Learned(word, e.Value.English, Math.Max(1, e.Value.Count), e.Value.Used, !NeedsTwice(word, e.Value), context);
-                })
-                .ToList();
+            return EntriesCore();
+        }
+    }
+
+    private List<Learned> EntriesCore() =>
+        _entries.OrderByDescending(e => e.Value.Used)
+            .Select(e =>
+            {
+                var word = BaseWord(e.Key);
+                var context = e.Key.EndsWith("@e", StringComparison.Ordinal) ? true
+                    : e.Key.EndsWith("@j", StringComparison.Ordinal) ? false : (bool?)null;
+                return new Learned(word, e.Value.English, Math.Max(1, e.Value.Count), e.Value.Used, !NeedsTwice(word, e.Value), context);
+            })
+            .ToList();
+
+    /// <summary>
+    /// <see cref="Entries"/> と同じ。ファイルを読めず (壊れている・大きすぎる・権限)、出せる語も無いときだけ null
+    /// (画面が「まだ覚えた語が無い」と「読めなかった」を分けて出すため)。前に読めた内容があれば、それを返す。
+    /// </summary>
+    public IReadOnlyList<Learned>? EntriesOrNull()
+    {
+        lock (_gate)
+        {
+            RefreshCore();
+            return _unreadable && _entries.Count == 0 ? null : EntriesCore();
         }
     }
 
@@ -599,6 +630,7 @@ public sealed class LanguageMemory
             }
             SafeFile.WriteAllText(_path, JsonSerializer.Serialize(_entries, LearningJsonContext.Default.LanguageEntries));
             _brokenOnDisk = false;
+            _unreadable = false;
             _stamp = FileStamp.Of(_path);
             return null;
         }
