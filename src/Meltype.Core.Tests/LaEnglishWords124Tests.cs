@@ -27,6 +27,9 @@ internal static class LaEnglishWords124Tests
             ("lankara", "lanから"),
             ("lanka-do", "lanかーど"),
             ("laosga", "laosが"),
+            ("datalan", "datalan"),
+            ("data-lan", "data-lan"),
+            ("javalan", "javalan"),
         ]);
 
     [Test]
