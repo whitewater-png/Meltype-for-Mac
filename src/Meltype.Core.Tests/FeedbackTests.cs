@@ -1607,6 +1607,23 @@ internal static class RomajiTypoTests
     }
 
     [Test]
+    public static void Req120_NitimeShapes_StayKana()
+    {
+        // 本家 #3237 (2026-12-17): nitime が にtime になる (期待 日目) という報告。この fork では今も起きない (判定ロジック・辞書は変えていない)。
+        // かなのまま確定し、英字の語 timeout は英字のまま確定することを守る。漢字の形 (日目) は測れない。正解表: eval/cases/upstream-guards-1217.tsv。
+        foreach (var (typed, expected) in new[]
+        {
+            ("nitime", "にちめ"), ("nitimeda", "にちめだ"), ("ichinitime", "いちにちめ"),
+            ("kyouhanitimedesu", "きょうはにちめです"), ("mikkame", "みっかめ"), ("timeout", "timeout"),
+        })
+        {
+            var k = new CompositionTests.Keyboard();
+            k.Type(typed + "\n");
+            Assert.Equal(expected, k.Host.Document, typed);
+        }
+    }
+
+    [Test]
     public static void Req025_Upstream1122Shapes_StayKanaOrEnglish()
     {
         // 本家 #2206・#2208・#2205 (2026-11-22): setteisiteirundakedo が 設定していrunだけど、mainkannsuu が マイン関数 になり、

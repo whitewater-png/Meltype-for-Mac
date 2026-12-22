@@ -1,0 +1,11 @@
+# 本家 (yksr-melt/Meltype) に 2026-12-17 に報告された誤判定の形のうち、この fork では起きないもの (かなのまま・英字の語は英字のまま確定する) を守る行。期待は今の Mac 版 Core の出力 (今も当たる行)。
+# 本家 #3237 では nitime が にtime になる。漢字の形 (日目) はここでは測れない。
+# 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打った結果を測る。実機の記録ではない。
+# 出典の docs/voice/<日付>.md は、ブランチ voice/<日付> にある (main には無い)。
+# カテゴリ: 要件 120 (docs/requirements/120-nitime-guard.md)
+nitime	にちめ	full	本家 #3237 (本家では にtime。docs/voice/2026-12-17.md 候補 3)
+nitimeda	にちめだ	full	要件 120 (作者の作例: 後ろに日本語が続く形)
+ichinitime	いちにちめ	full	要件 120 (作者の作例: 前に日本語が付く形)
+kyouhanitimedesu	きょうはにちめです	full	要件 120 (作者の作例: 文の中の形)
+mikkame	みっかめ	full	要件 120 (作者の作例: 同じ 〜めの別の形)
+timeout	timeout	full	要件 120 (作者の作例: 英字の語は英字のまま)
