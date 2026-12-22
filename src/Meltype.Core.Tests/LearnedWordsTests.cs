@@ -392,6 +392,99 @@ internal static class LearnedWordsTests
         finally { cleanup(); }
     }
 
+    /// <summary>
+    /// 「まだ覚えた語が無い」と「読めなかった」を分ける (画面が、読めなかったことを知らせるため。要件 108 の実機の確認で見つけた)。
+    /// 読めないときに null になるのは、出せる語が無いときだけ。版も上がり、画面が読み直せる。
+    /// </summary>
+    [Test]
+    public static void UnreadableFile_IsNotShownAsEmpty()
+    {
+        var path = TempFile(out var cleanup);
+        try
+        {
+            LanguageMemory.FileCheckIntervalMs = 0;
+            Assert.Equal(0, new LanguageMemory(null).EntriesOrNull()?.Count ?? -1, "ファイルに結び付かないものは空");
+            var app = new LanguageMemory(path);
+            Assert.Equal(0, app.EntriesOrNull()?.Count ?? -1, "ファイルが無いのは、読めないのではなく空");
+
+            // 1 語も無いまま壊れた・空のファイルに直った・無くなった
+            var version = app.Version;
+            File.WriteAllText(path, "{ broken");
+            Assert.True(app.EntriesOrNull() is null, "壊れたら null");
+            Assert.True(app.Version > version, "読めなくなったら版が上がる (画面が読み直す)");
+            version = app.Version;
+            Assert.True(app.EntriesOrNull() is null && !app.Refresh() && app.Version == version, "壊れたままなら版は同じ (同じ知らせを繰り返さない)");
+            File.WriteAllText(path, "{}");
+            Assert.Equal(0, app.EntriesOrNull()?.Count ?? -1, "空の内容に直ったら空");
+            Assert.True(app.Version > version, "読めるようになったら版が上がる");
+            File.WriteAllText(path, "{ broken again");
+            Assert.True(app.EntriesOrNull() is null, "もう一度壊れたら null");
+            File.Delete(path);
+            Assert.Equal(0, app.EntriesOrNull()?.Count ?? -1, "ファイルが無くなったら空");
+
+            // 起動したときから壊れている。語を足すと (元の中身は .broken に残して) 読める内容になる
+            File.WriteAllText(path, "{\"api\": BROKEN");
+            var started = new LanguageMemory(path);
+            Assert.True(started.EntriesOrNull() is null, "起動したときから壊れている");
+            Assert.Equal(null, started.Set("github", english: true), "足せる");
+            Assert.True(started.EntriesOrNull()?.Select(e => e.Word).SequenceEqual(["github"]) == true && File.Exists(path + ".broken"), "足した語が出る");
+            Assert.Equal(null, started.Remove(["github"]), "消せる");
+            Assert.Equal(0, started.EntriesOrNull()?.Count ?? -1, "保存した後に 0 語になっても、読めない扱いは残らない");
+
+            // 前に読めた語があるうちは、壊れてもその語を出す (版も変えない)
+            Assert.Equal(null, started.Set("api", english: true), "足す");
+            version = started.Version;
+            File.WriteAllText(path, "{ broken while running");
+            Assert.True(started.EntriesOrNull()?.Select(e => e.Word).SequenceEqual(["api"]) == true && started.Version == version, "今の内容のまま");
+        }
+        finally { cleanup(); }
+    }
+
+    /// <summary>壊れたファイルの上に正しく保存して 0 語になったら、読めない扱いを残さない (保存した中身を読み直さないので、保存の側で戻す)。</summary>
+    [Test]
+    public static void UnreadableFile_SavedAsEmpty_IsEmpty()
+    {
+        var path = TempFile(out var cleanup);
+        try
+        {
+            LanguageMemory.FileCheckIntervalMs = 0;
+            File.WriteAllText(path, "{ broken");
+            var cleared = new LanguageMemory(path);
+            Assert.True(cleared.EntriesOrNull() is null, "壊れている");
+            cleared.Clear();
+            Assert.Equal(0, cleared.EntriesOrNull()?.Count ?? -1, "すべて消した後は空");
+
+            Assert.Equal(null, cleared.Set("api", english: true), "足す");
+            File.WriteAllText(path, "{ broken while running");
+            Assert.Equal(1, cleared.EntriesOrNull()?.Count ?? -1, "壊れても前に読めた語を出す");
+            Assert.Equal(null, cleared.Remove(["api"]), "最後の語を消す");
+            Assert.Equal(0, cleared.EntriesOrNull()?.Count ?? -1, "最後の語を消した後は空");
+        }
+        finally { cleanup(); }
+    }
+
+    /// <summary>読む権限が無い languages.json も「読めなかった」。権限を戻して開き直せば読む (更新時刻が変わらないので、開いたままでは読み直さない)。</summary>
+    [Test]
+    public static void UnreadableFile_WithoutPermission_IsNotShownAsEmpty()
+    {
+        if (OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess)
+        {
+            Console.WriteLine("  UnreadableFile_WithoutPermission_IsNotShownAsEmpty: スキップ (権限で読めなくできる環境だけ)");
+            return;
+        }
+        var path = TempFile(out var cleanup);
+        try
+        {
+            File.WriteAllText(path, "{\"api\":{\"English\":true,\"Count\":2}}");
+            File.SetUnixFileMode(path, UnixFileMode.None);
+            var app = new LanguageMemory(path);
+            Assert.True(app.EntriesOrNull() is null, "読む権限が無ければ null");
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            Assert.Equal(1, new LanguageMemory(path).EntriesOrNull()?.Count ?? -1, "権限を戻して開き直せば読める");
+        }
+        finally { cleanup(); }
+    }
+
     [Test]
     public static void FfiFormat_LearnedLines()
     {

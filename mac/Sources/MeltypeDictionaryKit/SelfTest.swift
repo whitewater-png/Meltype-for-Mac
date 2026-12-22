@@ -764,6 +764,17 @@ public enum SelfTest {
               && GlobalSearch.summary(git, query: "ぎっと") == "6 件"
               && GlobalSearch.summary(capped, query: "かき") == "30001 件のうち上から 200 件 (さらに 29801 件。語を足すと絞れます)",
               "すべての辞書から探す: 件数の文 (空・見つからない・n 件・さらに n 件)")
+
+        let someUser = [UserEntry(key: WordKey(reading: "かき", word: "柿"), order: 0)]
+        check(GlobalSearch.unreadableNotice(user: [], userProblem: nil, learned: [], domains: []) == nil
+              && GlobalSearch.unreadableNotice(user: someUser, userProblem: nil, learned: [], domains: []) == nil,
+              "すべての辞書から探す: 読めていれば (空でも) 「読めなかったので…」は出さない")
+        check(GlobalSearch.unreadableNotice(user: [], userProblem: "読めない理由", learned: nil, domains: ["医療"])
+              == "読めなかったので探していないもの: ユーザー辞書、学習した語、専門用語集「医療」"
+              && GlobalSearch.unreadableNotice(user: nil, userProblem: nil, learned: [], domains: []) == "読めなかったので探していないもの: ユーザー辞書",
+              "すべての辞書から探す: 読めなかったものを並べる (ユーザー辞書は、空で理由があるときも)")
+        check(GlobalSearch.unreadableNotice(user: someUser, userProblem: "途中で読めなくなった", learned: [], domains: []) == nil,
+              "すべての辞書から探す: 前に読めた語が残っていて探しているときは「探していない」と出さない")
     }
 
     /// ユーザー辞書の書き出しの形式 (要件 109): 本体に渡す数・拡張子・形式を選び直したときの名前・状態の文。
@@ -1345,6 +1356,15 @@ public enum SelfTest {
         // 編集のシートを開いている間に、元の語がほかで (IME・別の画面で) 消されたとき
         check(dictionary.setLearned("xnotoukouha", english: true, oldWord: "xnotoukou") != nil, "消された語を直そうとすると理由を返す")
         check(dictionary.learnedWords() == [], "消された語を直そうとしても、新しい語は足されない")
+        // 1 語も無いまま languages.json が壊れたら、「まだ無い」(空) ではなく「読めない」(nil)。版も進み、画面が読み直せる
+        let file = resolved + "/languages.json"
+        let emptyVersion = dictionary.learnedVersion()
+        check((try? "{ broken".write(toFile: file, atomically: true, encoding: .utf8)) != nil && dictionary.learnedVersion() != emptyVersion && dictionary.learnedWords() == nil,
+              "壊れた languages.json は、空ではなく読めない (nil) と分かる")
+        check(dictionary.setLearned("xnotoukouha", english: true, oldWord: nil) == nil && dictionary.learnedWords()?.map(\.word) == ["xnotoukouha"]
+              && (try? String(contentsOfFile: file + ".broken", encoding: .utf8)) == "{ broken",
+              "壊れた後に足すと読める内容になり、元の中身は .broken に残る")
+        check(dictionary.removeLearned(["xnotoukouha"]) == nil && dictionary.learnedWords() == [], "消した後は、読めない扱いではなく空")
     }
 
     // ---- 判定を調べる ----

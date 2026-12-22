@@ -766,10 +766,11 @@ public static unsafe class Exports
 
     /// <summary>
     /// 学習した語 (新しく使ったものから)。1 行 1 語で、欄は Tab 区切りの「語\tE (英字) か J (かな)\t回数\t最後に使った日時 (UTC、ISO 8601)\t効いていれば 1、2 回目を待っていれば 0」。
-    /// 0 語なら空文字列。取れなければ NULL。
+    /// 0 語なら空文字列。取れなければ NULL (languages.json を読めず、前に読めた語も無いときも)。
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "meltype_learned_words")]
-    public static byte* LearnedWords() => Text("学習した語の一覧", () => DictionaryManagement.FormatLearned(DictionaryManagement.Languages.Entries()));
+    public static byte* LearnedWords() => Text("学習した語の一覧", () =>
+        DictionaryManagement.Languages.EntriesOrNull() is { } entries ? DictionaryManagement.FormatLearned(entries) : null);
 
     /// <summary>学習した語の版 (変わるたびに増える。ほかのプロセスがファイルを書き換えたときも)。画面が一覧を読み直すかを決めるのに使う。取れなければ -1。</summary>
     [UnmanagedCallersOnly(EntryPoint = "meltype_learned_version")]

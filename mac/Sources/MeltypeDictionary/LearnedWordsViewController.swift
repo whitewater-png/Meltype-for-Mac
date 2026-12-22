@@ -176,12 +176,15 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
         lastVersion = version
         guard let words = operations.learnedWords() else {
             if failedVersion != version {
-                showStatus("学習した語を読めませんでした。データフォルダの languages.json を確認してください。")
+                showStatus(Self.unreadableMessage)
             }
             failedVersion = version
+            updateState()
             return
         }
         failedVersion = nil
+        // 読めるようになったら、前に出した「読めませんでした」を残さない (ほかの知らせは消さない)
+        if statusLabel.stringValue == Self.unreadableMessage { statusLabel.stringValue = "" }
         let selected = selectedWords()
         list.replace(words)
         tableView.reloadData()
@@ -201,12 +204,16 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
         let total = list.all.count
         let shown = list.visible.count
         countLabel.stringValue = shown == total ? "全 \(total) 語" : "\(shown) / 全 \(total) 語"
-        // 1 語も無いときはアイコンつきの案内、検索・絞り込みで 0 件のときは文字だけ (専門用語集と同じ言い方)
-        emptyState.isHidden = total > 0
-        if shown == 0, total > 0 {
+        // 1 語も無いときはアイコンつきの案内、検索・絞り込みで 0 件のときは文字だけ (専門用語集と同じ言い方)。
+        // 読めなかったときは「まだ覚えた語はありません」と出さない (覚えた語が無いのか、読めないのかが分からなくなるため)
+        let unreadable = failedVersion != nil && total == 0
+        emptyState.isHidden = total > 0 || unreadable
+        if unreadable {
+            emptyLabel.stringValue = "学習した語を読めませんでした。"
+        } else if shown == 0, total > 0 {
             emptyLabel.stringValue = list.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "条件に合う語はありません。" : "見つかりません"
         }
-        emptyLabel.isHidden = shown > 0 || total == 0
+        emptyLabel.isHidden = !unreadable && (shown > 0 || total == 0)
         let count = tableView.selectedRowIndexes.count
         editButton.isEnabled = count == 1
         deleteButton.isEnabled = count > 0
@@ -224,6 +231,8 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
         statusLabel.stringValue = message
         UI.announce(message, in: window)
     }
+
+    private static let unreadableMessage = "学習した語を読めませんでした。データフォルダの languages.json を確認してください。"
 
     private static func kind(_ english: Bool) -> String { english ? "英字のまま" : "かなにする" }
 
