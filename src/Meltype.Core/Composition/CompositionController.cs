@@ -2923,7 +2923,7 @@ public sealed partial class CompositionController
     /// <summary>
     /// いま・なう の文節に今の日時、きょう の文節に今日の日付を候補として出す (本家 #208。書式は本家と同じ)。
     /// いま → 17:22 / 17時22分 / 午後5時22分 / 2026年10月9日(金) 17時22分 / 10月9日(金) 17時22分 / 2026年10月9日(金) 17:22 / 2026/10/09 17:22
-    /// きょう → 2026年10月9日 / 2026年10月9日(金) / 10月9日 / 10月9日(金) / 2026/10/09 / 2026/10/09(金) / 10/9(金) / 2026-10-09 / 金曜日 / 20261009
+    /// きょう → 2026年10月9日 / 2026年10月9日(金) / 10月9日 / 10月9日(金) / 2026/10/09 / 2026/10/09(金) / 10/9(金) / 2026-10-09 / 2026.10.09 / 金曜日 / 20261009
     /// 文節の読みがまるごとこの語のときだけ (いまから・きょうは では出さない)。
     /// </summary>
     /// <param name="isDateTime">返す候補が日付・時刻の分岐で作ったものか (クリップボード・元号の年・単位・時候の挨拶は false。学習の除外に使う)。</param>
@@ -2958,7 +2958,7 @@ public sealed partial class CompositionController
             var td = $"{t.Year}年{t.Month}月{t.Day}日";
             var tm = $"{t.Month}月{t.Day}日";
             var ts = $"{t.Year:D4}/{t.Month:D2}/{t.Day:D2}";
-            return [td, $"{td}({tw})", tm, $"{tm}({tw})", ts, $"{ts}({tw})", $"{t.Month}/{t.Day}({tw})", $"{t.Year:D4}-{t.Month:D2}-{t.Day:D2}",
+            return [td, $"{td}({tw})", tm, $"{tm}({tw})", ts, $"{ts}({tw})", $"{t.Month}/{t.Day}({tw})", $"{t.Year:D4}-{t.Month:D2}-{t.Day:D2}", $"{t.Year:D4}.{t.Month:D2}.{t.Day:D2}",
                 .. FullWidthDateCandidates(t)];
         }
         var day = WeekDays[(int)now.DayOfWeek];
@@ -2970,7 +2970,7 @@ public sealed partial class CompositionController
         // 本家 #1072 (f)・#1189: / 区切りの曜日つきと月日だけの曜日つき、8 桁 (yyyyMMdd)。既存の並びは変えず、/ 区切りの後ろ・日付の最後に足す。
         if (!isNow)
             return [date, $"{date}({day})", monthDay, $"{monthDay}({day})", slashDate, $"{slashDate}({day})", $"{now.Month}/{now.Day}({day})",
-                $"{now.Year:D4}-{now.Month:D2}-{now.Day:D2}", $"{day}曜日", $"{now.Year:D4}{now.Month:D2}{now.Day:D2}",
+                $"{now.Year:D4}-{now.Month:D2}-{now.Day:D2}", $"{now.Year:D4}.{now.Month:D2}.{now.Day:D2}", $"{day}曜日", $"{now.Year:D4}{now.Month:D2}{now.Day:D2}",
                 .. FullWidthDateCandidates(now)];
         var time = $"{now.Hour}時{now.Minute}分";
         return [clock, time, $"{(now.Hour < 12 ? "午前" : "午後")}{now.Hour % 12}時{now.Minute}分",

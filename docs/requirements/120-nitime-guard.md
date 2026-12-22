@@ -35,7 +35,8 @@ scope: core
 - [x] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過。
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
-- [ ] TextEdit: `nitime` + Enter → `にちめ` (Space の候補に `日目` が出るか)
+- [x] `nitime` + Enter → `にちめ` — 2026-12-22 リョウさんが実機で確認 (main 58de85a。結果の文字の報告。どのアプリかは聞いていない)
+- [ ] TextEdit: `nitime` + Space の候補に `日目` が出るか
 - [ ] TextEdit: `kyouhanitimedesu` + Enter → `きょうはにちめです`
 - [ ] Safari のフォーム: `timeout` + Enter → `timeout`
 

@@ -172,6 +172,9 @@ public sealed class RomajiTypoCorrector
             // ん (語末の n) の後ろは消さない (anb を あん にしていた。要件 056、本家 #2461)。n の隣のキー (b・h・j・m) は
             // ば・は・じゃ・ま 行の頭でもあり、次の音の打ちかけのことが多い。表示 (あんb) のまま確定する。
             if (letters[^2] == 'n') return null;
+            // o の後ろの k は消さない (naraok を ならお にしていた。要件 122、本家 #3350)。o と k は隣のキーだが、
+            // 日本語の後ろに打つ ok は英単語のことが多い。消さなければ確定で ok として残る (zenbuok → ぜんぶok と同じ)。
+            if (letters[^2] == 'o' && extra == 'k') return null;
             if (!(Neighbors.TryGetValue(extra, out var around) && around.Contains(letters[^2]) || extra == letters[^2])) return null;
             var trimmed = letters[..^1];
             var kana = _romaji.ConvertLenient(trimmed, final: true);

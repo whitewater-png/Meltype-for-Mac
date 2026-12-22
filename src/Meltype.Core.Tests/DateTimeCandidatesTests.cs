@@ -29,7 +29,7 @@ internal static class DateTimeCandidatesTests
         ["17:22", "17時22分", "午後5時22分", "2026年10月9日(金) 17時22分", "10月9日(金) 17時22分", "2026年10月9日(金) 17:22", "2026/10/09 17:22"];
 
     private static readonly string[] TodayFriday =
-        ["2026年10月9日", "2026年10月9日(金)", "10月9日", "10月9日(金)", "2026/10/09", "2026-10-09", "金曜日"];
+        ["2026年10月9日", "2026年10月9日(金)", "10月9日", "10月9日(金)", "2026/10/09", "2026-10-09", "2026.10.09", "金曜日"];
 
     [Test]
     public static void Now_Formats()
@@ -162,7 +162,7 @@ internal static class DateTimeCandidatesTests
         var ymd = $"{d.Year}年{d.Month}月{d.Day}日";
         var md = $"{d.Month}月{d.Day}日";
         var slash = $"{d.Year:D4}/{d.Month:D2}/{d.Day:D2}";
-        var list = new List<string> { ymd, $"{ymd}({w})", md, $"{md}({w})", slash, $"{slash}({w})", $"{d.Month}/{d.Day}({w})", $"{d.Year:D4}-{d.Month:D2}-{d.Day:D2}",
+        var list = new List<string> { ymd, $"{ymd}({w})", md, $"{md}({w})", slash, $"{slash}({w})", $"{d.Month}/{d.Day}({w})", $"{d.Year:D4}-{d.Month:D2}-{d.Day:D2}", $"{d.Year:D4}.{d.Month:D2}.{d.Day:D2}",
             $"{md}（{w}）", $"{ymd}（{w}）" };
         if (reiwa) list.Add($"令和{d.Year - 2018}年{md}（{w}）");
         return [.. list];
@@ -179,18 +179,40 @@ internal static class DateTimeCandidatesTests
             Assert.Equal(string.Join("|", Expected(Friday.AddDays(1))), string.Join("|", DateOnly(CandidatesOf(keys, Friday))), keys);
         Assert.Equal(string.Join("|", Expected(Friday.AddDays(-1))), string.Join("|", DateOnly(CandidatesOf("kinou ", Friday))), "kinou は前の日 (木)");
         Assert.Equal(string.Join("|", Expected(Friday.AddDays(2))), string.Join("|", DateOnly(CandidatesOf("asatte ", Friday))), "asatte");
-        Assert.Equal(11, Expected(Friday).Length, "新しい読みは 11 個");
+        Assert.Equal(12, Expected(Friday).Length, "新しい読みは 12 個 (要件 123 でドット区切りを 1 つ足した)");
+    }
+
+    [Test]
+    public static void Req123_DotDate_RightAfterHyphenDate_ForAllDateReadings()
+    {
+        // 要件 123 (本家 #3386): yyyy.MM.dd は yyyy-MM-dd のすぐ後ろ。ほかの候補の並びは変えない
+        foreach (var (keys, offset) in new[] { ("kyou ", 0), ("hiduke ", 0), ("asu ", 1), ("ashita ", 1), ("kinou ", -1), ("asatte ", 2) })
+        {
+            var d = Friday.AddDays(offset);
+            var list = DateOnly(CandidatesOf(keys, Friday));
+            var hyphen = $"{d.Year:D4}-{d.Month:D2}-{d.Day:D2}";
+            var dot = $"{d.Year:D4}.{d.Month:D2}.{d.Day:D2}";
+            Assert.True(list.Contains(dot), $"{keys}: {dot} が出る: {string.Join(",", list)}");
+            Assert.Equal(list.IndexOf(hyphen) + 1, list.IndexOf(dot), $"{keys}: ハイフン区切りのすぐ後ろ");
+            Assert.Equal(1, list.Count(c => c == dot), $"{keys}: 1 つだけ");
+            Assert.True(list[0].StartsWith($"{d.Year}年", StringComparison.Ordinal), $"{keys}: 先頭は今まで通り");
+        }
+        // 月日が 1 桁でも 0 埋め (2026.01.05)
+        var jan = DateOnly(CandidatesOf("kyou ", new DateTime(2026, 1, 5, 9, 0, 0)));
+        Assert.True(jan.Contains("2026.01.05"), string.Join(",", jan));
+        // 時刻の読み (いま) には出さない
+        Assert.True(!CandidatesOf("ima ", Friday).Any(c => c.Contains("2026.10.09")), "いま に日付のドット区切りは無い");
     }
 
     [Test]
     public static void Reiwa_And_FullWidthParens()
     {
         var list = CandidatesOf("kyou ", Friday);
-        // 今の 10 個は並びも変えず、新しい 3 個がその後ろ (全部で 13 個)
+        // 今の 10 個 + ドット区切り (要件 123) は並びも変えず、新しい 3 個がその後ろ (全部で 14 個)
         var all = DateOnly(list);
-        Assert.Equal(13, all.Count, string.Join("|", all));
-        Assert.Equal(string.Join("|", TodayFriday.Concat(["2026/10/09(金)", "10/9(金)", "20261009"]).OrderBy(c => all.IndexOf(c))), string.Join("|", all.Take(10).Where(c => !c.Contains('（'))), "今の候補");
-        Assert.Equal("10月9日（金）|2026年10月9日（金）|令和8年10月9日（金）", string.Join("|", all.Skip(10)), "新しい 3 個はいちばん後ろ");
+        Assert.Equal(14, all.Count, string.Join("|", all));
+        Assert.Equal(string.Join("|", TodayFriday.Concat(["2026/10/09(金)", "10/9(金)", "20261009"]).OrderBy(c => all.IndexOf(c))), string.Join("|", all.Take(11).Where(c => !c.Contains('（'))), "今の候補");
+        Assert.Equal("10月9日（金）|2026年10月9日（金）|令和8年10月9日（金）", string.Join("|", all.Skip(11)), "新しい 3 個はいちばん後ろ");
         Assert.True(all.Contains("2026年10月9日(金)"), "半角括弧の候補は残る");
     }
 
@@ -267,6 +289,7 @@ internal static class DateTimeCandidatesTests
         {
             ("ashita ", "あした", "令和8年10月10日（土）"), ("asu ", "あす", "2026年10月10日"), ("youbi ", "ようび", "（金）"), ("youbi ", "ようび", "(金)"), ("youbi ", "ようび", "金曜日"),
             ("kinou ", "きのう", "2026/10/08(木)"), ("asatte ", "あさって", "10/11(日)"), ("hiduke ", "ひづけ", "令和8年10月9日（金）"), ("kyou ", "きょう", "令和8年10月9日（金）"),
+            ("kyou ", "きょう", "2026.10.09"), ("ashita ", "あした", "2026.10.10"),
         })
         {
             var history = new ConversionHistory(null);
