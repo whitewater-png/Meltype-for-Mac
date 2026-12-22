@@ -40,7 +40,7 @@ scope: core
 - `ok` 以外の英単語 (`〜ox`・`〜up` など) の語末。この枝で消えるのは「前の文字の隣のキー 1 文字」だけなので、2 文字の英単語で当たるのは `ok`・`ui` などに限られる。広げるかは境界例を見て人が決める。
 - 本家の `奈良尾k` (漢字の割り方)。漢字の変換は測れない。
 
-## 受け入れる変化 (損。マージの前に人が判断する)
+## 受け入れる変化 (損。2026-12-22 に受け入れ済み: 損 402 件を示した確認に、リョウさんが「両方マージして」と答えた)
 この要件は、`yoroshikuy` 型の「語末の余計な 1 文字を消す」直しを、`o` + `k` で終わる形に限ってやめる。打ち間違いで `o` の後ろに `k` を一緒に押した形は、直らなくなる (表示どおり、`k` が 1 文字残る)。査読員が 2026-12-20 に base (origin/main `08d66e6`) と作業ツリーの両方で測った。
 
 - `tools/boundary-sweep.sh` の full (684,287 入力): 日本語の損失 402 件 (全部 j2 = 打ち間違いの組)、英語の損失 0、その他の変化 0。402 件とも英字の並びが `ok` で終わる形 (語末 383 件、`-` の直前 19 件)。light (35,867 入力) は日本語の損失 17・英語の損失 0。要件 056 の 1,413 件 (ん + b・h・j・m) と同じ型の損。
@@ -52,10 +52,10 @@ scope: core
 - 品質テスト (`--eval`) は base と同じ (査読員が出力を diff で比べた)。
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [ ] 正解表: `eval/cases/trailing-ok-122.tsv` を足す。直す行 (`naraok`・`sorenaraok`・`sorehaok`・`desuok`・`kyouhaok`。期待 `ならok` など) は実装前は外れ、実装後は当たる。守る行 (`zenbuok`・`ok`・`okdesu`・`yoroshikuy`・`desuh`・`naraop`・`naraol`・`naraik`・`sorehaik`・`onegaishimsu`・`arigatpu`) は前後とも当たる。
-- [ ] テスト: `src/Meltype.Core.Tests/TrailingOk122Tests.cs` に `Req122_...` を足す (Enter で `k` が消えない、Space の後ろでも消えない、守る形)。実装前に赤であることを確かめる。
-- [ ] 回帰なし: `tools/eval-compare.sh` (base origin/main) の broken 0、Core のテスト全件通過。
-- [ ] 境界例: 査読員が `o` + 隣のキー (`i p k l`) で終わる入力を自分で作り、base と比べて変わるのが `ok` で終わる形だけであることを確かめる。
+- [x] 正解表: `eval/cases/trailing-ok-122.tsv` を足す。直す行 (`naraok`・`sorenaraok`・`sorehaok`・`desuok`・`kyouhaok`。期待 `ならok` など) は実装前は外れ、実装後は当たる。守る行 (`zenbuok`・`ok`・`okdesu`・`yoroshikuy`・`desuh`・`naraop`・`naraol`・`naraik`・`sorehaik`・`onegaishimsu`・`arigatpu`) は前後とも当たる。
+- [x] テスト: `src/Meltype.Core.Tests/TrailingOk122Tests.cs` に `Req122_...` を足す (Enter で `k` が消えない、Space の後ろでも消えない、守る形)。実装前に赤であることを確かめる。
+- [x] 回帰なし: `tools/eval-compare.sh` (base origin/main) の broken 0、Core のテスト全件通過。
+- [x] 境界例: 査読員が `o` + 隣のキー (`i p k l`) で終わる入力を自分で作り、base と比べて変わるのが `ok` で終わる形だけであることを確かめる。
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 - [ ] TextEdit: `naraok` + Enter → `ならok` (`なら` は漢字になることがある。azooKey 次第)
@@ -70,3 +70,4 @@ scope: core
 ## 記録 (ループが書く)
 - 2026-12-20 定期タスク (クラウド)。実装は上位のモデル 1 周、査読は別エージェント (上位のモデル) 2 周。1 周目の指摘: 受け入れる変化の数が足りない・実機チェックリストの Space の記述・守りに o 以外 + k が無い (直した)。2 周目は指摘なし (任意 1 件は反映)。
 - Core 1688/1688 passed、eval-compare (base origin/main 08d66e6) broken 0 / fixed 5 (1197/1303 → 1202/1303)。境界例 full 684,287 入力で日本語の損失 402・英語の損失 0。Mac 実機は未確認。
+- 2026-12-22 損 402 件を示した確認に、リョウさんが「両方マージして」と答えた。main 37bfb1e に合わせたコードで、Core 1692/1692 passed、eval-compare broken 0 / fixed 5 (1227/1333 → 1232/1333)。損の 402 件は base 08d66e6 での数で、要件 121 の語を足した main では測り直していない。
