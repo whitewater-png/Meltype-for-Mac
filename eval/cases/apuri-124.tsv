@@ -1,0 +1,32 @@
+# 要件 124: 英単語のすぐ後ろの apuri (アプリ) で、英単語の最後の子音をかなに取られない (docs/requirements/124-english-before-apuri.md)。
+# 本家 #3353 (docs/voice/2026-12-20.md 候補 2)。対象は windows・ios・mac・web・android の 5 語。
+# 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打って Enter した結果を測る。実機の記録ではない。
+# カテゴリ: 直す (要件 124)
+windowsapuri	windowsあぷり	full	要件 124
+iosapuri	iosあぷり	full	要件 124
+macapuri	macあぷり	full	要件 124
+webapuri	webあぷり	full	要件 124
+androidapuri	androidあぷり	full	要件 124
+windowsapuriwo	windowsあぷりを	full	要件 124
+kyouhawindowsapuri	きょうはwindowsあぷり	full	要件 124
+windowsapurike-shon	windowsあぷりけーしょん	full	要件 124
+webapurikaihatsu	webあぷりかいはつ	full	要件 124
+Windowsapuri	Windowsあぷり	full	要件 124
+Macapuri	Macあぷり	full	要件 124
+Webapuri	Webあぷり	full	要件 124
+Androidapuri	Androidあぷり	full	要件 124
+# カテゴリ: 守る (要件 124)
+sapuri	さぷり	full	要件 124 の守り
+kasapuri	かさぷり	full	要件 124 の守り
+apuri	あぷり	full	要件 124 の守り
+windowsnoapuri	windowsのあぷり	full	要件 124 の守り
+macnoapuri	macのあぷり	full	要件 124 の守り
+studysapuri	studyさぷり	full	要件 124 の守り
+proteinsapuri	proteinさぷり	full	要件 124 の守り
+dogsapuri	dogさぷり	full	要件 124 の守り
+bitaminsapuri	びたみんさぷり	full	要件 124 の守り
+shiosapuri	しおさぷり	full	要件 124 の守り
+chromeapuri	chromeあぷり	full	要件 124 の守り
+linuxapuri	linuxあぷり	full	要件 124 の守り
+iOSapuri	iOSあぷり	full	要件 124 の守り
+hanapuri	はなぷり	full	要件 124 の守り
