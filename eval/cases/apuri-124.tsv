@@ -38,3 +38,6 @@ http://example.com/Androidapuri	http://example.com/Androidapuri	full	要件 124 
 C:/Macapuri	C:/Macapuri	full	要件 124 の守り (URL・ドメイン・ドライブ名の中は割り直さない。査読)
 C:/Iosapuri	C:/Iosapuri	full	要件 124 の守り (URL・ドメイン・ドライブ名の中は割り直さない。査読)
 iosapuri/androidapuri	iosあぷり/androidあぷり	full	要件 124 (/ だけでは URL と見ない)
+example.com:8080/Webapuri	example.com:8080/Webapuri	full	要件 124 の守り (ポート番号の後ろ。査読 2 周目)
+desu.webapuri/androidapuri	です。webあぷり/androidあぷり	full	要件 124 (句点の後ろはドメインと見ない。査読 2 周目)
+awww.webapuri	あwww。webあぷり	full	要件 124 (語の途中の www はドメインと見ない)

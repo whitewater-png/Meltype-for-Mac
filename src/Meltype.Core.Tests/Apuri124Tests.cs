@@ -61,11 +61,14 @@ internal static class Apuri124Tests
     [Test]
     public static void Req124_InsideUrl_IsKeptAsTyped()
     {
-        foreach (var typed in new[] { "http://example.com/androidapuri", "https://github.com/foo/androidapuri/", "example.com/androidapuri", "www.androidapuri", "http://example.com/Androidapuri", "C:/Macapuri", "C:/Iosapuri" })
+        foreach (var typed in new[] { "http://example.com/androidapuri", "https://github.com/foo/androidapuri/", "example.com/androidapuri", "www.androidapuri", "http://example.com/Androidapuri", "C:/Macapuri", "C:/Iosapuri", "example.com:8080/Webapuri" })
         {
             AssertCommits(typed, typed);
         }
         AssertCommits("iosapuri/androidapuri", "iosあぷり/androidあぷり");
+        // 句点の後ろのローマ字と / はドメインではない (査読 2 周目)
+        AssertCommits("desu.webapuri/androidapuri", "です。webあぷり/androidあぷり");
+        AssertCommits("awww.webapuri", "あwww。webあぷり");
     }
 
     [Test]

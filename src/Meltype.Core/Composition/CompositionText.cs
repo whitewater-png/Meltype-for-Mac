@@ -438,11 +438,12 @@ public sealed class CompositionText
     }
 
     /// <summary>
-    /// これより後ろは URL・ドメイン・ドライブ名の中と見る打った形 (:// 、www. 、.com/ 、C:/)。打ったまま英字で確定できているので割り直さない (要件 124)。
-    /// / だけ (iosapuri/androidapuri) は URL と見ない。
+    /// これより後ろは URL・ドメイン・ドライブ名の中と見る打った形 (:// 、www. 、.com/ 、:8080/ 、C:/)。打ったまま英字で確定できているので割り直さない (要件 124)。
+    /// . の後ろはドメインの末尾の一覧だけ (desu.webapuri/ の . は句点)。/ だけ (iosapuri/androidapuri) は URL と見ない。
     /// </summary>
     private static readonly System.Text.RegularExpressions.Regex UrlBeforeWord = new(
-        @"://|www\.|\.[A-Za-z]{2,}/|(?<![A-Za-z])[A-Za-z]:[/\\]", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        @"://|(?<![A-Za-z])www\.|\.(?:" + string.Join('|', CompositionDetector.DomainSuffixes) + @")/|:[0-9]+/|(?<![A-Za-z])[A-Za-z]:[/\\]",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     /// <summary>
     /// 英単語の最後の l + tu / tsu を、英単語 + つ ではなく、英単語 + 小書きの っ で読み直す (moral|ltu|te = もらって)。
