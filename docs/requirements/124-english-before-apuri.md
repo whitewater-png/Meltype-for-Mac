@@ -1,0 +1,134 @@
+---
+title: 英単語のすぐ後ろの apuri (アプリ) で、英単語の最後の子音をかなに取られない (windowsapuri → windowsあぷり)
+status: draft
+source: docs/voice/2026-12-20.md 候補 2 (ブランチ voice/2026-12-20。本家 yksr-melt/Meltype #3353)
+scope: core
+---
+
+# 124 英単語のすぐ後ろの apuri で、英単語を崩さない
+
+## 背景 (誰が、何に困っているか)
+- 本家 #3353 (Windows・本家 main): `windowsapuri` + Enter が `windowサプリ` になる (期待 `Windowsアプリ`)。docs/voice/2026-12-20.md の要約から (本家のコードは読んでいない)。
+- この fork でも起きる。「Windows アプリ」「iOS アプリ」「Mac アプリ」は仕事でよく打つ形。
+- 今の挙動 (origin/main `634e388`、Core の `--repro`・`--segments`、2026-12-22。偽の変換エンジン・一般アプリ・前後の文字なし・Enter):
+
+| 打鍵 | 表示と確定 | 区切り | ねらい |
+|---|---|---|---|
+| `windowsapuri` | `windowさぷり` | EN:window / JA:sapuri | `windowsあぷり` |
+| `iosapuri` | `いおさぷり` | JA:iosapuri | `iosあぷり` |
+| `macapuri` | `まかぷり` | JA:macapuri | `macあぷり` |
+| `webapuri` | `うぇばぷり` | JA:webapuri | `webあぷり` |
+| `androidapuri` | `andろいだぷり` | EN:and / JA:roidapuri | `androidあぷり` |
+
+- Space でも同じ (`windowsapuri`・`macapuri` は変換ボックスが `windowさぷり`・`まかぷり`)。
+
+守る形の今の結果 (同じ条件):
+
+| 打鍵 | 表示と確定 |
+|---|---|
+| `sapuri` / `kasapuri` / `apuri` | `さぷり` / `かさぷり` / `あぷり` |
+| `windowsnoapuri` / `macnoapuri` | `windowsのあぷり` / `macのあぷり` |
+| `studysapuri` / `proteinsapuri` / `dogsapuri` | `studyさぷり` / `proteinさぷり` / `dogさぷり` |
+| `bitaminsapuri` / `shiosapuri` / `hanapuri` | `びたみんさぷり` / `しおさぷり` / `はなぷり` |
+| `chromeapuri` / `linuxapuri` / `iOSapuri` | `chromeあぷり` / `linuxあぷり` / `iOSあぷり` |
+
+## 今の動き (既に分かっていること)
+- 原因: 打った時点で、英単語の最後の子音と `apuri` の `a` が 1 つのかな (さ・か・ば・だ) にまとまる。`windowsapuri` の単位は `うぃ|ん|ど|w|さ|ぷ|り`。
+- 区切りは単位の境目にしか置けない。`src/Meltype.Core/Composition/CompositionDetector.cs` の `FindSpans` は、区間の終わりを単位の番号で探す (585 行目の `for (var j = ...)`。クラスの説明の「区間の区切りはかな 1 音の境目だけ」)。`windows` の終わりは `さ` の途中なので、候補にならない。
+  - `windows`: 切れる中でいちばん長い `window` が英語になる。
+  - `android`: `だ` の途中なので、`and` が英語になる。
+  - `ios`・`mac`・`web`: 手前で切れる英語の区間が選ばれず、全体が日本語になる。
+- `windowsnoapuri` が崩れないのは、`s` の次が `n` で、`s` が 1 単位で残るから。
+- `apuri` は `dictionaries/japanese.txt` の 144 行目にある。語を足す直しでは変わらない。
+- 近いお手本: `src/Meltype.Core/Composition/CompositionText.cs` の `SplitEnglishFinalN` (393 行目。`python` + `no` で、まとまった ん を打っている途中に割り直す)。単位を割り直す直しは、`CompositionDetector` ではなく `CompositionText` に入る。
+- `docs/KNOWN_LIMITS.md` の K10: 区切りが単位の境目に限られることは、既知の制限として載っている。
+- 開いている PR (#123・#124・#125。要件 121〜123) の差分に `CompositionText.cs` は入っていない (2026-12-22 に確認)。
+- 本家 (yksr-melt/Meltype) の扱い: 本家の直し方は知らない (コードは読まない・写さない)。
+
+## minimum の要件 (これだけは満たす)
+1. `windows`・`ios`・`mac`・`web`・`android` のすぐ後ろに `apuri` を打つと、`英単語 + あぷり` になる。頭が大文字の形 (`Windowsapuri` など) と、後ろに日本語が続く形 (`windowsapuriwo`・`windowsapurike-shon`) も同じ。
+2. 対象の語は、上の 5 語を一覧で持つ (案 A。下の「人の判断」1)。一覧の語でも、かな 1 音の途中から始まる形は対象にしない (`shiosapuri` の中の `ios`)。
+3. それ以外の入力は今までどおり。
+
+## 非目標 (今回はやらない)
+- `apuri` 以外の、母音で始まる語 (`anke-to`・`appude-to` など) へ広げること。今の挙動の例: `windowsanke-to` → `windowさんけーと`、`webanke-to` → `うぇばんけーと`、`macadoresu` → `まかどれす`、`windowsappude` → `windowさっぷで`。
+- 一覧に無い語で同じ割れ方をする形。今の挙動の例: `gitapuri` → `ぎたぷり`、`githubapuri` → `ぎてゅばぷり`、`zoomapuri` → `ぞおまぷり`、`testapuri` → `てsたぷり`、`teamsapuri` → `teamさぷり`、`newsapuri` → `newさぷり`、`kidsapuri` → `kidさぷり`。
+- `apuri` と関係のない形で同じく崩れるもの (`desktopapuri` → `deskとぱぷり`、`discordapuri` → `discorだぷり`、`amazonapuri` → `あまぞなぷり` も一覧の外)。
+- `lan`・`log` が小書きの `ぁ`・`ぉ` になる件 (別の要件の候補)。
+
+## 受け入れる変化 (候補。実装後に測って確定する)
+どれも未確認 (実装していないので測っていない)。
+
+- 打っている途中の表示が、後から切り替わる。今の途中は `windowsap` → `windowsap`、`windowsapu` → `windowさぷ`、`windowsapur` → `windowさぷr`。`apuri` がそろった時点で割り直すと、最後の `i` で `windowsあぷり` に変わる。
+- `apuri` まで打たずに確定した形 (`windowsapu` + Enter) は、今までどおり崩れたまま。
+- 「window サプリ」「web + 日本語の `ばぷり`」と打ちたい場合は、`windows`・`web` のアプリになる。実際に打つ場面はほぼ無いと見ている (推測)。
+- 割り直したあと BackSpace で戻ると、単位は割れたままになる見込み (推測)。
+
+## 完成条件 (先に決める。機械で判定できる形)
+- [ ] 正解表: `eval/cases/apuri-124.tsv` を足す。「直す」の行は実装前は外れ、実装後は当たる。「守る」の行は前後とも当たる (下の行は origin/main `634e388` の `--expect` で、直す 13 行が外れ・守る 14 行が当たることを確かめた)
+  ```
+  # カテゴリ: 直す (要件 124)
+  windowsapuri	windowsあぷり	full	要件 124
+  iosapuri	iosあぷり	full	要件 124
+  macapuri	macあぷり	full	要件 124
+  webapuri	webあぷり	full	要件 124
+  androidapuri	androidあぷり	full	要件 124
+  windowsapuriwo	windowsあぷりを	full	要件 124
+  kyouhawindowsapuri	きょうはwindowsあぷり	full	要件 124
+  windowsapurike-shon	windowsあぷりけーしょん	full	要件 124
+  webapurikaihatsu	webあぷりかいはつ	full	要件 124
+  Windowsapuri	Windowsあぷり	full	要件 124
+  Macapuri	Macあぷり	full	要件 124
+  Webapuri	Webあぷり	full	要件 124
+  Androidapuri	Androidあぷり	full	要件 124
+  # カテゴリ: 守る (要件 124)
+  sapuri	さぷり	full	要件 124 の守り
+  kasapuri	かさぷり	full	要件 124 の守り
+  apuri	あぷり	full	要件 124 の守り
+  windowsnoapuri	windowsのあぷり	full	要件 124 の守り
+  macnoapuri	macのあぷり	full	要件 124 の守り
+  studysapuri	studyさぷり	full	要件 124 の守り
+  proteinsapuri	proteinさぷり	full	要件 124 の守り
+  dogsapuri	dogさぷり	full	要件 124 の守り
+  bitaminsapuri	びたみんさぷり	full	要件 124 の守り
+  shiosapuri	しおさぷり	full	要件 124 の守り
+  chromeapuri	chromeあぷり	full	要件 124 の守り
+  linuxapuri	linuxあぷり	full	要件 124 の守り
+  iOSapuri	iOSあぷり	full	要件 124 の守り
+  hanapuri	はなぷり	full	要件 124 の守り
+  ```
+- [ ] テスト: `src/Meltype.Core.Tests/Apuri124Tests.cs` に `Req124_...` を足し、実装前に赤であることを確かめる。要点: Enter と Space、打っている途中の表示 (`windowsapur` まで今までどおり)、BackSpace、F10 で打った英字に戻る、かな入力・判定の強さ「手動」では変えない
+- [ ] 回帰なし: `tools/eval-compare.sh` (base origin/main) の broken 0、Core のテスト全件通過
+- [ ] 境界例: `tools/boundary-sweep.sh` の full で日本語の損失・英語の損失が 0 (出たら件数と形を「受け入れる変化」に書き、人が判断する)。査読員は、一覧の 5 語の綴りで終わる日本語 + `apuri` と、`X` + `sapuri` の形を自分で作り、base と比べる
+- [ ] 文書: `docs/KNOWN_LIMITS.md` の K10 に、この 5 語 + `apuri` は割り直すことを足す
+
+## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
+実機は、この下書きの時点ではどれも未確認。`アプリ` のカタカナは azooKey の変換次第。
+- [ ] TextEdit: `windowsapuri` + Enter → `windowsアプリ` か `windowsあぷり`
+- [ ] TextEdit: `iosapuri`・`macapuri`・`webapuri`・`androidapuri` + Enter → 英単語が崩れない
+- [ ] TextEdit: `windowsapuri` + Space → 英字の `windows` は変換されず、後ろだけ変換される
+- [ ] TextEdit: `windowsapuri` を 1 文字ずつ打つ → 最後の `i` で表示が切り替わるのが気にならない
+- [ ] TextEdit: `sapuri` + Space → `サプリ` が出る / `studysapuri` + Enter → `studyさぷり` (今までどおり)
+- [ ] Safari のフォーム: `windowsapuri` + Enter → TextEdit と同じ
+- [ ] ターミナル (zsh): `macapuri` + Enter → TextEdit と同じ
+
+## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
+- 割り直しが Swift・IMK の入力経路の変更を必要とする。
+- 一覧の語に絞っても、守る行が崩れる、または boundary-sweep で想定していない形の損失が出る。
+
+## 人の判断 (承認の前に決める)
+1. 対象の語の決め方。
+   - 案 A (おすすめ): 5 語の一覧。得: 影響が読める / 損: `github`・`zoom` などは崩れたまま。
+   - 案 B: 辞書の英単語すべて。得: 広く直る / 損: `proteinsapuri` (`proteins` も英単語) や `dogsapuri` が「アプリ」に化けうる。`window`・`windows` のように両方が語だと、辞書だけでは区別できない。
+2. 一覧に足す語はあるか (`github`・`zoom`・`git`・`teams`・`news`・`kids` など)。`teams`・`news`・`kids` は、`team`・`new`・`kid` + サプリとも読める。
+3. `apuri` 以外の母音で始まる語 (`anke-to`・`adoresu`・`appude-to` など) へ広げるか。今回は広げない案。
+4. 打っている途中の表示が最後の `i` で切り替わることを受け入れるか。
+
+## 測れていないこと
+- 漢字・カタカナの変換、実機の入力欄の挙動 (偽の変換エンジンのため)。
+- 実機の NSSpellChecker による英単語の判定 (`--repro` は同梱の一覧を使う)。
+- コード系アプリでの見え方、前後に文字がある場合。
+- 割り直しを入れたあとの結果すべて (実装していない)。
+
+## 記録 (ループが書く)
+- 2026-12-22 下書き 1 周 (別のエージェントの査読はしていない)。実装は未着手。番号は origin/main `634e388`・全ブランチ・開いている PR を見て 124 を選んだ (push の前にもう一度確かめる)。
