@@ -6,7 +6,7 @@
 ## 基準の数字 (Core と正解表は 2026-12-22 に main 37bfb1e と同じ中身をリョウさんの Mac で測った。self-test は 2026-12-17 の要件 119 のブランチ。それ以外の行は 2026-12-17 の main a51616f (PR #114 まで) の値で、比べた base は PR #88〜#114 を入れる前の main cd9c9aa)
 | 項目 | 値 | コマンド |
 |---|---|---|
-| Core のテスト | 1689 / 1689。手元ではクラスごとに 151 回に分けて流し、重複を除いて数えた。1 回で全件流す GitHub の CI (Linux、main 37bfb1e) も 1689 / 1689。うち 2 件は実機データの写しを渡していないので中身をスキップ。CLAUDE.md §3 の辞書・スクリプトの検査 (node 2 本・python3 5 本) も 2026-12-22 に通った (エラー 0) | `dotnet run -c Release --project src/Meltype.Core.Tests` |
+| Core のテスト | 1689 / 1689。手元ではクラスごとに 151 回に分けて流し、重複を除いて数えた。1 回で全件流す GitHub の CI (Linux、main 37bfb1e) も 1689 / 1689。中身をスキップしたのは手元で 2 件 (実機データの写しを渡していない)、CI で 3 件 (加えて、ファイルの作成時刻に関わる 1 件)。CLAUDE.md §3 の辞書・スクリプトの検査 (node 2 本・python3 5 本) も 2026-12-22 に通った (エラー 0) | `dotnet run -c Release --project src/Meltype.Core.Tests` |
 | 品質テスト | 今回は測っていない (2026-11-23 は 1295 / 1296、外れは `my name is taro` のみ) | `-- --eval` |
 | 正解表 (33 表) | 1216 / 1317。eval-compare (base 08d66e6 は 1204 / 1317) は broken 0 / fixed 12 / added 0 / removed 0。外れのある表: mac-device 40/41、mac-protected-spans 65/66、paren-space 10/12、short-words-in-english 379/455、upstream-only-misses 36/40、upstream-quality 199/216 (ほかの 27 表はすべて ok) | `tools/eval-compare.sh` |
 | Mac のビルド | `mac/build.sh --no-install` 成功。刈り込みの警告 (IL) 0。Swift の警告は base と同じ (`InputController.swift` の conditional downcast 4 件。`InputController.swift` は 27 本で変わっていない)。dylib 16,402,880 B (base cd9c9aa は 12,710,224 B)。`tools/check-mac-aot-settings.py` は FAIL なし | `mac/build.sh` |
