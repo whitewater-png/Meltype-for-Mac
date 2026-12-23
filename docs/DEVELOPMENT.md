@@ -92,6 +92,8 @@ OS に依存しない部分 (`src/Meltype.Core`: 英語 / 日本語の判定・�
 ```bash
 dotnet run --project src/Meltype.Core.Tests                 # すべてのテスト
 dotnet run --project src/Meltype.Core.Tests -- --eval       # 品質テスト (スペルチェッカーは使わない)
+dotnet run --project src/Meltype.Core.Tests -- --repro nihongowohanasu [enter|space|none]   # 打ってみた結果を JSON で返す (1 語)
+printf 'parao\npalau\tnone\n' | dotnet run --project src/Meltype.Core.Tests -- --repro    # 語を渡さなければ、標準入力から 1 行に 1 つ「打つ文字 [Tab 最後のキー]」を読み、1 行ずつ返す (何語も続けて試すとき)
 ```
 
 ### 品質テスト (採点テスト)
