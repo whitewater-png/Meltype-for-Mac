@@ -32,8 +32,7 @@ internal static class Repro
     {
         while (input.ReadLine() is { } line)
         {
-            // 行末の CR (Windows の改行で作ったファイル) は捨てる。Tab の後ろが最後のキー
-            line = line.TrimEnd('\r');
+            // ReadLine は LF・CRLF・CR のどれも行の終わりとして読む (Windows の改行で作ったファイルも同じ結果)。最初の Tab の後ろが最後のキー
             var tab = line.IndexOf('\t');
             var last = tab >= 0 ? line[(tab + 1)..].Trim() : "";
             output.WriteLine(Line(tab >= 0 ? line[..tab] : line, last.Length > 0 ? last : "enter"));

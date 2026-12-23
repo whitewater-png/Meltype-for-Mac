@@ -81,6 +81,39 @@ internal static class ReproBatch126Tests
         Assert.True(lines[1].Contains("\"last\":\"space\""), lines[1]);
         Assert.True(lines[2].Contains("\"last\":\"none\"") && lines[2].Contains("\"composing\":\"ぱらお\""), lines[2]);
         Assert.Equal(0, Batch("").Length, "入力が空なら何も返さない");
+        // 最後のキーの前後の空白は捨てる。最初の Tab の後ろ全部が最後のキー (2 つ目の Tab で切らない。知らない値は、引数の形と同じく最後のキーを押さない)
+        var odd = Batch("parao\t none \nparao\tnone\tx\n");
+        Assert.Equal(Repro.Line("parao", "none"), odd[0], "最後のキーの前後の空白");
+        Assert.Equal(Repro.Line("parao", "none\tx"), odd[1], "Tab が 2 つ");
+    });
+
+    /// <summary>次の行を読みに来た時点で、前の行の結果が書き出し先に届いているかを見る読み手。</summary>
+    private sealed class WatchingReader(string[] lines, Func<int> written) : TextReader
+    {
+        private int _next;
+        public List<int> WrittenAtRead { get; } = [];
+        public override string? ReadLine()
+        {
+            WrittenAtRead.Add(written());
+            return _next < lines.Length ? lines[_next++] : null;
+        }
+    }
+
+    /// <summary>Flush されるまで中身を渡さない書き出し先 (1 行ごとに Flush しているかを見る)。</summary>
+    private sealed class FlushCountingWriter : StringWriter
+    {
+        public int FlushedLines { get; private set; }
+        public override void Flush() => FlushedLines = ToString().Count(c => c == '\n');
+    }
+
+    [Test]
+    public static void Req126_Batch_WritesEachLineBeforeReadingNext() => WithBuiltInWords(() =>
+    {
+        // 手で 1 行ずつ打つ使い方: 2 行目を読みに行く前に、1 行目の結果が書き出されている (全部読んでから返さない・Flush を忘れない)
+        var output = new FlushCountingWriter { NewLine = "\n" };
+        var input = new WatchingReader(["parao", "palau", "para"], () => output.FlushedLines);
+        Repro.Batch(input, output);
+        Assert.Equal("0,1,2,3", string.Join(",", input.WrittenAtRead), "読みに来たときに書き出し済みの行数");
     });
 
     [Test]

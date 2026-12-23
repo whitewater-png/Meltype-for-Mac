@@ -23,7 +23,7 @@ scope: core
 
 ## minimum の要件 (これだけは満たす)
 1. `--repro` の後ろに引数が 1 つも無いとき (`args` が `--repro` だけ)、標準入力を最後まで読み、1 行につき 1 行の JSON を、引数で 1 語ずつ打ったときと同じ項目・同じ値で返す。
-2. 行の形は `打つ文字` か `打つ文字<Tab>最後のキー`。最後のキーは `enter`・`space`・`none` (引数の形と同じ扱い。省くと `enter`)。打つ文字は空白を含められる (`git status`)。行末の CR は捨てる。
+2. 行の形は `打つ文字` か `打つ文字<Tab>最後のキー`。最後のキーは `enter`・`space`・`none` (引数の形と同じ扱い。省くと `enter`)。打つ文字は空白を含められる (`git status`)。最初の Tab の後ろ全部が最後のキーで、前後の空白は捨てる。改行は LF・CRLF のどちらでも同じ結果になる (CR だけも行の終わりとして読む)。
 3. 入力の 1 行が出力の 1 行に対応する (空の行も、空の打鍵の 1 行を返す。行の番号で突き合わせられる)。1 行ごとに書き出す (手で打って 1 語ずつ見られる)。
 4. 前の行の打鍵・確定が、後ろの行の結果に残らない (並べ替えても、1 語ずつ起動しても、行ごとの結果が同じ)。
 5. 引数ありの今の使い方 (`--repro <打鍵> [enter|space|none]`、空の文字列の引数も) の出力は 1 バイトも変えない。
@@ -39,9 +39,10 @@ scope: core
 - [x] テスト: `src/Meltype.Core.Tests/ReproBatch126Tests.cs` を足す (実装前は赤)。要点:
   - `Req126_Batch_MatchesOneByOne`: `parao`・`palau`・`para`・`mi=go`・`git status`<Tab>`space`・`naraok`<Tab>`none` などを、1 語ずつ (`Repro.Line`) とまとめて (`Repro.Batch`) で打ち、行ごとに同じ文字列になる。
   - `Req126_Batch_NoStateCarriesOver`: 同じ行を逆の順・2 回続けて流しても、行ごとの結果が同じ。
-  - `Req126_Batch_LineFormat`: 最後のキーを省くと `enter`、Tab の後ろの `space`・`none`、行末の CR、空の行が 1 行を返すこと、行数が入力と同じこと。
+  - `Req126_Batch_LineFormat`: 最後のキーを省くと `enter`、Tab の後ろの `space`・`none`、CRLF、空の行が 1 行を返すこと、行数が入力と同じこと、最後のキーの前後の空白、Tab が 2 つの行。
+  - `Req126_Batch_WritesEachLineBeforeReadingNext`: 次の行を読みに行く前に、前の行の結果が書き出されている (査読 1 周目の任意の指摘で足した)。
   - `Req126_ArgumentForm_Unchanged`: 引数の形の出力 (`Repro.Line("parao", "enter")` など) が、main で打った文字列と同じ。
-- [x] 実際の起動での照合 (手で流して PR に数字を書く): 正解表 `eval/cases/*.tsv` の ASCII の打鍵を、1 語ずつ起動した出力と、標準入力でまとめた出力で比べ、違いが 0 行。
+- [x] 実際の起動での照合 (手で流して PR に数字を書く): 正解表 `eval/cases/*.tsv` の ASCII の打鍵を、1 語ずつ起動した出力と、標準入力でまとめた出力で比べ、違いが 0 行。 2026-12-23 クラウドの Linux: 重複を除いた 1,357 打鍵。base (607838c) の 1 語ずつの起動と、この版の標準入力の形で、Enter 1,357 行・Space 169 行・確定なし 169 行とも違い 0 行。この版の引数の形 (各 169 行) とも違い 0 行。
 - [x] 回帰なし: `tools/eval-compare.sh` の broken 0・fixed 0 (判定は変えない)、Core のテスト全件通過。
 - [x] 文書: `docs/DEVELOPMENT.md` の「Mac・Linux でのテスト」に使い方を足す。`docs/requirements/README.md` の「今の挙動」の行に、まとめて打つ形を 1 文足す。
 
