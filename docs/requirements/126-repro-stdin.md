@@ -61,4 +61,5 @@ scope: core
 - 所要時間: 約 1 時間 (2026-12-23、クラウドの定期タスク)。
 - 手戻りの原因: 効いていない `TrimEnd('\r')` と、テストが固定していない性質 3 つ (`docs/LESSONS.md` の 2026-12-23 の行)。
 - 数字: Core 1711/1711 (査読 2 周目の時点。そのあとテストの行を 2 つ足しただけで件数は同じ)、eval-compare broken 0 / fixed 0 / added 0 / removed 0 (1321/1422)。
+- PR: https://github.com/whitewater-png/Meltype-for-Mac/pull/133
 - Mac のターミナルは未確認。Windows のテストランナーは対象外。
