@@ -14,11 +14,38 @@ internal static class Repro
     /// <summary>打つ文字の上限 (bot に長い文を渡されても時間がかからないように)。</summary>
     private const int MaxKeys = 300;
 
+    private static readonly JsonSerializerOptions Json = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     public static void Type(string keys, string last)
     {
-        // 英字・数字・記号と空白だけ (それ以外の文字はキーとして打てない)
         // bot が結果を読むので、ほかの環境の文字コードにせず UTF-8 で出す
         Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+        Console.WriteLine(Line(keys, last));
+    }
+
+    /// <summary>
+    /// 要件 126: 1 行に 1 つ「打つ文字」か「打つ文字 + Tab + 最後のキー (enter / space / none。省くと enter)」を読み、
+    /// 1 行ごとに <see cref="Line"/> の JSON を 1 行返す (--repro を語の引数なしで起動したとき。何語も続けて試すときに、起動の待ちを省く)。
+    /// 入力の 1 行が出力の 1 行に対応する (空の行も 1 行返す)。行ごとに新しいキーボードで打つので、前の行は次の行に残らない。
+    /// </summary>
+    public static void Batch(TextReader input, TextWriter output)
+    {
+        while (input.ReadLine() is { } line)
+        {
+            // 行末の CR (Windows の改行で作ったファイル) は捨てる。Tab の後ろが最後のキー
+            line = line.TrimEnd('\r');
+            var tab = line.IndexOf('\t');
+            var last = tab >= 0 ? line[(tab + 1)..].Trim() : "";
+            output.WriteLine(Line(tab >= 0 ? line[..tab] : line, last.Length > 0 ? last : "enter"));
+            // 手で 1 行ずつ打っても、すぐ結果が見える
+            output.Flush();
+        }
+    }
+
+    /// <summary>1 つの打鍵を打ってみた結果の JSON (1 行)。</summary>
+    public static string Line(string keys, string last)
+    {
+        // 英字・数字・記号と空白だけ (それ以外の文字はキーとして打てない)
         var typed = new string(keys.Where(c => c is >= ' ' and <= '~').Take(MaxKeys).ToArray()).Trim();
         // Windows のテストランナーなら Windows のスペルチェッカー、ほかの環境では同梱の英単語の一覧 (アプリと同じ)
         CompositionTests.Detector.SpellChecker ??= Detection.BuiltInWordChecker.Shared;
@@ -30,7 +57,7 @@ internal static class Repro
             case "space": k.Type(" "); break;
             case "enter": k.Type("\n"); break;
         }
-        Console.WriteLine(JsonSerializer.Serialize(new
+        return JsonSerializer.Serialize(new
         {
             typed,
             last,
@@ -41,7 +68,7 @@ internal static class Repro
             // 英語のスペルチェッカーを使ったか (Windows では使う。使わないと英単語の判定が実際のアプリと違うことがある)
             spellChecker = CompositionTests.Detector.SpellChecker is not null,
             composing = k.Showing,
-        }, new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+        }, Json);
     }
 }
 
