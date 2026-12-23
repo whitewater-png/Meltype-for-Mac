@@ -16,6 +16,7 @@ internal static class ReproBatch126Tests
         ("parao", "enter"), ("palau", "enter"), ("para", "enter"), ("mi=go", "enter"),
         ("git status", "space"), ("naraok", "none"), ("kyouhagoogledekensaku", "enter"), ("nihongo", "space"),
         ("hello world", "enter"), ("windowsapuri", "enter"), ("#30b0e8", "enter"), ("naraok", "enter"),
+        ("Tokyo", "enter"), ("kyouhaWi-Fi", "enter"),
     ];
 
     /// <summary>--repro と同じ条件 (同梱の英単語の一覧をスペルチェッカーにする) で動かし、終わったら戻す。</summary>
@@ -68,7 +69,7 @@ internal static class ReproBatch126Tests
     [Test]
     public static void Req126_Batch_LineFormat() => WithBuiltInWords(() =>
     {
-        // 最後のキーを省くと enter。Tab の後ろが最後のキー。行末の CR は捨てる。最後の行に改行が無くても読む
+        // 最後のキーを省くと enter。Tab の後ろが最後のキー。CRLF も行の終わりとして読む。最後の行に改行が無くても読む
         var lines = Batch("parao\nparao\tspace\r\nparao\tnone\n\ngit status\r\nparao\t\npalau");
         Assert.Equal(7, lines.Length, "入力の 1 行が出力の 1 行");
         Assert.Equal(Repro.Line("parao", "enter"), lines[0], "省くと enter");
