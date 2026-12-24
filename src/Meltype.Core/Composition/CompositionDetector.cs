@@ -132,7 +132,8 @@ public sealed partial class CompositionDetector
     /// (前の行が日本語の TextEdit で mainnima-ji が まいんに → mine に になっていた。Q11 の実機確認)。
     /// </summary>
     // code・cache (要件 038): c 綴りの日本語 (tacodesu = たこです、chocodesu = ちょこです) を守るため、日本語のすぐ後ろでは英語にしない。
-    private static readonly HashSet<string> NotAfterJapanese = new(StringComparer.Ordinal) { "main", "domain", "data", "code", "cache" };
+    // info (要件 127): 会員フォーム (kaiinfo-mu)・デザインフォント (dezainfonto) のように、いん で終わる語 + ふぉ の途中にも出るため。
+    private static readonly HashSet<string> NotAfterJapanese = new(StringComparer.Ordinal) { "main", "domain", "data", "code", "cache", "info" };
 
     /// <summary>ローマ字 letters の読みで始まる、よく使う日本語の語・ブランド名があるか。</summary>
     private bool StartsJapaneseReading(string letters) => ReadingOf(letters) is { } head && StartsJapaneseReadingKana(head);
@@ -609,6 +610,8 @@ public sealed partial class CompositionDetector
                     !IsParticle(segments[^1].Raw.ToLowerInvariant())) continue;
                 // lan・laos・lagos は、泣き声や ふぁ などの形、長い英単語の頭なら、ここでは英語の区間にしない (要件 124)
                 if (!kanaInput && KeepsSmallKana(units, i, table.Raw(i, j) + (j == n ? pending : ""), j < n ? table.Raw(j, n) + pending : "", PrecededByEnglish(i) == true, final)) continue;
+                // info + まる (いんふぉーまる) のような、いんふぉ で始まる外来語の頭なら、ここでは英語の区間にしない (要件 127)
+                if (!kanaInput && j < n && units[i].Raw == "i" && table.Length(i, j, "") == 4 && table.Raw(i, j) == "info" && StartsInfoLoanwordTail(table.Kana(j, n))) continue;
                 var english = kanaInput
                     ? IsEnglishSpanKana(table.Raw(i, j), table.Kana(i, j), atEnd: j == n, BeforeScore(i), after, level, final)
                     : IsEnglishSpan(table.Raw(i, j) + (j == n ? pending : ""), atEnd: j == n, BeforeScore(i), after, startOfInput: i == 0, level, final, endsWord: symbolsAfter,
@@ -1037,6 +1040,19 @@ public sealed partial class CompositionDetector
         var analysis = _romaji.AnalyzeFragment(letters);
         return !analysis.IsValid || final && analysis.Partial is not ("" or "n");
     }
+
+    /// <summary>
+    /// いんふぉ で始まる外来語 (インフォーマル・インフォグラフィック・インフォマティクス…) の、いんふぉ の後ろの読みの頭 (要件 127)。
+    /// 続く 1 音だけでは info + 助詞 (infode = infoで、infomade = infoまで) と分けられないので、2 音以上で見る。
+    /// め (いんふぉめーしょん) は readings.txt の読みで分かるので (ContinuesJapaneseWord)、ここには置かない。
+    /// </summary>
+    private static readonly string[] InfoLoanwordTails =
+    [
+        "ーまる", "ーまんと", "ーまー", "ーまり", "ーむど", "ーめ", "ぐら", "まー", "まてぃ", "まてい", "まちく", "でみっ", "ていん", "ていめ",
+        "しーく", "しす", "こむ", "てっく", "ばー", "べー", "ぼー", "ぼっく",
+    ];
+
+    private static bool StartsInfoLoanwordTail(string kana) => InfoLoanwordTails.Any(tail => kana.StartsWith(tail, StringComparison.Ordinal));
 
     /// <summary>単位 i のすぐ前のかな。長音 (ー) は、のばしている前の音を見る。</summary>
     private static char? KanaBefore(IReadOnlyList<CompositionUnit> units, int i)

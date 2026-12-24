@@ -41,3 +41,6 @@ dice
 cache code
 # 要件 085 (本家 #2495・#2540): showauto・undefine・wiki (ローマ字として最後まで読めるので、english.txt だけでは日本語側が勝つ (wiki は それはwikiに が それはうぃきに になる)。english.txt にも置く)
 showauto undefine wiki
+# 要件 127 (本家 #3535): info (いんふぉ)。入力の先頭と英語の後ろでは英語。日本語のすぐ後ろでは今までどおりかな (kaiinfo-mu = 会員フォーム、dezainfonto = デザインフォント。NotAfterJapanese)。
+# いんふぉ で始まる外来語 (info-maru = インフォーマル) もかな (CompositionDetector.InfoLoanwordTails)
+info
