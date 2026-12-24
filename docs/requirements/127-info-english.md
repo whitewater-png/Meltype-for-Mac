@@ -31,9 +31,11 @@ scope: core
 - ほかの英字 + `info` (`myinfo`・`meminfo`・`userinfo`・`getinfo`・`gitinfo`)。1 語ずつの判断が要るので別の要件の候補。
 - `info` で始まる長い英単語 (`infotech`・`infosec`・`infotainment`)。今も崩れていて、崩れ方が変わるだけ (`いんふぉてく` → `infoてく`)。
 - `info` + め で始まる語 (`infome-ru` = infoメール・`infomemo`・`infoMessage`) は今までどおり `いんふぉめ…` (いんふぉめーしょん の頭と、続く 1 音で分けられない)。
+- `info-` + mu で始まる英単語 (`info-music`・`info-multi`・`info-mute`・`info-museum`) は今までどおり `いんふぉー…` (インフォーム (`info-mu`) を守るため)。
+- `info-me-shon`・`info-meishon` (インフォーメーション という打ち間違い) は `info-めーしょん`・`info-めいしょん` になる (**今までの かな からは変わる損**。正しい綴りの `infome-shon` は守る)。
 - 空白のあとの助詞 (`info ha` → `いんふぉは`) は今までどおり (`data ha` と同じ)。
 - `info` + 英単語とも読める日本語 (`infomade`・`infokana`・`infodemo`・`infomatte`・`infotore` など) は全部英字になる (`datamade`・`datakana`・`datademo` と同じ)。**今までの `いんふぉまで` からは変わる損**。
-- 外来語の一覧に無い インフォ〜 (社名など。`infoteria`・`infoshisu`・`infokomu`) は `info` + かなになる (**今までからは変わる損**)。`info` を日本語と覚えさせれば戻るが、`info` 全体がかなになる。
+- 外来語の一覧に無い インフォ〜 (社名など。`infoteria`・`infoshisu`・`infokomu`・`infotekku`・`infoba-n`) は `info` + かなになる (**今までからは変わる損**)。`info` を日本語と覚えさせれば戻るが、`info` 全体がかなになる。
 
 ## 完成条件
 - [ ] 正解表: `eval/cases/info-127.tsv` を足し、「直した」の行は実装前に外れ、実装後は全行が当たる
