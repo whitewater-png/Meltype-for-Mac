@@ -1,0 +1,54 @@
+---
+title: info・hwinfo・hyinfo を いんふぉ にしない
+status: approved (定期タスクによる自動承認。元: docs/voice/2026-12-24.md 候補 1)
+source: docs/voice/2026-12-24.md 候補 1 (本家 #3535)
+scope: core
+---
+
+# 127 info・hwinfo・hyinfo を いんふぉ にしない
+
+(126 は open の PR #133 が使っているので 127 にした)
+
+## 背景 (誰が、何に困っているか)
+- 本家 #3535: `hyinfo64` が `hyinふぉ64` になる。fork では `hyinfo64` → `hいんふぉ64`、`info` → `いんふぉ`、`info64` → `いんふぉ64`、`infowo` → `いんふぉを`、`hwinfo` → `hうぃんふぉ` (main `607838c` の Core の `--repro`・`--expect-all`。実機は未確認)。
+- `sysinfo`・`cpuinfo`・`hwinfo64`・`hwinfowo`・`Info`・`INFO` は今も英字。
+
+## 今の動き
+- `info` は `english.txt` にあるが、ローマ字で最後まで読める。途中の表示は英語の語と一致していても、語としては前後の文脈で決まり、かなになる (`dictionaries/english-readable.txt` の頭の説明)。
+- `いんふぉ` で始まる外来語 (インフォメーション・インフォグラフィック・インフォーマル) は、かなで打つ。
+- `いん` で終わる日本語 + `ふぉ` で始まる語 (`kaiinfo-mu` = 会員フォーム、`shainforo-` = 社員フォロー、`dezainfonto` = デザインフォント) の途中にも `info` の綴りが出る。
+- 本家の扱い: 未確認 (クラウドから届かない)。コードは写さない。
+
+## minimum の要件
+1. 入力の先頭と英語の後ろの小文字の `info` は英字のまま (`info`・`info64`・`infowo` → `infoを`)。
+2. `hwinfo`・`hyinfo` は、単独・数字・助詞が続く形で英字のまま。
+3. `いんふぉ` で始まる外来語 (インフォメーション・インフォグラフィック・インフォーマル・インフォームド・インフォマティクス・インフォデミック・インフォテインメント・インフォマーシャルなど、`CompositionDetector.InfoLoanwordTails` の一覧) は、かなのまま。
+4. 日本語のすぐ後ろの `info` は今までどおりかな (`kaiinfo-mu`・`dezainfonto` を守る)。
+5. 日本語と覚えた `info` は、覚えたほうを使う。
+
+## 非目標 (今回はやらない)
+- 日本語のすぐ後ろの `info` (`kyouhainfo` → `きょうはいんふぉ`・`gitnoinfo`)。4 と打鍵だけでは分けられない。かな側の記号の後ろ (`(info)`・`-info`) も今までどおり。
+- ほかの英字 + `info` (`myinfo`・`meminfo`・`userinfo`・`getinfo`・`gitinfo`)。1 語ずつの判断が要るので別の要件の候補。
+- `info` で始まる長い英単語 (`infotech`・`infosec`・`infotainment`)。今も崩れていて、崩れ方が変わるだけ (`いんふぉてく` → `infoてく`)。
+- `info` + 英単語とも読める日本語 (`infomade`・`infokana`・`infodemo`) は全部英字になる (`datamade`・`datakana`・`datademo` と同じ)。**今までの `いんふぉまで` からは変わる損**。
+- 外来語の一覧に無い インフォ〜 (社名など) は `info` + かなになる。Space の変換か、日本語と覚えさせれば戻る。
+
+## 完成条件
+- [ ] 正解表: `eval/cases/info-127.tsv` を足し、「直した」の行は実装前に外れ、実装後は全行が当たる
+- [ ] テスト: `src/Meltype.Core.Tests/InfoEnglish127Tests.cs` を足し、実装前は赤
+- [ ] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過、`check-dictionaries.mjs`・`check-terms.mjs`
+- [ ] `tools/boundary-sweep.sh` の full で損失を数えて PR に書く
+- [ ] 境界例を査読員が作って base と比べる
+
+## Mac 実機チェックリスト (人が確かめる)
+- [ ] TextEdit: `info` Enter → `info`、`infowomiru` Enter → `infoをみる` (漢字変換の設定によっては `infoを見る`)
+- [ ] TextEdit: `hyinfo64` Enter → `hyinfo64`
+- [ ] TextEdit: `infome-shon` Space → `インフォメーション` が候補に出る
+- [ ] TextEdit: `info-maru` Space → `インフォーマル` が候補に出る
+- [ ] TextEdit: `kaiinfo-mu` Space → `会員フォーム` が候補に出る
+- [ ] ターミナル (zsh): `info` Enter → `info`
+
+## 止める条件
+- Swift・IMK の入力経路、設定・学習データの形式に及ぶとき
+
+## 記録 (ループが書く)
