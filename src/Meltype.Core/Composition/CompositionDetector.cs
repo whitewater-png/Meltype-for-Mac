@@ -1044,12 +1044,12 @@ public sealed partial class CompositionDetector
     /// <summary>
     /// いんふぉ で始まる外来語 (インフォーマル・インフォグラフィック・インフォマティクス…) の、いんふぉ の後ろの読みの頭 (要件 127)。
     /// 続く 1 音だけでは info + 助詞 (infode = infoで、infomade = infoまで) と分けられないので、2 音以上で見る。
+    /// info + 普通の語 (infoshisutemu = infoシステム・infobo-do = infoボード) と重なる頭は置かない (査読 1 周目)。
     /// め (いんふぉめーしょん) は readings.txt の読みで分かるので (ContinuesJapaneseWord)、ここには置かない。
     /// </summary>
     private static readonly string[] InfoLoanwordTails =
     [
-        "ーまる", "ーまんと", "ーまー", "ーまり", "ーむど", "ーめ", "ぐら", "まー", "まてぃ", "まてい", "まちく", "でみっ", "ていん", "ていめ",
-        "しーく", "しす", "こむ", "てっく", "ばー", "べー", "ぼー", "ぼっく",
+        "ーまる", "ーまんと", "ーまー", "ーまり", "ーむ", "ぐらふ", "まー", "まてぃ", "まてい", "まちく", "まちっく", "でみっ", "ていんめ", "てぃんめ", "しーく",
     ];
 
     private static bool StartsInfoLoanwordTail(string kana) => InfoLoanwordTails.Any(tail => kana.StartsWith(tail, StringComparison.Ordinal));

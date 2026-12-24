@@ -32,6 +32,11 @@ internal static class InfoEnglish127Tests
             ("info.txt", "info.txt"),
             ("info-desk", "info-desk"),
             ("infobox", "infobox"),
+            ("infobo-do", "infoぼーど"),
+            ("infoshisutemu", "infoしすてむ"),
+            ("infoguraidesu", "infoぐらいです"),
+            ("infoba-jon", "infoばーじょん"),
+            ("info-menu", "info-menu"),
         ]);
 
     [Test]
@@ -69,6 +74,16 @@ internal static class InfoEnglish127Tests
             ("kyouhainfo", "きょうはいんふぉ"),
             ("infura", "いんふら"),
             ("indo", "いんど"),
+            ("info-mu", "いんふぉーむ"),
+            ("info-muwo", "いんふぉーむを"),
+            ("info-ma-", "いんふぉーまー"),
+            ("info-marithi", "いんふぉーまりてぃ"),
+            ("infomateikusu", "いんふぉまていくす"),
+            ("infomatikusu", "いんふぉまちくす"),
+            ("infomatikkusu", "いんふぉまちっくす"),
+            ("infothinmento", "いんふぉてぃんめんと"),
+            ("infoshi-ku", "いんふぉしーく"),
+            ("infome-ru", "いんふぉめーる"),
         ]);
 
     [Test]
