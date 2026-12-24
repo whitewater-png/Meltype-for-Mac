@@ -22,7 +22,7 @@ scope: core
 ## minimum の要件
 1. 入力の先頭と英語の後ろの小文字の `info` は英字のまま (`info`・`info64`・`infowo` → `infoを`)。
 2. `hwinfo`・`hyinfo` は、単独・数字・助詞が続く形で英字のまま。
-3. `いんふぉ` で始まる外来語 (インフォメーション・インフォグラフィック・インフォーマル・インフォームド・インフォマティクス・インフォデミック・インフォテインメント・インフォマーシャルなど、`CompositionDetector.InfoLoanwordTails` の一覧) は、かなのまま。
+3. `いんふぉ` で始まる外来語 (インフォメーション・インフォグラフィック・インフォーマル・インフォーム(ド)・インフォマティクス・インフォデミック・インフォテインメント・インフォマーシャルなど、`CompositionDetector.InfoLoanwordTails` の一覧) は、かなのまま。
 4. 日本語のすぐ後ろの `info` は今までどおりかな (`kaiinfo-mu`・`dezainfonto` を守る)。
 5. 日本語と覚えた `info` は、覚えたほうを使う。
 
@@ -30,8 +30,10 @@ scope: core
 - 日本語のすぐ後ろの `info` (`kyouhainfo` → `きょうはいんふぉ`・`gitnoinfo`)。4 と打鍵だけでは分けられない。かな側の記号の後ろ (`(info)`・`-info`) も今までどおり。
 - ほかの英字 + `info` (`myinfo`・`meminfo`・`userinfo`・`getinfo`・`gitinfo`)。1 語ずつの判断が要るので別の要件の候補。
 - `info` で始まる長い英単語 (`infotech`・`infosec`・`infotainment`)。今も崩れていて、崩れ方が変わるだけ (`いんふぉてく` → `infoてく`)。
-- `info` + 英単語とも読める日本語 (`infomade`・`infokana`・`infodemo`) は全部英字になる (`datamade`・`datakana`・`datademo` と同じ)。**今までの `いんふぉまで` からは変わる損**。
-- 外来語の一覧に無い インフォ〜 (社名など) は `info` + かなになる。Space の変換か、日本語と覚えさせれば戻る。
+- `info` + め で始まる語 (`infome-ru` = infoメール・`infomemo`・`infoMessage`) は今までどおり `いんふぉめ…` (いんふぉめーしょん の頭と、続く 1 音で分けられない)。
+- 空白のあとの助詞 (`info ha` → `いんふぉは`) は今までどおり (`data ha` と同じ)。
+- `info` + 英単語とも読める日本語 (`infomade`・`infokana`・`infodemo`・`infomatte`・`infotore` など) は全部英字になる (`datamade`・`datakana`・`datademo` と同じ)。**今までの `いんふぉまで` からは変わる損**。
+- 外来語の一覧に無い インフォ〜 (社名など。`infoteria`・`infoshisu`・`infokomu`) は `info` + かなになる (**今までからは変わる損**)。`info` を日本語と覚えさせれば戻るが、`info` 全体がかなになる。
 
 ## 完成条件
 - [ ] 正解表: `eval/cases/info-127.tsv` を足し、「直した」の行は実装前に外れ、実装後は全行が当たる
