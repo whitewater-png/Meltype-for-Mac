@@ -9,6 +9,8 @@ scope: core
 
 (126 は open の PR #133 が使っているので 127 にした)
 
+PR #134
+
 ## 背景 (誰が、何に困っているか)
 - 本家 #3535: `hyinfo64` が `hyinふぉ64` になる。fork では `hyinfo64` → `hいんふぉ64`、`info` → `いんふぉ`、`info64` → `いんふぉ64`、`infowo` → `いんふぉを`、`hwinfo` → `hうぃんふぉ` (main `607838c` の Core の `--repro`・`--expect-all`。実機は未確認)。
 - `sysinfo`・`cpuinfo`・`hwinfo64`・`hwinfowo`・`Info`・`INFO` は今も英字。
