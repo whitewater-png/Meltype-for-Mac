@@ -38,11 +38,11 @@ scope: core
 - 外来語の一覧に無い インフォ〜 (社名など。`infoteria`・`infoshisu`・`infokomu`・`infotekku`・`infoba-n`) は `info` + かなになる (**今までからは変わる損**)。`info` を日本語と覚えさせれば戻るが、`info` 全体がかなになる。
 
 ## 完成条件
-- [ ] 正解表: `eval/cases/info-127.tsv` を足し、「直した」の行は実装前に外れ、実装後は全行が当たる
-- [ ] テスト: `src/Meltype.Core.Tests/InfoEnglish127Tests.cs` を足し、実装前は赤
-- [ ] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過、`check-dictionaries.mjs`・`check-terms.mjs`
-- [ ] `tools/boundary-sweep.sh` の full で損失を数えて PR に書く
-- [ ] 境界例を査読員が作って base と比べる
+- [x] 正解表: `eval/cases/info-127.tsv` を足し、「直した」の行は実装前に外れ、実装後は全行が当たる
+- [x] テスト: `src/Meltype.Core.Tests/InfoEnglish127Tests.cs` を足し、実装前は赤
+- [x] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過、`check-dictionaries.mjs`・`check-terms.mjs`
+- [x] `tools/boundary-sweep.sh` の full で損失を数えて PR に書く
+- [x] 境界例を査読員が作って base と比べる
 
 ## Mac 実機チェックリスト (人が確かめる)
 - [ ] TextEdit: `info` Enter → `info`、`infowomiru` Enter → `infoをみる` (漢字変換の設定によっては `infoを見る`)
@@ -56,3 +56,7 @@ scope: core
 - Swift・IMK の入力経路、設定・学習データの形式に及ぶとき
 
 ## 記録 (ループが書く)
+- 実装 1 周 + 直し 1 回 (+ 文書だけの直し 1 回)、査読 3 周 (別エージェント。1 周目 直す 4・任意 5、2 周目 直す 1・任意 2、3 周目 指摘なし)。上位・下位の区別は不明。
+- 手戻りの原因: `いんふぉ` で始まる外来語の一覧を、1 項目ずつ「守る語」と「重なる普通の語」の両方で確かめずに書いた (`ーむど` が インフォーム を外し、`しす`・`ぼー` が infoシステム・infoボード をかなに残した)。LESSONS に 1 行足した。
+- 数字: Core のテスト 1709/1709、eval-compare (base origin/main 607838c) broken 0 / fixed 24 (1363/1488 → 1387/1488)。
+- 境界例の一括比較 full (684,772 入力): 日本語の損失 3・英語の損失 0・その他の変化 16。損失の 3 件はどれも `infome-shon` の打ち間違いで、base でも正しい語にはなっていない (`infoome-shon`・`infoe-shon`・`infomme-shon`: `いんふぉおめーしょん` → `infoおめーしょん` など)。
