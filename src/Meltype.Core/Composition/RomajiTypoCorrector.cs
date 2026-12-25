@@ -268,6 +268,28 @@ public sealed class RomajiTypoCorrector
         return cost <= kana.Length / 2.0;
     }
 
+    /// <summary>
+    /// 読みが、よく使う語・活用・付属語だけで最後まで区切れるか (なおっ|た|よ)。付属語でない 1 文字の語 (み|た|よ の み) は 1 つまで。
+    /// 知らないかなが残るもの (tarfile を直した たりぇ) は、日本語の文とはみない。
+    /// </summary>
+    public bool IsMadeOfWords(string kana)
+    {
+        var words = _bank.Words.GetAlternateLookup<ReadOnlySpan<char>>();
+        var function = Function.GetAlternateLookup<ReadOnlySpan<char>>();
+        // singles[i]: 先頭の i 文字を区切るのに要る、1 文字の語の数 (区切れなければ 2)
+        var singles = new int[kana.Length + 1];
+        for (var end = 1; end <= kana.Length; end++)
+        {
+            singles[end] = kana[end - 1] is 'ー' or 'っ' ? singles[end - 1] : 2;
+            for (var length = Math.Min(end, _bank.MaxLength); length >= 1; length--)
+            {
+                var piece = kana.AsSpan(end - length, length);
+                if (words.Contains(piece)) singles[end] = Math.Min(singles[end], singles[end - length] + (length == 1 && !function.Contains(piece) ? 1 : 0));
+            }
+        }
+        return singles[^1] <= 1;
+    }
+
     /// <summary>ローマ字として読めない最初の文字の位置 (無ければ -1)。final でなければ語末の途中の子音は読めるとみなす。</summary>
     public int FirstUnreadable(string letters, bool final)
     {

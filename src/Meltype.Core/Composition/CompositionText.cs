@@ -22,8 +22,9 @@ public readonly record struct CompositionUnit(string Kana, string Raw, string? T
 /// <summary>
 /// 表示上のひとまとまり。英語と判定した区間は英字のまま、それ以外は日本語 (かな/漢字)。
 /// Protected は、パス・オプション・変数 (1-4a の保護区間) で英字にした区間。打ち間違いの直しの対象にしない。
+/// FileName は、名前.拡張子 と見た区間 (memo.txt。要件 137)。これも打ち間違いの直しの対象にしない。Protected と違い、後ろの日本語は Tab で変換できる。
 /// </summary>
-public readonly record struct CompositionSegment(bool IsEnglish, string Kana, string Raw, bool Protected = false);
+public readonly record struct CompositionSegment(bool IsEnglish, string Kana, string Raw, bool Protected = false, bool FileName = false);
 
 /// <summary>
 /// 未確定の入力。打ったそばからローマ字をかな 1 音ずつの単位にしていき、まだ音にならない子音
@@ -276,9 +277,10 @@ public sealed class CompositionText
             // (1.5kgto100MB → 1.5kg1と00MB)。数字を足す前に、残りを単位に戻す (要件 050)
             Normalize(final: true);
         }
+        // 名前の中にも入る記号 (. - _ /) では、ファイル名の綴りを直さない (cat encoder. → encode. になっていた。要件 137。SpoilsName)
         else
         {
-            FixTypos(correct: c != '@');
+            FixTypos(correct: c != '@', mark: c);
             // 数字の後ろの単位を分け直すと、続きの最後の n・子音が保留に戻る。記号を足す前に単位にする (10kmhashirimasen. が 10kmはしりませ。ん、100Mbps. が 100Mbp。s になっていた。要件 133)
             if (_pending.Length > 0) Normalize(final: true);
         }
@@ -1510,7 +1512,7 @@ public sealed class CompositionText
         if (final && CommandNameInput(units, frozen, pendingFrozen) is { } command) return [new CompositionSegment(true, "", command)];
         if (frozen == 0 && !pendingFrozen)
         {
-            var segments = _detector.Segment(units, Pending, PrecedingEnglish, FollowingEnglish, EffectiveLevel, PrecedingEnglishSentence, KanaInput, final, PrecedingWordStart, PrecedingOpener, CompositionDetector.IsNewlineAfter(PrecedingTail), CompositionDetector.IsNumberAfter(PrecedingTail));
+            var segments = _detector.Segment(units, Pending, PrecedingEnglish, FollowingEnglish, EffectiveLevel, PrecedingEnglishSentence, KanaInput, final, PrecedingWordStart, PrecedingOpener, CompositionDetector.IsNewlineAfter(PrecedingTail), CompositionDetector.IsNumberAfter(PrecedingTail), CodeApp(), AfterCommand);
             return NumberedRedirect(units, segments, final) ?? segments;
         }
         var result = new List<CompositionSegment>();
@@ -1519,7 +1521,7 @@ public sealed class CompositionText
             // 同じ言語が続くなら 1 つの区間にする (変換で 1 つの読みとして扱うため)。英語の区間の Kana は空のまま。
             if (result.Count > 0 && result[^1].IsEnglish == segment.IsEnglish)
             {
-                result[^1] = new CompositionSegment(segment.IsEnglish, result[^1].Kana + segment.Kana, result[^1].Raw + segment.Raw, result[^1].Protected && segment.Protected);
+                result[^1] = new CompositionSegment(segment.IsEnglish, result[^1].Kana + segment.Kana, result[^1].Raw + segment.Raw, result[^1].Protected && segment.Protected, result[^1].FileName && segment.FileName);
             }
             else result.Add(segment);
         }
@@ -1531,7 +1533,7 @@ public sealed class CompositionText
             foreach (var segment in _detector.Segment([.. units.Skip(frozen)], Pending, precedingEnglish, FollowingEnglish, EffectiveLevel,
                          PrecedingEnglishSentence && precedingEnglish, KanaInput, final,
                          // 1 音確定のあとの続きは、直前の単位が空白・開きの記号のときだけ語の頭 (確定した 1 音の直後の /ashita は守らない)
-                         CompositionDetector.IsWordBoundaryRaw(units[frozen - 1].Raw))) Add(segment);
+                         CompositionDetector.IsWordBoundaryRaw(units[frozen - 1].Raw), codeApp: CodeApp())) Add(segment);
         }
         return result;
     }
@@ -1579,9 +1581,13 @@ public sealed class CompositionText
         return first.Raw.Length > 0 ? [head, first, .. segments.Skip(1)] : [head, .. segments.Skip(1)];
     }
 
-    /// <summary>先頭の区間が単位 start の手前で終わり、そこから続く英字の並び (2 文字以上) が全部、英語の区間か (2>|err|.log)。start より前は 1 文字ずつの単位。</summary>
+    /// <summary>
+    /// 先頭の区間が単位 start の手前で終わり、そこから続く英字の並び (2 文字以上) が全部、英語の区間か (2>|err|.log)。start より前は 1 文字ずつの単位。
+    /// ファイル名 (2>|b.txt。要件 137) は、1 文字の名前でも英語の区間。
+    /// </summary>
     private bool EnglishWordAt(IReadOnlyList<CompositionUnit> units, IReadOnlyList<CompositionSegment> segments, int start)
     {
+        if (segments is [_, { FileName: true }, ..] && segments[0].Raw.Length == start) return true;
         var letters = 0;
         var i = start;
         for (; i < units.Count && IsLetters(units[i].Raw); i++) letters += units[i].Raw.Length;
@@ -1790,7 +1796,8 @@ public sealed class CompositionText
     public string? Suggestion()
     {
         if (Mode != DisplayMode.Auto || EffectiveLevel != DetectionLevel.Manual || IsNumeric) return null;
-        var suggested = _detector.Segment(_units, Pending, PrecedingEnglish, FollowingEnglish, DetectionLevel.Balanced, PrecedingEnglishSentence, KanaInput, startsWord: PrecedingWordStart, precedingOpener: PrecedingOpener, afterNewline: CompositionDetector.IsNewlineAfter(PrecedingTail), afterNumber: CompositionDetector.IsNumberAfter(PrecedingTail));
+        var suggested = _detector.Segment(_units, Pending, PrecedingEnglish, FollowingEnglish, DetectionLevel.Balanced, PrecedingEnglishSentence, KanaInput, startsWord: PrecedingWordStart, precedingOpener: PrecedingOpener, afterNewline: CompositionDetector.IsNewlineAfter(PrecedingTail), afterNumber: CompositionDetector.IsNumberAfter(PrecedingTail),
+            codeApp: CodeApp(), afterCommand: AfterCommand);
         if (!suggested.Any(s => s.IsEnglish) || suggested.SequenceEqual(Segments())) return null;
         return string.Join(" ", suggested.Where(s => s.IsEnglish).Select(s => s.Raw));
     }
@@ -1812,6 +1819,9 @@ public sealed class CompositionText
 
     /// <summary>今のアプリがコード系か (<see cref="CompositionOptions.CodeApp"/>)。Controller が渡す。既定は false (一般アプリ)。</summary>
     public Func<bool> CodeApp { get; set; } = () => false;
+
+    /// <summary>コード系アプリで、英語の語 (コマンド) と空白のすぐ後ろから打っているか (cat |kekka.csv。要件 137)。</summary>
+    private bool AfterCommand => CodeApp() && EnglishContinuation;
 
     /// <summary>
     /// 先頭が語の頭か: キャレットの前の文字が無い・分からない・空白・開きの記号なら true (<see cref="CompositionDetector.IsWordStartAfter"/>)。
@@ -2082,12 +2092,33 @@ public sealed class CompositionText
     public Func<bool> SlashAsNakaguro { get; set; } = () => false;
 
     /// <summary>
+    /// 打ち間違いを fix のとおりに直すと、ファイル名が別の名前になるか (要件 137)。. - _ / は名前の中にも入る。
+    /// どこでも、直すと名前になるもの (imager|.py → image.py) は直さない。
+    /// コード系アプリのコマンドの後ろ (cat encoder|.py) では、打っている間は日本語になるものだけ直し、確定・変換のときに残りを直す。
+    /// そこで名前の続き (tarfile|.vue) なら、直すと日本語の文になるもの (なおったよ|/だめ) だけにする。待ったために、Enter まで見えずに文字が変わるので。
+    /// </summary>
+    /// <param name="mark">今打った記号。確定・変換のときは '\0'。</param>
+    /// <param name="afterLongVowel">綴りのすぐ前が - か。語の途中 (ka-|dhigna) なので、直した読みだけでは日本語か分からない。</param>
+    /// <param name="rest">その綴りの後ろ (今打った記号も含む)。</param>
+    private bool SpoilsName(RomajiFix fix, char mark, bool afterLongVowel, string rest)
+    {
+        if (!CompositionDetector.LooksForNames(EffectiveLevel, KanaInput) || _detector.DotIsRemapped) return false;
+        if (IsNameMark(rest.FirstOrDefault()) && _detector.IsReadableName(fix.Right)) return true;
+        if (!AfterCommand) return false;
+        if (IsNameMark(mark)) return !_detector.IsJapaneseFix(fix.Right, mark);
+        return !afterLongVowel && _detector.ContinuesName(rest) && TypoCorrector?.IsMadeOfWords(fix.Kana) != true;
+    }
+
+    private static bool IsNameMark(char c) => c is '.' or '-' or '_' or '/';
+
+    /// <summary>
     /// 英字を続けて打った部分 (ローマ字) の打ち間違いを直す (onegaishimsu → onegaishimasu)。直したら true。
     /// 確定・変換の直前 (Space・Enter・記号) に呼ぶ。打っている途中は続きを打つと読めることがあり、
     /// 直し方も続きで変わる (futtemshi の時点では ふってんし、futtemshita まで打てば ふってました) ので直さない。
     /// 大文字を含む部分・英単語は直さない。
     /// </summary>
-    public bool FixTypos(bool correct = true)
+    /// <param name="mark">記号を打ったところなら、その記号 (まだ単位に入っていない)。</param>
+    public bool FixTypos(bool correct = true, char mark = '\0')
     {
         // 確定・変換の前に、数字の後ろの単位を英字のままにする (5min を 5みん にしない)。打ち間違いを直す設定に関係なく
         SplitUnitAfterNumber(final: true);
@@ -2131,19 +2162,21 @@ public sealed class CompositionText
                 // 数字のすぐ前の短い英字 (kaibunsyo|rta|2026 の rta) は略語。打ち間違いとして直さない
                 !(end < _units.Count && _units[end].Raw is [var after] && char.IsAsciiDigit(after) && first >= letters.Length - 6) &&
                 !ContainsEnglishWord(letters, first) &&
-                corrector.Fix(letters, final: true) is { } fix)
+                corrector.Fix(letters, final: true) is { } fix && !SpoilsName(fix, mark, afterLongVowel: start > 0 && _units[start - 1].Raw == "-", rest: string.Concat(_units.Skip(end).Select(u => u.Raw)) + (atEnd ? "" : Pending) + (mark == '\0' ? "" : mark)))
             {
                 Diagnostics.Log.Decision($"ローマ字の打ち間違いを直しました: {Diagnostics.Log.Text(fix.Wrong)}→{Diagnostics.Log.Text(fix.Right)}");
                 var analysis = _detector.Romaji.AnalyzeFragment(fix.Right);
                 var units = analysis.Tokens.Select(t => new CompositionUnit(t.Kana, t.Romaji)).ToList();
                 // 後ろに @ が続く並び (sumimsen|@) の最後の n・読めない子音は、捨てずに単位にする (ん、または英字のまま。Normalize(final) と同じ)。
                 // 入れないと sumimsen@ が すみませ@ になる (要件 071 で @ の直前では直さなくなり、確定のときに直すようになったため)。
-                // @ 以外 (数字の前の otsukaresmadesun|1 など) は今までどおり
-                if (!atEnd && analysis.Partial.Length > 0 && _units[end].Raw == "@")
+                // コマンドの後ろで直しを確定まで待った並び (jikna|_memo → jikan_memo) も同じ (要件 137)。ほか (数字の前の otsukaresmadesun|1 など) は今までどおり
+                if (!atEnd && analysis.Partial.Length > 0 && _units[end].Raw is [var sign] && (sign == '@' || IsNameMark(sign)))
                 {
                     if (analysis.Partial is "n" or "N") units.Add(new CompositionUnit("ん", analysis.Partial));
                     else units.AddRange(analysis.Partial.Select(p => new CompositionUnit(p.ToString(), p.ToString())));
                 }
+                // 待っている間に読めない英字の後ろへ打った - (みたyp|-) は、直してかなの後ろになれば長音 (みたよー)
+                else if (!atEnd && _units[end] is { Raw: "-", Kana: "-" }) _units[end] = _units[end] with { Kana = "ー" };
                 _units.RemoveRange(start, end - start);
                 _units.InsertRange(start, units);
                 if (atEnd)
@@ -2276,7 +2309,7 @@ public sealed class CompositionText
             // 5 文字以上の知っている語 (meeting) か、同梱の英語の辞書の 2〜4 文字の語 (user・rta・av)
             // 4 文字の知っている語で、ローマ字として読めないもの (help・milk) も英語 (help|pe-ji → へおっぺーじ にしない)
             var lower = segment.Raw.ToLowerInvariant();
-            var word = segment.IsEnglish && (segment.Protected || segment.Raw.Length >= 5 && _detector.IsKnownEnglishWord(segment.Raw) || segment.Raw.Length is >= 2 and <= 4 && _detector.IsListedEnglishWord(lower) ||
+            var word = segment.IsEnglish && (segment.Protected || segment.FileName || segment.Raw.Length >= 5 && _detector.IsKnownEnglishWord(segment.Raw) || segment.Raw.Length is >= 2 and <= 4 && _detector.IsListedEnglishWord(lower) ||
                 segment.Raw.Length == 4 && _detector.IsKnownEnglishWord(lower) && !_detector.Romaji.Analyze(lower).IsValid);
             for (var i = 0; i < segment.Raw.Length; i++) mask.Add(word);
         }
