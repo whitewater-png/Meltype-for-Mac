@@ -45,9 +45,10 @@ internal static class NumberedRedirect136Tests
     [Test]
     public static void Req136_CodeApp_AfterRedirect_PathsAndShellSymbols_StayAsTyped()
     {
-        foreach (var typed in new[] { "2>/tmp/kekka.txt", "2>>~/kekka.log", "2>./kekka.txt", "2>../kekka", "2>$HOME/kekka", "2>.env", "2>&1&", "2>&1&&ls", "2>&1>log", "2>&1>/dev/null", "2>&1)\"", "2>&1'", "2>/", "2>~/", "2>../" })
+        foreach (var typed in new[] { "2>/tmp/kekka.txt", "2>>~/kekka.log", "2>./kekka.txt", "2>../kekka", "2>$HOME/kekka", "2>.env", "2>&1&", "2>&1&&ls", "2>&1>log", "2>&1>/dev/null", "2>&1</dev/null", "2>&1)\"", "2>&1'", "2>&1`", "2>&", "2>/", "2>~/", "2>../", "2<<EOF", "2<>err.log", "1<>/tmp/a" })
             Assert.Equal(typed, Commit(typed, "make "), typed);
         Assert.Equal("2>&1を", Commit("2>&1wo", "make "), "後ろの日本語は日本語のまま");
+        Assert.Equal("2>/dev/null)を", Commit("2>/dev/null)wo", "("), "確定済みの ( の後ろでは、パスは閉じの ) まで (K77)");
     }
 
     [Test]
@@ -65,7 +66,7 @@ internal static class NumberedRedirect136Tests
     [Test]
     public static void Req136_CodeApp_ShownIsWhatIsCommitted()
     {
-        foreach (var typed in Redirects.Where(r => !r.Contains(' ')).Concat(["2>/", "2>~/", "2>&", "2>1", "2>=1", "2>ringo", "2>sushi", "0<x", "10>5"]))
+        foreach (var typed in Redirects.Where(r => !r.Contains(' ')).Concat(["2>/", "2>~/", "2>&", "2>1", "2>=1", "2>ringo", "2>sushi", "0<x", "10>5", "2>.zoverdesu", "0<.tmux.confha"]))
         {
             var k = Keyboard("make ");
             k.Type(typed);
@@ -79,7 +80,7 @@ internal static class NumberedRedirect136Tests
     [Test]
     public static void Req136_CodeApp_OtherShapes_StayAsBefore()
     {
-        foreach (var (typed, expected) in new[] { ("2>1", "2＞1"), ("1<2", "1＜2"), ("3>2>1", "3＞2＞1"), ("2>=1", "2＞＝1"), ("2>-1", "2＞ー1"), ("2>ringo", "2＞りんご"), ("0<x", "0＜x"), ("0<a", "0＜あ"), ("2>A", "2＞A"), ("0<idx<10", "0＜idx＜10"), ("10>5", "10＞5"), ("12>err.log", "12＞err.log"), ("2>&a", "2＞＆あ"), ("1>&2log_file", "1＞＆2log_file"), ("2>~sushi", "2＞～すし"), ("2>.desu", "2＞。です") })
+        foreach (var (typed, expected) in new[] { ("2>1", "2＞1"), ("1<2", "1＜2"), ("3>2>1", "3＞2＞1"), ("2>=1", "2＞＝1"), ("2>-1", "2＞ー1"), ("2>ringo", "2＞りんご"), ("0<x", "0＜x"), ("0<a", "0＜あ"), ("2>A", "2＞A"), ("0<idx<10", "0＜idx＜10"), ("10>5", "10＞5"), ("12>err.log", "12＞err.log"), ("2>&a", "2＞＆あ"), ("1>&2log_file", "1＞＆2log_file"), ("2>~sushi", "2＞～すし"), ("2>.desu", "2＞。です"), ("2>.sa", "2＞。さ") })
             Assert.Equal(expected, Commit(typed), typed);
     }
 
@@ -87,7 +88,7 @@ internal static class NumberedRedirect136Tests
     [Test]
     public static void Req136_CodeApp_WordsAfterRedirect_KeepTheirLanguage()
     {
-        foreach (var word in new[] { "sushi", "note", "sensei", "karaoke", "ringo", "data", "game", "site", "err", "count", "windows", "windowsapuri", "Windowsno", "log", "tempura" })
+        foreach (var word in new[] { "sushi", "note", "sensei", "karaoke", "ringo", "data", "game", "site", "err", "count", "windows", "windowsapuri", "Windowsno", "log", "ok", "tempura" })
         {
             var code = Commit("2>" + word, "make ");
             var general = Commit("2>" + word, "make ", codeApp: false);
@@ -96,6 +97,44 @@ internal static class NumberedRedirect136Tests
         }
         Assert.Equal("0<count<10のときは", Commit("0<count<10 no toki ha"), "不等式");
         Assert.Equal("2＞すしです", Commit("2>sushi desu"), "日本語の文");
+    }
+
+    /// <summary>ドットファイルの名前のすぐ後ろに日本語が続いても、名前の字は打ったまま (先頭の区間でなくなるので、打ち間違いの直しが r や f を消していた。査読で見つかった)。</summary>
+    [Test]
+    public static void Req136_CodeApp_DotFileThenJapanese_KeepsTheName()
+    {
+        Assert.Equal("2>.zoverです", Commit("2>.zoverdesu", "make "), "2>.zoverdesu");
+        Assert.Equal("0<.tmux.confは", Commit("0<.tmux.confha", "make "), "0<.tmux.confha");
+    }
+
+    /// <summary>設定「かな + w を笑いにする」が ON なら、記号の後ろの new も ね + w (査読で見つかった)。</summary>
+    [Test]
+    public static void Req136_CodeApp_LaughterAfterKana_StaysJapanese()
+    {
+        foreach (var (typed, expected) in new[] { ("2>new", "2＞ねw"), ("2>saw", "2＞さw"), ("2>&1new", "2>&1ねw"), ("2>err.log", "2>err.log") })
+        {
+            var k = Keyboard("make ");
+            k.LaughterAfterKana = true;
+            k.Type(typed + "\n");
+            Assert.Equal(expected, k.Host.Document, typed);
+        }
+    }
+
+    /// <summary>カスタムローマ字表で ; などに別のかなを割り当てていれば、その記号はかなのまま (査読で見つかった)。</summary>
+    [Test]
+    public static void Req136_CodeApp_CustomTableSymbols_KeepTheirKana()
+    {
+        var romaji = CompositionTests.Detector.Romaji;
+        var previous = romaji.CustomTable;
+        var table = Detection.RomajiTable.Parse(";\tから\n-\tおん\n");
+        romaji.CustomTable = () => table;
+        try
+        {
+            Assert.Equal("2>&1からを", Commit("2>&1;wo", "make "), "; → から");
+            Assert.Equal("2＞＆おん", Commit("2>&-", "make "), "- → おん (番号をつなぐ形と見ない)");
+            Assert.Equal("2>&1", Commit("2>&1", "make "), "割り当てていない記号");
+        }
+        finally { romaji.CustomTable = previous; }
     }
 
     [Test]

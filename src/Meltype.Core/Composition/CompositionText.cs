@@ -1529,25 +1529,30 @@ public sealed class CompositionText
     {
         if (units.Count < 2 || units[0].Raw is not [>= '0' and <= '9'] || units[1].Raw is not (">" or "<")) return null;
         if (KanaInput || EffectiveLevel == DetectionLevel.Manual || !PrecedingWordStart || !CodeApp()) return null;
+        // 設定「かな + w を笑いにする」が ON なら、分けた後の形 (new → ね + w) で後ろの語を見る。切り離した後では、数字と記号が前の英語に見えて分けられない
+        if (LaughterAfterKana) segments = SplitLaughter(segments);
         string Raw(int i) => i < units.Count ? units[i].Raw : "";
+        // 記号としての読みのままか。カスタムローマ字表で別のかなを割り当てた記号 (; → っ) は、シェルの記号と見ない
+        bool IsSymbol(int i) => units[i] is { Raw: [var c] } unit && (unit.Kana == unit.Raw || unit.Kana == Symbol(c).ToString());
         // end は、打ったまま残す数字と記号の終わり
         var end = 2;
-        var joinsNumbers = Raw(2) == "&" && (Raw(3) is [>= '0' and <= '9'] or "-" || units.Count == 3 && _pending.Length == 0);
+        var joinsNumbers = Raw(2) == "&" && (Raw(3) is [>= '0' and <= '9'] || Raw(3) == "-" && IsSymbol(3) || units.Count == 3 && _pending.Length == 0);
         if (joinsNumbers)
         {
             // 番号どうしをつなぐ形 (2>&1・2>&-)。すぐ後ろに続くシェルの記号 (2>&1&・2>&1|less) と閉じの引用符 ("make 2>&1") も含める
             end = Math.Min(4, units.Count);
-            while (Raw(end) is "&" or "|" or ";" or ")" or ">" or "<" or "\"" or "'" or "`") end++;
+            while (Raw(end) is "&" or "|" or ";" or ")" or ">" or "<" or "\"" or "'" or "`" && IsSymbol(end)) end++;
         }
         else if (Raw(2) == Raw(1) || Raw(1) == ">" && Raw(2) == "|" || Raw(1) == "<" && Raw(2) == ">") end = 3;
-        var head = new CompositionSegment(true, "", string.Concat(units.Take(end).Select(u => u.Raw)), Protected: true);
+        var head = new CompositionSegment(true, "", string.Concat(units.Take(end).Select(u => u.Raw)));
         if (end == units.Count && _pending.Length == 0) return [head];
         if (Raw(end) is "/" or "~" or "." or "$")
         {
             // 記号の後ろを語の頭として見て、パス・変数なら守る。打ち始め (2>/・2>~/・2>../) も、記号だけのうちから打ったまま見せる
             var starting = _pending.Length == 0 && units.Skip(end).All(u => u.Raw is "/" or "~" or "." or "$");
-            var target = _detector.Segment([.. units.Skip(end)], Pending, precedingEnglish: starting, FollowingEnglish, EffectiveLevel, final: final);
-            if (target[0].IsEnglish) return [head, .. target];
+            var target = _detector.Segment([.. units.Skip(end)], Pending, precedingEnglish: starting, FollowingEnglish, EffectiveLevel, final: final, precedingOpener: PrecedingOpener);
+            // ドットファイル (.zover|desu) は、先頭の区間でなくなるので、打ち間違いの直しから守る印を付ける (EnglishMask)
+            if (target[0].IsEnglish) return [head, target[0] with { Protected = true }, .. target.Skip(1)];
         }
         // 数字と記号は、今までの結果の先頭の日本語の区間にある。ここまで届かなければ、数字が名前の一部 (1>&2log_file) なのでリダイレクトと見ない
         if (segments[0].IsEnglish || segments[0].Raw.Length < end) return null;
