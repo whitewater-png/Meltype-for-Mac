@@ -1492,7 +1492,11 @@ public sealed class CompositionText
         // コード系アプリの語の頭で、打った英字まるごとがコマンド名 (cd・ls・make) なら、打ち終わり (確定・Space・Tab・Enter) だけ英字にする (K79)。
         // 打っている間は今までの見え方。判定の強さ「手動」・かな入力・語の頭でない (日本語を確定した直後) ときは何も変えない。
         if (final && CommandNameInput(units, frozen, pendingFrozen) is { } command) return [new CompositionSegment(true, "", command)];
-        if (frozen == 0 && !pendingFrozen) return _detector.Segment(units, Pending, PrecedingEnglish, FollowingEnglish, EffectiveLevel, PrecedingEnglishSentence, KanaInput, final, PrecedingWordStart, PrecedingOpener, CompositionDetector.IsNewlineAfter(PrecedingTail), CompositionDetector.IsNumberAfter(PrecedingTail));
+        if (frozen == 0 && !pendingFrozen)
+        {
+            var segments = _detector.Segment(units, Pending, PrecedingEnglish, FollowingEnglish, EffectiveLevel, PrecedingEnglishSentence, KanaInput, final, PrecedingWordStart, PrecedingOpener, CompositionDetector.IsNewlineAfter(PrecedingTail), CompositionDetector.IsNumberAfter(PrecedingTail));
+            return NumberedRedirect(units, segments, final) ?? segments;
+        }
         var result = new List<CompositionSegment>();
         void Add(CompositionSegment segment)
         {
@@ -1514,6 +1518,59 @@ public sealed class CompositionText
                          CompositionDetector.IsWordBoundaryRaw(units[frozen - 1].Raw))) Add(segment);
         }
         return result;
+    }
+
+    /// <summary>
+    /// コード系アプリ (ターミナル) の語の頭の、数字 1 つ + > &lt; で始まるリダイレクト (2>&amp;1・2>/dev/null・2> err.log) なら、数字と記号を打ったままの英語の区間に切り離した結果。違えば null (要件 136)。
+    /// 変えるのは記号の幅と、記号のすぐ後ろのパス・変数を守ること (/dev/null) だけ。記号のすぐ後ろの語の英語 / 日本語は、今までの結果 (segments) のまま。
+    /// 後ろの語が英語でない形 (2>りんご・2>すし) と、数字・ほかの記号・英字 1 文字が続く形 (2>1・2>=1・0&lt;x) は今までどおり。
+    /// </summary>
+    private IReadOnlyList<CompositionSegment>? NumberedRedirect(IReadOnlyList<CompositionUnit> units, IReadOnlyList<CompositionSegment> segments, bool final)
+    {
+        if (units.Count < 2 || units[0].Raw is not [>= '0' and <= '9'] || units[1].Raw is not (">" or "<")) return null;
+        if (KanaInput || EffectiveLevel == DetectionLevel.Manual || !PrecedingWordStart || !CodeApp()) return null;
+        string Raw(int i) => i < units.Count ? units[i].Raw : "";
+        // end は、打ったまま残す数字と記号の終わり
+        var end = 2;
+        var joinsNumbers = Raw(2) == "&" && (Raw(3) is [>= '0' and <= '9'] or "-" || units.Count == 3 && _pending.Length == 0);
+        if (joinsNumbers)
+        {
+            // 番号どうしをつなぐ形 (2>&1・2>&-)。すぐ後ろに続くシェルの記号 (2>&1&・2>&1|less) と閉じの引用符 ("make 2>&1") も含める
+            end = Math.Min(4, units.Count);
+            while (Raw(end) is "&" or "|" or ";" or ")" or ">" or "<" or "\"" or "'" or "`") end++;
+        }
+        else if (Raw(2) == Raw(1) || Raw(1) == ">" && Raw(2) == "|" || Raw(1) == "<" && Raw(2) == ">") end = 3;
+        var head = new CompositionSegment(true, "", string.Concat(units.Take(end).Select(u => u.Raw)), Protected: true);
+        if (end == units.Count && _pending.Length == 0) return [head];
+        if (Raw(end) is "/" or "~" or "." or "$")
+        {
+            // 記号の後ろを語の頭として見て、パス・変数なら守る。打ち始め (2>/・2>~/・2>../) も、記号だけのうちから打ったまま見せる
+            var starting = _pending.Length == 0 && units.Skip(end).All(u => u.Raw is "/" or "~" or "." or "$");
+            var target = _detector.Segment([.. units.Skip(end)], Pending, precedingEnglish: starting, FollowingEnglish, EffectiveLevel, final: final);
+            if (target[0].IsEnglish) return [head, .. target];
+        }
+        // 数字と記号は、今までの結果の先頭の日本語の区間にある。ここまで届かなければ、数字が名前の一部 (1>&2log_file) なのでリダイレクトと見ない
+        if (segments[0].IsEnglish || segments[0].Raw.Length < end) return null;
+        if (!joinsNumbers && !EnglishWordAt(units, segments, end)) return null;
+        // 数字と記号の単位は、読みも打った文字も 1 文字ずつ
+        var first = segments[0] with { Raw = segments[0].Raw[end..], Kana = segments[0].Kana[end..] };
+        return first.Raw.Length > 0 ? [head, first, .. segments.Skip(1)] : [head, .. segments.Skip(1)];
+    }
+
+    /// <summary>先頭の区間が単位 start の手前で終わり、そこから続く英字の並び (2 文字以上) が全部、英語の区間か (2>|err|.log)。start より前は 1 文字ずつの単位。</summary>
+    private bool EnglishWordAt(IReadOnlyList<CompositionUnit> units, IReadOnlyList<CompositionSegment> segments, int start)
+    {
+        var letters = 0;
+        var i = start;
+        for (; i < units.Count && IsLetters(units[i].Raw); i++) letters += units[i].Raw.Length;
+        if (i == units.Count && IsLetters(Pending)) letters += _pending.Length;
+        if (letters < 2 || segments[0].Raw.Length != start) return false;
+        for (var s = 1; s < segments.Count && letters > 0; s++)
+        {
+            if (!segments[s].IsEnglish) return false;
+            letters -= segments[s].Raw.Length;
+        }
+        return letters <= 0;
     }
 
     private string? CommandNameInput(IReadOnlyList<CompositionUnit> units, int frozen, bool pendingFrozen) =>

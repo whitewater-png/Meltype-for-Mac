@@ -1,0 +1,33 @@
+# 要件 136: コード系アプリの日本語入力中に、数字で始まるリダイレクト (2>&1・2>/dev/null・2> err.log) を打ったまま残す (docs/requirements/136-numbered-redirect.md)。
+# 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打って Enter した結果を測る。実機の記録ではない。
+# 表ごとの指定: コード系アプリ (ターミナル・エディター) として打つ。
+# app: code
+# カテゴリ: 直した
+make 2>&1	make 2>&1	full	要件 136 (直す)
+make 2>/dev/null	make 2>/dev/null	full	要件 136 (直す)
+make 2>&1 | tee build.log	make 2>&1 | tee build.log	full	要件 136 (直す)
+bash -c "make 2>&1"	bash -c "make 2>&1"	full	要件 136 (直す: 閉じの引用符も半角)
+python3 train.py > train.log 2>&1 &	python3 train.py > train.log 2>&1 &	full	要件 136 (直す: 最後の & も半角)
+make 2> err.log	make 2> err.log	full	要件 136 (直す: 空白が残る)
+make 1>&2	make 1>&2	full	要件 136 (直す)
+make 2>/tmp/kekka.txt	make 2>/tmp/kekka.txt	full	要件 136 (直す: パス)
+make 2>$LOG	make 2>$LOG	full	要件 136 (直す: 変数)
+open sushi 2>/dev/null	open sushi 2>/dev/null	full	要件 136 (直す: 前の語を書き換えない)
+2>&1 wo tukeru	2>&1 をつける	full	要件 136 (直す: 後ろの日本語)
+0<count<10 no toki ha	0<count<10のときは	full	要件 136 (直す: 幅がそろう)
+# カテゴリ: 守る (今の値)
+2>1	2＞1	full	要件 136 (守る: 後ろが数字)
+2>=1	2＞＝1	full	要件 136 (守る)
+2>ringo	2＞りんご	full	要件 136 (守る: 後ろが日本語)
+2>sushi desu	2＞すしです	full	要件 136 (守る: 英語とも読める語)
+2>note wo kaku	2＞のてをかく	full	要件 136 (守る: 英語とも読める語)
+0<x	0＜x	full	要件 136 (守る: 英字 1 文字)
+0<a	0＜あ	full	要件 136 (守る: 英字 1 文字)
+2>A	2＞A	full	要件 136 (守る: 英字 1 文字)
+10>5	10＞5	full	要件 136 (守る: 2 桁)
+make 2>1	make 2＞1	full	要件 136 (守る)
+kekkaha2>&1desu	けっかは2＞＆1です	full	要件 136 (守る: 語の頭でない)
+1>&2log_file	1＞＆2log_file	full	要件 136 (守る: 数字が名前の一部)
+make &>build.log	make &>build.log	full	要件 136 (守る: 今も正しい)
+make >&2	make >&2	full	要件 136 (守る: 今も正しい)
+ls > out.txt	ls > out.txt	full	要件 136 (守る: 今も正しい)
