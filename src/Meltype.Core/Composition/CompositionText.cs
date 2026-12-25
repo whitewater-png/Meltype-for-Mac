@@ -276,7 +276,8 @@ public sealed class CompositionText
             // (1.5kgto100MB → 1.5kg1と00MB)。数字を足す前に、残りを単位に戻す (要件 050)
             Normalize(final: true);
         }
-        else FixTypos(correct: c != '@');
+        // 名前の中にも入る記号 (. - _ /) では、ファイル名の綴りを直さない (cat encoder. → encode. になっていた。要件 137。SpoilsName)
+        else FixTypos(correct: c != '@', mark: c);
         // 数字の後の . と , は小数点・桁区切り (GPL3.0、1,000)。ここでは句点・読点にしない。
         if (c is ',' or '.' && _units.Count > 0 && _units[^1].Raw is [var previous] && char.IsAsciiDigit(previous))
         {
@@ -1492,7 +1493,7 @@ public sealed class CompositionText
         // コード系アプリの語の頭で、打った英字まるごとがコマンド名 (cd・ls・make) なら、打ち終わり (確定・Space・Tab・Enter) だけ英字にする (K79)。
         // 打っている間は今までの見え方。判定の強さ「手動」・かな入力・語の頭でない (日本語を確定した直後) ときは何も変えない。
         if (final && CommandNameInput(units, frozen, pendingFrozen) is { } command) return [new CompositionSegment(true, "", command)];
-        if (frozen == 0 && !pendingFrozen) return _detector.Segment(units, Pending, PrecedingEnglish, FollowingEnglish, EffectiveLevel, PrecedingEnglishSentence, KanaInput, final, PrecedingWordStart, PrecedingOpener, CompositionDetector.IsNewlineAfter(PrecedingTail), CompositionDetector.IsNumberAfter(PrecedingTail));
+        if (frozen == 0 && !pendingFrozen) return _detector.Segment(units, Pending, PrecedingEnglish, FollowingEnglish, EffectiveLevel, PrecedingEnglishSentence, KanaInput, final, PrecedingWordStart, PrecedingOpener, CompositionDetector.IsNewlineAfter(PrecedingTail), CompositionDetector.IsNumberAfter(PrecedingTail), CodeApp(), AfterCommand);
         var result = new List<CompositionSegment>();
         void Add(CompositionSegment segment)
         {
@@ -1511,7 +1512,7 @@ public sealed class CompositionText
             foreach (var segment in _detector.Segment([.. units.Skip(frozen)], Pending, precedingEnglish, FollowingEnglish, EffectiveLevel,
                          PrecedingEnglishSentence && precedingEnglish, KanaInput, final,
                          // 1 音確定のあとの続きは、直前の単位が空白・開きの記号のときだけ語の頭 (確定した 1 音の直後の /ashita は守らない)
-                         CompositionDetector.IsWordBoundaryRaw(units[frozen - 1].Raw))) Add(segment);
+                         CompositionDetector.IsWordBoundaryRaw(units[frozen - 1].Raw), codeApp: CodeApp())) Add(segment);
         }
         return result;
     }
@@ -1711,7 +1712,8 @@ public sealed class CompositionText
     public string? Suggestion()
     {
         if (Mode != DisplayMode.Auto || EffectiveLevel != DetectionLevel.Manual || IsNumeric) return null;
-        var suggested = _detector.Segment(_units, Pending, PrecedingEnglish, FollowingEnglish, DetectionLevel.Balanced, PrecedingEnglishSentence, KanaInput, startsWord: PrecedingWordStart, precedingOpener: PrecedingOpener, afterNewline: CompositionDetector.IsNewlineAfter(PrecedingTail), afterNumber: CompositionDetector.IsNumberAfter(PrecedingTail));
+        var suggested = _detector.Segment(_units, Pending, PrecedingEnglish, FollowingEnglish, DetectionLevel.Balanced, PrecedingEnglishSentence, KanaInput, startsWord: PrecedingWordStart, precedingOpener: PrecedingOpener, afterNewline: CompositionDetector.IsNewlineAfter(PrecedingTail), afterNumber: CompositionDetector.IsNumberAfter(PrecedingTail),
+            codeApp: CodeApp(), afterCommand: AfterCommand);
         if (!suggested.Any(s => s.IsEnglish) || suggested.SequenceEqual(Segments())) return null;
         return string.Join(" ", suggested.Where(s => s.IsEnglish).Select(s => s.Raw));
     }
@@ -1733,6 +1735,9 @@ public sealed class CompositionText
 
     /// <summary>今のアプリがコード系か (<see cref="CompositionOptions.CodeApp"/>)。Controller が渡す。既定は false (一般アプリ)。</summary>
     public Func<bool> CodeApp { get; set; } = () => false;
+
+    /// <summary>コード系アプリで、英語の語 (コマンド) と空白のすぐ後ろから打っているか (cat |kekka.csv。要件 137)。</summary>
+    private bool AfterCommand => CodeApp() && EnglishContinuation;
 
     /// <summary>
     /// 先頭が語の頭か: キャレットの前の文字が無い・分からない・空白・開きの記号なら true (<see cref="CompositionDetector.IsWordStartAfter"/>)。
@@ -2003,12 +2008,25 @@ public sealed class CompositionText
     public Func<bool> SlashAsNakaguro { get; set; } = () => false;
 
     /// <summary>
+    /// 綴りを right に直すと、ファイル名が別の名前になるか (要件 137)。. - _ / は名前の中にも入る。
+    /// コード系アプリのコマンドの後ろ (cat encoder|.py) では、打っている間は日本語になるものだけ直す。
+    /// ほかの所でも、直すと名前になるもの (imager|.py → image.py) は直さない。
+    /// </summary>
+    /// <param name="mark">今打った記号。確定・変換のときは '\0'。</param>
+    /// <param name="next">その綴りのすぐ後ろの記号。</param>
+    private bool SpoilsName(string right, char mark, char next) =>
+        IsNameMark(mark) && AfterCommand && !_detector.IsJapaneseFix(right, mark) || IsNameMark(next) && _detector.IsReadableName(right);
+
+    private static bool IsNameMark(char c) => c is '.' or '-' or '_' or '/';
+
+    /// <summary>
     /// 英字を続けて打った部分 (ローマ字) の打ち間違いを直す (onegaishimsu → onegaishimasu)。直したら true。
     /// 確定・変換の直前 (Space・Enter・記号) に呼ぶ。打っている途中は続きを打つと読めることがあり、
     /// 直し方も続きで変わる (futtemshi の時点では ふってんし、futtemshita まで打てば ふってました) ので直さない。
     /// 大文字を含む部分・英単語は直さない。
     /// </summary>
-    public bool FixTypos(bool correct = true)
+    /// <param name="mark">記号を打ったところなら、その記号 (まだ単位に入っていない)。</param>
+    public bool FixTypos(bool correct = true, char mark = '\0')
     {
         // 確定・変換の前に、数字の後ろの単位を英字のままにする (5min を 5みん にしない)。打ち間違いを直す設定に関係なく
         SplitUnitAfterNumber(final: true);
@@ -2052,15 +2070,15 @@ public sealed class CompositionText
                 // 数字のすぐ前の短い英字 (kaibunsyo|rta|2026 の rta) は略語。打ち間違いとして直さない
                 !(end < _units.Count && _units[end].Raw is [var after] && char.IsAsciiDigit(after) && first >= letters.Length - 6) &&
                 !ContainsEnglishWord(letters, first) &&
-                corrector.Fix(letters, final: true) is { } fix)
+                corrector.Fix(letters, final: true) is { } fix && !SpoilsName(fix.Right, mark, next: atEnd ? mark : _units[end].Raw.FirstOrDefault()))
             {
                 Diagnostics.Log.Decision($"ローマ字の打ち間違いを直しました: {Diagnostics.Log.Text(fix.Wrong)}→{Diagnostics.Log.Text(fix.Right)}");
                 var analysis = _detector.Romaji.AnalyzeFragment(fix.Right);
                 var units = analysis.Tokens.Select(t => new CompositionUnit(t.Kana, t.Romaji)).ToList();
                 // 後ろに @ が続く並び (sumimsen|@) の最後の n・読めない子音は、捨てずに単位にする (ん、または英字のまま。Normalize(final) と同じ)。
                 // 入れないと sumimsen@ が すみませ@ になる (要件 071 で @ の直前では直さなくなり、確定のときに直すようになったため)。
-                // @ 以外 (数字の前の otsukaresmadesun|1 など) は今までどおり
-                if (!atEnd && analysis.Partial.Length > 0 && _units[end].Raw == "@")
+                // コマンドの後ろで直しを確定まで待った並び (jikna|_memo → jikan_memo) も同じ (要件 137)。ほか (数字の前の otsukaresmadesun|1 など) は今までどおり
+                if (!atEnd && analysis.Partial.Length > 0 && _units[end].Raw is [var sign] && (sign == '@' || IsNameMark(sign)))
                 {
                     if (analysis.Partial is "n" or "N") units.Add(new CompositionUnit("ん", analysis.Partial));
                     else units.AddRange(analysis.Partial.Select(p => new CompositionUnit(p.ToString(), p.ToString())));
