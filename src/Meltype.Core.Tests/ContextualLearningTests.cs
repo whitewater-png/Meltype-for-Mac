@@ -50,6 +50,26 @@ internal static class ContextualLearningTests
     }
 
     [Test]
+    public static void GetWithContext_IgnoresTheCurrentContext()
+    {
+        // 今の文脈に関係なく、決めた文脈の答えを見る (要件 135 の追補: 英語の後ろで確定した語を、日本語の後ろの答えで見る)
+        var memory = new LanguageMemory(null) { ContextSensitive = true, Context = false };
+        memory.Remember("repo", english: true, explicitChoice: true);
+        memory.Context = true;
+        Assert.True(memory.Get("repo") is null, "英語の後: 覚えていない");
+        Assert.True(memory.Get("repo", context: false) == true, "日本語の後ろの答え");
+        Assert.True(memory.Get("repo", context: true) is null && memory.Get("repo", context: null) is null, "ほかの文脈では覚えていない");
+        Assert.True(memory.Context == true, "今の文脈は変えない");
+
+        // 分ける前に覚えた項目は、どの文脈でも使う。OFF なら、文脈を決めても同じ
+        memory.ContextSensitive = false;
+        memory.Remember("api", english: true, explicitChoice: true);
+        foreach (var context in new bool?[] { true, false, null }) Assert.True(memory.Get("api", context) == true, "OFF: " + context);
+        memory.ContextSensitive = true;
+        foreach (var context in new bool?[] { true, false, null }) Assert.True(memory.Get("api", context) == true, "ON、分ける前の学習: " + context);
+    }
+
+    [Test]
     public static void Entries_StripTheContextSuffix()
     {
         var memory = new LanguageMemory(null) { ContextSensitive = true };
