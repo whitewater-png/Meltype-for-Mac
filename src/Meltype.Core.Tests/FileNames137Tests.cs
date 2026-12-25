@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Yukishiro
 
+using Meltype.Composition;
 using Meltype.Config;
 
 namespace Meltype.Tests;
@@ -53,9 +54,9 @@ internal static class FileNames137Tests
         foreach (var typed in new[]
         {
             "mv memo.txt note.txt", "cat a.txt >> b.txt", "cat docs/note.md", "cat \"memo.txt\"", "cat memo.txt|wc", "cat my-note.md", "cat memo2.txt", "cat 2026memo.txt",
-            "cat encoder.py", "cat package_finder.py", "cat memo.test.ts", "ls >run.log", "cat demo.py", "cat site.css", "cat 033-particle-atsu.md", "cat icon-1024.png", "cat memo-1.txt", "cat japanese-mode.txt", "cat basestring.py", "cat installer.py", "cat more.txt", "cat memo.txt.bak",
+            "cat encoder.py", "cat package_finder.py", "cat memo.test.ts", "ls >run.log", "make 2>run.log", "make 2>b.txt", "make 2>>b.txt", "cat memo.txt 2>&1", "cat demo.py", "cat site.css", "cat 033-particle-atsu.md", "cat icon-1024.png", "cat memo-1.txt", "cat japanese-mode.txt", "cat basestring.py", "cat installer.py", "cat more.txt", "cat memo.txt.bak",
             // 記号を打った時点で綴りを直さない (encode_main.py・sendanle-types.md になっていた)
-            "cat encoder_main.py", "cat encoder/main.py", "cat sendable-types.md", "cat imager.py", "cat webbrowser.py", "cd encoder/", "cat wsgi.py", "cat stdio.h", "cat man-config.html", "cat no-cache.txt", "cat test-kekka.csv", "cat gijiroku-2024.md", "cat make-pkg.sh", "cat untyped-throws.md", "cat shiryou-final.pdf", "cat kaigi-notes.md",
+            "cat encoder_main.py", "cat encoder/main.py", "cat sendable-types.md", "cat imager.py", "cat webbrowser.py", "cd encoder/", "cat wsgi.py", "cat stdio.h", "cat man-config.html", "cat no-cache.txt", "cat test-kekka.csv", "cat gijiroku-2024.md", "cat make-pkg.sh", "cat untyped-throws.md", "cat shiryou-final.pdf", "cat kaigi-notes.md", "cat memov2.txt", "cat demov2.py", "cat howto.txt",
         }) Assert.Equal(typed, Commit(typed, codeApp: true), typed);
     }
 
@@ -130,7 +131,7 @@ internal static class FileNames137Tests
             // 案b。・チャットの略語
             ("anb.pdfwomite", "あんb。pdfをみて"), ("thx.pdfmimashita", "thx。pdfみました"), ("wkwk.pdfmadakana", "wkwk。pdfまだかな"),
             // 2 つ目の . へつながない
-            ("v2.0nishimashita.logwomitekudasai", "v2.0にしました。logをみてください"), ("memo.hai.pdfwookurimasu", "めも。はい。pdfをおくります"), ("a.b.c", "あ。b。c"),
+            ("v2.0nishimashita.logwomitekudasai", "v2.0にしました。logをみてください"), ("memo.hai.pdfwookurimasu", "めも。はい。pdfをおくります"), ("a.b.c", "あ。b。c"), ("memo..pdfwookuru", "めも。。pdfをおくる"), ("kotaehab..pdfwomite", "こたえはb。。pdfをみて"),
         }) foreach (var codeApp in new[] { false, true }) Assert.Equal(expected, Commit(typed, codeApp), $"{typed} (コード系 {codeApp})");
     }
 
@@ -181,11 +182,34 @@ internal static class FileNames137Tests
             ("API era-script.log wo", "API えらーscript.log を"), ("API sa-ba-db.log wo", "API さーばーdb。log を"), ("API testwa-ka-.log wo", "API testわーかー。log を"), ("API tsuitta-test.log wo", "API ついったーtest.log を"), ("cat yu-za-list.csv", "cat ゆーざーlist.csv"),
             // 日本語の名前のファイル (5月のreport.md・資料_v2.pdf・結果2.csv)
             ("cat 5gatsunoreport.md", "cat 5がつのreport.md"), ("cat v2noerror.md", "cat v2のerror.md"), ("cat testnoreport.md", "cat testのreport.md"), ("cat kekka2.csv", "cat けっか2.csv"), ("cat shiryou_v2.pdf", "cat shiryou_v2.pdf"),
+            ("cat shiryouv2.pdf", "cat しりょうv2.pdf"), ("cat gijirokur10.md", "cat ぎじろくr10.md"), ("cat kekkarev2.csv", "cat けっかrev2.csv"), ("cat mitsumoriv2.1.pdf", "cat みつもりv2.1.pdf"),
             ("API imabuildshita.log wo", "API いまbuildした。log を"), ("API no-do.log wo", "API のーど。log を"), ("API ma-jishita.log wo", "API まーじした。log を"),
             ("API sa-ba-kakunin.log wo", "API さーばーかくにん。log を"), ("cat era-1.log", "cat えらー1.log"), ("API konoreport.md wo", "API このreport.md を"),
             ("cat onegaishimsu.", "cat おねがいします。"), ("API komynuithi-wotsuika", "API こみゅにてぃーをついか"), ("API jikna_eigyou", "API jikan_eigyou"), ("API jiakn-eigyou", "API じかんーえいぎょう"), ("API oushn.tsugi", "API おうしん。つぎ"), ("API ugokimsaen.", "API うごきません。"), ("README hirakemsaen.naoshitekudasai", "README ひらけません。なおしてください"),
             ("git commit -m \"naoshita.md wo tsuika\"", "git commit -m \"なおした。md をついか”"), ("cat kekka.csv", "cat けっか。csv"), ("cat repo-to.pdf", "cat れぽーと。pdf"),
         }) Assert.Equal(expected, Commit(typed, codeApp: true), typed);
+    }
+
+    /// <summary>同梱の一覧に、macOS のスペルチェッカーが英単語と答える略語 (mtg) と語 (how) を足したもの。</summary>
+    private sealed class MacAbbreviationsChecker : Detection.IWordChecker
+    {
+        public bool IsAvailable => true;
+        public bool IsWord(string lower) => lower is "mtg" or "how" || Detection.BuiltInWordChecker.Shared.IsWord(lower);
+    }
+
+    /// <summary>実機では mtg の後ろで区切りが変わる (英語の区間になる)。それでも文 (mtgした。log を) は変えない。howto.txt は名前。</summary>
+    [Test]
+    public static void Req137_AbbreviationsOnlyTheMacSpellCheckerKnows()
+    {
+        var detector = CompositionTests.Detector;
+        var previous = detector.SpellChecker;
+        detector.SpellChecker = new MacAbbreviationsChecker();
+        try
+        {
+            foreach (var (typed, expected) in new[] { ("API mtgshita.log wo", "API mtgした。log を"), ("API mtgnokakunin.md wo", "API mtgのかくにん。md を"), ("cat howto.txt", "cat howto.txt") })
+                Assert.Equal(expected, Commit(typed, codeApp: true), typed);
+        }
+        finally { detector.SpellChecker = previous; }
     }
 
     /// <summary>要件書の「受け入れる変化」: 「メモ。」の後ろ (損 1)、コマンドの後ろの英単語でもある日本語 1 語 + 空白 (損 2)、名前の後ろの文との切れ目 (良くなる)。</summary>
@@ -251,7 +275,8 @@ internal static class FileNames137Tests
     public static void Req137_ManualKanaInputAndCustomTable_StayAsBefore()
     {
         Assert.Equal("めも。txt", Commit("memo.txt", level: DetectionLevel.Manual), "手動");
-        foreach (var (typed, before) in new[] { ("memo.txt", null), ("encoder.py", "cat ") })
+        Assert.Equal("えんこで。py", Commit("encoder.py", level: DetectionLevel.Manual), "手動: 打ち間違いの直しも今までどおり");
+        foreach (var (typed, before) in new[] { ("memo.txt", null), ("msg.txt", "cat ") })
         {
             // 手動の「Tab で英字に」の提案は、標準の判定と同じ
             var k = Keyboard(codeApp: before is not null, before, DetectionLevel.Manual);
@@ -265,8 +290,63 @@ internal static class FileNames137Tests
         var previous = romaji.CustomTable;
         var table = Detection.RomajiTable.Parse(".\tる\n");
         romaji.CustomTable = () => table;
-        try { Assert.Equal("めもるtxt", Commit("memo.txt"), "カスタムローマ字表の . → る"); }
+        try
+        {
+            Assert.Equal("めもるtxt", Commit("memo.txt"), "カスタムローマ字表の . → る");
+            Assert.Equal("encode.py", Commit("encoder.py"), "カスタムローマ字表の . → る: 打ち間違いの直しも今までどおり");
+        }
         finally { romaji.CustomTable = previous; }
+    }
+
+    /// <summary>設定「Tab で変換」が ON のとき、名前の後ろの日本語は今までどおり Tab で変換が始まる (test.txt と同じ)。</summary>
+    [Test]
+    public static void Req137_TabConversion_StillConvertsJapaneseAfterNames()
+    {
+        foreach (var (typed, shown) in new[] { ("test.txtwohiraku", "test.txtをひらく"), ("memo.txtwohiraku", "memo.txtをひらく"), ("konoimage.pngwomiru", "このimage.pngをみる") })
+        {
+            var k = Keyboard();
+            k.TabConversion = true;
+            k.Type(typed);
+            k.Press(0x09);
+            Assert.Equal("", k.Host.Document, typed + ": Tab で確定しない");
+            Assert.Equal(shown, k.Showing, typed + ": 変換が始まる");
+        }
+    }
+
+    /// <summary>名前の後ろが打ちかけでも (jsonl の l・xlsm の m・助詞の w)、Enter で見えていたとおりに確定する。</summary>
+    [Test]
+    public static void Req137_ShownIsWhatIsCommitted()
+    {
+        foreach (var name in new[] { "memo", "note", "app", "b", "main", "my-note" })
+            foreach (var rest in new[] { "txt", "jsonl", "jsonlwohiraku", "xlsm", "mdx", "mdxwoyomu", "kts", "mts", "txtw", "txtwoh", "txtn", "csvk", "hd", "tar.gz", "md,b.txt" })
+            {
+                var k = Keyboard();
+                k.Type($"{name}.{rest}");
+                var shown = k.Showing!;
+                Assert.True(shown.StartsWith(name + ".", StringComparison.Ordinal), $"{name}.{rest} の見え方: {shown}");
+                k.Type("\n");
+                Assert.Equal(shown, k.Host.Document, $"{name}.{rest} の見え方と確定");
+            }
+    }
+
+    /// <summary>かなと覚えた語 (F6 で直して確定した home = 褒め) は、名前と見ない。</summary>
+    [Test]
+    public static void Req137_WordsLearnedAsKana_AreNotNames()
+    {
+        var detector = CompositionTests.Detector;
+        var previous = detector.Memory;
+        try
+        {
+            foreach (var (word, kana) in new[] { ("home", "ほめ。"), ("memo", "めも。"), ("app", "あっp。"), ("image", "いまげ。") })
+            {
+                detector.Memory = new LanguageMemory(null);
+                Assert.Equal($"{word}.pdfをおくる", Commit(word + ".pdfwookuru"), "覚える前");
+                detector.Memory.Remember(word, english: false, explicitChoice: true);
+                Assert.Equal($"{kana}pdfをおくる", Commit(word + ".pdfwookuru"), "かなと覚えた後");
+            }
+            Assert.Equal("このいまげ。pngをみる", Commit("konoimage.pngwomiru"), "日本語のすぐ後ろでも");
+        }
+        finally { detector.Memory = previous; }
     }
 
     /// <summary>名前・拡張子・助詞・記号を混ぜた打鍵で、例外が出ずに確定する。</summary>

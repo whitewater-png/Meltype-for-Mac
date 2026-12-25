@@ -59,6 +59,12 @@ public sealed partial class CompositionDetector
     [GeneratedRegex("(?:desu|masu|masen|(?:ma|de)sh?ita|kudasai|(?:ma|de)s[hy]ou)(?:ka|ne|yo)?\\z")]
     private static partial Regex PoliteEnding();
 
+    /// <summary>ファイル名を探すか。判定の強さ「手動」・かな入力・カスタムローマ字表で . に別のかなを割り当てた人には、何も変えない。</summary>
+    internal bool LooksForNames(DetectionLevel level, bool kanaInput) => !kanaInput && level != DetectionLevel.Manual && _romaji.CustomTable?.Invoke()?.Extends(".") != true;
+
+    /// <summary>かなと覚えた語か (F6 で直して確定した home = 褒め)。名前と見ない。</summary>
+    private bool IsLearnedAsKana(string word) => Memory?.Get(word) == false;
+
     /// <summary>単位列に、先頭より後ろの . があるか (無い入力では、名前.拡張子 を探さない)。</summary>
     private static bool HasInnerDot(IReadOnlyList<CompositionUnit> units)
     {
@@ -104,7 +110,7 @@ public sealed partial class CompositionDetector
         bool IsName()
         {
             var isKanaLetter = stem is "a" or "i" or "u" or "e" or "o" or "n";
-            if (afterJapanese) return NamesAfterJapanese.Contains(stem) || stem.Length == 1 && !isKanaLetter && stem != "w";
+            if (afterJapanese) return NamesAfterJapanese.Contains(stem) && !IsLearnedAsKana(stem) || stem.Length == 1 && !isKanaLetter && stem != "w";
             var alone = end == n || !units[end].Raw.All(char.IsAsciiLetter);
             // かなになる 1 文字は、短い返事 (あ。pdfをおくります・ん。pdfをみた) かもしれないので、名前.拡張子 だけの語か、次の名前が続く (a.txt|to|b.txt) ときだけ
             if (isKanaLetter) return alone || next > 0;
@@ -143,7 +149,9 @@ public sealed partial class CompositionDetector
             {
                 if (single && SentenceWords.Contains(part)) return false;
                 if (hyphenated && part == "era") return false; // era-script = エラーscript
-                if (part.Length == 1 || ExtraNames.Contains(part)) continue;
+                if (part.Length == 1) continue;
+                if (IsLearnedAsKana(part)) return false;
+                if (ExtraNames.Contains(part)) continue;
                 var analysis = _romaji.AnalyzeFragment(part);
                 var japanese = ReadsAsJapanese(analysis);
                 var joined = hyphenated || stem.Contains('_');
@@ -170,7 +178,7 @@ public sealed partial class CompositionDetector
     private static string KanaOf(RomajiAnalysis analysis) => analysis.Kana + (analysis.Partial == "n" ? "ん" : "");
 
     /// <summary>
-    /// 名前 [start, dot) が、今の区切りで英単語とかなにきれいに分かれる 1 続きの綴りか (commit|した・いま|build|した・test|でーた・5がつの|report・pr をだした)。
+    /// 名前 [start, dot) が、今の区切りで英単語とかなにきれいに分かれる 1 続きの綴りか (commit|した・いま|build|した・test|でーた・5がつの|report・pr をだした・しりょうv2)。
     /// 今も読める文なので、名前と見ない。読めない英字が残る綴り (install|えr) は分かれるとみない。
     /// </summary>
     private bool SplitsIntoWordsAndKana(IReadOnlyList<CompositionUnit> units, int start, int dot, DetectionLevel level)
@@ -190,19 +198,25 @@ public sealed partial class CompositionDetector
             if (!isEnglish && (k + 1 < words.Count || abbreviation > 0) && before.EndsWith('-') &&
                 (IsBundledEnglishWord(before[..^1]) || IsCommonReading(reading[..^1])) && !IsCommonReading(reading)) return false;
         }
+        // 版の付いた日本語の名前 (しりょう|v2)。その前が名前らしい綴り (memov2・demov2) なら名前
+        if (words.Any(w => !w.IsEnglish && w.Kana.Groups["version"] is { Success: true } version && !IsNameLike(w.Raw[..^version.Length], anySpelling: true))) return true;
         // かなに読めた側も名前らしい英単語 (base|string・python|run) なら、英単語どうしの名前
         return words.Any(w => !w.IsEnglish && (w.Kana.Groups["first"].Success || w.Kana.Groups["last"].Success)) ||
             words.Any(w => w.IsEnglish) && words.Any(w => !w.IsEnglish && !IsNameLike(w.Raw, anySpelling: false));
     }
 
-    /// <summary>英単語か、英単語・1 文字に数字が付いたもの (report・test2・v2)。- が残る区切り (test-|けっか) は違う。</summary>
-    private bool IsWordWithNumber(string raw) => raw.Trim("0123456789".ToCharArray()) is var word && !raw.Contains('-') && (word.Length <= 1 || IsKnownEnglishWord(word) || IsBundledEnglishWord(word));
+    /// <summary>
+    /// 英単語か、英単語・1 文字・rev に数字が付いたもの (report・test2・v2・rev2)。- が残る区切り (test-|けっか) は違う。
+    /// 実機のスペルチェッカーは母音の無い略語 (mtg) も英単語と答え、区切りはそれに従うので、略語だけはここでも聞く (how|と まで聞くと howto.txt が名前にならない)。
+    /// </summary>
+    private bool IsWordWithNumber(string raw) => raw.Trim("0123456789".ToCharArray()) is var word && !raw.Contains('-') &&
+        (word.Length <= 1 || word == "rev" || IsKnownEnglishWord(word) || IsBundledEnglishWord(word) || !word.Any(c => c is 'a' or 'i' or 'u' or 'e' or 'o') && IsSpellWord(word));
 
     /// <summary>
-    /// かなだけか、番号・母音の無い略語 1 つにかなが続く読み (5がつの・v2の・prをだした)。長音の語の後ろなら略語で終わってもよい (さーばーdb。うちls は違う)。
+    /// かなだけか、番号・母音の無い略語 1 つにかなが続く読み (5がつの・v2の・prをだした)。長音の語の後ろなら略語で終わってもよい (さーばーdb。うちls は違う)。版で終わってもよい (しりょうv2)。
     /// よく使う名前で同じ形になる wsgi・stdio は <see cref="ExtraNames"/> にある。
     /// </summary>
-    [GeneratedRegex(@"\A(?:[a-z][0-9]+)?[ぁ-ー0-9]*(?:(?<first>[b-df-hj-np-tv-z]{2,})[ぁ-ー]+|(?<=ー.*)(?<last>[b-df-hj-np-tv-z]{2,}))?\z")]
+    [GeneratedRegex(@"\A(?:[a-z][0-9]+)?[ぁ-ー0-9]*(?:(?<first>[b-df-hj-np-tv-z]{2,})[ぁ-ー]+|(?<=ー.*)(?<last>[b-df-hj-np-tv-z]{2,})|(?<=[ぁ-ー])(?<version>[a-z][0-9]+))?\z")]
     private static partial Regex KanaAndAbbreviation();
 
     /// <summary>
@@ -230,9 +244,21 @@ public sealed partial class CompositionDetector
     /// <summary>ローマ字として最後まで読めるか (最後の n は ん)。</summary>
     private static bool ReadsAsJapanese(RomajiAnalysis analysis) => analysis is { IsValid: true, Partial: "" or "n" };
 
-    /// <summary>小文字で打った一覧の拡張子・ドメイン (txt・md・com) で、日本語として最後まで読めないものか。大文字 (めも。PDFを) は文の続きとみる。</summary>
-    private bool IsNameExtension(string label) =>
-        SplitStems.Contains(label) && !(label.All(char.IsAsciiLetter) && ReadsAsJapanese(_romaji.Analyze(label)));
+    /// <summary>
+    /// 小文字で打った一覧の拡張子・ドメイン (txt・md・com) か、それに子音 1〜2 字が付いたもの (json|l・xls|m・md|x) で、日本語として最後まで読めないものか。
+    /// 大文字 (めも。PDFを) は文の続きとみる。
+    /// </summary>
+    private bool IsNameExtension(string label)
+    {
+        if (label.All(char.IsAsciiLetter) && ReadsAsJapanese(_romaji.Analyze(label))) return false;
+        if (SplitStems.Contains(label)) return true;
+        for (var length = Math.Max(2, label.Length - 2); length < label.Length; length++)
+        {
+            var (listed, rest) = (label[..length], label[length..]);
+            if (SplitStems.Contains(listed) && rest.All(c => char.IsAsciiLetterLower(c) && c is not ('a' or 'i' or 'u' or 'e' or 'o')) && !JoinsAsSokuon(listed, rest)) return true;
+        }
+        return false;
+    }
 
     /// <summary>拡張子の最後の字が、次の字と っ になって日本語として読めるか (ne|tto = ねっと、ba|tto = ばっと)。</summary>
     private bool JoinsAsSokuon(string extension, string rest) =>
@@ -254,7 +280,7 @@ public sealed partial class CompositionDetector
         var dotAfterLabel = labelEnd < n && IsDot(units[labelEnd]);
 
         // 2 つ目の . へつなぐのは、手前が数字だけか、決めた短い語・拡張子のときだけ (memo.test.ts・memo.txt.bak)。v2.0にしました。logを… はつながない
-        if (dotAfterLabel && (label.All(char.IsAsciiDigit) || MiddleLabels.Contains(label) || IsNameExtension(label)))
+        if (dotAfterLabel && label.Length > 0 && (label.All(char.IsAsciiDigit) || MiddleLabels.Contains(label) || IsNameExtension(label)))
         {
             if (ExtensionEnd(units, labelEnd, pending, final, out nextName) is var longer and > 0) return longer;
             nextName = -1;
@@ -287,9 +313,9 @@ public sealed partial class CompositionDetector
             // ドメインの後ろのパス (github.com/foo) は、今までどおり続けて英字
             return found == labelEnd && labelEnd < n && units[labelEnd].Raw == "/" ? Math.Max(found, DotSuffixEnd(units, first, pending, final)) : found;
         }
-        if (final || typing.Length == 0) return -1;
+        if (typing.Length == 0) return -1;
 
-        // 打っている途中: 拡張子の後ろの打ちかけの子音 (memo.txt|w・memo.txt|wo|h) で、名前をかなに戻さない
+        // 拡張子の後ろの打ちかけの子音 (memo.txt|w・memo.txt|wo|h) で、名前をかなに戻さない。打ち終わりも同じにして、見えていたとおりに確定する
         for (var length = label.Length - 1; length >= 2; length--)
         {
             if (IsNameExtension(label[..length]) && !JoinsAsSokuon(label[..length], label[length..]) && _romaji.AnalyzeFragment(label[length..]) is { IsValid: true, Kana: "" }) return n;

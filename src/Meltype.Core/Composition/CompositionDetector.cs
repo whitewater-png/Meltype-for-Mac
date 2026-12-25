@@ -526,7 +526,7 @@ public sealed partial class CompositionDetector
         }
         var i = 0;
         var bracketCloser = -1;
-        var findsNames = !kanaInput && level != DetectionLevel.Manual && HasInnerDot(units);
+        var findsNames = LooksForNames(level, kanaInput) && HasInnerDot(units);
         var nextName = -1; // 名前.拡張子 + 助詞 の後ろの、次の名前の始まり (image.png|to|note.txt)
         while (i < n)
         {
@@ -676,7 +676,7 @@ public sealed partial class CompositionDetector
                 continue;
             }
             if (i > japaneseStart) segments.Add(Japanese(units, japaneseStart, i, ""));
-            segments.Add(new CompositionSegment(true, "", Raw(units, i, found) + (found == n ? pending : ""), Protected: protectedEnd >= 0 || fileName > 0));
+            segments.Add(new CompositionSegment(true, "", Raw(units, i, found) + (found == n ? pending : ""), Protected: protectedEnd >= 0, FileName: fileName > 0));
             i = found;
             japaneseStart = found;
             if (found == n) return segments;

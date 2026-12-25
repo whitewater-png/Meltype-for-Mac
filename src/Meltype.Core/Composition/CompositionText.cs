@@ -22,8 +22,9 @@ public readonly record struct CompositionUnit(string Kana, string Raw, string? T
 /// <summary>
 /// 表示上のひとまとまり。英語と判定した区間は英字のまま、それ以外は日本語 (かな/漢字)。
 /// Protected は、パス・オプション・変数 (1-4a の保護区間) で英字にした区間。打ち間違いの直しの対象にしない。
+/// FileName は、名前.拡張子 と見た区間 (memo.txt。要件 137)。これも打ち間違いの直しの対象にしない。Protected と違い、後ろの日本語は Tab で変換できる。
 /// </summary>
-public readonly record struct CompositionSegment(bool IsEnglish, string Kana, string Raw, bool Protected = false);
+public readonly record struct CompositionSegment(bool IsEnglish, string Kana, string Raw, bool Protected = false, bool FileName = false);
 
 /// <summary>
 /// 未確定の入力。打ったそばからローマ字をかな 1 音ずつの単位にしていき、まだ音にならない子音
@@ -1504,7 +1505,7 @@ public sealed class CompositionText
             // 同じ言語が続くなら 1 つの区間にする (変換で 1 つの読みとして扱うため)。英語の区間の Kana は空のまま。
             if (result.Count > 0 && result[^1].IsEnglish == segment.IsEnglish)
             {
-                result[^1] = new CompositionSegment(segment.IsEnglish, result[^1].Kana + segment.Kana, result[^1].Raw + segment.Raw, result[^1].Protected && segment.Protected);
+                result[^1] = new CompositionSegment(segment.IsEnglish, result[^1].Kana + segment.Kana, result[^1].Raw + segment.Raw, result[^1].Protected && segment.Protected, result[^1].FileName && segment.FileName);
             }
             else result.Add(segment);
         }
@@ -1564,9 +1565,13 @@ public sealed class CompositionText
         return first.Raw.Length > 0 ? [head, first, .. segments.Skip(1)] : [head, .. segments.Skip(1)];
     }
 
-    /// <summary>先頭の区間が単位 start の手前で終わり、そこから続く英字の並び (2 文字以上) が全部、英語の区間か (2>|err|.log)。start より前は 1 文字ずつの単位。</summary>
+    /// <summary>
+    /// 先頭の区間が単位 start の手前で終わり、そこから続く英字の並び (2 文字以上) が全部、英語の区間か (2>|err|.log)。start より前は 1 文字ずつの単位。
+    /// ファイル名 (2>|b.txt。要件 137) は、1 文字の名前でも英語の区間。
+    /// </summary>
     private bool EnglishWordAt(IReadOnlyList<CompositionUnit> units, IReadOnlyList<CompositionSegment> segments, int start)
     {
+        if (segments is [_, { FileName: true }, ..] && segments[0].Raw.Length == start) return true;
         var letters = 0;
         var i = start;
         for (; i < units.Count && IsLetters(units[i].Raw); i++) letters += units[i].Raw.Length;
@@ -2077,8 +2082,8 @@ public sealed class CompositionText
     /// </summary>
     /// <param name="mark">今打った記号。確定・変換のときは '\0'。</param>
     /// <param name="next">その綴りのすぐ後ろの記号。</param>
-    private bool SpoilsName(string right, char mark, char next) =>
-        IsNameMark(mark) && AfterCommand && !_detector.IsJapaneseFix(right, mark) || IsNameMark(next) && _detector.IsReadableName(right);
+    private bool SpoilsName(string right, char mark, char next) => _detector.LooksForNames(EffectiveLevel, KanaInput) &&
+        (IsNameMark(mark) && AfterCommand && !_detector.IsJapaneseFix(right, mark) || IsNameMark(next) && _detector.IsReadableName(right));
 
     private static bool IsNameMark(char c) => c is '.' or '-' or '_' or '/';
 
@@ -2278,7 +2283,7 @@ public sealed class CompositionText
             // 5 文字以上の知っている語 (meeting) か、同梱の英語の辞書の 2〜4 文字の語 (user・rta・av)
             // 4 文字の知っている語で、ローマ字として読めないもの (help・milk) も英語 (help|pe-ji → へおっぺーじ にしない)
             var lower = segment.Raw.ToLowerInvariant();
-            var word = segment.IsEnglish && (segment.Protected || segment.Raw.Length >= 5 && _detector.IsKnownEnglishWord(segment.Raw) || segment.Raw.Length is >= 2 and <= 4 && _detector.IsListedEnglishWord(lower) ||
+            var word = segment.IsEnglish && (segment.Protected || segment.FileName || segment.Raw.Length >= 5 && _detector.IsKnownEnglishWord(segment.Raw) || segment.Raw.Length is >= 2 and <= 4 && _detector.IsListedEnglishWord(lower) ||
                 segment.Raw.Length == 4 && _detector.IsKnownEnglishWord(lower) && !_detector.Romaji.Analyze(lower).IsValid);
             for (var i = 0; i < segment.Raw.Length; i++) mask.Add(word);
         }
