@@ -1624,6 +1624,32 @@ internal static class RomajiTypoTests
     }
 
     [Test]
+    public static void Req128_TeeShapes_StayKana_AndTeeCommandStaysAscii()
+    {
+        // 本家 #3568 (2026-12-24)・#3202 (2026-12-16): oshietee が 教えて絵、utaitee が うたいtee になるという報告。この fork のかなは今も合う (判定ロジック・辞書は変えていない)。
+        // 一般アプリの -てえ はかなのまま、コード系アプリの語の頭の tee (コマンド) は英字のまま確定することを守る。
+        // 漢字の区切りは測れない。正解表: eval/cases/tee-128.tsv・tee-128-code.tsv。
+        foreach (var (typed, expected, codeApp) in new[]
+        {
+            ("oshietee", "おしえてえ", false),
+            ("wasuretee", "わすれてえ", false),
+            ("kimetee", "きめてえ", false),
+            ("benkyoushitee", "べんきょうしてえ", false),
+            ("utaitee", "うたいてえ", false),
+            ("kakitee", "かきてえ", false),
+            ("shitee", "してえ", false),
+            ("tabetee", "たべてえ", false),
+            ("tee", "tee", true),
+            ("tee -a log", "tee -a log", true),
+        })
+        {
+            var k = new CompositionTests.Keyboard { CodeApp = codeApp };
+            k.Type(typed + "\n");
+            Assert.Equal(expected, k.Host.Document, typed + (codeApp ? " (コード系アプリ)" : " (一般アプリ)"));
+        }
+    }
+
+    [Test]
     public static void Req025_Upstream1122Shapes_StayKanaOrEnglish()
     {
         // 本家 #2206・#2208・#2205 (2026-11-22): setteisiteirundakedo が 設定していrunだけど、mainkannsuu が マイン関数 になり、
