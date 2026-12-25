@@ -575,6 +575,18 @@ public sealed class UserDictionary
     }
 
     /// <summary>
+    /// 読みに登録されている語のうち、利用者が自分で用意した語だけ: ユーザー辞書の語 (新しく登録したものが先) → 自作の専門用語集の語。
+    /// <see cref="Lookup"/> と違い、同梱の語句 (phrases.txt) と同梱の専門用語集の語は含まない (要件 130)。
+    /// </summary>
+    public IReadOnlyList<string> LookupUserWords(string reading)
+    {
+        var own = Current.ByReading.TryGetValue(reading, out var words) ? words : null;
+        var terms = Terms.LookupUserForced(reading);
+        if (terms.Count == 0) return own ?? [];
+        return own is null ? terms : [.. own.Concat(terms).Distinct()];
+    }
+
+    /// <summary>
     /// <see cref="Split"/> が使う語のうち、利用者が自分で用意した語の読みか: ユーザー辞書の語と、自作の専門用語集の語 (ユーザー辞書から移した語を含む。
     /// 移しても変換が変わらないよう、ユーザー辞書の語と同じ扱い)。同梱の語句 (phrases.txt) と同梱の専門用語集だけにある読みは false。
     /// ユーザー辞書か自作の専門用語集にもある読みは、Split でそちらが先に使われるので true。

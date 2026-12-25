@@ -3210,7 +3210,7 @@ public sealed partial class CompositionController
     }
 
     /// <summary>
-    /// 変換中に文節を選んだときに、変換エンジンの候補の一覧 (はし → 橋 端 箸 …) を 2 番目以降に足す。
+    /// 変換中に文節を選んだときに、変換エンジンの候補の一覧 (はし → 橋 端 箸 …) を 2 番目以降に足す。利用者が登録した語は、一覧より前に残す (要件 130)。
     /// 打つたびには呼ばない (時間がかかることがあるため。ライブ変換では呼ばない)。今選んでいる候補はそのまま選んだ状態にする。
     /// </summary>
     private void Expand(Clause clause)
@@ -3219,6 +3219,12 @@ public sealed partial class CompositionController
         if (_options.MoreCandidates is not { } more) return;
         var current = clause.Text;
         var merged = new List<string> { clause.Candidates[0] };
+        // 利用者が登録した語は、1 番目が学習した語・文脈の手がかりの語のとき 2 番目以降にある。エンジンの一覧 (最大 30 個) の後ろに回さない (要件 130)。
+        // 同梱の語句・同梱の専門用語集の語は動かさない。変換中の Delete で外した登録語は、もう候補に無いので戻らない (要件 072)
+        foreach (var word in _options.UserDictionary?.LookupUserWords(clause.Reading) ?? [])
+        {
+            if (clause.Candidates.Contains(word) && !merged.Contains(word)) merged.Add(word);
+        }
         foreach (var candidate in more(clause.Reading).Select(c => NormalizeHalfWidth(c, clause.Reading)).Concat(clause.Candidates.Skip(1)))
         {
             if (!merged.Contains(candidate)) merged.Add(candidate);
