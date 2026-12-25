@@ -124,8 +124,8 @@ scope: core
   - `Req129_VisiblePendingKana_IsKept` (守り。打ちかけを丸ごと捨てる改造で落ちる): `kekkonn` → `けっこん`。カスタムローマ字表 (`ry` → らい、`ryp` → りょう) の `tory` → `とらい`
   - `Req129_UnitAfterDigits_IsKept` (守り。数字の後ろの例外を外す改造で落ちる): `50c` → `50c`、`5kg` → `5kg`、`kyouha10k` → `きょうは10k`
   - `Req129_RegisteredReadingWithConsonant_StillPredicted` (守り。minimum 4 を外す改造で落ちる): `おt`・`おk`・`tしゃつ` を登録し、`ot`・`ok`・`tsha` で先頭に出る。同じ語を 2 回出さない。`おk` で選んだ語は `おk` で覚える
-  - `Req129_RegisteredReadingWithConsonant_KeepsUsageOrderAndLimit` (赤): 子音を含む読みで引いた登録語も、使った回数の多い順に並び、全部で最大 8 個
-  - `Req129_LearnedGarbage_IsNotLifted` (赤): 学習に `ありがt → 有賀to` が残っていても、`arigat` の先頭に来ない
+  - `Req129_RegisteredReadingWithConsonant_KeepsUsageOrderAndLimit` (赤): 子音を含む読みで引いた登録語も、使った回数の多い順に並び、全部で最大 8 個 (直す前の main では読みの違いで赤。並びは、実装の途中で崩していたのを直した)
+  - `Req129_LearnedGarbage_IsNotLifted` (赤): 学習に `ありがt → 有賀to` が残っていても、`arigat` の先頭に来ない (直す前の main では読みの違いで赤)
   - `Req129_HiraganaMode_KeepsShownKana` (守り。途中の英字まで除く改造で落ちる): `windowsapuri` + F6 は `うぃんどwsあぷり`
   - `Req129_JapaneseReading_Unchanged` (守り。読みの途中の英字まで除く改造で落ちる): 日本語だけの打鍵で、子音で止まっていないとき、読みが今と同じ。`3dpurinta`・`3gatsu`・`apuri`・`tshatsu` を含む
   - `Req129_EndsWithEnglish_StillNoPrediction` (守り。`EndsWithEnglish` を外す改造で落ちる): `google`・`kyouhagoogle`
@@ -151,7 +151,7 @@ scope: core
 
 ## 測った結果 (2026-12-25、実装したコード)
 - 製品と同じ経路 (実装したコードを組み込んだ版。入力欄は通さない): 上の表の 9 つの打鍵に、崩れた候補は 0 件。400 入力では、英単語の欠けた候補がある入力が 172 件 → 0 件 (353 件で数えると 140 → 0)。今正しい 33 件の予測は 1 つも消えない。`50c`・`10k`・`kyouha10k`・`3dpurinta`・`TVbangumi` は今と同じ。
-- 400 入力を 1 文字ずつ打った途中の形 3,546 では、表示の英字 (2 文字以上) が欠けた候補のある形が 1,350 → 32。残りは `amazonk` (Amazonk) の「アマゾン川」のような形。
+- 400 入力を 1 文字ずつ打った途中の形 3,546 では、表示の英字 (2 文字以上) が欠けた候補のある形が 1,350 → 32。残りは、`amazonk` (Amazonk) の「アマゾン川」のような普通の語と、`dockershiry` の「docker新」のように、打ちかけの子音が候補に無いので数えた形。
 - 子音で終わる 677 か所: 崩れた候補がある所が 486 → 0 (英字を含む候補は 16 か所で、どれも Zoom・SNS のような普通の語)。点滅は 1 語あたり 2.1 → 1.6 回。
 - `windowsapuri` + Tab + Enter は「windowsアプリ開発」が確定し、`windowsあぷり` で覚える。`arigat` + Tab + Enter は「ありがとう」が確定し、`ありが` で覚える。
 - 回帰ゲート (base origin/main `607838c3`): broken 0 / fixed 0 (1321/1422)。Core のテスト 1720/1720 (うち 2 件は、実機データの写しを渡していないので中身をスキップ)。
@@ -171,3 +171,4 @@ scope: core
 - 製品と同じ経路の道具: `mac/build.sh --no-install` で作る版の写しに、打鍵を標準入力から読んで表示・予測・候補を書き出す口 (`--view-probe`) を足したもの。`ProductEval.swift` と同じく、保存場所を一時フォルダーに向ける。コミットしていない。
 - 2026-12-25 11:32 リョウさんの承認を受けて実装 (1 周)。`CompositionText.PredictionReading` を足し、`RefreshPredictions` と `CommitPrediction` で使う。登録した語を子音つきの読みで引く分は、変換エンジンと履歴を外した `CollectPredictions` をもう 1 度呼ぶ。
 - 2026-12-25 実装の査読 (別のエージェント) 1 周目: 止める 0・直す 3。登録語が 2 つ以上あるときの使った順、打ち間違えた子音を消した後の「有賀to」、`docs/LESSONS.md` の記録を直した。任意の指摘から、`windowsn` で予測が出る形とテストの穴 (上限・重なり・F6) も直した。
+- 2026-12-25 実装の査読 2 周目: 止める 0・直す 0。承認の後に minimum の 2 へ足した文 (`arigatk` を消した後に残る子音と、`windowsn` では予測を出さないこと) は、査読で見つかった形をはっきりさせたもので、承認された案の範囲の中と判断した。
