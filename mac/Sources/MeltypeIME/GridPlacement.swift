@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Yukishiro
 
-import Foundation
+import AppKit
 
 /// 格子 (GridCandidatePanel) を置く場所 (要件 131)。画面の座標 (左下が原点) で、窓も画面も見ない純粋な計算。`Meltype --self-test` で確かめる。
 /// 縦の候補一覧 (IMKCandidates) は、入力の行の下に入らないと行の上に出る。格子は一覧の代わりに同じ側へ出し、
@@ -19,7 +19,8 @@ struct GridPlacement: Equatable {
     /// この点のある画面に出す。格子の真ん中で決めると、右の端の広い格子が隣の画面へ移るので、一覧の真ん中にする。
     var screenPoint: NSPoint
 
-    /// 一覧と反対の側に出すとき・一覧の枠が取れないときに、行との間に空ける幅 (一覧が行の上に出たときのすき間と同じ)。
+    /// 一覧と反対の側に出すとき・一覧の枠が取れないときに、行との間に空ける幅。
+    /// 一覧が行の上に出たときのすき間に合わせた (2026-12-25 に窓の枠どうしの関係から出した推定で、直接は測っていない)。
     static let lineGap: CGFloat = 1
     /// 一覧と行がこれより離れていたら、行の位置を信じない (矩形を正しく返さないアプリのため)。一覧の 1 行 (約 28pt) より狭くする。
     static let adjacentLimit: CGFloat = 24
@@ -42,13 +43,19 @@ struct GridPlacement: Equatable {
         let gapBelow = abs(line.minY - list.maxY)
         guard min(gapAbove, gapBelow) <= adjacentLimit else { return placement }
         if gapAbove < gapBelow {
-            placement.above = list.minY
+            // 一覧が行に重なっていたら (折り返した文の 2 行目に合わせて出たときなど)、行の上端まで上げて行を覆わない。
+            placement.above = max(list.minY, line.maxY)
             placement.below = line.minY - lineGap
             placement.prefersAbove = true
         } else {
             placement.above = line.maxY + lineGap
         }
         return placement
+    }
+
+    /// 出す画面の見える範囲 (screenPoint のある画面)。どの画面にも無ければ nil。
+    func visibleFrame(screens: [(frame: NSRect, visibleFrame: NSRect)]) -> NSRect? {
+        screens.first { $0.frame.contains(screenPoint) }?.visibleFrame
     }
 
     /// 大きさ size の格子の枠。一覧と同じ側に入らなければ反対の側、どちらにも入らなければ画面 (area) からはみ出さない位置に寄せる。
