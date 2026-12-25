@@ -20,7 +20,7 @@ internal static class NumberUnit133Tests
     {
         private static readonly HashSet<string> Extra = new(StringComparer.Ordinal)
         {
-            "backup", "bata", "bi", "bijou", "blu", "cc", "ccba", "ccd", "ccde", "cm", "cmi", "cmm", "cmmi", "dem", "dl", "dli", "dliv", "et", "eta", "gf", "gfu", "hod", "ji",
+            "backup", "bata", "bi", "bijou", "blu", "cc", "ccba", "ccd", "ccde", "cm", "cmi", "cmm", "cmmi", "crake", "dem", "dl", "dli", "dliv", "et", "eta", "gf", "gfu", "hod", "ji",
             "kbit", "kg", "km", "kmh", "ku", "mb", "mg", "mho", "mi", "min", "mina", "minke", "mli", "mo", "msec", "na", "pt", "ret", "secs", "sika", "sinai", "su", "tai", "tbs", "tho", "thon", "uh", "yas",
         };
 
@@ -50,7 +50,7 @@ internal static class NumberUnit133Tests
         foreach (var (typed, expected) in new[]
         {
             ("50ccbaiku", "50ccばいく"), ("125ccbaiku", "125ccばいく"), ("5ccbaiku", "5ccばいく"), ("50ccbaikuwo", "50ccばいくを"),
-            ("50ccde", "50ccで"), ("50ccdesu", "50ccです"), ("50ccdemo", "50ccでも"),
+            ("50ccde", "50ccで"), ("50ccdesu", "50ccです"), ("50ccdemo", "50ccでも"), ("50ccraketto", "50ccらけっと"),
             ("100mlijou", "100mlいじょう"), ("100mlika", "100mlいか"), ("100mlirete", "100mlいれて"),
             ("5cmijou", "5cmいじょう"), ("5cmhodo", "5cmほど"), ("5cmmijikaku", "5cmみじかく"),
             ("30mbijou", "30mbいじょう"), ("1tbijou", "1tbいじょう"), ("30mbatari", "30mbあたり"),
@@ -77,6 +77,8 @@ internal static class NumberUnit133Tests
             ("60kmhhodo", "60kmhほど"), ("60kmhha", "60kmhは"), ("30secsshita", "30secsした"), ("10kbitto", "10kbitと"), ("1.5kbittekisetsu", "1.5kbitてきせつ"), ("100mbitchoudo", "100mbitちょうど"),
             ("4kmovie", "4kmovie"), ("4kmoviewo", "4kmovieを"), ("3dlogo", "3dlogo"), ("5mins", "5mins"), ("3dlcwo", "3dlcを"), ("100mbpsno", "100mbpsの"),
             ("mp4wo", "mp4を"), ("usb3no", "usb3の"),
+            // 一覧の英単語のすぐ後ろに、数字か大文字の語が続く形
+            ("4kgame2", "4kgame2"), ("60hzgame2", "60hzgame2"), ("4kgame60fps", "4kgame60fps"), ("10mbikeAir", "10mbikeAir"),
         })
         {
             Assert.Equal(expected, Commit(typed), typed);
@@ -181,8 +183,11 @@ internal static class NumberUnit133Tests
                 ("60Hztteiu", "60Hzっていう"), ("60Hzppoi", "60Hzっぽい"), ("50TBe-jento", "50TBえーじぇんと"), ("60Hzdesuw", "60Hzですw"), ("50mLureshii", "50mLうれしい"), ("500mLaketara", "500mLあけたら"),
                 // 守り: 読めない英字が残る名前、一覧の英単語、大文字 1 文字 + 英単語、もっと長い単位
                 ("60GHzmosfet", "60GHzmosfet"), ("60Hzgarmin", "60Hzgarmin"), ("60Hznotepad", "60Hznotepad"), ("60Hzlogicool", "60Hzlogicool"), ("60Hzoled", "60Hzoled"), ("60Hzmotionblur", "60Hzmotionblur"),
-                ("4KMiniLED", "4KMiniLED"), ("4KGameTV", "4KGameTV"), ("C:/work/60Hzno", "C:/work/60Hzno"),
+                ("4KMiniLED", "4KMiniLED"), ("4KGameTV", "4KGameTV"), ("C:/work/60Hzno", "C:/work/60Hzno"), ("C:\\work\\60Hzno", "C:\\work\\60Hzno"),
                 ("60Hzgame", "60Hzgame"), ("4Kgamega", "4Kgameが"), ("4kMoviewo", "4kMovieを"), ("100mLine", "100mLine"), ("10Gbe", "10Gbe"), ("60KMHhodo", "60KMHほど"), ("100Mbpsde", "100Mbpsで"),
+                // 守り: 英単語のすぐ後ろに、大文字の語か英単語が続く形 (monitor の r と IPS の I が り に読まれる)。日本語の後ろなら分ける
+                ("4KmonitorIPS", "4KmonitorIPS"), ("16GBramUSB", "16GBramUSB"), ("4KgameTV", "4KgameTV"), ("4KgamePCwokau", "4KgamePCをかう"), ("10GbaseT", "10GbaseT"),
+                ("4Gbasemonitor", "4Gbasemonitor"), ("2Dlogocase", "2Dlogocase"), ("60HznoIPS", "60HzのIPS"), ("60Hzsakemonitor", "60Hzさけmonitor"),
                 // 守り: 今も正しい日本語
                 ("60HzmoStereo", "60HzもStereo"), ("60GBUnithahayai", "60GBUnitははやい"), ("1TBundefinedga", "1TBundefinedが"), ("50KBanka", "50KBあんか"),
             })

@@ -195,3 +195,23 @@ C:/work/60Hzno	C:/work/60Hzno	full	要件 133 の守り
 10kmatta	10kmあった	full	要件 133 の守り
 4kphotosatsuei	4kphotoさつえい	full	要件 133 の守り
 5mOLEDireru	5mOLEDいれる	full	要件 133 の守り
+# 守る行: 実装の査読で見つかった、英単語のすぐ後ろに大文字の語・数字・英単語が続く形
+4KmonitorIPS	4KmonitorIPS	full	要件 133 の守り (r と I が り に読まれる)
+4KmonitorUSBwokau	4KmonitorUSBをかう	full	要件 133 の守り
+4KgameTV	4KgameTV	full	要件 133 の守り
+4KgamePCwokau	4KgamePCをかう	full	要件 133 の守り
+16GBramUSB	16GBramUSB	full	要件 133 の守り
+10GbaseT	10GbaseT	full	要件 133 の守り
+4kgame2	4kgame2	full	要件 133 の守り
+60hzgame2	60hzgame2	full	要件 133 の守り
+4kgame60fps	4kgame60fps	full	要件 133 の守り
+10mbikeAir	10mbikeAir	full	要件 133 の守り
+4Gbasemonitor	4Gbasemonitor	full	要件 133 の守り
+2Dlogocase	2Dlogocase	full	要件 133 の守り
+# 直す行 10: 日本語のすぐ後ろに数字・大文字の語が続く
+100mldake200ml	100mlだけ200ml	full	要件 133
+10kmgoto2pun	10kmごと2ぷん	full	要件 133
+3kgfueta2	3kgふえた2	full	要件 133
+60HznoIPS	60HzのIPS	full	要件 133
+12PtwoTV	12PtをTV	full	要件 133
+500mLmetan	500mLめたん	full	要件 133 (500mLメタン。meta は一覧の英単語)

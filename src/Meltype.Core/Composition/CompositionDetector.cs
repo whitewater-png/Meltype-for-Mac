@@ -1054,6 +1054,7 @@ public sealed partial class CompositionDetector
     /// ・単位の後ろに読めない英字がある (5|mins、4k|games、10|msec)
     /// ・単位の後ろが小さいかなで始まる (4k|blu|ray)
     /// ・同梱の一覧の語で、単位の後ろが日本語として読める証拠が無い (4k|movie、3d|logo、4k|photo|nara)
+    /// ・数字のすぐ前の、型番か単位 + 一覧の語 (4k|game|2、60hz|game|2)
     /// ・英字と覚えた 4 文字以上の語
     /// 大文字の入った単位は <see cref="FindSpansAfterUnits"/> が小文字に直してから渡すので、ここでは見ない。
     /// </summary>
@@ -1071,12 +1072,14 @@ public sealed partial class CompositionDetector
         if (word.Length > 3 && Memory?.Get(word) is true) return false;
         // 単位の後ろが小さいかなで始まる日本語は無い (4k|blu|ray の ぅ)
         if (j > end && units[end].Kana is "ぁ" or "ぃ" or "ぅ" or "ぇ" or "ぉ") return false;
-        if (!IsBundledEnglishWord(word)) return true;
+        // すぐ後ろが数字の英単語 (4k|game|2、60hz|game|2) は、今までどおり「数字の前の短い英字は略語」の決まりに任せる
+        if (!IsBundledEnglishWord(word)) return !(j < units.Count && IsDigit(units[j]) && IsWordFromUnit(units, start, end, j));
         // 単位の後ろが助詞などだけ (10m|sha の は、12p|two の を、rem|made の まで)
         var kana = table.Kana(end, j) + (tail.Length > 0 ? "ん" : "");
         if (IsNounEnding(kana) || IsNounEnding(KanaToRunEnd(units, end, pending))) return true;
         var nextIsLetter = j < units.Count && char.IsAsciiLetter(units[j].Raw[0]);
-        var nextIsKana = nextIsLetter && units[j].Kana != units[j].Raw;
+        // 大文字で始まる語 (10m|bike|Air) は、日本語の続きではない
+        var nextIsKana = nextIsLetter && units[j].Kana != units[j].Raw && !char.IsAsciiLetterUpper(units[j].Raw[0]);
         if (word.Length < 3) return !nextIsLetter || nextIsKana;
         // 一覧の語の後ろに日本語が続く: 助詞などだけなら英単語 (4k|photo|nara)。単位の後ろが日本語の語の頭として読めるなら日本語 (5k|goto|shita の おとし)
         return nextIsKana && !IsNounEnding(KanaToRunEnd(units, j, pending)) && StartsJapaneseAfterUnit(kana + units[j].Kana);
@@ -1117,7 +1120,7 @@ public sealed partial class CompositionDetector
             }
             var retry = Find(typed);
             // 読めない英字が残る単位は、元のまま (残りの単位だけで、もう 1 度分ける)
-            if (joined.RemoveAll(unit => !SplitsIntoJapanese(typed, pending, retry, unit.End, final)) == 0) return WithTypedLetters(units, pending, retry);
+            if (joined.RemoveAll(unit => !SplitsIntoJapanese(typed, pending, retry, unit, final)) == 0) return WithTypedLetters(units, pending, retry);
         }
         return segments;
     }
@@ -1172,19 +1175,31 @@ public sealed partial class CompositionDetector
         for (var k = i; k < end; k++)
         {
             if (!Upper(k)) continue;
-            // 大文字で始まる語が続く製品名 (4K|Mini|LED、4K|Game|TV)
+            // mini は一覧に無いので、大文字で始まる語が続く形 (4K|Mini|LED) だけ足す。一覧の語 (4K|Game|TV) は SplitsIntoJapanese が見る
             for (var e = end + 1; e < j; e++)
             {
-                if (Upper(e) && Raw(units, k, e).ToLowerInvariant() is { Length: > 3 } first && (first == "mini" || IsBundledEnglishWord(first))) return true;
+                if (Upper(e) && Raw(units, k, e).Equals("mini", StringComparison.OrdinalIgnoreCase)) return true;
             }
             if (Word(k) is { Length: > 3 } word && IsBundledEnglishWord(word)) return !(j < units.Count && units[j].Kana != units[j].Raw && StartsJapaneseAfterUnit(kana + units[j].Kana));
         }
         return false;
     }
 
-    /// <summary>単位 end から続く英字の並びが、日本語と英語の区間に、読めない英字を残さずに分かれているか (日本語が 1 つも無ければ、分けなくてよいので false)。</summary>
-    private bool SplitsIntoJapanese(IReadOnlyList<CompositionUnit> units, string pending, List<CompositionSegment> segments, int end, bool final)
+    /// <summary>
+    /// 数字のすぐ後ろの単位から to までが、型番 1 文字 + 一覧の英単語 (4K|game、100m|line) か、単位 + 一覧の英単語 (60Hz|game) か。単位の後ろが助詞などだけなら違う (60fps|made の まで)。
+    /// </summary>
+    private bool IsWordFromUnit(IReadOnlyList<CompositionUnit> units, int start, int end, int to) =>
+        !IsNounEnding(Kana(units, end, to)) && (Raw(units, start + 1, to) is { Length: > 2 } model && IsBundledEnglishWord(model.ToLowerInvariant()) || IsWordNotJapanese(units, end, to));
+
+    /// <summary>単位 [from, to) の綴りが、一覧の 4 文字以上の英単語で、日本語の語や助詞と同じ読みではないか (game は がめ なので英単語。tango・made は 単語・まで)。</summary>
+    private bool IsWordNotJapanese(IReadOnlyList<CompositionUnit> units, int from, int to) =>
+        Raw(units, from, to) is { Length: > 3 } word && IsBundledEnglishWord(word.ToLowerInvariant()) && Kana(units, from, to) is var kana && !IsNounEnding(kana) &&
+        Array.BinarySearch(JapaneseReadings.Value, kana, StringComparer.Ordinal) < 0;
+
+    /// <summary>単位 unit から続く英字の並びが、日本語と英語の区間に、読めない英字を残さずに分かれているか (日本語が 1 つも無ければ、分けなくてよいので false)。</summary>
+    private bool SplitsIntoJapanese(IReadOnlyList<CompositionUnit> units, string pending, List<CompositionSegment> segments, (int Start, int End) unit, bool final)
     {
+        var (start, end) = unit;
         var stop = end;
         while (stop < units.Count && units[stop].Raw is [var letter, ..] && char.IsAsciiLetter(letter)) stop++;
         var japanese = false;
@@ -1194,19 +1209,21 @@ public sealed partial class CompositionDetector
             if (segment.IsEnglish || from > to || from == to && tail.Length == 0) continue;
             for (var k = from; k < to; k++)
             {
-                if (units[k].Kana == units[k].Raw && !IsLaughter(units, k)) return false;
+                // 読めない英字か、英単語の最後の子音が大文字の語の頭の母音とくっついた音 (monito|rI|PS の り) が残る
+                if (units[k].Kana == units[k].Raw && !IsLaughter(units, k) || units[k].Raw is [var head, .. var rest] && char.IsAsciiLetterLower(head) && rest.Any(char.IsAsciiLetterUpper)) return false;
             }
             var kana = Kana(units, from, to);
+            // 後ろが英語の区間か (打ちかけの T だけの 10Gbase|T も)
+            var beforeEnglish = last < stop || stop == units.Count && pending.Length > tail.Length;
             if (from == end)
             {
                 // 単位のすぐ後ろが小さいかな・っ で始まる日本語は無い (60KMH|hodo の っほど)。って・っぽい は別
                 if (kana is ['ぁ' or 'ぃ' or 'ぅ' or 'ぇ' or 'ぉ', ..] || kana is ['っ', ..] and not ['っ', 'て' or 'ぽ', ..]) return false;
                 // 英語の前が、助詞でない 1 文字だけの日本語 (お|led = oled、ご|pro = gopro)
-                if (last < stop && to - from == 1 && !IsNounEnding(kana)) return false;
+                if (beforeEnglish && to - from == 1 && !IsNounEnding(kana)) return false;
             }
-            // 日本語に読んだ所がまるごと一覧の英単語で、後ろも英語 (もちおん|blur = motionblur)。日本語の語と同じ読み (さけ) は除く
-            if (last < stop && Raw(units, from, to).ToLowerInvariant() is { Length: > 3 } word && IsBundledEnglishWord(word) && !IsNounEnding(kana) &&
-                Array.BinarySearch(JapaneseReadings.Value, kana, StringComparer.Ordinal) < 0) return false;
+            // 日本語に読んだ所がまるごと一覧の英単語で、前か後ろも英語 (もちおん|blur = motionblur、4kg|あめ|TV = 4K|game|TV、logo|かせ = logocase)
+            if (from == end ? beforeEnglish && IsWordFromUnit(units, start, end, to) : IsWordNotJapanese(units, from, to)) return false;
             // 打ちかけの子音は、打っている途中なら続きを待つ。確定するときは読めない英字
             if (stop == units.Count && tail is not ("" or "n" or "nn") && (final || !_romaji.AnalyzeFragment(tail).IsValid)) return false;
             japanese |= from < to;
@@ -1227,11 +1244,12 @@ public sealed partial class CompositionDetector
         return false;
     }
 
-    /// <summary>単位 k が、空白を挟まない URL・ドライブ名のパス (https://…、C:/…) の中か。</summary>
+    /// <summary>単位 k が、空白を挟まない URL・ドライブ名のパス (https://…、C:/…、C:\…) の中か。</summary>
     private static bool InUrl(IReadOnlyList<CompositionUnit> units, int k)
     {
         var text = Raw(units, 0, k);
-        return text.IndexOf(":/", text.LastIndexOfAny([' ', '\u3000', '\n', '\t']) + 1, StringComparison.Ordinal) >= 0;
+        var word = text.AsSpan(text.LastIndexOfAny([' ', '\u3000', '\n', '\t']) + 1);
+        return word.Contains(":/", StringComparison.Ordinal) || word.Contains(":\\", StringComparison.Ordinal);
     }
 
     /// <summary>単位の文字を小文字にして分けた区間を、打った文字 (units) に戻す。</summary>
