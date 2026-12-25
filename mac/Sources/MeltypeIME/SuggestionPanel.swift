@@ -15,6 +15,7 @@ struct SuggestionItem: Equatable {
 /// 複数の提案を続けて処理できるよう、フォーカスを奪わないパネル (nonactivatingPanel) に並べる。
 /// 1 件処理するたびに上端の位置を固定したまま、処理した行だけを短く畳んで消し (要件 114)、0 件になったら自動で閉じる。
 /// 残りの行は作り直さない。「視差効果を減らす」が ON なら畳む動きを付けずにすぐ消す。
+/// 提案が 4 件以上たまっていれば、次の提案を下から入れる。処理した直後の 0.3 秒は次の処理を受けない (要件 132)。
 final class SuggestionPanel {
     static let shared = SuggestionPanel()
 
@@ -27,6 +28,10 @@ final class SuggestionPanel {
     static let maxDisplayWordLength = 20
     /// 処理した行を畳む長さ (要件 114)。目で追えて、続けて押すのを待たせない短さ。
     static let collapseBaseDuration: TimeInterval = 0.2
+    /// 1 件処理した後、次の「登録」「登録しない」を受けない長さ (要件 132)。並びを替えた時 (登録に失敗したらエラーの文を出した時) から数える。
+    /// ダブルクリックの 2 回目が、繰り上がった次の語の同じボタンに当たって 2 件処理されるのを防ぐ。
+    /// 続けて押す人を待たせないよう、macOS がダブルクリックと見なす間隔 (既定で 0.5 秒) までは延ばさない。
+    static let clickGuardInterval: TimeInterval = 0.3
 
     private var panel: NonActivatingPanel?
     private let maskImage = SuggestionPanel.roundedMask()
@@ -36,6 +41,8 @@ final class SuggestionPanel {
     private var topRight: NSPoint?
     private var ownerID: ObjectIdentifier?
     private var isHandlingClick = false
+    /// 前の処理で並びを替えた時刻 (ProcessInfo.systemUptime。合わせ直しで戻らない時計)。閉じたら消す。
+    private var lastAppliedAt: TimeInterval?
     private var onAccept: ((SuggestionItem) -> (error: String?, remaining: [SuggestionItem]))?
     private var onReject: ((SuggestionItem) -> [SuggestionItem])?
     private var mouseMonitor: Any?
@@ -68,6 +75,7 @@ final class SuggestionPanel {
         self.topRight = nil
         self.ownerID = owner
         self.isHandlingClick = false
+        self.lastAppliedAt = nil
         self.onAccept = onAccept
         self.onReject = onReject
         rebuildContent()
@@ -97,6 +105,7 @@ final class SuggestionPanel {
         topRight = nil
         ownerID = nil
         isHandlingClick = false
+        lastAppliedAt = nil
         onAccept = nil
         onReject = nil
     }
@@ -140,6 +149,33 @@ final class SuggestionPanel {
             }
         }
         return next == new.count ? removed : nil
+    }
+
+    /// 処理の後に残った提案 (new) が、前の並び (old) から行を抜き、末尾に次の提案を足しただけなら、抜いた行の番号と足した数を返す (要件 132)。
+    /// 一度に出す提案は 3 件までなので、4 件以上たまっていると、1 件処理するたびに次の提案が末尾に入る。
+    /// 足した行があるときは、1 行以上抜けていて、残る行が 1 つ以上あり、足した行が前の並びに無いことも確かめる。
+    /// どれにも当てはまらなければ (新しい提案が先頭や途中に入った・順番が変わったなど) nil。そのときは全部作り直す。
+    static func rowChange(old: [SuggestionItem], new: [SuggestionItem]) -> (removed: [Int], appended: Int)? {
+        for appended in 0...new.count {
+            let kept = Array(new.dropLast(appended))
+            guard let removed = removedIndices(old: old, new: kept) else { continue }
+            if appended == 0 { return (removed, 0) }
+            let isRefill = !removed.isEmpty && !kept.isEmpty && !new.suffix(appended).contains(where: old.contains)
+            return isRefill ? (removed, appended) : nil
+        }
+        return nil
+    }
+
+    /// 末尾に足す行の、始めの上端 (offset は足す行の中の番号)。今のパネルの下端のすぐ外に置き、そこから上へ入れる (要件 132)。
+    /// 最後の行の 1 行下から始めると、エラーの文が出ていた (パネルが伸びていた) ときに、行がその場所に急に現れる。
+    static func appendedRowStartTop(offset: Int, oldCount: Int, hadError: Bool) -> CGFloat {
+        panelHeight(itemCount: oldCount, hasError: hadError) + CGFloat(offset) * (rowHeight + 1)
+    }
+
+    /// 次の「登録」「登録しない」を受けてよいか (要件 132)。appliedAt は、前の処理で並びを替えた時刻 (まだ処理していなければ nil)。
+    static func acceptsClick(now: TimeInterval, appliedAt: TimeInterval?) -> Bool {
+        guard let appliedAt else { return true }
+        return now - appliedAt >= clickGuardInterval
     }
 
     /// 行を抜いた後、押した行 (clickedIndex、old の番号) の代わりに選ぶ行の番号 (残りの並びの中)。
@@ -208,7 +244,7 @@ final class SuggestionPanel {
         return frame
     }
 
-    /// 中身を全部作る (初めて出すとき・処理の後の並びが「行を抜いただけ」でないとき)。
+    /// 中身を全部作る (初めて出すとき・処理の後の並びが「行を抜いて末尾に足しただけ」でないとき)。
     private func rebuildContent() {
         layoutGeneration &+= 1
         let frame = nextFrame()
@@ -242,8 +278,7 @@ final class SuggestionPanel {
         // 提案の行 (1 行 = 1 つのビュー。区切り線は行の下端に持ち、最後の行では隠す)
         var rows: [SuggestionRowView] = []
         for (index, item) in items.enumerated() {
-            let row = SuggestionRowView(item: item, target: self,
-                                        accept: #selector(acceptClicked(_:)), reject: #selector(rejectClicked(_:)))
+            let row = makeRow(item)
             row.frame = Self.rowFrame(index: index)
             container.addSubview(row)
             rows.append(row)
@@ -264,6 +299,10 @@ final class SuggestionPanel {
         panel.invalidateShadow()
         panel.orderFrontRegardless()
         self.panel = panel
+    }
+
+    private func makeRow(_ item: SuggestionItem) -> SuggestionRowView {
+        SuggestionRowView(item: item, target: self, accept: #selector(acceptClicked(_:)), reject: #selector(rejectClicked(_:)))
     }
 
     /// index 番目の行のビューの枠 (コンテナーの中)。高さは区切り線の 1pt を含む。
@@ -319,12 +358,13 @@ final class SuggestionPanel {
         previous.nextKeyView = closeButton
     }
 
-    /// 処理の後の並びに合わせて画面を直す。行を抜いただけなら、抜いた行だけを畳んで消し、残りの行は作り直さない。
+    /// 処理の後の並びに合わせて画面を直す。行を抜いて末尾に足しただけなら、抜いた行だけを畳んで消し、足した行を下から入れ、残りの行は作り直さない。
     /// focusReject: 押したのが「登録しない」なら true (次に選ぶ行でも同じ列のボタンを選ぶ)。
     private func applyRemaining(_ remaining: [SuggestionItem], error: String?, clickedIndex: Int, focusReject: Bool, message: String) {
         // 押してから次のターンまでの間に閉じられた (パネルの外をクリックした・入力メニューから消した) なら、出し直さない。
         guard ownerID != nil else { return }
         let old = items
+        let hadError = errorMessage != nil
         items = remaining
         errorMessage = error
         if remaining.isEmpty {
@@ -333,9 +373,10 @@ final class SuggestionPanel {
             announce(message, element: NSApp as Any)
             return
         }
-        guard let panel, panel.isVisible, rows.count == old.count,
-              let removed = Self.removedIndices(old: old, new: remaining) else {
+        guard let panel, let container, panel.isVisible, rows.count == old.count,
+              let (removed, appended) = Self.rowChange(old: old, new: remaining) else {
             rebuildContent()
+            lastAppliedAt = ProcessInfo.processInfo.systemUptime
             isHandlingClick = false
             moveFocus(clickedIndex: clickedIndex, removed: [], focusReject: focusReject, message: message)
             return
@@ -356,6 +397,15 @@ final class SuggestionPanel {
         }
         rows = rows.enumerated().filter { !removedSet.contains($0.offset) }.map { $0.element }
         for row in removedRows { row.setButtonsEnabled(false) }   // 畳んでいる間に押せない・VoiceOver で選べないように
+        // 末尾に入った次の提案 (要件 132)。パネルの下端の外に置いてから、残りの行といっしょに上げる。
+        // 半透明にはしない (行を半透明にすると、語と読みの文字が見えなくなる)。
+        for (offset, item) in remaining.suffix(appended).enumerated() {
+            let row = makeRow(item)
+            row.frame = NSRect(x: 0, y: Self.appendedRowStartTop(offset: offset, oldCount: old.count, hadError: hadError),
+                               width: Self.panelWidth, height: Self.rowHeight + 1)
+            container.addSubview(row)
+            rows.append(row)
+        }
         updateDividers()
         updateKeyViewLoop()
         // エラーの文: 無くなったならすぐ消す。出ている文はパネルの下端といっしょに動かし、新しい文は行き先に置く。
@@ -363,10 +413,10 @@ final class SuggestionPanel {
 
         let frame = nextFrame()
         let duration = Self.collapseDuration(reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
-        let keptRows = rows
+        let currentRows = rows
         let errorTarget = errorLabelFrame()
         let applyLayout = { (animated: Bool) in
-            for (index, row) in keptRows.enumerated() {
+            for (index, row) in currentRows.enumerated() {
                 let target = Self.rowFrame(index: index)
                 if animated { row.animator().frame = target } else { row.frame = target }
             }
@@ -392,6 +442,7 @@ final class SuggestionPanel {
             self.moveFocus(clickedIndex: clickedIndex, removed: removed, focusReject: focusReject, message: message)
         }
 
+        lastAppliedAt = ProcessInfo.processInfo.systemUptime
         if duration > 0 {
             NSAnimationContext.runAnimationGroup({ context in
                 context.duration = duration
@@ -474,8 +525,13 @@ final class SuggestionPanel {
         return index
     }
 
+    /// 今「登録」「登録しない」を受けてよいか。前の処理の途中と、並びを替えてから 0.3 秒の間は受けない (捨てる)。
+    private var canHandleClick: Bool {
+        !isHandlingClick && Self.acceptsClick(now: ProcessInfo.processInfo.systemUptime, appliedAt: lastAppliedAt)
+    }
+
     @objc private func acceptClicked(_ sender: NSButton) {
-        guard !isHandlingClick, let index = rowIndex(of: sender) else { return }
+        guard canHandleClick, let index = rowIndex(of: sender) else { return }
         isHandlingClick = true
         let item = items[index]
         guard let result = onAccept?(item) else {
@@ -490,7 +546,7 @@ final class SuggestionPanel {
     }
 
     @objc private func rejectClicked(_ sender: NSButton) {
-        guard !isHandlingClick, let index = rowIndex(of: sender) else { return }
+        guard canHandleClick, let index = rowIndex(of: sender) else { return }
         isHandlingClick = true
         let item = items[index]
         let remaining = onReject?(item) ?? []
