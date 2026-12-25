@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Yukishiro
 
 using Meltype.Composition;
+using Meltype.Config;
 using Meltype.Detection;
 using Meltype.Input;
 
@@ -109,11 +110,12 @@ internal static class KeepCommittedEnglish135Tests
                 Assert.Equal(expected, k.Host.Document, typed.Replace("\n", "⏎"));
             }
         });
-        // よく使う日本語と同じ綴り (すし・まで) は 2 回で覚える。1 回では今までどおり直し、2 回目からは英字のまま (助詞の例外は to・no・he だけで、made は入れない)
+        // よく使う日本語と同じ綴り (すし・まで・でも) は 2 回で覚える。1 回では今までどおり直し、2 回目からは英字のまま (助詞の例外は to・no・he だけで、made・demo は入れない)
         foreach (var (word, typed, once, twice) in new[]
         {
             ("sushi", "I love sushi gasuki\n", "I love すしがすき", "I love sushi がすき"),
             ("made", "Slack made iku\n", "Slack までいく", "Slack made いく"),
+            ("demo", "GitHub demo wotsukuru\n", "GitHub でもをつくる", "GitHub demo をつくる"),
         })
         {
             WithMemory(memory =>
@@ -127,6 +129,29 @@ internal static class KeepCommittedEnglish135Tests
                 }
             });
         }
+    }
+
+    [Test]
+    public static void Req135_CustomRomajiTable_KeepsLearnedWords()
+    {
+        // カスタムローマ字表に n + w のキーがあると、語の最後の n と、判定のために続けて打つ wo の w が 1 つのかなになる。それでも、覚えた語は残す
+        var romaji = CompositionTests.Detector.Romaji;
+        var previous = romaji.CustomTable;
+        var table = RomajiTable.Parse("nw\tねい\n");
+        romaji.CustomTable = () => table;
+        try
+        {
+            WithMemory(memory =>
+            {
+                memory.Remember("token", english: true, explicitChoice: true);
+                var k = new CompositionTests.Keyboard(languages: memory);
+                k.Type("token\n");
+                Assert.Equal("token", k.Host.Document, "前提: 覚えたとおり英字");
+                k.Type("wotsukau\n");
+                Assert.Equal("tokenをつかう", k.Host.Document);
+            });
+        }
+        finally { romaji.CustomTable = previous; }
     }
 
     [Test]
@@ -214,6 +239,15 @@ internal static class KeepCommittedEnglish135Tests
             Assert.Equal(word, Typed(word + "\n").Host.Document, "前提: 単独の Enter では英字");
             Assert.Equal(kana + "をかう", Typed(word + "wokau\n").Host.Document, "前提: ひと続きでは かな");
             Assert.Equal(kana + "をかう", Typed(word + "\nwokau\n").Host.Document, word);
+        }
+        // 判定の強さ「慎重」では office もひと続きでかなになるので、今までどおり直す (標準では英字のまま残す)
+        foreach (var (level, expected) in new[] { (DetectionLevel.Conservative, "おっふぃせにいく"), (DetectionLevel.Balanced, "officeにいく") })
+        {
+            var k = new CompositionTests.Keyboard { Level = level };
+            k.Type("office\n");
+            Assert.Equal("office", k.Host.Document, $"前提: {level} でも、単独の Enter では英字");
+            k.Type("niiku\n");
+            Assert.Equal(expected, k.Host.Document, level.ToString());
         }
     }
 

@@ -4336,6 +4336,8 @@ public sealed partial class CompositionController
     private bool StaysEnglishBeforeJapanese(string raw)
     {
         if (ParticleLikeWords.Contains(raw)) return false;
+        // 覚えた語は、打って確かめるまでもない。カスタムローマ字表に nw のようなキーがあると、下の判定では語の最後の n が wo の w とくっつき、覚えた token まで外れる
+        if (_detector.Memory?.Get(raw) == true) return true;
         var text = new CompositionText(_detector) { Level = _options.Level };
         foreach (var c in raw + "wo") text.Append(c);
         return text.Segments(final: true) is [{ IsEnglish: true } first, ..] && first.Raw == raw;
@@ -4366,7 +4368,7 @@ public sealed partial class CompositionController
         }
         else if (previous.English && !english && !_detector.IsAmbiguousWord(raw) && raw.Any(char.IsAsciiLetter))
         {
-            // 前の文脈が無くても英字の語 (data・issue) と、英字と覚えた語は、後ろに日本語が続いても英字のまま (dataを確認。要件 135)。
+            // 日本語をひと続きに打っても英字のままの語 (data・issue) と、英字と覚えた語は、分けて打っても英字のまま (dataを確認。要件 135)。
             if (previous.KeepEnglish) return;
             // 英語の機能語のすぐ後ろで確定した語 (Are you・I want to go) は、後ろに日本語が続いても英語のまま (Are you すし？)。
             if (StaysEnglishAfterFunctionWord(previous)) return;
