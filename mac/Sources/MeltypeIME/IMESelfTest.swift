@@ -20,7 +20,7 @@ import Carbon.HIToolbox
 ///   8. パネルの動きと格子 (PanelMotion・GridCandidateView): 視差効果を減らすときの長さ・マスの位置と番号 (要件 091)
 ///   9. 格子の番号・位置・見やすさ (GridCandidateView・GridCandidatePanel・PanelDisplayOptions): マスの番号 1〜9 と文字の枠・「7 / 24」・高さ・コントラストを上げるときの塗り・読み上げのラベル (要件 095)
 ///  10. 格子の長い候補の全文 (GridCandidateView・GridFullTextTip): 省略されたかの判定・出す文字列・待ち時間・全文のパネルの置き場所・読み上げは全文 (要件 102)
-///  11. 登録提案パネルの畳み (SuggestionPanel): 処理した行の見つけ方・次に選ぶ行・行の位置と高さ・動きの長さ・読み上げの文 (要件 114)
+///  11. 登録提案パネルの畳み (SuggestionPanel): 処理した行の見つけ方・次に選ぶ行・行の位置と高さ・動きの長さ・読み上げの文 (要件 114)・末尾に入る次の提案と、続けて押せない時間 (要件 132)
 ///  12. Zenzai の設定の見張り (ZenzaiPollTiming・ZenzaiWatchCoalescer): タイマーの間隔と許容幅・続けて届く知らせを 1 回にまとめる (要件 115)
 ///  13. 縦の候補一覧の見えている先頭 (CandidateListTop): 範囲の中の移動・下へ出る・上へ出る・1 つずつ動かしたときと同じ (要件 119)
 enum IMESelfTest {
@@ -373,7 +373,7 @@ enum IMESelfTest {
         let b = SuggestionItem(reading: "きごうとう", word: "記号等")
         let c = SuggestionItem(reading: "ぎっと", word: "Git")
         let d = SuggestionItem(reading: "ぎっと", word: "git")
-        // 処理した行の見つけ方 (抜いただけなら番号、そうでなければ nil で全部作り直す)
+        // 処理した行の見つけ方 (抜いただけなら番号、そうでなければ nil)
         check(P.removedIndices(old: [a, b, c], new: [a, c]) == [1], "真ん中の行を処理したら 1 番を抜く")
         check(P.removedIndices(old: [a, b, c], new: [b, c]) == [0] && P.removedIndices(old: [a, b, c], new: [a, b]) == [2], "先頭・最後の行も抜ける")
         check(P.removedIndices(old: [a, b, c], new: [a, b, c]) == [], "何も減らなければ空 (登録に失敗して行が残るとき)")
@@ -405,9 +405,10 @@ enum IMESelfTest {
             let actual = change(old, new)
             check(actual == expected, "\(message) (期待 \(expected) / 実際 \(actual))")
         }
-        // 足す行の始めの位置 (要件 132): 今のパネルの下端のすぐ外。赤い文が出ていれば、その分だけ下
+        // 足す行の始めの位置 (要件 132): 今のパネルの下端のすぐ外。エラーの文が出ていれば、その分だけ下
         check(P.appendedRowStartTop(offset: 0, oldCount: 3, hadError: false) == P.panelHeight(itemCount: 3, hasError: false), "足す行はパネルの下端から入る")
-        check(P.appendedRowStartTop(offset: 0, oldCount: 3, hadError: true) == P.panelHeight(itemCount: 3, hasError: true), "赤い文が出ていれば、伸びたパネルの下端から入る")
+        check(P.appendedRowStartTop(offset: 0, oldCount: 2, hadError: false) == P.panelHeight(itemCount: 2, hasError: false), "2 行のパネルなら、その下端から入る")
+        check(P.appendedRowStartTop(offset: 0, oldCount: 3, hadError: true) == P.panelHeight(itemCount: 3, hasError: true), "エラーの文が出ていれば、伸びたパネルの下端から入る")
         check(P.appendedRowStartTop(offset: 1, oldCount: 3, hadError: false) - P.appendedRowStartTop(offset: 0, oldCount: 3, hadError: false) == P.rowHeight + 1,
               "2 件目は 1 行下から入る (途中で重ならない)")
         // 押せない時間 (要件 132): 並びを替えた時から 0.3 秒は、次の「登録」「登録しない」を受けない

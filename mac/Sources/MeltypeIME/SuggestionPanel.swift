@@ -136,7 +136,7 @@ final class SuggestionPanel {
     }
 
     /// 処理の後に残った提案 (new) が、前の並び (old) から何行かを抜いただけの並びなら、抜いた行の番号 (old の中、小さい順) を返す。
-    /// 何も抜いていなければ空。新しい提案が加わった・順番が変わったなど、抜いただけでないなら nil (そのときは全部作り直す)。
+    /// 何も抜いていなければ空。新しい提案が加わった・順番が変わったなど、抜いただけでないなら nil (末尾に足しただけかどうかは rowChange が見る)。
     static func removedIndices(old: [SuggestionItem], new: [SuggestionItem]) -> [Int]? {
         guard new.count <= old.count else { return nil }
         var removed: [Int] = []
@@ -154,7 +154,7 @@ final class SuggestionPanel {
     /// 処理の後に残った提案 (new) が、前の並び (old) から行を抜き、末尾に次の提案を足しただけなら、抜いた行の番号と足した数を返す (要件 132)。
     /// 一度に出す提案は 3 件までなので、4 件以上たまっていると、1 件処理するたびに次の提案が末尾に入る。
     /// 足した行があるときは、1 行以上抜けていて、残る行が 1 つ以上あり、足した行が前の並びに無いことも確かめる。
-    /// どれにも当てはまらなければ (新しい提案が先頭や途中に入った・順番が変わったなど) nil。そのときは全部作り直す。
+    /// この形でなければ (新しい提案が先頭や途中に入った・順番が変わったなど) nil。そのときは全部作り直す。
     static func rowChange(old: [SuggestionItem], new: [SuggestionItem]) -> (removed: [Int], appended: Int)? {
         for appended in 0...new.count {
             let kept = Array(new.dropLast(appended))
