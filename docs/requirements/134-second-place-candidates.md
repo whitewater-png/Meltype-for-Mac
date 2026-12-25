@@ -107,6 +107,7 @@ A と B の違いが出るのは、登録した語があって、それが 1 番
   - `Req134_EngineClause_Registered_Translation` (赤): 044 → 登録した語 → 英訳 → 一覧
   - `Req134_MathSymbol_ThenTranslation` (赤): 足す → + → add → 一覧
   - `Req134_AfterDelete_TranslationStaysSecond` (赤): 変換中の Delete で候補を作り直しても、英訳は 2 番目で、2 回出ない
+  - `Req134_ContinueAfterConversion_FixedClauseStillSecond` (赤): 設定「変換後も続けて入力できる」が ON で、固定した文節を後から選んだときも、記号が 2 番目 (実装の査読で足した)
   - `Req134_ChosenOnce_StaysBehind` (守り。1 回でも前に出す改造で落ちる)
   - `Req134_OnlyMostChosenTranslation_MovesUp` (守り。2 回以上の英訳を全部前に出す改造で落ちる)
   - `Req134_FirstCandidateAndEnter_Unchanged` (守り。英訳を 1 番目に出す改造で落ちる): ライブ変換の表示と、Space を押さない Enter の確定

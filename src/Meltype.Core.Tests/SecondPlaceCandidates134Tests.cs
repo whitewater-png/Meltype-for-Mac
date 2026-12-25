@@ -192,6 +192,19 @@ internal static class SecondPlaceCandidates134Tests
         Assert.Equal(1, k.Host.View!.Candidates.Count(c => c == "river"), "2 回出さない");
     }
 
+    [Test]
+    public static void Req134_ContinueAfterConversion_FixedClauseStillSecond()
+    {
+        // 設定「変換後も続けて入力できる」: 一覧を開く前に固定した文節 (プラス5) を、後から選んでも 2 番目
+        var k = Keyboard();
+        k.Continue = true;
+        k.Type("10purasu5 ");
+        k.Type("kawa ");
+        Assert.Equal("10|プラス5|川", string.Join("|", k.Host.View!.Clauses!), "前提: 前の変換が固定されて残る");
+        k.Press(VirtualKeys.Left);
+        Assert.Equal("プラス5・+5・PLUS5・plus5", First(k, 4));
+    }
+
     // ---- 守る形 (実装前も通る) ----
 
     [Test]
