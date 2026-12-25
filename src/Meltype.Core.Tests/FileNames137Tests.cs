@@ -73,7 +73,8 @@ internal static class FileNames137Tests
                 ("(memo.txt)wohiraku", "(memo.txt)をひらく"), ("[memo.txt]wohiraku", "「memo.txt」をひらく"), ("memo.txt,note.txt", "memo.txt,note.txt"),
                 ("memo.txttonote.txt", "memo.txtとnote.txt"), ("a.txttob.txtwokurabete", "a.txtとb.txtをくらべて"), ("test.txttotest.csv", "test.txtとtest.csv"),
                 // 今も正しい名前 (webpack.common.js) と並ぶ形
-                ("webpack.common.js,memo.txt", "webpack.common.js,memo.txt"), ("memo.txt,webpack.common.js", "memo.txt,webpack.common.js"),
+                ("webpack.common.js,memo.txt", "webpack.common.js,memo.txt"), ("memo.txt,webpack.common.js", "memo.txt,webpack.common.js"), ("common.py.jinja(memo.txt)", "common.py.jinja(memo.txt)"), ("memo.txt,common.py.jinja", "memo.txt,common.py.jinja"),
+                ("test.csvde-tawomiru", "test.csvでーたをみる"), ("test.txttomemo.txt,", "test.txtとmemo.txt、"),
             }) Assert.Equal(expected, Commit(typed, codeApp), $"{typed} (コード系 {codeApp})");
         }
     }
@@ -100,7 +101,7 @@ internal static class FileNames137Tests
     [Test]
     public static void Req137_CodeApp_AfterCommand_SpellingDoesNotChangeOnlyAtCommit()
     {
-        foreach (var typed in new[] { "cat tarfile.vue", "cat tarfile.common.js", "cat tarfile/main", "cd tarfile/", "cat errcode_main", "cat iotop_main.vue" })
+        foreach (var typed in new[] { "cat tarfile.vue", "cat tarfile.common.js", "cat tarfile/main", "cd tarfile/", "cat punycode_main", "cat fix_execfile.vue" })
         {
             var k = Keyboard(codeApp: true);
             k.Type(typed);
@@ -111,7 +112,8 @@ internal static class FileNames137Tests
         foreach (var (typed, expected) in new[]
         {
             ("API tsuikashtia.tsugihakorewo", "API ついかした。つぎはこれを"), ("API tsuikashtia.commitshite", "API ついかした。commitして"), ("API wakstta.logwomite", "API わかった。logをみて"), ("API tsugiwoystte.test", "API つぎをやって。test"),
-            ("API keiakha/test", "API けいかは/test"), ("API jikna_memo", "API jikan_memo"),
+            ("API keiakha/test", "API けいかは/test"), ("API jikna_memo", "API jikan_memo"), ("API naottayp/dame", "API なおったよ/だめ"), ("API suurka.ok", "API するか。ok"), ("API yondfene/test", "API よんでね/test"),
+            ("API ka-dhigna.test", "API かーでぃがん。test"), ("API mitayp-kana", "API みたよーかな"), ("API rebyuuwokseu.commitshite", "API れびゅうをけす。commitして"),
         }) Assert.Equal(expected, Commit(typed, codeApp: true), typed);
     }
 
@@ -275,6 +277,8 @@ internal static class FileNames137Tests
             {
                 k.Type(typed[i].ToString());
                 if (i + 1 >= name.Length) Assert.True(k.Showing!.StartsWith(name, StringComparison.Ordinal), $"{typed[..(i + 1)]} の見え方: {k.Showing}");
+                // 長音のある文 (wo|sa-ba-ni) は、打ちかけの子音 (wo|sa-b) のときも、助詞の後ろが英字に戻らない
+                if (typed.Contains('-') && i + 1 >= name.Length + "wosa".Length) Assert.True(k.Showing!.StartsWith(name + "を", StringComparison.Ordinal), $"{typed[..(i + 1)]} の見え方: {k.Showing}");
             }
             var shown = k.Showing;
             k.Type("\n");

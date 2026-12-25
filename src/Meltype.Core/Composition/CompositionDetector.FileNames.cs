@@ -95,14 +95,14 @@ public sealed partial class CompositionDetector
             if (cut) cutUntil = run;
             else if (start >= cutUntil && asTyped.IndexOf(false, start, end - start) < 0)
             {
-                untouched.Add((start, run));
+                untouched.Add((start, end));
                 longer |= run > end;
             }
         }
         if (!longer) return named;
         if (untouched.Count < names.Count)
         {
-            // 新しく見つけた名前もある (webpack.common.js,memo.txt): 手を出さない所だけ、名前を探さずに区切り直す
+            // 新しく見つけた名前もある (common.py.jinja,memo.txt): 手を出さない所だけ、名前を探さずに区切り直す
             var skip = new HashSet<int>();
             for (int u = 0, at = 0; u < units.Count; at += units[u++].Raw.Length) if (untouched.Any(name => at >= name.Start && at < name.End)) skip.Add(u);
             plain = find(skip);
@@ -115,13 +115,13 @@ public sealed partial class CompositionDetector
     }
 
     /// <summary>
-    /// 名前の後ろが、助詞と日本語か (wo|jikkoushite.log…・wo|sa-ba-ni)。最後の子音が打ちかけ (wo|sa-b) でもよい。まるごと英単語 (test.py|note.txt の note) なら違う。
+    /// 名前の後ろが、助詞と日本語か (wo|jikkoushite.log…・wo|sa-ba-ni。de-ta = データ も)。最後の子音が打ちかけ (wo|sa-b) でもよい。まるごと英単語 (test.py|note.txt の note) なら違う。
     /// </summary>
     private bool StartsWithParticleAndJapanese(string after)
     {
         var length = 0;
         while (length < after.Length && (char.IsAsciiLetterOrDigit(after[length]) || after[length] == '-')) length++;
-        return !IsBundledEnglishWord(after[..length]) && TrailingParticles.Any(p => length > p.Length + 1 && after.StartsWith(p, StringComparison.Ordinal) && after[p.Length] != '-' &&
+        return !IsBundledEnglishWord(after[..length]) && TrailingParticles.Any(p => length > p.Length + 1 && after.StartsWith(p, StringComparison.Ordinal) &&
             _romaji.Analyze(after[p.Length..length].Replace("-", "")) is var analysis && (ReadsAsJapanese(analysis) || length == after.Length && analysis is { IsValid: true, Kana.Length: > 0 }));
     }
 
@@ -303,25 +303,17 @@ public sealed partial class CompositionDetector
     }
 
     /// <summary>
-    /// コマンドの後ろで直しを確定まで待った綴りの後ろ rest (.vue・/main・_test.js) が名前の続きで、直した綴り right も日本語にならないか。
-    /// それなら直さない (一覧に無い拡張子の package_finder.vue が、Enter で package_finde.vue に変わるのは気づきにくい)。
-    /// 文の続き (.tsugiha…・.commitshite・_eigyou) か、直すと文の終わりの形 (〜した・〜って) や、よく使う語と付属語だけ (じかん・けいか|は) になるものは、今までどおり直す。
+    /// 綴りの後ろ rest (.vue・/main・_test.js) が、ファイル名の続きらしいか。文の続き (.tsugiha…・.commitshite・_eigyou) は違う。
     /// </summary>
-    internal bool KeepsNameSpelling(string right, string rest)
+    internal bool ContinuesName(string rest)
     {
         var word = NameRest().Match(rest).Value;
-        if (word.Length == 0 || IsJapaneseFix(right, word[0]) || PlainEnding().IsMatch(right) || IsCommonJapanese?.Invoke(right) == true) return false;
         var parts = word.Split(['.', '-', '_', '/'], StringSplitOptions.RemoveEmptyEntries);
-        // 一覧の拡張子 (.log) が続くのに名前と見なかった綴りは、文 (わかった。logを…)
-        if (word[0] == '.' && parts.Length > 0 && IsNameExtension(parts[0])) return false;
+        if (parts.Length == 0) return word is "_" or "/"; // 日本語の文は、_ や / では終わらない
         bool LooksEnglish(string part) => !ReadsAsJapanese(_romaji.Analyze(part)) || IsBundledEnglishWord(part);
-        // . があれば、最後が拡張子らしい短い綴りのときだけ (次の文の .commitshite は違う)。日本語の文は、_ や / では終わらない
-        return word.Contains('.') ? parts.Length > 0 && parts[^1].Length <= 5 && LooksEnglish(parts[^1]) : word is "_" or "/" || parts.Any(LooksEnglish);
+        // . があれば、最後が拡張子らしい短い綴りのときだけ
+        return word.Contains('.') ? parts[^1].Length <= 5 && LooksEnglish(parts[^1]) : parts.Any(LooksEnglish);
     }
-
-    /// <summary>くだけた文の終わり (わかった・やって・した・みて・ない・たい・する・だよ)。</summary>
-    [GeneratedRegex("(?:tta|tte|sh?ita|sh?ite|mite|nai|tai|suru|dayo|dane)\\z")]
-    private static partial Regex PlainEnding();
 
     /// <summary>綴りのすぐ後ろの、名前の続きになる文字 (. - _ / で始まり、小文字・数字と . - _ / が続く所まで)。</summary>
     [GeneratedRegex(@"\A[0-9]*[-._/][-._/a-z0-9]*")]

@@ -2076,15 +2076,22 @@ public sealed class CompositionText
     public Func<bool> SlashAsNakaguro { get; set; } = () => false;
 
     /// <summary>
-    /// 綴りを right に直すと、ファイル名が別の名前になるか (要件 137)。. - _ / は名前の中にも入る。
-    /// コード系アプリのコマンドの後ろ (cat encoder|.py) では、打っている間は日本語になるものだけ直す。確定・変換のときは、名前の続き (package_finder|.vue) なら直さない。
-    /// ほかの所でも、直すと名前になるもの (imager|.py → image.py) は直さない。
+    /// 打ち間違いを fix のとおりに直すと、ファイル名が別の名前になるか (要件 137)。. - _ / は名前の中にも入る。
+    /// どこでも、直すと名前になるもの (imager|.py → image.py) は直さない。
+    /// コード系アプリのコマンドの後ろ (cat encoder|.py) では、打っている間は日本語になるものだけ直し、確定・変換のときに残りを直す。
+    /// そこで名前の続き (tarfile|.vue) なら、直すと日本語の文になるもの (なおったよ|/だめ) だけにする。待ったために、Enter まで見えずに文字が変わるので。
     /// </summary>
     /// <param name="mark">今打った記号。確定・変換のときは '\0'。</param>
+    /// <param name="afterLongVowel">綴りのすぐ前が - か。語の途中 (ka-|dhigna) なので、直した読みだけでは日本語か分からない。</param>
     /// <param name="rest">その綴りの後ろ (今打った記号も含む)。</param>
-    private bool SpoilsName(string right, char mark, string rest) => CompositionDetector.LooksForNames(EffectiveLevel, KanaInput) && !_detector.DotIsRemapped &&
-        (AfterCommand && (IsNameMark(mark) ? !_detector.IsJapaneseFix(right, mark) : _detector.KeepsNameSpelling(right, rest)) ||
-         rest.Length > 0 && IsNameMark(rest[0]) && _detector.IsReadableName(right));
+    private bool SpoilsName(RomajiFix fix, char mark, bool afterLongVowel, string rest)
+    {
+        if (!CompositionDetector.LooksForNames(EffectiveLevel, KanaInput) || _detector.DotIsRemapped) return false;
+        if (IsNameMark(rest.FirstOrDefault()) && _detector.IsReadableName(fix.Right)) return true;
+        if (!AfterCommand) return false;
+        if (IsNameMark(mark)) return !_detector.IsJapaneseFix(fix.Right, mark);
+        return !afterLongVowel && _detector.ContinuesName(rest) && TypoCorrector?.IsMadeOfWords(fix.Kana) != true;
+    }
 
     private static bool IsNameMark(char c) => c is '.' or '-' or '_' or '/';
 
@@ -2139,7 +2146,7 @@ public sealed class CompositionText
                 // 数字のすぐ前の短い英字 (kaibunsyo|rta|2026 の rta) は略語。打ち間違いとして直さない
                 !(end < _units.Count && _units[end].Raw is [var after] && char.IsAsciiDigit(after) && first >= letters.Length - 6) &&
                 !ContainsEnglishWord(letters, first) &&
-                corrector.Fix(letters, final: true) is { } fix && !SpoilsName(fix.Right, mark, rest: string.Concat(_units.Skip(end).Select(u => u.Raw)) + (atEnd ? "" : Pending) + (mark == '\0' ? "" : mark)))
+                corrector.Fix(letters, final: true) is { } fix && !SpoilsName(fix, mark, afterLongVowel: start > 0 && _units[start - 1].Raw == "-", rest: string.Concat(_units.Skip(end).Select(u => u.Raw)) + (atEnd ? "" : Pending) + (mark == '\0' ? "" : mark)))
             {
                 Diagnostics.Log.Decision($"ローマ字の打ち間違いを直しました: {Diagnostics.Log.Text(fix.Wrong)}→{Diagnostics.Log.Text(fix.Right)}");
                 var analysis = _detector.Romaji.AnalyzeFragment(fix.Right);
@@ -2152,6 +2159,8 @@ public sealed class CompositionText
                     if (analysis.Partial is "n" or "N") units.Add(new CompositionUnit("ん", analysis.Partial));
                     else units.AddRange(analysis.Partial.Select(p => new CompositionUnit(p.ToString(), p.ToString())));
                 }
+                // 待っている間に読めない英字の後ろへ打った - (みたyp|-) は、直してかなの後ろになれば長音 (みたよー)
+                else if (!atEnd && _units[end] is { Raw: "-", Kana: "-" }) _units[end] = _units[end] with { Kana = "ー" };
                 _units.RemoveRange(start, end - start);
                 _units.InsertRange(start, units);
                 if (atEnd)
