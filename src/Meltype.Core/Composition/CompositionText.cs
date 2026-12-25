@@ -2082,7 +2082,7 @@ public sealed class CompositionText
     /// </summary>
     /// <param name="mark">今打った記号。確定・変換のときは '\0'。</param>
     /// <param name="next">その綴りのすぐ後ろの記号。</param>
-    private bool SpoilsName(string right, char mark, char next) => _detector.LooksForNames(EffectiveLevel, KanaInput) &&
+    private bool SpoilsName(string right, char mark, char next) => CompositionDetector.LooksForNames(EffectiveLevel, KanaInput) && !_detector.DotIsRemapped &&
         (IsNameMark(mark) && AfterCommand && !_detector.IsJapaneseFix(right, mark) || IsNameMark(next) && _detector.IsReadableName(right));
 
     private static bool IsNameMark(char c) => c is '.' or '-' or '_' or '/';

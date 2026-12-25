@@ -59,10 +59,54 @@ public sealed partial class CompositionDetector
     [GeneratedRegex("(?:desu|masu|masen|(?:ma|de)sh?ita|kudasai|(?:ma|de)s[hy]ou)(?:ka|ne|yo)?\\z")]
     private static partial Regex PoliteEnding();
 
-    /// <summary>ファイル名を探すか。判定の強さ「手動」・かな入力・カスタムローマ字表で . に別のかなを割り当てた人には、何も変えない。</summary>
-    internal bool LooksForNames(DetectionLevel level, bool kanaInput) => !kanaInput && level != DetectionLevel.Manual && _romaji.CustomTable?.Invoke()?.Extends(".") != true;
+    /// <summary>ファイル名を探すか。判定の強さ「手動」・かな入力の人には、何も変えない。</summary>
+    internal static bool LooksForNames(DetectionLevel level, bool kanaInput) => !kanaInput && level != DetectionLevel.Manual;
 
-    /// <summary>かなと覚えた語か (F6 で直して確定した home = 褒め)。名前と見ない。</summary>
+    /// <summary>カスタムローマ字表で . に別のかなを割り当てているか (。のままなら違う)。その人の . は、名前の . と見ない (<see cref="IsDot"/> と同じ)。</summary>
+    internal bool DotIsRemapped => _romaji.CustomTable?.Invoke() is { } table && table.TryGet(".", out var kana) && kana is not ("。" or "．" or ".");
+
+    /// <summary>
+    /// 名前を探さない区切り (plain) でも、もう英字のまま残る名前 (webpack.common.js・this.component・common.py.jinja)。Unit は始まりの単位、Start・End は打った文字の位置。
+    /// 途中の拡張子 (.com) で切らないよう、区切りは変えない。名前の後ろに助詞と、日本語 (test.py|wo|jikkoushite.log…) か次の名前 (a.txt|to|b.txt) が続くときは、切ったほうがよいので含めない。
+    /// </summary>
+    private List<(int Unit, int Start, int End)> NamesAlreadyEnglish(IReadOnlyList<CompositionUnit> units, IReadOnlyList<CompositionSegment> named, IReadOnlyList<CompositionSegment> plain)
+    {
+        var text = string.Concat(plain.Select(s => s.Raw));
+        var english = plain.SelectMany(s => Enumerable.Repeat(s.IsEnglish, s.Raw.Length)).ToList();
+        var already = new List<(int Unit, int Start, int End)>();
+        var (unit, start, cutUntil) = (0, 0, 0);
+        for (var k = 0; k < named.Count; k++)
+        {
+            var end = start + named[k].Raw.Length;
+            if (named[k].FileName && start >= cutUntil && english.GetRange(start, end - start).All(e => e))
+            {
+                var run = english.FindIndex(end, e => !e) is var stop and >= 0 ? stop : text.Length;
+                var rest = text[end..run].Split('.')[0];
+                var cut = k + 2 < named.Count && named[k + 2].FileName && TrailingParticles.Contains(named[k + 1].Raw) ||
+                    TrailingParticles.Any(p => rest.Length > p.Length + 1 && rest.StartsWith(p, StringComparison.Ordinal) && ReadsAsJapanese(_romaji.Analyze(rest[p.Length..])));
+                // 切ったら、同じ英字の続きの中の後ろの名前も、切ったまま
+                if (cut) cutUntil = run;
+                else already.Add((unit, start, end));
+            }
+            for (var length = start; unit < units.Count && length < end; unit++) length += units[unit].Raw.Length;
+            start = end;
+        }
+        return already;
+    }
+
+    /// <summary>区切りは変えずに、名前の所の英語の区間に、名前の印だけを付ける。</summary>
+    private static List<CompositionSegment> MarkNames(List<CompositionSegment> segments, List<(int Unit, int Start, int End)> names)
+    {
+        var start = 0;
+        for (var k = 0; k < segments.Count; k++)
+        {
+            if (segments[k].IsEnglish && names.Any(name => start >= name.Start && start < name.End)) segments[k] = segments[k] with { FileName = true };
+            start += segments[k].Raw.Length;
+        }
+        return segments;
+    }
+
+    /// <summary>かなと覚えた語か (英字になった語を F6 でかなに直して確定すると覚える)。名前と見ない。</summary>
     private bool IsLearnedAsKana(string word) => Memory?.Get(word) == false;
 
     /// <summary>単位列に、先頭より後ろの . があるか (無い入力では、名前.拡張子 を探さない)。</summary>
@@ -187,10 +231,14 @@ public sealed partial class CompositionDetector
         // . まで渡す (後ろに . が続くときの区切りにする)。. の後ろが無いので、ここで名前.拡張子 は探さない
         var segments = Segment([.. units.Skip(start).Take(dot + 1 - start)], "", precedingEnglish: true, level: level, final: true);
         var words = segments.Where(s => s.Raw != ".").Select(s => (s.IsEnglish, Raw: s.Raw.TrimEnd('.'), Kana: KanaAndAbbreviation().Match(s.Kana.TrimEnd('。', '．', '.')))).ToList();
+        // 3 文字の英単語も文の一部と見る所: 後ろが 2 文字以上の日本語 (tab|かくにん。how|と・zip|ふぃぇ は名前の howto・zipfile) か、前がよく使う 3 文字以上の語 (しりょう|doc。しゅ|til は名前の shutil)
+        bool BesideJapanese(int k) =>
+            k + 1 < words.Count && words[k + 1] is { IsEnglish: false, Kana: { Length: >= 2 } next } && !next.Value.Any(c => c is 'ぁ' or 'ぃ' or 'ぅ' or 'ぇ' or 'ぉ') ||
+            k > 0 && words[k - 1] is { IsEnglish: false, Kana: { Length: >= 3 } previous } && IsCommonReading(previous.Value);
         for (var k = 0; k < words.Count; k++)
         {
             var (isEnglish, raw, kana) = words[k];
-            if (isEnglish ? !IsWordWithNumber(raw) : !kana.Success || raw.StartsWith('-')) return false;
+            if (isEnglish ? !IsWordWithNumber(raw, BesideJapanese(k)) : !kana.Success || raw.StartsWith('-')) return false;
             // 英単語・略語のすぐ前の - は、その前が 1 つの語 (英単語・よく使う日本語) なら名前の - (man-|config・make-|pkg・しりょう-|final)、
             // そうでなければ長音 (はんどらー|list・さーばー|db)。- まで入れてよく使う語になるもの (えらー|script) は長音
             var abbreviation = kana.Groups["last"].Length;
@@ -206,11 +254,12 @@ public sealed partial class CompositionDetector
     }
 
     /// <summary>
-    /// 英単語か、英単語・1 文字・rev に数字が付いたもの (report・test2・v2・rev2)。- が残る区切り (test-|けっか) は違う。
-    /// 実機のスペルチェッカーは母音の無い略語 (mtg) も英単語と答え、区切りはそれに従うので、略語だけはここでも聞く (how|と まで聞くと howto.txt が名前にならない)。
+    /// 英単語か、英単語・1 文字・rev・ver に数字が付いたもの (report・test2・v2・rev2)。- が残る区切り (test-|けっか) は違う。
+    /// 3 文字までの語は同梱の英単語の一覧に無いものが多く、今の区切りはスペルチェッカーの答えで英語にしている (tab・mtg)。母音の無い略語と、日本語の隣 (besideJapanese) では、ここでも聞く。
     /// </summary>
-    private bool IsWordWithNumber(string raw) => raw.Trim("0123456789".ToCharArray()) is var word && !raw.Contains('-') &&
-        (word.Length <= 1 || word == "rev" || IsKnownEnglishWord(word) || IsBundledEnglishWord(word) || !word.Any(c => c is 'a' or 'i' or 'u' or 'e' or 'o') && IsSpellWord(word));
+    private bool IsWordWithNumber(string raw, bool besideJapanese) => raw.Trim("0123456789".ToCharArray()) is var word && !raw.Contains('-') &&
+        (word.Length <= 1 || word is "rev" or "ver" || IsKnownEnglishWord(word) || IsBundledEnglishWord(word) ||
+         (besideJapanese || !word.Any(c => c is 'a' or 'i' or 'u' or 'e' or 'o')) && IsSpellWord(word));
 
     /// <summary>
     /// かなだけか、番号・母音の無い略語 1 つにかなが続く読み (5がつの・v2の・prをだした)。長音の語の後ろなら略語で終わってもよい (さーばーdb。うちls は違う)。版で終わってもよい (しりょうv2)。
@@ -252,10 +301,12 @@ public sealed partial class CompositionDetector
     {
         if (label.All(char.IsAsciiLetter) && ReadsAsJapanese(_romaji.Analyze(label))) return false;
         if (SplitStems.Contains(label)) return true;
-        for (var length = Math.Max(2, label.Length - 2); length < label.Length; length++)
+        for (var length = 2; length < label.Length; length++)
         {
             var (listed, rest) = (label[..length], label[length..]);
-            if (SplitStems.Contains(listed) && rest.All(c => char.IsAsciiLetterLower(c) && c is not ('a' or 'i' or 'u' or 'e' or 'o')) && !JoinsAsSokuon(listed, rest)) return true;
+            // 笑いの w は何文字でも (memo.pdfwww)
+            var consonants = rest.Length <= 2 && rest.All(c => char.IsAsciiLetterLower(c) && c is not ('a' or 'i' or 'u' or 'e' or 'o')) || rest.All(c => c == 'w');
+            if (consonants && SplitStems.Contains(listed) && !JoinsAsSokuon(listed, rest)) return true;
         }
         return false;
     }
@@ -285,8 +336,8 @@ public sealed partial class CompositionDetector
             if (ExtensionEnd(units, labelEnd, pending, final, out nextName) is var longer and > 0) return longer;
             nextName = -1;
         }
-        // . の後ろの英字が最後まで日本語として読める (めも。ついか) なら、文頭の日本語
-        if (label.Length == 0 || label.All(char.IsAsciiLetter) && ReadsAsJapanese(_romaji.Analyze(label))) return -1;
+        // . の後ろの英字が最後まで日本語として読める (めも。ついか) なら、文頭の日本語。まるごと英単語 (component・common) なら、その頭の拡張子 (com) では切らない
+        if (label.Length == 0 || label.All(char.IsAsciiLetter) && (ReadsAsJapanese(_romaji.Analyze(label)) || !IsNameExtension(label) && IsBundledEnglishWord(label))) return -1;
 
         // 名前.拡張子 + 助詞 + 次の 名前.拡張子 (image.png|to|note.txt)
         for (var k = first + 1; dotAfterLabel && labelEnd + 1 < n && k < labelEnd; k++)

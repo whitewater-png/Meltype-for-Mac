@@ -309,13 +309,20 @@ public sealed partial class CompositionDetector
         {
             return [new CompositionSegment(true, "", stylized)];
         }
-        var segments = FindSpans(units, pending, precedingEnglish, followingEnglish, level, englishSentence && precedingEnglish == true, kanaInput, final, startsWord: startsWord, precedingOpener: precedingOpener, afterNewline: afterNewline, afterNumber: afterNumber, codeApp: codeApp, afterCommand: afterCommand);
-        if (kanaInput) return segments;
-        // 英語の後ろの , . は半角にしたが、すぐ後ろに日本語が続いた (Ok,konnna → Ok、こんな) なら、日本語の文の句読点にして分け直す。
-        if (PunctuationBeforeJapanese(units, segments) is { } japanesePunctuation)
+        // notNames: 名前.拡張子 (要件 137) を探さない所
+        List<CompositionSegment> Find(IReadOnlySet<int>? notNames)
         {
-            segments = FindSpans(units, pending, precedingEnglish, followingEnglish, level, englishSentence && precedingEnglish == true, kanaInput, final, japanesePunctuation, startsWord, precedingOpener, afterNewline, afterNumber, codeApp, afterCommand);
+            var spans = FindSpans(units, pending, precedingEnglish, followingEnglish, level, englishSentence && precedingEnglish == true, kanaInput, final, startsWord: startsWord, precedingOpener: precedingOpener, afterNewline: afterNewline, afterNumber: afterNumber, codeApp: codeApp, afterCommand: afterCommand, notNames: notNames);
+            // 英語の後ろの , . は半角にしたが、すぐ後ろに日本語が続いた (Ok,konnna → Ok、こんな) なら、日本語の文の句読点にして分け直す。
+            return !kanaInput && PunctuationBeforeJapanese(units, spans) is { } japanesePunctuation
+                ? FindSpans(units, pending, precedingEnglish, followingEnglish, level, englishSentence && precedingEnglish == true, kanaInput, final, japanesePunctuation, startsWord, precedingOpener, afterNewline, afterNumber, codeApp, afterCommand, notNames)
+                : spans;
         }
+        var segments = Find(null);
+        if (kanaInput) return segments;
+        // 名前を探さなくても英字のまま残る名前 (webpack.common.js) は、区切りを変えない (打ち間違いの直しから守る印だけ付ける)
+        if (segments.Any(s => s.FileName) && NamesAlreadyEnglish(units, segments, Find(Enumerable.Range(0, units.Count).ToHashSet())) is { Count: > 0 } already)
+            segments = MarkNames(Find(already.Select(name => name.Unit).ToHashSet()), already);
         if (level != DetectionLevel.Manual) segments = HyphenBeforeEnglish(units, segments, startsWord);
         if (level != DetectionLevel.Manual) segments = LettersAfterBackslash(units, pending, segments);
         // 辞書にない英単語 (stackoverflow など) を最初から打っているなら全体を英語にする (カスタム表でしか読めない綴りは除く)。
@@ -503,7 +510,7 @@ public sealed partial class CompositionDetector
 
     private List<CompositionSegment> FindSpans(IReadOnlyList<CompositionUnit> units, string pending, bool? precedingEnglish, bool? followingEnglish, DetectionLevel level, bool englishSentence, bool kanaInput, bool final,
         HashSet<int>? japanesePunctuation = null, bool startsWord = true, string? precedingOpener = null, bool afterNewline = false, bool afterNumber = false,
-        bool codeApp = false, bool afterCommand = false)
+        bool codeApp = false, bool afterCommand = false, IReadOnlySet<int>? notNames = null)
     {
         var n = units.Count;
         var segments = new List<CompositionSegment>();
@@ -547,7 +554,7 @@ public sealed partial class CompositionDetector
             }
             // 名前.拡張子 (memo.txt・b.txt) は、名前がローマ字として読めても 1 つの英語の区間にする (要件 137)
             var following = -1;
-            var fileName = findsNames && found < 0 ? FileNameEnd(units, i, japaneseStart, pending, final, startsWord, PrecededByEnglish(i) == true, codeApp, afterCommand, level, nextName, out following) : -1;
+            var fileName = findsNames && found < 0 && notNames?.Contains(i) != true ? FileNameEnd(units, i, japaneseStart, pending, final, startsWord, PrecededByEnglish(i) == true, codeApp, afterCommand, level, nextName, out following) : -1;
             if (fileName > 0)
             {
                 found = fileName;
