@@ -14,8 +14,8 @@ final class MeltypeInputController: IMKInputController {
     private var candidateList: [String] = []
     /// 格子 (5 列) を出す自前のパネル。設定「Tab で候補を格子状に広げる」で格子を出すまで作らない (既定 OFF では作らない)。
     private var gridPanel: GridCandidatePanel?
-    /// 格子を出したときの左上 (画面座標)。IMK の候補バーは隠すので、2 回目以降は測り直さずこの位置に置き直す。
-    private var gridAnchor: NSPoint?
+    /// 格子を出したときの場所 (要件 131)。IMK の候補バーは隠すので、2 回目以降は測り直さずこの場所に置き直す。
+    private var gridPlacement: GridPlacement?
     private var hasMarkedText = false
     /// 直前に本体から受け取った表示。候補ウィンドウのクリックが変換の候補か予測かを見分けるのに使う。
     private var lastView: CompositionView?
@@ -345,7 +345,7 @@ final class MeltypeInputController: IMKInputController {
         candidatesWindow?.hide()
         if includingGrid {
             gridPanel?.hide()
-            gridAnchor = nil
+            gridPlacement = nil
         }
     }
 
@@ -859,22 +859,24 @@ final class MeltypeInputController: IMKInputController {
     }
 
     /// 可視の候補バー (IMK の IMKUIPanel) の frame (画面座標)。macOS 26 の IMK はここに 1 行のバーを出す。
-    /// 格子はこの左上に合わせて自前で描くので、隠す前に控える。見つからなければ nil。
+    /// 格子はこの枠にそろえて自前で描くので、隠す前に控える。見つからなければ nil。
     private static func visibleCandidateBarFrame() -> NSRect? {
         NSApp.windows.first { $0.isVisible && String(describing: type(of: $0)).contains("IMKUIPanel") }?.frame
     }
 
-    /// 入力欄のキャレットの左上 (画面座標)。候補バーがまだ出ていないときに、格子を出す位置の代わりに使う。
-    private func caretTopLeft(client: (any IMKTextInput)?) -> NSPoint? {
+    /// 入力の行 (変換中の文字の先頭) の矩形 (画面座標)。候補バーが行の上と下のどちらに出ているかを見分けて、
+    /// 格子を同じ側に出すのに使う (要件 131)。取れなければ nil。
+    private func lineRect(client: (any IMKTextInput)?) -> NSRect? {
         guard let client else { return nil }
         var rect = NSRect.zero
         client.attributes(forCharacterIndex: 0, lineHeightRectangle: &rect)
         guard rect.width > 0 || rect.height > 0 else { return nil }
-        return NSPoint(x: rect.minX, y: rect.maxY)
+        return rect
     }
 
     /// 格子 (5 列) を自前のパネルで出す。IMK の候補バーは隠す (バーと格子が二重に出ないように)。
-    /// 位置は控えたバーの左上に合わせ、2 回目以降は同じ位置へ置き直す (バーを隠したあとは測り直せない)。
+    /// 場所は控えたバーと同じ側 (入力の行の上か下) の、行に近い方の端にそろえる (GridPlacement。要件 131)。
+    /// 2 回目以降は同じ場所へ置き直す (バーを隠したあとは測り直せない)。
     private func showGrid(_ view: CompositionView) {
         // 隠す前に候補バーの位置を控える (隠したあとでは枠が残らない)。
         let barFrame = Self.visibleCandidateBarFrame()
@@ -896,16 +898,14 @@ final class MeltypeInputController: IMKInputController {
             panel = created
         }
         panel.update(candidates: view.candidates, selected: selected)
-        let anchor: NSPoint
-        if panel.isVisible, let existing = gridAnchor {
-            anchor = existing
+        let placement: GridPlacement
+        if panel.isVisible, let existing = gridPlacement {
+            placement = existing
         } else {
-            anchor = barFrame.map { NSPoint(x: $0.minX, y: $0.maxY) }
-                ?? caretTopLeft(client: client())
-                ?? NSEvent.mouseLocation
+            placement = GridPlacement.beside(list: barFrame, line: lineRect(client: client()), mouse: NSEvent.mouseLocation)
         }
-        gridAnchor = anchor
-        panel.place(topLeft: anchor)
+        gridPlacement = placement
+        panel.place(placement)
         Self.trace("panel=custom count=\(view.candidates.count) rows=\((view.candidates.count + 4) / 5)")
     }
 
@@ -942,7 +942,7 @@ final class MeltypeInputController: IMKInputController {
         }
         // 格子から戻るとき (変換の終わり・Tab の解除) は、自前のパネルを隠す。
         gridPanel?.hide()
-        gridAnchor = nil
+        gridPlacement = nil
         if !view.converting && !view.predictions.isEmpty {
             updatePredictions(view, window: columnWindow)
         } else if view.converting && view.candidates.count > 1 {

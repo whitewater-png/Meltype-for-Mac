@@ -32,8 +32,8 @@ final class GridCandidatePanel: NSPanel {
     /// 下の端の「7 / 24」(選んでいる位置 / 全体の数。要件 095)。
     private let positionLabel = NSTextField(labelWithString: "")
     private let maskImage = GridCandidatePanel.roundedMask(radius: GridCandidatePanel.cornerRadius)
-    /// 出したときの左上 (画面座標)。中身が変わったときの置き直しに使う。
-    private var topLeft: NSPoint?
+    /// 出したときの場所 (要件 131)。中身が変わったときの置き直しに使う。
+    private var placement: GridPlacement?
     private var contentSize = NSSize(width: 100, height: 30)
     /// 出すときの短いフェード (要件 091)。消すときは今までどおりすぐ消す (確定の手応えを遅らせない)。
     private let fader = PanelFader()
@@ -94,7 +94,7 @@ final class GridCandidatePanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
-    /// 候補と選択を差し替えて、大きさを合わせる。出し直しでも左上の位置は変えない (place で決めた位置に置き直す)。
+    /// 候補と選択を差し替えて、大きさを合わせる。出し直しでも場所は変えない (place で決めた場所に置き直す)。
     func update(candidates: [String], selected: Int) {
         let cellWidth: CGFloat
         if candidates == measuredCandidates, measuredCellWidth > 0 {
@@ -116,7 +116,7 @@ final class GridCandidatePanel: NSPanel {
         gridView.update(candidates: candidates, selected: selected,
                         cellWidth: cellWidth, cellHeight: Self.cellHeight, columns: Self.columns,
                         animated: isVisible)
-        if let topLeft { place(topLeft: topLeft) }
+        if let placement { place(placement) }
     }
 
     /// マスの幅: いちばん広い候補 + 左右の余白 (番号の欄の幅 × 2) を、64〜120pt に収める。
@@ -157,25 +157,15 @@ final class GridCandidatePanel: NSPanel {
         return "\(min(max(selected, 0), count - 1) + 1) / \(count)"
     }
 
-    /// 左上を point (画面座標。候補バーの左上) に合わせて出す。下に伸ばし、画面からはみ出す分は上へ寄せる。
-    func place(topLeft point: NSPoint) {
-        topLeft = point
-        let size = contentSize
-        let center = NSPoint(x: point.x + size.width / 2, y: point.y - size.height / 2)
-        let screen = NSScreen.screens.first { $0.frame.contains(center) } ?? NSScreen.main
-        let area = screen?.visibleFrame ?? NSRect(origin: point, size: size)
-        // 下に伸ばす。入らなければ候補バーの上端より上に伸ばし、それでも入らなければ画面の下端にそろえる。
-        var y = point.y - size.height
-        if y < area.minY { y = min(point.y, area.maxY - size.height) }
-        if y < area.minY { y = area.minY }
-        var x = point.x
-        if size.width <= area.width {
-            x = min(max(x, area.minX), area.maxX - size.width)
-        }
+    /// placement (要件 131) の場所に出す。入力の行に近い方の端をそろえて、行から遠い方へ伸ばす (行の数が変わっても行から離れない)。
+    func place(_ placement: GridPlacement) {
+        self.placement = placement
+        let screen = NSScreen.screens.first { $0.frame.contains(placement.screenPoint) } ?? NSScreen.main
+        let area = screen?.visibleFrame ?? NSRect(origin: placement.screenPoint, size: contentSize)
         // Spotlight (macOS 27) は layer 23 にあり、候補ウィンドウの既定のレベル (3) より上に来る。
         // 意味のパネルと同じく .popUpMenu (101) を下限にして、格子が裏に隠れないようにする。
         level = NSWindow.Level(rawValue: max(level.rawValue, NSWindow.Level.popUpMenu.rawValue))
-        let newFrame = NSRect(origin: NSPoint(x: x, y: y), size: size)
+        let newFrame = placement.frame(size: contentSize, visibleFrame: area)
         // 格子が動いた・大きさが変わったら、前の位置に出した全文 (要件 102) を消す (マウスを動かせば出し直す)。
         if newFrame != frame { gridView.cancelFullText() }
         setFrame(newFrame, display: true)
@@ -184,7 +174,7 @@ final class GridCandidatePanel: NSPanel {
     }
 
     func hide() {
-        topLeft = nil
+        placement = nil
         gridView.clearHover()
         fullTextTip.hide()
         if isVisible { fader.hide(self, animated: false) }
