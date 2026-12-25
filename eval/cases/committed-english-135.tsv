@@ -1,0 +1,16 @@
+# 要件 135: 確定した英単語 (data・issue) が、次に日本語を確定するとかなに書き換わっていた (data Space wokakunin → だたをかくにん)。
+# ひと続きに打つと英字のままになる語は、分けて打っても英字のまま残す。Space で確定したときの空白も残す (google Space wokakunin と同じ)。
+data wokakunin	data をかくにん	full	要件 135
+main nokaigi	main のかいぎ	full	要件 135
+remote dekaigi	remote でかいぎ	full	要件 135
+issue wokakunin	issue をかくにん	full	要件 135
+message wookuru	message をおくる	full	要件 135
+session nokaishi	session のかいし	full	要件 135
+office niiku	office にいく	full	要件 135
+GitHub main wokakunin	GitHub main をかくにん	full	要件 135
+# 守り: 前の英語のおかげで英字になった語 (sushi・no・to) と、ひと続きでもかなになる語 (matcha・repo) は、今までどおり直す
+I love sushi gasuki	I love すしがすき	full	要件 135 (守り)
+New York no tenki	New York のてんき	full	要件 135 (守り)
+Google Chrome to ringo	Google Chrome とりんご	full	要件 135 (守り)
+matcha wonomu	まっちゃをのむ	full	要件 135 (守り)
+GitHub repo wokakunin	GitHub れぽをかくにん	full	要件 135 (守り。残る形)
