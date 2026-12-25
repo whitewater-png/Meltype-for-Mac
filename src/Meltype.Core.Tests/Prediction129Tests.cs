@@ -199,6 +199,7 @@ internal static class Prediction129Tests
             var k = Keyboard(new Engine(), dictionary: dictionary);
             k.Type(typed);
             Assert.Equal(expected, k.Host.View?.Predictions?.FirstOrDefault() ?? "(出ない)", $"{typed}: " + Predictions(k));
+            Assert.Equal(k.Host.View!.Predictions!.Count, k.Host.View.Predictions.Distinct().Count(), $"{typed}: 同じ語を 2 回出さない: " + Predictions(k));
         }
 
         // 短い読みは、子音を含む読みで覚える (お だけでは覚えない)
@@ -228,12 +229,15 @@ internal static class Prediction129Tests
         k.Type("ok");
         Assert.Equal("👌|OK", Predictions(k), "1 度選んだ語が上");
 
-        for (var i = 0; i < 10; i++) dictionary.Add("ありがt", $"有り難く{i}");
+        // 子音を除いた読みでだけ当たる語 6 個と、子音まで合う語 5 個 (合わせて 11 個)
+        for (var i = 0; i < 6; i++) dictionary.Add("ありがとう", $"有難う{i}");
+        for (var i = 0; i < 5; i++) dictionary.Add("ありがt", $"有り難く{i}");
         k = Keyboard(new Engine(), dictionary: dictionary);
         k.Type("arigat");
         var predictions = k.Host.View!.Predictions!;
         Assert.Equal(8, predictions.Count, "最大 8 個: " + Predictions(k));
         Assert.Equal(8, predictions.Distinct().Count(), "重ならない: " + Predictions(k));
+        Assert.True(predictions.Take(5).All(p => p.StartsWith("有り難く")), "子音まで合う語が先: " + Predictions(k));
     }
 
     [Test]
