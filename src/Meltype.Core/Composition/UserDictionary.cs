@@ -11,7 +11,7 @@ public sealed record UserWord(string Reading, string Word);
 
 /// <summary>
 /// ユーザー辞書 (%LOCALAPPDATA%\Meltype\userdict.txt、1 行に「読み[Tab]単語」)。
-/// 変換で最優先に使う: 変換する読みの中に登録した読みが含まれていれば、その部分は変換エンジンの区切りに関係なく
+/// 変換エンジンより先に使う: 変換する読みの中に登録した読みが含まれていれば、その部分は変換エンジンの区切りに関係なく
 /// 登録した単語にする (きごうとう → 記号等 を登録すると、きごうとうふくめ → 記号等|含め)。
 /// ただし、ユーザーが登録した語 (自作の専門用語集の語を含む) のうち読みが短い語 (拍数が CompositionController.InsideClauseMinReadingLength より短い語。拍数は小さいかな ゃゅょぁぃぅぇぉ を前の文字と合わせて 1 拍と数える。しゅう・じゅん は 3 文字でも 2 拍。
 /// 影響は、小さいかなを含み拍数が 3 未満の語だけ。読みはひらがなで数える。カタカナの読みは登録のときひらがなに直される) が
@@ -572,6 +572,18 @@ public sealed class UserDictionary
         foreach (var phrase in builtIn ?? []) if (!merged.Contains(phrase)) merged.Add(phrase);
         foreach (var term in bundled) if (!merged.Contains(term)) merged.Add(term);
         return merged;
+    }
+
+    /// <summary>
+    /// 読みに登録されている語のうち、利用者が自分で用意した語だけ: ユーザー辞書の語 (新しく登録したものが先) → 自作の専門用語集の語。
+    /// <see cref="Lookup"/> と違い、同梱の語句 (phrases.txt) と同梱の専門用語集の語は含まない (要件 130)。
+    /// </summary>
+    public IReadOnlyList<string> LookupUserWords(string reading)
+    {
+        var own = Current.ByReading.TryGetValue(reading, out var words) ? words : null;
+        var terms = Terms.LookupUserForced(reading);
+        if (terms.Count == 0) return own ?? [];
+        return own is null ? terms : [.. own.Concat(terms).Distinct()];
     }
 
     /// <summary>

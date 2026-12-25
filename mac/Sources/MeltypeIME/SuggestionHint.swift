@@ -49,7 +49,7 @@ final class SuggestionHint {
 
     /// duration 秒後に消す。nil なら hide() まで出し続ける。
     /// characterIndex: 位置を測る文字の添字。nil ならキャレット (selectedRange) で測る (確定の直後の登録提案のヒント)。
-    /// 変換中の文字があるときは 0 (変換中の文字の先頭) を渡す (格子の caretTopLeft と同じ測り方。打つたびに案内が横へ滑らない)。
+    /// 変換中の文字があるときは 0 (変換中の文字の先頭) を渡す (格子の lineRect と同じ測り方。打つたびに案内が横へ滑らない)。
     func show(_ text: String, near client: IMKTextInput, duration: TimeInterval? = 4, characterIndex: Int? = nil) {
         // 入力位置 (キャレット) の行の矩形。取れなければマウスの位置の近くに出す。
         var rect = NSRect.zero
