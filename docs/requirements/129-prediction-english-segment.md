@@ -113,8 +113,8 @@ scope: core
 - 前に崩れた予測を選んで確定したことがあると、その語は学習データに残り、`wi` や `ari` の予測に「ウィンドwsアプリ開発」「有賀to」が出る。今と同じで、直した後も変わらない。Tab で選んで Delete (fn + delete) を押すと消える。
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [ ] 正解表: 足さない (正解表は確定した文字だけを見るので、予測は測れない)。
-- [ ] テスト: `src/Meltype.Core.Tests/Prediction129Tests.cs` に足す。「赤」は実装前に落ちることを確かめる。「守り」は前後とも通り、書いてある改造で落ちることを確かめる
+- [x] 正解表: 足さない (正解表は確定した文字だけを見るので、予測は測れない)。
+- [x] テスト: `src/Meltype.Core.Tests/Prediction129Tests.cs` に足した (9 件。実装前は赤 4・守り 5 が書いてあるとおり、実装後は 9 件とも通る。守りは、書いてある改造を写しに入れて、それぞれ落ちることを確かめた)
   - `Req129_EnglishSegment_KeepsTypedLetters` (赤): 予測に渡る読みが、`windowsapuri` → `windowsあぷり`、`googlekensaku` → `googleけんさく`、`excelnohyou` → `excelのひょう`、`kyouhawindowsapuri` → `きょうはwindowsあぷり`、`GitHubnokanri` → `GitHubのかんり`。ライブ変換の ON・OFF とも
   - `Req129_Commit_LearnsShownReading` (赤): `windowsapuri` + Tab + Enter で、選んだ予測が確定し、学習の読みが `windowsあぷり`
   - `Req129_PendingConsonant_PredictsFromTypedKana` (赤): `arigat` → `ありが`、`toukyout` → `とうきょう`、`nihon` → `にほ`、`windowsapur` → `windowさぷ`。F6 の後の `arigat` も `ありが`
@@ -124,9 +124,9 @@ scope: core
   - `Req129_RegisteredReadingWithConsonant_StillPredicted` (守り。minimum 4 を外す改造で落ちる): `おt`・`おk`・`tしゃつ` を登録し、`ot`・`ok`・`tsha` で出る
   - `Req129_JapaneseReading_Unchanged` (守り。読みの途中の英字まで除く改造で落ちる): 日本語だけの打鍵で、子音で止まっていないとき、読みが今と同じ。`3dpurinta`・`3gatsu`・`apuri`・`tshatsu` を含む
   - `Req129_EndsWithEnglish_StillNoPrediction` (守り。`EndsWithEnglish` を外す改造で落ちる): `google`・`kyouhagoogle`
-- [ ] 回帰なし: `tools/eval-compare.sh` (base origin/main) の broken 0、Core のテスト全件通過
-- [ ] 製品と同じ経路での確認 (道具はリポジトリの外にあるので、結果を PR に貼る): 上の表の 9 つの打鍵で、英単語のかな崩れ (ウィンドws・ウィンドw・ごおgぇ・えxせl・ゾおm) と、子音のくっついた候補 (有賀to・東京to・仁保no) が 1 つも出ない。400 入力で、表示の英単語が欠けた候補が 0 件 (`safari` → サファリ を除く)。`50c`・`10k`・`3dpurinta` の予測が今と同じ
-- [ ] 文書: `README.md` の予測変換の「英語と判定した語には出ません」を、「英単語で終わっているときは出ません。英単語の後ろに日本語を打つと、英単語を残したまま予測します」という意味の文に直す
+- [x] 回帰なし: `tools/eval-compare.sh` (base origin/main) の broken 0、Core のテスト全件通過 (下の「測った結果」)
+- [x] 製品と同じ経路での確認 (道具はリポジトリの外にあるので、結果を PR に貼る): 上の表の 9 つの打鍵で、英単語のかな崩れ (ウィンドws・ウィンドw・ごおgぇ・えxせl・ゾおm) と、子音のくっついた候補 (有賀to・東京to・仁保no) が 1 つも出ない。400 入力で、表示の英単語が欠けた候補が 0 件 (`safari` → サファリ を除く)。`50c`・`10k`・`3dpurinta` の予測が今と同じ
+- [x] 文書: `README.md` の予測変換の「英語と判定した語には出ません」を、「英単語で終わっているときは出ません。英単語の後ろに日本語を打つと、英単語を残したまま予測します」という意味の文に直す
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 - [ ] TextEdit: `windowsapuri` と打つ → 予測に「windowsアプリ開発」のような、英単語が崩れない候補が出る。「ウィンドws」は出ない
@@ -144,6 +144,13 @@ scope: core
 - Swift の変更が要る。
 - 日本語だけの入力で、「受け入れる変化」に書いたもの以外に、正しい予測が出なくなる形が見つかる。
 
+## 測った結果 (2026-12-25、実装したコード)
+- 製品と同じ経路 (実装したコードを組み込んだ版。入力欄は通さない): 上の表の 9 つの打鍵に、崩れた候補は 0 件。400 入力では、英単語の欠けた候補がある入力が 172 件 → 0 件 (353 件で数えると 140 → 0)。今正しい 33 件の予測は 1 つも消えない。`50c`・`10k`・`kyouha10k`・`3dpurinta`・`TVbangumi` は今と同じ。
+- 子音で終わる 677 か所: 崩れた候補がある所が 486 → 0 (英字を含む候補は 16 か所で、どれも Zoom・SNS のような普通の語)。点滅は 1 語あたり 2.1 → 1.6 回。
+- `windowsapuri` + Tab + Enter は「windowsアプリ開発」が確定し、`windowsあぷり` で覚える。`arigat` + Tab + Enter は「ありがとう」が確定し、`ありが` で覚える。
+- 回帰ゲート (base origin/main `607838c3`): broken 0 / fixed 0 (1321/1422)。Core のテスト 1715/1715 (うち 2 件は、実機データの写しを渡していないので中身をスキップ)。
+- `tools/boundary-sweep.sh` は流していない (英語かどうかの判定と確定する文字は変えていないため)。
+
 ## 測れていないこと
 - 実機の入力欄での見え方 (一覧の点滅・位置)。上の数字は、製品と同じ経路を入力欄なしで動かしたもの。
 - 利用者の学習・ユーザー辞書が入った状態。
@@ -156,3 +163,4 @@ scope: core
 - 2026-12-25 査読 2 周目: 止める 1・直す 3。数字のすぐ後ろの英字を除くと `50c` の「50cm」などが消えることを直し、カタカナが英字になる型・件数の数え方・冒頭の選択肢の結果を足した。直した後の 3 周目の査読はしていない。
 - minimum の 1〜4 を入れた試作で、今の Core のテスト 1706 件が全部通り、上の数字も同じだった。日本語だけの 1,848,987 打鍵で、「見えている文字」と今の読みの違いは 0 件だった。
 - 製品と同じ経路の道具: `mac/build.sh --no-install` で作る版の写しに、打鍵を標準入力から読んで表示・予測・候補を書き出す口 (`--view-probe`) を足したもの。`ProductEval.swift` と同じく、保存場所を一時フォルダーに向ける。コミットしていない。
+- 2026-12-25 11:32 リョウさんの承認を受けて実装 (1 周)。`CompositionText.PredictionReading` を足し、`RefreshPredictions` と `CommitPrediction` で使う。登録した語を子音つきの読みで引く分は、変換エンジンと履歴を外した `CollectPredictions` をもう 1 度呼ぶ。
