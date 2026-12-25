@@ -1,0 +1,13 @@
+# 本家 (yksr-melt/Meltype) の #3568・#3202 に報告された -てえ (oshietee・utaitee) の形で、この fork のかなが今も合うものを守る行。期待は今の Mac 版 Core の出力 (今も当たる行)。
+# 一般アプリで、-てえ が英字の tee に割れないこと。漢字の区切り (教えてえ か 教えて絵 か) はここでは測れず、#3568 の症状が fork で起きるかは未確認。
+# 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打った結果を測る。実機の記録ではない。
+# 出典の docs/voice/<日付>.md は、ブランチ voice/<日付> にある (main には無い)。
+# カテゴリ: 要件 128 (docs/requirements/128-tee-guard.md)
+oshietee	おしえてえ	full	本家 #3568 (本家では 教えて絵。docs/voice/2026-12-25.md 候補 2)
+wasuretee	わすれてえ	full	本家 #3568 (本家では 忘れて絵。docs/voice/2026-12-25.md 候補 2)
+kimetee	きめてえ	full	本家 #3568 (docs/voice/2026-12-25.md 候補 2)
+benkyoushitee	べんきょうしてえ	full	本家 #3568 (docs/voice/2026-12-25.md 候補 2)
+utaitee	うたいてえ	full	本家 #3202 (本家では うたいtee。docs/voice/2026-12-16.md 候補 3)
+kakitee	かきてえ	full	本家 #3202 (docs/voice/2026-12-16.md 候補 3)
+shitee	してえ	full	docs/voice/2026-12-16.md 候補 3 (作例)
+tabetee	たべてえ	full	docs/voice/2026-12-25.md 候補 2 (作例)
