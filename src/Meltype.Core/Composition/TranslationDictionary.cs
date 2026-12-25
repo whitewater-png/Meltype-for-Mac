@@ -122,7 +122,7 @@ public sealed class TranslationDictionary
 
 /// <summary>
 /// 選んだ英訳の記録 (%LOCALAPPDATA%\Meltype\translations.json)。普通の変換の学習より弱く効かせる:
-/// 1 回選んだら英訳の中で先頭に、2 回以上なら変換エンジンの 1 番目の候補のすぐ後ろ (2 番目) に出す。1 番目にはしない。
+/// 1 回選んだら英訳の中で先頭に、2 回以上なら 1 番目の候補のすぐ後ろ (2 番目。登録した語などがあれば、その次) に出す。1 番目にはしない。
 /// </summary>
 public sealed class TranslationHistory
 {

@@ -248,7 +248,7 @@ public sealed class CompositionOptions
     /// <summary>英語とも日本語とも読める語を、次の語の文脈に合わせて確定し直すか。</summary>
     public Func<bool> AutoCorrect { get; init; } = () => true;
 
-    /// <summary>ユーザー辞書 (変換で最優先に使う)。</summary>
+    /// <summary>ユーザー辞書 (変換エンジンより先に使う)。</summary>
     public UserDictionary? UserDictionary { get; init; }
 
     /// <summary>英語か日本語かの自動判定の強さ。</summary>
@@ -449,6 +449,12 @@ public sealed partial class CompositionController
         /// 候補の 2 番目にその変換を置き、選ぶと文節がその読みに戻る (<see cref="CompositionController.TakeLongerReading"/>)。
         /// </summary>
         public (string Reading, string Text)? Longer { get; set; }
+
+        /// <summary>
+        /// 「2 番目に出す」決まりで足した候補を、前に並べる順に (要件 134): 計算の記号 (1たす1 → 1+1)、2 回以上選んだ英訳。
+        /// <see cref="CompositionController.Expand"/> が、変換エンジンの一覧の後ろに回さないために使う。読みから候補を作り直すときは捨てる。null は「なし」。
+        /// </summary>
+        public List<string>? Raised { get; set; }
 
         /// <summary>この文節の読みを打ったときの英字 (あぴ → api)。分からなければ null。</summary>
         public string? Raw { get; set; }
@@ -2134,7 +2140,8 @@ public sealed partial class CompositionController
 
     /// <summary>
     /// 英訳の候補 (複雑な → complex, complicated …) を、日本語の候補の後ろに足す。
-    /// 選んだことのある英訳は前に出す: 1 回なら英訳の中の先頭、2 回以上なら 2 番目 (変換エンジンの 1 番目の候補は動かさない)。
+    /// 選んだことのある英訳は前に出す: 1 回なら英訳の中の先頭、2 回以上なら 2 番目 (変換エンジンの 1 番目の候補は動かさない。
+    /// 元の区切りの変換・登録した語・計算の記号があれば、その次。<see cref="Expand"/>)。
     /// </summary>
     private void AddTranslations(Clause clause)
     {
@@ -2149,6 +2156,7 @@ public sealed partial class CompositionController
         if (often is not null)
         {
             clause.Candidates.Insert(Math.Min(1, clause.Candidates.Count), often);
+            (clause.Raised ??= []).Add(often);
             words.Remove(often);
         }
         clause.Candidates.AddRange(words);
@@ -2616,7 +2624,7 @@ public sealed partial class CompositionController
     /// 数字のすぐ後ろの計算の言葉の文節に、記号の候補を足す (3かける4 → 3×4、1たす1 → 1+1: 本家 #321・#293)。
     /// かける・わる は、前が数字で、後ろが数字か文の終わりのときだけ記号を最初の候補にする (その文字列を返す)。
     /// 後ろに言葉が続く (3かける人、10わるい) ときは動詞なので動かさない。
-    /// たす・ひく などは動詞 (足す・引く) のことも多いので、2 番目の候補に足すだけ (null を返す)。
+    /// たす・ひく などは動詞 (足す・引く) のことも多いので、2 番目の候補に足すだけ (null を返す)。変換エンジンの一覧の後ろに回らないよう、印を付ける (<see cref="Clause.Raised"/>)。
     /// 5分かける・3時間かける のように、数字と かける の間に単位があれば前が数字ではないので何もしない。
     /// + - = の全角・半角は、前の数字に合わせる。
     /// </summary>
@@ -2660,6 +2668,7 @@ public sealed partial class CompositionController
         if (engine.IndexOfAny(MathSymbols) >= 0) return null;
         clause.Candidates.Remove(text);
         clause.Candidates.Insert(Math.Min(1, clause.Candidates.Count), text);
+        (clause.Raised ??= []).Add(text);
         return null;
     }
 
@@ -3211,6 +3220,7 @@ public sealed partial class CompositionController
 
     /// <summary>
     /// 変換中に文節を選んだときに、変換エンジンの候補の一覧 (はし → 橋 端 箸 …) を 2 番目以降に足す。
+    /// 一覧より前に残すもの: 元の区切りの変換 (要件 044) → 利用者が登録した語 (要件 130) → 計算の記号 → 2 回以上選んだ英訳 (要件 134)。
     /// 打つたびには呼ばない (時間がかかることがあるため。ライブ変換では呼ばない)。今選んでいる候補はそのまま選んだ状態にする。
     /// </summary>
     private void Expand(Clause clause)
@@ -3219,6 +3229,13 @@ public sealed partial class CompositionController
         if (_options.MoreCandidates is not { } more) return;
         var current = clause.Text;
         var merged = new List<string> { clause.Candidates[0] };
+        // 利用者が登録した語 (1 番目が学習した語・文脈の手がかりの語のとき 2 番目以降にある) と、「2 番目に出す」決まりの候補 (計算の記号・2 回以上選んだ英訳) を、
+        // エンジンの一覧 (最大 30 個) の後ろに回さない (要件 130・134)。
+        // 同梱の語句・同梱の専門用語集の語は動かさない。変換中の Delete で外した登録語は、もう候補に無いので戻らない (要件 072)
+        foreach (var word in (_options.UserDictionary?.LookupUserWords(clause.Reading) ?? []).Concat(clause.Raised ?? []))
+        {
+            if (clause.Candidates.Contains(word) && !merged.Contains(word)) merged.Add(word);
+        }
         foreach (var candidate in more(clause.Reading).Select(c => NormalizeHalfWidth(c, clause.Reading)).Concat(clause.Candidates.Skip(1)))
         {
             if (!merged.Contains(candidate)) merged.Add(candidate);
@@ -3345,6 +3362,7 @@ public sealed partial class CompositionController
         clause.Candidates = JapaneseCandidates(clause.Reading, null, out var dateTexts);
         clause.DateTimeTexts = dateTexts;
         clause.Longer = null;
+        clause.Raised = null;
         // 読みが変わったので候補一覧は引き直す。選択中の文節は伸縮前に開いた印 (Expanded) が残っていて、
         // 以後 Expand が呼ばれず作り直した 3〜4 件に固定されていた (Q26)。
         clause.Expanded = false;
@@ -4772,20 +4790,34 @@ public sealed partial class CompositionController
         _predictions = [];
     }
 
-    /// <summary>変換前の表示のたびに、今の読みで予測候補を引き直す (英語と判定した語・表示モードが日本語でないときは出さない)。</summary>
+    /// <summary>
+    /// 変換前の表示のたびに、今の読みで予測候補を引き直す (英語で終わっているとき・表示モードが日本語でないときは出さない)。
+    /// 読みは、見えているとおりの文字から打ちかけの子音を除いたもの (<see cref="CompositionText.PredictionReading"/>。要件 129)。
+    /// </summary>
     private void RefreshPredictions()
     {
-        var reading = _text.AllKana(final: false);
+        _predictions = [];
         // 固定した文節があるときは、予測を出さない (予測を確定すると固定した文節が消えてしまうため)。
-        if (_headCount == 0 && _options.Prediction() && _text.Mode is DisplayMode.Auto or DisplayMode.Hiragana && !_text.IsAlphanumeric && !EndsWithEnglish(final: false) &&
-            reading.Length >= _options.PredictionMinLength())
+        if (_headCount == 0 && _options.Prediction() && _text.Mode is DisplayMode.Auto or DisplayMode.Hiragana && !_text.IsAlphanumeric && !EndsWithEnglish(final: false))
         {
-            _predictions = CollectPredictions(reading, _options.UserDictionary, _options.History, _options.Predictions, _forgottenPredictions);
+            var reading = _text.PredictionReading(out var shown);
+            if (reading.Length >= _options.PredictionMinLength())
+                _predictions = CollectPredictions(reading, _options.UserDictionary, _options.History, _options.Predictions, _forgottenPredictions);
+            if (RegisteredPredictions(reading, shown) is { Count: > 0 } registered)
+                _predictions = [.. registered.Concat(_predictions).Distinct().Take(MaxPredictions)];
         }
-        else _predictions = [];
         if (_predictions.Count == 0) _predicting = false;
         else _predictionIndex = Math.Min(_predictionIndex, _predictions.Count - 1);
     }
+
+    /// <summary>
+    /// 英字の入る読みの登録 (おk → OK) を、末尾の子音を除く前の読み (shown) で引いた語 (要件 129)。予測の先頭に置く。除いた子音が無ければ空。
+    /// 辞書の語だけを引く: この読みを変換エンジンに聞くと崩れた語 (有賀to) が返り、履歴にもそれを選んだ記録が残っていることがある。
+    /// </summary>
+    private List<string> RegisteredPredictions(string reading, string shown) =>
+        shown.Length > reading.Length && shown.Length >= _options.PredictionMinLength()
+            ? CollectPredictions(shown, _options.UserDictionary, _options.History, null, _forgottenPredictions, dictionaryOnly: true)
+            : [];
 
     /// <summary>
     /// 予測候補を、ユーザー辞書 → 専門用語集 → 変換エンジン → 変換履歴の順に集める (重複と、読みそのままのひらがなは除く。最大 8 個)。
@@ -4797,7 +4829,7 @@ public sealed partial class CompositionController
     /// 今までどおり、ユーザー辞書・専門用語集で 8 個に満たないときだけ呼ぶ。
     /// </summary>
     internal static List<string> CollectPredictions(string reading, UserDictionary? userDictionary, ConversionHistory? conversionHistory,
-        Func<string, IReadOnlyList<string>>? predictions, IReadOnlySet<string> forgotten)
+        Func<string, IReadOnlyList<string>>? predictions, IReadOnlySet<string> forgotten, bool dictionaryOnly = false)
     {
         var usage = conversionHistory?.Usage() ?? [];
         double Used(string word) => usage.TryGetValue(word, out var score) ? score : 0;
@@ -4814,6 +4846,8 @@ public sealed partial class CompositionController
                 foreach (var word in termSource.PredictUserTerms(reading).OrderByDescending(Used)) yield return word;
                 foreach (var word in termSource.PredictTerms(reading).OrderByDescending(Used)) yield return word;
             }
+            // 辞書の語だけを引くとき (RegisteredPredictions)。履歴は、使った実績の順に並べるためだけに使う
+            if (dictionaryOnly) yield break;
             if (reading.Length <= MaxPredictionReadingLength && predictions?.Invoke(reading) is { } engine)
             {
                 foreach (var word in engine.OrderByDescending(Used).Where(w => !forgotten.Contains(w))) yield return word;
@@ -4899,7 +4933,9 @@ public sealed partial class CompositionController
     /// <summary>予測候補を確定する。読み → 語を履歴に「予測から」の印つきで覚えて、次から予測の上位に出す (変換の最初の候補にはしない。Q17)。</summary>
     private void CommitPrediction(string text)
     {
-        var reading = _text.AllKana(final: false);
+        // 予測を引いた読みで覚える (要件 129)。子音を除く前の読みで引いた登録語 (おk → OK) は、その読みで覚える
+        var reading = _text.PredictionReading(out var shown);
+        if (RegisteredPredictions(reading, shown).Contains(text)) reading = shown;
         CommitText(text, english: false, _text.TypedRaw, hasJapanese: true);
         _options.History?.Remember(reading, text, fromPrediction: true);
     }
