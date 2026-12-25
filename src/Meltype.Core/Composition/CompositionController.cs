@@ -450,6 +450,12 @@ public sealed partial class CompositionController
         /// </summary>
         public (string Reading, string Text)? Longer { get; set; }
 
+        /// <summary>
+        /// 「2 番目に出す」決まりで足した候補を、前に並べる順に (要件 134): 計算の記号 (1たす1 → 1+1)、2 回以上選んだ英訳。
+        /// <see cref="CompositionController.Expand"/> が、変換エンジンの一覧の後ろに回さないために使う。読みから候補を作り直すときは捨てる。null は「なし」。
+        /// </summary>
+        public List<string>? Raised { get; set; }
+
         /// <summary>この文節の読みを打ったときの英字 (あぴ → api)。分からなければ null。</summary>
         public string? Raw { get; set; }
 
@@ -2134,7 +2140,8 @@ public sealed partial class CompositionController
 
     /// <summary>
     /// 英訳の候補 (複雑な → complex, complicated …) を、日本語の候補の後ろに足す。
-    /// 選んだことのある英訳は前に出す: 1 回なら英訳の中の先頭、2 回以上なら 2 番目 (変換エンジンの 1 番目の候補は動かさない)。
+    /// 選んだことのある英訳は前に出す: 1 回なら英訳の中の先頭、2 回以上なら 2 番目 (変換エンジンの 1 番目の候補は動かさない。
+    /// 元の区切りの変換・登録した語・計算の記号があれば、その次。<see cref="Expand"/>)。
     /// </summary>
     private void AddTranslations(Clause clause)
     {
@@ -2149,6 +2156,7 @@ public sealed partial class CompositionController
         if (often is not null)
         {
             clause.Candidates.Insert(Math.Min(1, clause.Candidates.Count), often);
+            (clause.Raised ??= []).Add(often);
             words.Remove(often);
         }
         clause.Candidates.AddRange(words);
@@ -2616,7 +2624,7 @@ public sealed partial class CompositionController
     /// 数字のすぐ後ろの計算の言葉の文節に、記号の候補を足す (3かける4 → 3×4、1たす1 → 1+1: 本家 #321・#293)。
     /// かける・わる は、前が数字で、後ろが数字か文の終わりのときだけ記号を最初の候補にする (その文字列を返す)。
     /// 後ろに言葉が続く (3かける人、10わるい) ときは動詞なので動かさない。
-    /// たす・ひく などは動詞 (足す・引く) のことも多いので、2 番目の候補に足すだけ (null を返す)。
+    /// たす・ひく などは動詞 (足す・引く) のことも多いので、2 番目の候補に足すだけ (null を返す)。変換エンジンの一覧の後ろに回らないよう、印を付ける (<see cref="Clause.Raised"/>)。
     /// 5分かける・3時間かける のように、数字と かける の間に単位があれば前が数字ではないので何もしない。
     /// + - = の全角・半角は、前の数字に合わせる。
     /// </summary>
@@ -2660,6 +2668,7 @@ public sealed partial class CompositionController
         if (engine.IndexOfAny(MathSymbols) >= 0) return null;
         clause.Candidates.Remove(text);
         clause.Candidates.Insert(Math.Min(1, clause.Candidates.Count), text);
+        (clause.Raised ??= []).Add(text);
         return null;
     }
 
@@ -3210,7 +3219,8 @@ public sealed partial class CompositionController
     }
 
     /// <summary>
-    /// 変換中に文節を選んだときに、変換エンジンの候補の一覧 (はし → 橋 端 箸 …) を 2 番目以降に足す。利用者が登録した語は、一覧より前に残す (要件 130)。
+    /// 変換中に文節を選んだときに、変換エンジンの候補の一覧 (はし → 橋 端 箸 …) を 2 番目以降に足す。
+    /// 一覧より前に残すもの: 元の区切りの変換 (要件 044) → 利用者が登録した語 (要件 130) → 計算の記号 → 2 回以上選んだ英訳 (要件 134)。
     /// 打つたびには呼ばない (時間がかかることがあるため。ライブ変換では呼ばない)。今選んでいる候補はそのまま選んだ状態にする。
     /// </summary>
     private void Expand(Clause clause)
@@ -3219,9 +3229,10 @@ public sealed partial class CompositionController
         if (_options.MoreCandidates is not { } more) return;
         var current = clause.Text;
         var merged = new List<string> { clause.Candidates[0] };
-        // 利用者が登録した語は、1 番目が学習した語・文脈の手がかりの語のとき 2 番目以降にある。エンジンの一覧 (最大 30 個) の後ろに回さない (要件 130)。
+        // 利用者が登録した語 (1 番目が学習した語・文脈の手がかりの語のとき 2 番目以降にある) と、「2 番目に出す」決まりの候補 (計算の記号・2 回以上選んだ英訳) を、
+        // エンジンの一覧 (最大 30 個) の後ろに回さない (要件 130・134)。
         // 同梱の語句・同梱の専門用語集の語は動かさない。変換中の Delete で外した登録語は、もう候補に無いので戻らない (要件 072)
-        foreach (var word in _options.UserDictionary?.LookupUserWords(clause.Reading) ?? [])
+        foreach (var word in (_options.UserDictionary?.LookupUserWords(clause.Reading) ?? []).Concat(clause.Raised ?? []))
         {
             if (clause.Candidates.Contains(word) && !merged.Contains(word)) merged.Add(word);
         }
@@ -3351,6 +3362,7 @@ public sealed partial class CompositionController
         clause.Candidates = JapaneseCandidates(clause.Reading, null, out var dateTexts);
         clause.DateTimeTexts = dateTexts;
         clause.Longer = null;
+        clause.Raised = null;
         // 読みが変わったので候補一覧は引き直す。選択中の文節は伸縮前に開いた印 (Expanded) が残っていて、
         // 以後 Expand が呼ばれず作り直した 3〜4 件に固定されていた (Q26)。
         clause.Expanded = false;
