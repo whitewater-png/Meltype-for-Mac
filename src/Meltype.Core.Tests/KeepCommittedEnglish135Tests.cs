@@ -157,7 +157,7 @@ internal static class KeepCommittedEnglish135Tests
                 var k = new CompositionTests.Keyboard(languages: memory) { ContextualLearning = true };
                 k.Type("GitHub token wotsukau\n");
                 Assert.Equal("GitHub token をつかう", k.Host.Document);
-                // 日本語の後ろでは かな と覚えていても、英語の後ろの答え (今の文脈の答え) を先に見る
+                // 日本語の後ろでは かな と覚えていても、英語の後ろの答え (今の文脈の答え) が英字なら残す
                 Learn(memory, afterEnglish: false, "token", english: false, times: 1);
                 var both = new CompositionTests.Keyboard(languages: memory) { ContextualLearning = true };
                 both.Type("GitHub token wotsukau\n");
