@@ -248,7 +248,7 @@ public sealed class CompositionOptions
     /// <summary>英語とも日本語とも読める語を、次の語の文脈に合わせて確定し直すか。</summary>
     public Func<bool> AutoCorrect { get; init; } = () => true;
 
-    /// <summary>ユーザー辞書 (変換で最優先に使う)。</summary>
+    /// <summary>ユーザー辞書 (変換エンジンより先に使う)。</summary>
     public UserDictionary? UserDictionary { get; init; }
 
     /// <summary>英語か日本語かの自動判定の強さ。</summary>

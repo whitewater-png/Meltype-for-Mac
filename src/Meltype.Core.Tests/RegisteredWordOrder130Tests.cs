@@ -185,6 +185,24 @@ internal static class RegisteredWordOrder130Tests
     }
 
     [Test]
+    public static void Req130_BundledTerms_NotMoved()
+    {
+        // 同梱の専門用語集の語 (4 文字の読みは強制型、3 文字の読みは候補追加型) も、エンジンの一覧の後ろのまま
+        foreach (var (typed, reading, term, learned) in new[] { ("shosen", "しょせん", "諸仙", "初戦"), ("shuu", "しゅう", "蒐", "州") })
+        {
+            foreach (var register in new[] { false, true })
+            {
+                var dictionary = register ? Words((reading, "登録語")) : Words();
+                dictionary.LoadTerms(["しょせん\t諸仙\nしゅう\t蒐\n"]);
+                var k = Keyboard(dictionary, Learned(reading, learned));
+                k.Type(typed + " ");
+                var candidates = k.Host.View!.Candidates.ToList();
+                Assert.True(candidates.IndexOf(term) > candidates.IndexOf(Lists[reading][^1]), $"{term} (登録 {register}): " + string.Join("・", candidates));
+            }
+        }
+    }
+
+    [Test]
     public static void Req130_HiddenRegisteredWord_StaysHidden()
     {
         // 変換中の Delete で外した登録語 (要件 072) を、置き直しで戻さない
