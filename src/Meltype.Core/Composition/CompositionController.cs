@@ -3740,8 +3740,9 @@ public sealed partial class CompositionController
     /// <summary>
     /// 直前に確定した語。英語とも日本語とも読める語 (i, sushi) を文脈が分からないまま確定したとき、
     /// 次の語で文脈がはっきりしたら確定し直す (I want: 「胃」→「I」)。キャレットが動いたら (ほかのキー・クリック) 無効。
+    /// KeepEnglish = 英字で確定した語のうち、後ろに日本語が続いても英字のままにする語 (<see cref="StaysEnglishBeforeJapanese"/>。要件 135)。
     /// </summary>
-    private sealed record CommitRecord(string Text, string Raw, bool English, bool SpaceIntended);
+    private sealed record CommitRecord(string Text, string Raw, bool English, bool SpaceIntended, bool KeepEnglish);
 
     /// <summary>
     /// 確定後の F10 / F6 (<see cref="TryToggleLastWord"/>) で直せる、直前に確定した 1 回分。表示した文字・打った英字・英語の区間があるか・日本語の区間があるか・確定した時刻。
@@ -4328,6 +4329,19 @@ public sealed partial class CompositionController
         previous.Raw == "to" && EnglishWordBeforeRecord(previous) is { } word && WordsBeforeToBeforeProperNoun.Contains(word);
 
     /// <summary>
+    /// 英字で確定した語 (raw) が、すぐ後ろに日本語を続けて打っても英字のままになる語か (datawo → dataを。要件 135)。data・issue のような語と、英字と覚えた語が当たる。
+    /// 前の英語のおかげで英字になった語 (I love の後の sushi。続けて打つと すしを) は当たらず、今までどおり日本語に確定し直す。
+    /// 助詞と同じ綴りの to・no・he は、英字と覚えていても、英語の名前の後ろでは助詞のつもりのことが多いので除く (Google Chrome to ringo → とりんご)。
+    /// </summary>
+    private bool StaysEnglishBeforeJapanese(string raw)
+    {
+        if (ParticleLikeWords.Contains(raw)) return false;
+        var text = new CompositionText(_detector) { Level = _options.Level };
+        foreach (var c in raw + "wo") text.Append(c);
+        return text.Segments(final: true) is [{ IsEnglish: true } first, ..] && first.Raw == raw;
+    }
+
+    /// <summary>
     /// 今確定しようとしている語 (raw) で文脈がはっきりしたら、直前に確定した英語とも日本語とも読める語を確定し直す。
     /// 例: 「i」を Space で「胃」にした後に want と打つ → 「I want」、「sushi 」の後に「がすき」 → 「すしがすき」。
     /// </summary>
@@ -4352,6 +4366,8 @@ public sealed partial class CompositionController
         }
         else if (previous.English && !english && !_detector.IsAmbiguousWord(raw) && raw.Any(char.IsAsciiLetter))
         {
+            // 前の文脈が無くても英字の語 (data・issue) と、英字と覚えた語は、後ろに日本語が続いても英字のまま (dataを確認。要件 135)。
+            if (previous.KeepEnglish) return;
             // 英語の機能語のすぐ後ろで確定した語 (Are you・I want to go) は、後ろに日本語が続いても英語のまま (Are you すし？)。
             if (StaysEnglishAfterFunctionWord(previous)) return;
             // 英語で確定した語を日本語に (Space で空白を入れていたら取る)。
@@ -4641,7 +4657,8 @@ public sealed partial class CompositionController
         {
             // 前の語の後に Space で区切って続けたときだけつなげる (それ以外は新しい並び)。
             if (_correctable.Count > 0 && !_correctable[^1].SpaceIntended) ClearCorrectable();
-            _correctable.Add(new CommitRecord(text, raw, english, spaceIntended));
+            // 英字のままにする語かは、ここで決める。次の語を確定するときに調べると、設定「学習を前の文脈ごとに分ける」では、覚えた語の答えが変わっている (要件 135)。
+            _correctable.Add(new CommitRecord(text, raw, english, spaceIntended, KeepEnglish: english && StaysEnglishBeforeJapanese(raw)));
             if (_correctable.Count > MaxCorrectable) _correctable.RemoveAt(0);
         }
         else ClearCorrectable();
