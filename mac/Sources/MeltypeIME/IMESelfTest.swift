@@ -396,14 +396,26 @@ enum IMESelfTest {
         let rightLowList = NSRect(x: screen.maxX - 180, y: rightLowLine.maxY + 1, width: 180, height: 266)
         let rightLow = place(2, list: rightLowList, line: rightLowLine, cellWidth: 120)
         check(rightLow.maxX == screen.maxX && rightLow.minY == rightLowList.minY, "右下の隅でも、行のすぐ上で右の端からはみ出さない")
-        check(place(2, list: NSRect(x: -20, y: below.minY, width: 180, height: 266), line: middle).minX == screen.minX, "左の端からはみ出さない")
+        check(place(2, list: nil, line: NSRect(x: -20, y: 700, width: 1, height: 14)).minX == screen.minX, "左の端からはみ出さない")
         check(place(2, list: below, line: middle, on: NSRect(x: 200, y: 42, width: 400, height: 1248)).minX == below.minX, "画面より広い格子は、前と同じく左端を一覧にそろえたまま")
         // 画面が 2 枚 (右隣に並ぶ)。右の端の広い格子 (幅 608) は、格子の真ん中で画面を決めると隣へ移る
         let screens = [(frame: NSRect(x: 0, y: 0, width: 2056, height: 1329), visibleFrame: screen),
                        (frame: NSRect(x: 2056, y: 0, width: 1920, height: 1080), visibleFrame: NSRect(x: 2056, y: 0, width: 1920, height: 1055))]
         let atRight = GridPlacement.beside(list: rightList, line: rightLine, mouse: .zero)
-        check(atRight.visibleFrame(screens: screens) == screen && atRight.visibleFrame(screens: Array(screens.reversed())) == screen, "格子は一覧が出ていた画面に出す (隣の画面へ移らない)")
-        check(GridPlacement.beside(list: nil, line: nil, mouse: NSPoint(x: 9000, y: 0)).visibleFrame(screens: screens) == nil, "どの画面にも無い点なら nil (呼ぶ側が今の画面を使う)")
+        check(atRight.area(screens: screens) == screen && atRight.area(screens: Array(screens.reversed())) == screen, "格子は一覧が出ていた画面に出す (隣の画面へ移らない)")
+        check(GridPlacement.beside(list: nil, line: nil, mouse: NSPoint(x: 9000, y: 0)).area(screens: screens) == nil, "どの画面にも無い点なら nil (呼ぶ側が今の画面を使う)")
+
+        // 全画面のアプリ: Dock は隠れているのに、見える範囲 (visibleFrame) は Dock の高さ (42pt) の分だけ狭いまま。macOS の一覧はそこにも出る
+        // (2026-12-25 に実機のいちばん下の行で測った値: 一覧の下端 22pt・上端 288pt)。
+        let lowest = NSRect(x: 5, y: 7, width: 1, height: 14)
+        let inDockStrip = GridPlacement.beside(list: NSRect(x: 5, y: 22, width: 195, height: 266), line: lowest, mouse: .zero)
+        check([1, 2, 11, 12].allSatisfy { inDockStrip.frame(size: grid($0), visibleFrame: inDockStrip.area(screens: screens) ?? .zero).minY == 22 },
+              "全画面のいちばん下の行でも、一覧と同じ所 (行のすぐ上) に出す")
+        let sideDock = [(frame: screens[0].frame, visibleFrame: NSRect(x: 80, y: 0, width: 1976, height: 1290))]   // Dock が左にあるとき
+        check(inDockStrip.frame(size: grid(2), visibleFrame: inDockStrip.area(screens: sideDock) ?? .zero).origin == NSPoint(x: 5, y: 22),
+              "Dock が左にあっても、左端は一覧にそろえる")
+        let stickingOut = GridPlacement.beside(list: NSRect(x: 5, y: -10, width: 195, height: 266), line: nil, mouse: .zero)
+        check(stickingOut.area(screens: screens) == NSRect(x: 0, y: 0, width: 2056, height: 1290), "一覧の枠が画面からはみ出していても、画面の外までは使わない")
 
         // 行の位置が分からない・一覧から離れている: 前と同じ位置 (一覧の上端から下へ、入らなければ上へ。数値で固定)
         let before: [(rows: Int, minY: CGFloat)] = [(2, 303), (11, 105), (12, 83), (15, 369)]
@@ -420,7 +432,7 @@ enum IMESelfTest {
               "一覧の枠が取れなければ行のすぐ下、入らなければすぐ上 (行を覆わない)")
         let secondLine = NSRect(x: 3000, y: 500, width: 1, height: 14)   // 2 枚目の画面の行
         let alone = GridPlacement.beside(list: nil, line: secondLine, mouse: .zero)
-        check(alone.x == secondLine.minX && alone.visibleFrame(screens: screens) == screens[1].visibleFrame, "一覧の枠が取れなければ、左端も出す画面も行に合わせる")
+        check(alone.x == secondLine.minX && alone.area(screens: screens) == screens[1].visibleFrame, "一覧の枠が取れなければ、左端も出す画面も行に合わせる")
         check(GridPlacement.beside(list: nil, line: nil, mouse: NSPoint(x: 500, y: 600)).frame(size: grid(2), visibleFrame: screen).origin == NSPoint(x: 500, y: 534),
               "一覧も行も取れなければ、今までどおりマウスの位置から下へ")
 
@@ -432,24 +444,28 @@ enum IMESelfTest {
         check(screen.contains(tip) && !tip.intersects(cell), "行の上の格子でも、全文は画面の中に収まり、マスに重ならない")
 
         // 総当たり: 画面 (2 枚目は座標が負)・行の高さと位置・一覧の高さとすき間・格子の行の数を変える。一覧は macOS と同じく、下に入れば下、入らなければ上に置く。
+        // room は、行と一覧が出る範囲。ふつうの窓では見える範囲、全画面では画面いっぱい (Dock・メニューバーの帯も使う)。
         var tried = 0, outside = 0, apart = 0, movedBelow = 0
-        for area in [screen, NSRect(x: -1920, y: -300, width: 1920, height: 1055), NSRect(x: 2056, y: 100, width: 1280, height: 675)] {
+        let displays = [screens[0], (frame: NSRect(x: -1920, y: -300, width: 1920, height: 1080), visibleFrame: NSRect(x: -1920, y: -300, width: 1920, height: 1055)),
+                        (frame: NSRect(x: 2056, y: 0, width: 1280, height: 800), visibleFrame: NSRect(x: 2136, y: 0, width: 1200, height: 775))]
+        for (display, room) in displays.flatMap({ [($0, $0.visibleFrame), ($0, $0.frame)] }) {
             for height in [13, 18, 40] as [CGFloat] {
-                for y in stride(from: area.minY, through: area.maxY - height, by: 29) {
-                    for x in [area.minX, area.midX, area.maxX - 1] {
+                for y in stride(from: room.minY, through: room.maxY - height, by: 29) {
+                    for x in [room.minX, room.midX, room.maxX - 1] {
                         for listHeight in [42, 126, 266] as [CGFloat] {
                             for listGap in [0, 1, 6] as [CGFloat] {
                                 let line = NSRect(x: x, y: y, width: 1, height: height)
-                                var list = NSRect(x: min(max(x - 15, area.minX), area.maxX - 180), y: y - listGap - listHeight, width: 180, height: listHeight)
-                                if list.minY < area.minY { list.origin.y = line.maxY + listGap }
-                                guard list.maxY <= area.maxY else { continue }
+                                var list = NSRect(x: min(max(x - 15, room.minX), room.maxX - 180), y: y - listGap - listHeight, width: 180, height: listHeight)
+                                if list.minY < room.minY { list.origin.y = line.maxY + listGap }
+                                guard list.maxY <= room.maxY else { continue }
                                 let placement = GridPlacement.beside(list: list, line: line, mouse: .zero)
+                                guard let area = placement.area(screens: [display]) else { continue }
                                 let allowed = max(listGap, lineGap)
                                 for rows in 1...15 {
                                     let size = grid(rows, cellWidth: 120)
                                     let frame = placement.frame(size: size, visibleFrame: area)
                                     tried += 1
-                                    if !area.contains(frame) { outside += 1 }
+                                    if !display.frame.contains(frame) || (room == display.visibleFrame && !room.contains(frame)) { outside += 1 }
                                     let hasRoom = line.minY - allowed - size.height >= area.minY || line.maxY + allowed + size.height <= area.maxY
                                     if hasRoom && !(0...allowed).contains(gap(frame, line)) { apart += 1 }
                                     if list.maxY <= line.minY, list.maxY - size.height >= area.minY, frame.maxY != list.maxY { movedBelow += 1 }

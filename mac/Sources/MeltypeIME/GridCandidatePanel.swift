@@ -160,7 +160,7 @@ final class GridCandidatePanel: NSPanel {
     /// placement (要件 131) の場所に出す。入力の行に近い方の端をそろえて、行から遠い方へ伸ばす (行の数が変わっても行から離れない)。
     func place(_ placement: GridPlacement) {
         self.placement = placement
-        let area = placement.visibleFrame(screens: NSScreen.screens.map { ($0.frame, $0.visibleFrame) })
+        let area = placement.area(screens: NSScreen.screens.map { ($0.frame, $0.visibleFrame) })
             ?? NSScreen.main?.visibleFrame ?? NSRect(origin: placement.screenPoint, size: contentSize)
         // Spotlight (macOS 27) は layer 23 にあり、候補ウィンドウの既定のレベル (3) より上に来る。
         // 意味のパネルと同じく .popUpMenu (101) を下限にして、格子が裏に隠れないようにする。

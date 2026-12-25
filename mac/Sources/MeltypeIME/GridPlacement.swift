@@ -18,6 +18,8 @@ struct GridPlacement: Equatable {
     var prefersAbove: Bool
     /// この点のある画面に出す。格子の真ん中で決めると、右の端の広い格子が隣の画面へ移るので、一覧の真ん中にする。
     var screenPoint: NSPoint
+    /// 一覧が出ていた所。取れなければ nil。
+    var list: NSRect?
 
     /// 一覧と反対の側に出すとき・一覧の枠が取れないときに、行との間に空ける幅。
     /// 一覧が行の上に出たときのすき間に合わせた (2026-12-25 に窓の枠どうしの関係から出した推定で、直接は測っていない)。
@@ -36,7 +38,7 @@ struct GridPlacement: Equatable {
         }
         // 行の位置が分からなければ、前と同じく一覧の上端から下へ伸ばす (入らなければ上へ)。
         var placement = GridPlacement(x: list.minX, below: list.maxY, above: list.maxY, prefersAbove: false,
-                                      screenPoint: NSPoint(x: list.midX, y: list.midY))
+                                      screenPoint: NSPoint(x: list.midX, y: list.midY), list: list)
         guard let line else { return placement }
         // 一覧が行の上・下にあるとしたときの、それぞれのすき間。狭い方が本当の側。
         let gapAbove = abs(list.minY - line.maxY)
@@ -53,9 +55,13 @@ struct GridPlacement: Equatable {
         return placement
     }
 
-    /// 出す画面の見える範囲 (screenPoint のある画面)。どの画面にも無ければ nil。
-    func visibleFrame(screens: [(frame: NSRect, visibleFrame: NSRect)]) -> NSRect? {
-        screens.first { $0.frame.contains(screenPoint) }?.visibleFrame
+    /// 格子を置いてよい範囲: 出す画面 (screenPoint のある画面) の見える範囲と、一覧が出ていた所。どの画面にも無ければ nil。
+    /// 全画面のアプリでは、Dock が隠れていても見える範囲 (visibleFrame) は Dock の分だけ狭いままで、macOS の一覧はその外にも出る
+    /// (2026-12-25 に実機で確かめた)。見える範囲だけに収めると、いちばん下の行で、格子が Dock の分だけ行から離れる。
+    func area(screens: [(frame: NSRect, visibleFrame: NSRect)]) -> NSRect? {
+        guard let screen = screens.first(where: { $0.frame.contains(screenPoint) }) else { return nil }
+        guard let list else { return screen.visibleFrame }
+        return screen.visibleFrame.union(list.intersection(screen.frame))
     }
 
     /// 大きさ size の格子の枠。一覧と同じ側に入らなければ反対の側、どちらにも入らなければ画面 (area) からはみ出さない位置に寄せる。
