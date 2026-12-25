@@ -3,19 +3,19 @@
 > 1 枚だけの「今どこか」。ループの終わりと、文脈が圧縮される前に更新する。履歴は git に任せ、ここには最新だけを書く。
 > 話題ごとの詳しい引き継ぎは `docs/HANDOFF-*.md`、本家 PR の状態は `docs/UPSTREAM_PR_TRACKER.md`、設計と数字は `docs/IMPROVEMENT_PLAN.md`。
 
-## 基準の数字 (Core・正解表・Mac のビルド・self-test は、2026-12-22 にブランチ fix/dictionary-app-device-check (土台は main 2c4f1ae。PR #131 で main に入れた e38a649 と同じ中身) をリョウさんの Mac で測った。それ以外の行は、各行に書いた日付の値)
+## 基準の数字 (Core・正解表・Mac のビルドは、2026-12-22 にブランチ fix/dictionary-app-device-check (土台は main 2c4f1ae。PR #131 で main に入れた e38a649 と同じ中身) をリョウさんの Mac で測った。それ以外の行は、各行に書いた日付の値)
 | 項目 | 値 | コマンド |
 |---|---|---|
 | Core のテスト | 1706 / 1706。クラスごとに 154 回に分けて流し、重複を除いて数えた。うち 2 件は、実機データの写しを渡していないので中身をスキップ。CLAUDE.md §3 の辞書・スクリプトの検査 (node 2 本・python3 5 本) も 2026-12-22 に通った (エラー 0) | `dotnet run -c Release --project src/Meltype.Core.Tests` |
 | 品質テスト | 今回は測っていない (2026-11-23 は 1295 / 1296、外れは `my name is taro` のみ) | `-- --eval` |
 | 正解表 (36 表) | 1321 / 1422。eval-compare (base 2c4f1ae も 1321 / 1422) は broken 0 / fixed 0 / added 0 / removed 0。外れのある表: mac-device 40/41、mac-protected-spans 65/66、paren-space 10/12、short-words-in-english 379/455、upstream-only-misses 36/40、upstream-quality 199/216 (ほかの 30 表はすべて ok) | `tools/eval-compare.sh` |
 | Mac のビルド | `mac/build.sh --no-install` 成功。刈り込みの警告 (IL) 0。Swift の警告は `InputController.swift` の conditional downcast 4 件 (前と同じ)。`libMeltypeNative.dylib` 16,419,392 B。`tools/check-mac-aot-settings.py` は FAIL なし | `mac/build.sh` |
-| self-test | `Meltype --self-test` 265 件 PASS (2026-12-25、要件 131 のブランチ。main e38a649 は 238 件)、`MeltypeDictionary --self-test` 449 件 PASS (131 のブランチでも同じ。`MELTYPE_DATA_DIR` に空の一時フォルダーを渡したとき。渡さないと 318 件で、本体を通す 131 件を飛ばす) | `mac/build.sh` の後 |
+| self-test | 2026-12-25、要件 131 のブランチ: `Meltype --self-test` 268 件 PASS (main e38a649 は 238 件)、`MeltypeDictionary --self-test` 449 件 PASS (main と同じ。`MELTYPE_DATA_DIR` に空の一時フォルダーを渡したとき。渡さないと 318 件で、本体を通す 131 件を飛ばす) | `mac/build.sh` の後 |
 | 境界例の一括比較 | 今回は測っていない (2026-11-23: full 684,102 入力・1 本の木あたり約 16 分、light 35,862 入力・約 50〜70 秒) | `tools/boundary-sweep.sh` (使い方は `docs/DEVELOPMENT.md`) |
 | 規模 | 1 キー 0.086 ms (`[規模]`)。2026-10-24 の値。今回は測っていない | |
 
 ## 進行中の要件
-- **131 候補の格子を、画面の下のほうでも入力の行のすぐ隣に出す** (ブランチ `req/131-grid-near-line`。2026-12-25 の実機確認で見つけ、同日リョウさんが承認)。縦の一覧が行の上に出ているとき、格子を一覧の左上に合わせていたので、低い格子は行から離れ (2 行で 201pt)、12 行からは行を覆った。位置の計算を純粋な関数 `GridPlacement` に分け、一覧と同じ側の、行に近い端にそろえた。`InputController.swift` は格子を出す表示 (`showGrid`) だけに触り、キーの処理・確定・学習・設定は変えていない。Core も変えていない。`Meltype --self-test` 238 → 265 件。**実機の IME では未確認** (チェックリストは要件定義書)。
+- **131 候補の格子を、画面の下のほうでも入力の行のすぐ隣に出す** (ブランチ `req/131-grid-near-line`。2026-12-25 の実機確認で見つけ、同日リョウさんが承認)。縦の一覧が行の上に出ているとき、格子を一覧の左上に合わせていたので、低い格子は行から離れ (2 行で 201pt)、12 行からは行を覆った。位置の計算を純粋な関数 `GridPlacement` に分け、一覧と同じ側の、行に近い端にそろえた。`InputController.swift` は格子を出す表示 (`showGrid`) だけに触り、キーの処理・確定・学習・設定は変えていない。Core も変えていない。`Meltype --self-test` 238 → 268 件。**実機の IME では未確認** (チェックリストは要件定義書)。
 - **辞書アプリの実機確認で見つかった 3 件の直し** (ブランチ `fix/dictionary-app-device-check`。PR #131 で main に統合済み (2026-12-22、e38a649))。108 学習した語・ユーザー辞書を読めないときに「読めなかった」と出す (`LanguageMemory.EntriesOrNull`・`GlobalSearch.unreadableNotice`。ABI の版・ファイルの形式は変えない)、113 取り込む前の確認の詳細を先頭から見せる、106 専門用語集の左の一覧で語数の「語」が切れない。094 の「検索欄に文字を残したままの ⌘Z」は、コードを変えずに要件書の期待を実際の動きに合わせた。108・106 は直した版を検査用アプリの画面で AI が確認、113 は普段の辞書アプリ (main e38a649) でリョウさんが確認 (2026-12-22)。
 - **124 `lan`・`laos`・`lagos` を小書きの `ぁ` にしない** (ブランチ `req/124-la-english-words`、PR #128 で main に統合済み (2026-12-22、26c7541)。2026-12-22 の定期タスク、元は docs/voice/2026-12-22.md 候補 1。status は定期タスクによる自動承認)。クラウドの Linux で Core 1695/1695、正解表は broken 0 / fixed 17 (1283/1384)、境界例の一括比較 full は日本語の損失 0。「無線 LAN を」の形 (`musenlanwo`) は直らない。Mac 実機は `lan`・`uwalan` の Enter だけ確認 (2026-12-22)。残り 3 項目は未確認。
 - **122 日本語の後ろに打った `ok` の `k` を、余計な 1 文字として消さない (`naraok` → `ならok`)** (ブランチ `req/122-trailing-ok`、PR #124 で main に統合済み (2026-12-22、58de85a)。2026-12-20 の定期タスク、元は docs/voice/2026-12-20.md 候補 1・本家 #3350。status は定期タスクによる自動承認)。`RomajiTypoCorrector.Fix` の語末の枝で `o` + `k` を消さない 1 行。Core 1688/1688 passed、eval-compare (base origin/main 08d66e6) broken 0 / fixed 5 (1197/1303 → 1202/1303)、別エージェントの査読 2 周 (2 周目は指摘なし)。境界例 full で日本語の損失 402 件 (`dokok` どこ → `どこk` など、英語の損失 0) は受け入れ済み (2026-12-22、損 402 件を示した確認に、リョウさんが「両方マージして」と答えた)。実機では `naraok`・`yoroshikuy` の Enter だけ確認 (2026-12-22)。**未確認: 実機チェックリストの残り 3 項目・azooKey の漢字変換。**
