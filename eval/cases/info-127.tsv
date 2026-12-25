@@ -1,0 +1,51 @@
+# 要件 127: hwinfo・hyinfo を hうぃんふぉ・hいんふぉ にしない (docs/requirements/127-info-english.md)。info 単独の行は置かない (英字にするかは人が決める)。
+# 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打って Enter した結果を測る。実機の記録ではない。
+# カテゴリ: 直した
+hyinfo64	hyinfo64	full	要件 127 (docs/voice/2026-12-24.md 候補 1)
+hyinfo	hyinfo	full	要件 127 (docs/voice/2026-12-24.md 候補 1)
+hwinfo	hwinfo	full	要件 127 (docs/voice/2026-12-24.md 候補 1)
+hyinfowo	hyinfoを	full	要件 127
+kyouhahwinfo	きょうはhwinfo	full	要件 127
+hyinfodemiru	hyinfoでみる	full	要件 127
+# カテゴリ: 守る (今までどおり)
+Info	Info	full	要件 127
+INFO	INFO	full	要件 127
+sysinfo	sysinfo	full	要件 127
+cpuinfo	cpuinfo	full	要件 127
+hwinfo64	hwinfo64	full	要件 127
+hwinfowo	hwinfoを	full	要件 127
+hwinfonokakunin	hwinfoのかくにん	full	要件 127
+win64	win64	full	要件 127
+information	information	full	要件 127
+informal	informal	full	要件 127
+info@example.com	info@example.com	full	要件 127
+infome-shon	いんふぉめーしょん	full	要件 127
+infome-shonwo	いんふぉめーしょんを	full	要件 127
+infomeshon	いんふぉめしょん	full	要件 127
+infomedhia	いんふぉめでぃあ	full	要件 127
+info-maru	いんふぉーまる	full	要件 127
+info-manto	いんふぉーまんと	full	要件 127
+info-mudokonsento	いんふぉーむどこんせんと	full	要件 127
+infogurafikku	いんふぉぐらふぃっく	full	要件 127
+infomathikusu	いんふぉまてぃくす	full	要件 127
+infoma-sharu	いんふぉまーしゃる	full	要件 127
+infodemikku	いんふぉでみっく	full	要件 127
+infoteinmento	いんふぉていんめんと	full	要件 127
+kaiinfo-mu	かいいんふぉーむ	full	要件 127
+shainforo-	しゃいんふぉろー	full	要件 127
+onrainfo-mu	おんらいんふぉーむ	full	要件 127
+dezainfonto	でざいんふぉんと	full	要件 127
+meinforuda	めいんふぉるだ	full	要件 127
+mainfo-mu	mainふぉーむ	full	要件 127
+insutainforo-	いんすたいんふぉろー	full	要件 127
+infura	いんふら	full	要件 127
+indo	いんど	full	要件 127
+info-mu	いんふぉーむ	full	要件 127 (査読 1 周目)
+info-muwo	いんふぉーむを	full	要件 127 (査読 1 周目)
+info-ma-	いんふぉーまー	full	要件 127 (査読 1 周目)
+info-marithi	いんふぉーまりてぃ	full	要件 127 (査読 1 周目)
+infomateikusu	いんふぉまていくす	full	要件 127 (査読 1 周目)
+infomatikusu	いんふぉまちくす	full	要件 127 (査読 1 周目)
+infomatikkusu	いんふぉまちっくす	full	要件 127 (査読 1 周目)
+infothinmento	いんふぉてぃんめんと	full	要件 127 (査読 1 周目)
+infoshi-ku	いんふぉしーく	full	要件 127 (査読 1 周目)
