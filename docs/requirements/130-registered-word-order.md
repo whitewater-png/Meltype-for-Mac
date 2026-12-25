@@ -155,3 +155,4 @@ scope: core     # 登録のシートの説明文 1 文だけ Swift (辞書アプ
 - 2026-12-25 11:32 リョウさんの承認を受けて実装 (1 周)。`UserDictionary.LookupUserWords` (利用者の語だけを引く) を足し、`CompositionController.Expand` で、変換エンジンの一覧を足す前に並べる。
 - 2026-12-25 実装の査読 (別のエージェント) 1 周目: 止める 0・直す 3。同梱の専門用語集を動かさないことを見るテスト、`docs/LESSONS.md` の記録、この文書の未記入を直した。任意の指摘から、登録のシートの「1 度選ぶと次から先頭」、`docs/KNOWN_LIMITS.md` の K113、コードのコメントの「最優先」も直した。
 - 2026-12-25 実装の査読 2 周目: 指摘なし (止める 0・直す 0・任意 0)。
+- PR: https://github.com/whitewater-png/Meltype-for-Mac/pull/138
