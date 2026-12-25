@@ -1904,6 +1904,31 @@ public sealed class CompositionText
     public string AllKana(bool final) => string.Concat(_units.Select(u => u.Kana)) + PendingText(final);
 
     /// <summary>
+    /// 予測変換で引く読み (要件 129): 見えているとおりの文字 (漢字にする前。英語の区間は打った英字、日本語の区間はかな) から、末尾に英字のまま残っている子音を除いたもの
+    /// (windowsapuri → windowsあぷり、arigat → ありが。打ち間違いの k を消した後の ありがt も ありが)。
+    /// 英単語をかなに直した読み (うぃんどwsあぷり) や子音の残った読み (ありがt) を変換エンジンに渡すと、崩れた候補 (ウィンドwsアプリ開発・有賀to) が返る。
+    /// 除かないもの: かなで見えている打ちかけ (nn の ん)、数字のすぐ後ろに続く英字 (50c・5kg。単位の打ちかけなので、除くと 50 の続きになって別の単位が出る)。
+    /// 最後の日本語の区間が子音だけ (windowsn の n) なら、除くと英単語で終わるので、英語で終わっているときと同じく予測しない (空を返す)。
+    /// </summary>
+    /// <param name="shown">子音を除く前の、見えているとおりの文字 (おk)。英字の入る読みの登録を引くのに使う。</param>
+    internal string PredictionReading(out string shown)
+    {
+        shown = Display(final: false);
+        // 除いてよいのは、最後の日本語の区間の中だけ (前の英単語の英字は除かない)。F6 のひらがなでは全体が 1 つの区間
+        var start = 0;
+        if (Mode == DisplayMode.Auto && Segments(final: false) is { Count: > 0 } segments)
+        {
+            if (segments[^1].IsEnglish) return shown;
+            start = shown.Length - segments[^1].Kana.Length - PendingText(final: false).Length;
+        }
+        var end = shown.Length;
+        while (end > start && char.IsAsciiLetter(shown[end - 1])) end--;
+        if (end == shown.Length) return shown;
+        if (end == start) return "";
+        return char.IsAsciiDigit(shown[end - 1]) ? shown : shown[..end];
+    }
+
+    /// <summary>
     /// 日本語の部分の読みに書き間違い (ブレスレッド) があれば、その位置 (単位の範囲) と正しい読みを返す。
     /// 英語として見せている部分や、入力途中の子音は見ない。読みの区切りが単位の区切りと合わないときも null。
     /// </summary>
