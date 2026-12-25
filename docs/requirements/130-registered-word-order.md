@@ -98,7 +98,7 @@ scope: core     # 登録のシートの説明文 1 文だけ Swift (辞書アプ
 
 ## 完成条件 (先に決める。機械で判定できる形)
 - [x] 正解表: 足さない (正解表はユーザー辞書も学習も持たず、候補の並びを見ない)。
-- [x] テスト: `src/Meltype.Core.Tests/RegisteredWordOrder130Tests.cs` に足した (14 件。変換エンジンの一覧を 13 個以上返して、多いときの並びを再現する。実装前は赤 9・守り 5 が書いてあるとおり、実装後は 14 件とも通る。守りは、書いてある改造を写しに入れて、それぞれ落ちることを確かめた)
+- [x] テスト: `src/Meltype.Core.Tests/RegisteredWordOrder130Tests.cs` に足した (15 件。変換エンジンの一覧を 13 個以上返して、多いときの並びを再現する。実装前は赤 9・守り 6 が書いてあるとおり、実装後は 15 件とも通る。守りは、書いてある改造を写しに入れて、それぞれ落ちることを確かめた)
   - `Req130_LearnedFirst_RegisteredSecond` (赤): `yoro` で、1 番目が覚えた語、2 番目が登録した語、3 番目からエンジンの一覧
   - `Req130_ContextCueFirst_RegisteredSecond` (赤): 「試合」の後の `shosen` で、1 番目が 初戦、2 番目が登録した語
   - `Req130_TwoRegisteredWords_BothBeforeEngine` (赤): 覚えた語の有無に関係なく、2 語とも、新しく登録した順でエンジンの一覧より前
@@ -109,13 +109,14 @@ scope: core     # 登録のシートの説明文 1 文だけ Swift (辞書アプ
   - `Req130_RegisteredComesAfterEngineClause` (赤): `shuusan` で 州 を覚えているとき、州・集散・登録した語の順
   - `Req130_EngineClauseStaysSecond` (守り。登録語を 044 の候補より前に入れる改造で落ちる): 集散 が 2 番目
   - `Req130_BundledWords_NotMoved` (守り。同梱の語まで前に出す改造で落ちる): 覚えた語が先頭のとき、同梱の語句の位置が今と同じ。同じ読みに登録語がある形も
+  - `Req130_BundledTerms_NotMoved` (守り。同梱の専門用語集の語を混ぜる改造で落ちる): 同梱の専門用語集の語も、エンジンの一覧の後ろのまま
   - `Req130_HiddenRegisteredWord_StaysHidden` (守り。外した語を除く処理の後で登録語を入れる改造で落ちる)
   - `Req130_NoDuplicate_WhenEngineHasTheWord` (守り。重複を見ずに入れる改造で落ちる)
   - `Req130_FirstCandidateAndLiveConversion_Unchanged` (守り。登録語を先頭に出す改造で落ちる): 州 を覚えているとき、`shuuniiku` + Enter が 州 のまま確定する
 - [x] 登録語の無い読みが変わらないこと (`Req130_RandomCombinations_OnlyMoveRegisteredWords`): 直す前の並べ方の写しと、乱数で作った登録・学習・一覧の組み合わせ 10,000 通りで比べる。1 番目の候補と候補の集まりは常に同じ、登録語の無い読みは並びも同じ
 - [x] 回帰なし: `tools/eval-compare.sh` (base origin/main) の broken 0、Core のテスト全件通過 (今あるテストの期待は変えない)
 - [x] 製品と同じ経路での確認 (道具はリポジトリの外にあるので、結果を PR に貼る): 「受け入れる変化」の表の 6 行が、「直した後」のとおり
-- [ ] 説明文: 6 に挙げた 4 つのファイルを直す。`mac/build.sh --no-install` と `MeltypeDictionary --self-test` (一時フォルダーのデータ) が通る
+- [x] 説明文: 6 に挙げた 4 つのファイルを直す。`mac/build.sh --no-install` と `MeltypeDictionary --self-test` (一時フォルダーのデータ) が通る
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 始める前に、`satou` + Space で「佐藤」を候補から選んで確定し、入力メニューの登録か「Meltype 辞書」で さとう → 佐藤様 を登録する。
@@ -137,7 +138,8 @@ scope: core     # 登録のシートの説明文 1 文だけ Swift (辞書アプ
 ## 測った結果 (2026-12-25、実装したコード)
 - 製品と同じ経路 (実装したコードを組み込んだ版。入力欄は通さない): 「受け入れる変化」の表の 6 行が「直した後」のとおり。登録した語の位置は、よろ 22 → 2、かわ 28 → 2、しゅう (州 を覚えている) 3 → 2、しゅう (2 語登録の 秋) 4 → 2、しょう 先頭の 30 個に無い → 3、しょせん 15 → 2。
 - `shuuniiku` + Enter の確定は、直す前と同じ「州に行く」。登録語の無い `shosen` の並びと、同梱の「所詮」の位置も同じ。
-- 回帰ゲート (base origin/main `607838c3`): broken 0 / fixed 0 (1321/1422)。Core のテスト 1720/1720 (うち 2 件は、実機データの写しを渡していないので中身をスキップ)。
+- 回帰ゲート (base origin/main `607838c3`): broken 0 / fixed 0 (1321/1422)。Core のテスト 1721/1721 (うち 2 件は、実機データの写しを渡していないので中身をスキップ)。
+- Mac のビルド: `mac/build.sh --no-install` 成功 (刈り込みの警告 0)。`Meltype --self-test` 238 件・`MeltypeDictionary --self-test` 449 件 (一時フォルダーのデータ) とも PASS。`tools/check-mac-aot-settings.py` は FAIL 0。登録のシートの見た目は見ていない。
 - `tools/boundary-sweep.sh` は流していない (登録語を持たない入力なので、この変更の効く場所は測れない)。
 
 ## 測れていないこと
@@ -151,3 +153,4 @@ scope: core     # 登録のシートの説明文 1 文だけ Swift (辞書アプ
 - 2026-12-25 別のエージェントの査読 1 周目: 止める 2・直す 11。案 B で Enter だけの確定が変わること、文脈の手がかりで負ける形、説明文を直す場所、本物の変換エンジンで成り立たない例 (`shuusan` の集散) などを直した。2 周目: 止める 0・直す 5 (Delete を 2 回押したときの注意、手がかりがあると 1 番目にならない形、説明文の場所、1 文字の読みのテスト、実機の手順の語)。直した。試作は、同じ読みにある同梱の語まで前に出すので、minimum の 5 とは違う (実装では利用者の語だけにする)。
 - 製品と同じ経路の道具: `mac/build.sh --no-install` で作る版の写しに、打鍵を標準入力から読んで表示・予測・候補を書き出す口 (`--view-probe`) を足したもの。`ProductEval.swift` と同じく、保存場所を一時フォルダーに向ける。コミットしていない。
 - 2026-12-25 11:32 リョウさんの承認を受けて実装 (1 周)。`UserDictionary.LookupUserWords` (利用者の語だけを引く) を足し、`CompositionController.Expand` で、変換エンジンの一覧を足す前に並べる。
+- 2026-12-25 実装の査読 (別のエージェント) 1 周目: 止める 0・直す 3。同梱の専門用語集を動かさないことを見るテスト、`docs/LESSONS.md` の記録、この文書の未記入を直した。任意の指摘から、登録のシートの「1 度選ぶと次から先頭」、`docs/KNOWN_LIMITS.md` の K113、コードのコメントの「最優先」も直した。
