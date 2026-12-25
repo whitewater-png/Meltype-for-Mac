@@ -4337,7 +4337,8 @@ public sealed partial class CompositionController
     {
         if (ParticleLikeWords.Contains(raw)) return false;
         // 覚えた語は、打って確かめるまでもない。カスタムローマ字表に nw のようなキーがあると、下の判定では語の最後の n が wo の w とくっつき、覚えた token まで外れる
-        if (_detector.Memory?.Get(raw) == true) return true;
+        // 学習を前の文脈ごとに分ける設定では、日本語の後ろで覚えた答えも見る (GitHub の後の repo は、今の文脈では覚えていない語に見える。要件 135 の追補)
+        if (_detector.Memory is { } memory && (memory.Get(raw) == true || memory.Get(raw, context: false) == true)) return true;
         var text = new CompositionText(_detector) { Level = _options.Level };
         foreach (var c in raw + "wo") text.Append(c);
         return text.Segments(final: true) is [{ IsEnglish: true } first, ..] && first.Raw == raw;
