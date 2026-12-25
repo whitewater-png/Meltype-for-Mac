@@ -134,14 +134,15 @@ scope: core
 - [x] 文書: `README.md` の予測変換の「英語と判定した語には出ません」を、「英単語で終わっているときは出ません。英単語の後ろに日本語を打つと、英単語を残したまま予測します」という意味の文に直す
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
-- [ ] TextEdit: `windowsapuri` と打つ → 予測に「windowsアプリ開発」のような、英単語が崩れない候補が出る。「ウィンドws」は出ない
-- [ ] TextEdit: 続けて Tab + Enter → 選んだ予測がそのまま確定する
-- [ ] TextEdit: `kyouhagooglekensaku` → 予測に「今日はgoogle検索…」が出る
-- [ ] TextEdit: `TVbangumi` → 「TV番組の」などが今までどおり出る
-- [ ] TextEdit: `arigatou` と 1 文字ずつ打つ → `arigat` で「ありがとう」が出たままになり、一覧がちらつかない (前に「有賀to」を選んで確定したことがあると、4 番目あたりに残る)
-- [ ] TextEdit: `arigat` + Tab + Enter → 「ありがとう」が確定し、`t` が残らない
-- [ ] TextEdit: `10k` → 「10km」「10kg」が今までどおり出る
-- [ ] TextEdit: `windowsapuri` + Space → 「windowsアプリ」(今までどおり)
+2026-12-25 の確認 (`— 2026-12-25` の付いた項目) は、main 12c009bb (129〜132 が入った版) をリョウさんの普段の IME に入れ、保存先だけを普段のデータの写しに向けて、AI がテキストエディットを画面操作したもの (Zenzai ON・ライブ変換 ON)。
+- [x] TextEdit: `windowsapuri` と打つ → 予測に「windowsアプリ開発」のような、英単語が崩れない候補が出る。「ウィンドws」は出ない — 2026-12-25: windowsアプリの・windowsアプリ開発・windowsアプリオ
+- [x] TextEdit: 続けて Tab + Enter → 選んだ予測がそのまま確定する — 2026-12-25: windowsアプリの が確定
+- [x] TextEdit: `kyouhagooglekensaku` → 予測に「今日はgoogle検索…」が出る — 2026-12-25: 今日はgoogle検索し・今日はgoogle検索より・今日はgoogle検索から
+- [x] TextEdit: `TVbangumi` → 「TV番組の」などが今までどおり出る — 2026-12-25: TV番組の・TV番組で・TV番組を
+- [x] TextEdit: `arigatou` と 1 文字ずつ打つ → `arigat` で「ありがとう」が出たままになり、一覧がちらつかない (前に「有賀to」を選んで確定したことがあると、4 番目あたりに残る) — 2026-12-25: `ariga` と `arigat` で同じ 3 つ (ありがとう・ありがと・有難う)。続けて打つ間、一覧の窓は 1 度出たら最後まで消えない (窓の枠を平均 7.5 ミリ秒ごとに読んだ。変わったのは幅だけ)
+- [x] TextEdit: `arigat` + Tab + Enter → 「ありがとう」が確定し、`t` が残らない — 2026-12-25: 期待どおり
+- [x] TextEdit: `10k` → 「10km」「10kg」が今までどおり出る — 2026-12-25: 期待どおり
+- [x] TextEdit: `windowsapuri` + Space → 「windowsアプリ」(今までどおり) — 2026-12-25: 期待どおり
 - [ ] Safari のフォーム: `googlekensaku` → 予測が出て、Tab + Enter で確定できる
 - [ ] ターミナル (zsh): `arigatou` → 予測が出て、Tab + Enter で確定できる
 
