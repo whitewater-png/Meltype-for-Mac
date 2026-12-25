@@ -414,6 +414,9 @@ enum IMESelfTest {
         let sideDock = [(frame: screens[0].frame, visibleFrame: NSRect(x: 80, y: 0, width: 1976, height: 1290))]   // Dock が左にあるとき
         check(inDockStrip.frame(size: grid(2), visibleFrame: inDockStrip.area(screens: sideDock) ?? .zero).origin == NSPoint(x: 5, y: 22),
               "Dock が左にあっても、左端は一覧にそろえる")
+        let rightDock = [(frame: screens[0].frame, visibleFrame: NSRect(x: 0, y: 0, width: 1976, height: 1290))]   // Dock が右にあるとき (一覧は画面の右端に寄る)
+        let atRightDock = GridPlacement.beside(list: NSRect(x: 1861, y: 22, width: 195, height: 266), line: NSRect(x: 2000, y: 7, width: 1, height: 14), mouse: .zero)
+        check(atRightDock.frame(size: grid(2), visibleFrame: atRightDock.area(screens: rightDock) ?? .zero).maxX == 2056, "Dock が右にあっても、画面の右端まで使う")
         let stickingOut = GridPlacement.beside(list: NSRect(x: 5, y: -10, width: 195, height: 266), line: nil, mouse: .zero)
         check(stickingOut.area(screens: screens) == NSRect(x: 0, y: 0, width: 2056, height: 1290), "一覧の枠が画面からはみ出していても、画面の外までは使わない")
 
