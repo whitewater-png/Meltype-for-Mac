@@ -120,16 +120,17 @@ A と B の違いが出るのは、登録した語があって、それが 1 番
 - [x] 説明: minimum の 9 のとおりに直す
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
+2026-12-25 の確認 (`— 2026-12-25` の付いた項目) は、main 1c010db7 を入れたリョウさんの普段の IME で、保存先だけを普段のデータの写しに向けて、AI がテキストエディットを画面操作したもの (Zenzai ON・ライブ変換 ON。「Zenzai OFF」と書いた所だけ、写しの設定で OFF にした)。
 始める前の注意: この確認をすると、「ふくざつな → complicated」の英訳の記録と、「ふくざつな → 複雑な」の学習が残る。complicated を 3 回確定すると、辞書への登録の提案が出ることがある。**登録しない** (登録すると、Space を押さない Enter でも complicated で確定するようになる)。
-- [ ] TextEdit: `fukuzatsuna` + Space → 候補から「complicated」を選んで確定、を 2 回する。もう 1 度 `fukuzatsuna` + Space → 1 番目が「複雑な」、2 番目が「complicated」 (直す前は 13 番目あたり)
-- [ ] TextEdit: 続けて Space をもう 1 回 + Enter → 「complicated」が確定する
-- [ ] TextEdit (ライブ変換 ON。既定): `fukuzatsuna` + Enter (Space なし) → 「複雑な」のまま
-- [ ] TextEdit: `1tasu1` + Space → 2 番目が「1+1」 (直す前は 6 番目)。Space をもう 1 回 + Enter → 「1+1」が確定する。もう 1 度 `1tasu1` + Space → 1 番目は前と同じ (記号は覚えない)
-- [ ] TextEdit: 入力メニューの登録か「Meltype 辞書」で ふくざつな → 複雑怪奇な を登録し、`fukuzatsuna` + Space → 1 番目が「複雑怪奇な」。続けて「複雑な」を候補から選んで確定し、もう 1 度 `fukuzatsuna` + Space → 「複雑な」「複雑怪奇な」「complicated」の順
-- [ ] TextEdit: 「Tab で候補を格子状に広げる」を ON にして、`1tasu1` + Space、続けて Tab → 格子でも「1+1」が 2 番目
-- [ ] Safari のフォーム: `1tasu1` + Space → 2 番目が「1+1」
-- [ ] ターミナル (zsh): かなキーを押してから `1tasu1` + Space → 2 番目が「1+1」 (ターミナルは英数で始まるため)
-- [ ] 終わったら、登録した「複雑怪奇な」を消し、格子の設定を元に戻す
+- [x] TextEdit: `fukuzatsuna` + Space → 候補から「complicated」を選んで確定、を 2 回する。もう 1 度 `fukuzatsuna` + Space → 1 番目が「複雑な」、2 番目が「complicated」 (直す前は 13 番目あたり) — 2026-12-25: 期待どおり (候補は 10 個で、complicated は選ぶ前が 6 番目、1 回選ぶと 5 番目、2 回選ぶと 2 番目)
+- [x] TextEdit: 続けて Space をもう 1 回 + Enter → 「complicated」が確定する — 2026-12-25: 期待どおり
+- [x] TextEdit (ライブ変換 ON。既定): `fukuzatsuna` + Enter (Space なし) → 「複雑な」のまま — 2026-12-25: 期待どおり
+- [x] TextEdit: `1tasu1` + Space → 2 番目が「1+1」 (直す前は 6 番目)。Space をもう 1 回 + Enter → 「1+1」が確定する。もう 1 度 `1tasu1` + Space → 1 番目は前と同じ (記号は覚えない) — 2026-12-25: Zenzai OFF (既定) で期待どおり。**Zenzai ON では、`1tasu1` が「1」と「タス1」の 2 つの文節に分かれ、最初の一覧に 1+1 は出ない** (3 回とも同じ)。→ で「タス1」に移ると +1 が 2 番目。Zenzai ON でも、`2tasu3` は 2たす3・2+3 の順で 2 番目に出る。`3kakeru4` と `5hiku3` は、Space 1 回で 3×4・5−3 になる
+- [x] TextEdit: 入力メニューの登録か「Meltype 辞書」で ふくざつな → 複雑怪奇な を登録し、`fukuzatsuna` + Space → 1 番目が「複雑怪奇な」。続けて「複雑な」を候補から選んで確定し、もう 1 度 `fukuzatsuna` + Space → 「複雑な」「複雑怪奇な」「complicated」の順 — 2026-12-25: 期待どおり
+- [x] TextEdit: 「Tab で候補を格子状に広げる」を ON にして、`1tasu1` + Space、続けて Tab → 格子でも「1+1」が 2 番目 — 2026-12-25: Zenzai OFF で期待どおり。Zenzai ON では「タス1」の文節の格子で +1 が 2 番目
+- [ ] Safari のフォーム: `1tasu1` + Space → 2 番目が「1+1」 (Zenzai が ON なら `2tasu3` + Space → 2 番目が「2+3」。並びを見たら、確定せずに Esc で消す)
+- [ ] ターミナル (zsh): かなキーを押してから `1tasu1` + Space → 2 番目が「1+1」 (ターミナルは英数で始まるため。Zenzai が ON なら `2tasu3` で見る。確定せずに Esc で消す)
+- [x] 終わったら、登録した「複雑怪奇な」を消し、格子の設定を元に戻す — 2026-12-25: 写しだけに登録し、写しごと消した。格子の設定は元から ON で、変えていない
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - 2 回以上選んだ英訳も、計算の記号も無い読みの並びが変わる。
@@ -146,9 +147,8 @@ A と B の違いが出るのは、登録した語があって、それが 1 番
 - Mac のビルド: `mac/build.sh --no-install` 成功 (刈り込みの警告 0)。`Meltype --self-test` 293 件・`MeltypeDictionary --self-test` 449 件 (一時フォルダーのデータ) とも PASS。`tools/check-mac-aot-settings.py` は FAIL 0。入れ替えはしていない。
 
 ## 測れていないこと
-- 実機の候補ウィンドウでの見え方。
-- 利用者の実際の学習データ・英訳の記録での並び (読んでいない)。
-- Zenzai ON での候補の一覧。
+- 実機の候補ウィンドウでの見え方。→ 2026-12-25 に実機で確かめた (チェックリスト)。
+- 利用者の実際の学習データ・英訳の記録での並び、Zenzai ON での候補の一覧。→ 2026-12-25 に、リョウさんのデータの写しで見た (チェックリストの打鍵と、`2tasu3`・`3kakeru4`・`5hiku3` だけ)。
 - Windows・Linux は対象外 (Core は共通)。
 
 ## 記録 (ループが書く)
