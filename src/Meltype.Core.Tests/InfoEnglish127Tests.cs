@@ -22,7 +22,7 @@ internal static class InfoEnglish127Tests
         ]);
 
     /// <summary>
-    /// 英字で確定した後に日本語を打っても、かなに書き換わらない (「確定した語を文脈に合わせて直す」が ON でも)。
+    /// 英字で確定した後に日本語を打っても、かなに書き換わらない (設定「確定後も文脈に合わせて直す」が ON でも)。
     /// Enter で確定した形と、Space で区切った形。
     /// </summary>
     [Test]
@@ -31,6 +31,8 @@ internal static class InfoEnglish127Tests
             ("hwinfo\nwokakunin", "hwinfoをかくにん"),
             ("hyinfo\nwokakunin", "hyinfoをかくにん"),
             ("hyinfo64\nwokakunin", "hyinfo64をかくにん"),
+            ("hwinfo wokakunin", "hwinfo をかくにん"),
+            ("hyinfo wokakunin", "hyinfo をかくにん"),
         ]);
 
     [Test]
