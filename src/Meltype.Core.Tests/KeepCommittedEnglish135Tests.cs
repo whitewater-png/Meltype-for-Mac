@@ -150,6 +150,14 @@ internal static class KeepCommittedEnglish135Tests
                 k.Type("wotsukau\n");
                 Assert.Equal("tokenをつかう", k.Host.Document);
             });
+            // 学習を文脈ごとに分ける設定で、英語の後ろで覚えた語を英語の後ろで打っても残る (日本語の後ろの答えだけを見る形にすると、ここで書き換わる)
+            WithMemory(memory =>
+            {
+                Learn(memory, afterEnglish: true, "token", english: true, times: 1);
+                var k = new CompositionTests.Keyboard(languages: memory) { ContextualLearning = true };
+                k.Type("GitHub token wotsukau\n");
+                Assert.Equal("GitHub token をつかう", k.Host.Document);
+            });
         }
         finally { romaji.CustomTable = previous; }
     }
@@ -172,6 +180,78 @@ internal static class KeepCommittedEnglish135Tests
             k.Type("wotsukau\n");
             Assert.Equal("きょうはrepoをつかう", k.Host.Document);
         });
+    }
+
+    /// <summary>設定「学習を前の文脈ごとに分ける」が ON のとき、英語の後ろ (afterEnglish) か日本語の後ろで、語を英字 (かな) と覚えさせる。</summary>
+    private static void Learn(LanguageMemory memory, bool afterEnglish, string word, bool english, int times)
+    {
+        memory.ContextSensitive = true;
+        memory.Context = afterEnglish;
+        for (var i = 0; i < times; i++) memory.Remember(word, english, explicitChoice: true);
+    }
+
+    [Test]
+    public static void Req135_LearningPerContext_KeepsWordsLearnedAfterJapanese()
+    {
+        // 書き換えるかは「後ろが日本語のとき、その語は英字か」の話なので、日本語の後ろで覚えた答えも見る。
+        // 実機の確認で、日本語の行の後で覚えさせた repo が、英字で終わる行の次の行では れぽ に書き換わった (英語の後ろでは、覚えていない語の扱いだった)
+        foreach (var (word, times) in new[] { ("repo", 1), ("token", 1), ("demo", 2) })
+        {
+            WithMemory(memory =>
+            {
+                for (var i = 0; i < times; i++)
+                {
+                    var teach = new CompositionTests.Keyboard(languages: memory) { ContextualLearning = true };
+                    teach.Type("kyouha\n" + word);
+                    teach.Press(VirtualKeys.F10);
+                    teach.Type("\n");
+                    Assert.Equal("きょうは" + word, teach.Host.Document, "前提: 日本語の後ろで、英字にして確定した");
+                }
+                foreach (var (typed, expected) in new[]
+                {
+                    ($"GitHub {word} wotsukau\n", $"GitHub {word} をつかう"), ($"GitHub {word}\nwotsukau\n", $"GitHub {word}をつかう"),
+                    ($"main\n{word}\nwotsukau\n", $"main{word}をつかう"), ($"kyouha\n{word}\nwotsukau\n", $"きょうは{word}をつかう"),
+                })
+                {
+                    var k = new CompositionTests.Keyboard(languages: memory) { ContextualLearning = true };
+                    k.Type(typed);
+                    Assert.Equal(expected, k.Host.Document, typed.Replace("\n", "⏎"));
+                    Assert.True(!Rewrote(k), $"{word}: 確定した文字を消さない: " + string.Join("|", k.Host.Events));
+                }
+            });
+        }
+        // 前に何も無い所 (文脈が分からない) で打った語も同じ。matcha は、単独の Enter では英字でも、ひと続きではかなになる語
+        WithMemory(memory =>
+        {
+            Learn(memory, afterEnglish: false, "matcha", english: true, times: 2);
+            var k = new CompositionTests.Keyboard(languages: memory) { ContextualLearning = true };
+            k.Type("matcha\nwonomu\n");
+            Assert.Equal("matchaをのむ", k.Host.Document);
+        });
+    }
+
+    [Test]
+    public static void Req135_LearningPerContext_OtherAnswers_AreStillRewritten()
+    {
+        // 文脈ごとの学習が ON でも、日本語の後ろで英字と覚えた語のほかは、今までどおり直す
+        foreach (var (what, learn, typed, expected) in new (string, Action<LanguageMemory>, string, string)[]
+        {
+            ("覚えていない", _ => { }, "GitHub repo wotsukau\n", "GitHub れぽをつかう"),
+            ("日本語の後ろで、かなと覚えた", m => Learn(m, afterEnglish: false, "repo", english: false, times: 1), "GitHub repo wotsukau\n", "GitHub れぽをつかう"),
+            ("1 回だけで、まだ英字になっていない", m => Learn(m, afterEnglish: false, "sushi", english: true, times: 1), "I love sushi gasuki\n", "I love すしがすき"),
+            ("英語の後ろでだけ覚えた", m => Learn(m, afterEnglish: true, "matcha", english: true, times: 2), "kyouha\nmatcha\nwonomu\n", "きょうはまっちゃをのむ"),
+            ("助詞と同じ綴り", m => Learn(m, afterEnglish: false, "no", english: true, times: 2), "New York no tenki\n", "New York のてんき"),
+        })
+        {
+            WithMemory(memory =>
+            {
+                learn(memory);
+                var k = new CompositionTests.Keyboard(languages: memory) { ContextualLearning = true };
+                k.Type(typed);
+                Assert.Equal(expected, k.Host.Document, what);
+                Assert.True(Rewrote(k), what + ": いったん英字で確定した語を直している: " + string.Join("|", k.Host.Events));
+            });
+        }
     }
 
     [Test]

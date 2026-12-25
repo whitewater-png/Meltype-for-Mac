@@ -304,7 +304,9 @@ public sealed class LanguageMemory
     public bool? Context { get; set; }
 
     /// <summary>文脈ごとに分けるときの、語の後ろにつける印 (分けないときは空)。</summary>
-    private string ContextSuffix => ContextSensitive && Context is { } english ? (english ? "@e" : "@j") : "";
+    private string ContextSuffix => SuffixOf(Context);
+
+    private string SuffixOf(bool? context) => ContextSensitive && context is { } english ? (english ? "@e" : "@j") : "";
 
     /// <summary>文脈の印 (@e・@j) を外した語。</summary>
     private static string BaseWord(string key) =>
@@ -334,20 +336,22 @@ public sealed class LanguageMemory
     }
 
     /// <summary>覚えている語なら英語か (true) 日本語か (false)。覚えていなければ null。word は小文字の英字。</summary>
-    public bool? Get(string word)
+    public bool? Get(string word) => Get(word, Context);
+
+    /// <summary><see cref="Get(string)"/> を、前の文脈 (英語の後ろ = true、日本語の後ろ = false、分からない = null) を決めて見る。文脈ごとに分けていなければ、どれも同じ答え。</summary>
+    public bool? Get(string word, bool? context)
     {
         lock (_gate)
         {
             // キーごとに呼ばれるので、ファイルの確認は間隔をあける (ほかのプロセスで消した・足した語は、遅くともこの間隔の後に効く)。
             if (_path is not null && Environment.TickCount64 >= _nextFileCheck) RefreshCore();
-            return GetCore(word);
+            return GetCore(word, SuffixOf(context));
         }
     }
 
-    private bool? GetCore(string word)
+    private bool? GetCore(string word, string suffix)
     {
         // 文脈ごとに分けているときは、その文脈の項目を先に見る (無ければ、分ける前に覚えた項目).
-        var suffix = ContextSuffix;
         if (suffix.Length > 0 && _entries.TryGetValue(word + suffix, out var contextual))
             return NeedsTwice(word, contextual) ? null : contextual.English;
         if (!_entries.TryGetValue(word, out var entry)) return null;
