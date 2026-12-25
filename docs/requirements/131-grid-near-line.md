@@ -1,6 +1,6 @@
 ---
 title: 候補の格子を、画面の下のほうでも入力の行のすぐ隣に出す
-status: draft   # 2026-12-25 下書き。リョウさんの承認待ち
+status: approved   # 2026-12-25 リョウさんがチャットで「承認する」(InputController.swift の showGrid に触ることも含めて)
 source: 実機の報告 (2026-12-25 の実機確認、main e38a649。要件 102 の「画面の右の端・下の端の近くで格子を出す」を見ているときに見つけた)
 scope: swift (実機必須)
 ---
@@ -46,7 +46,7 @@ scope: swift (実機必須)
 ## 直し方 (案)
 - 位置の計算を、画面も窓も見ない純粋な関数に分ける (新しいファイル `mac/Sources/MeltypeIME/GridPlacement.swift`)。一覧の枠と行の矩形から「行の下に出すときの上端・上に出すときの下端・先に試す側」を決め、格子の大きさと画面から枠を出す。
 - `GridCandidatePanel` は、左上の点の代わりにこの値を覚え、大きさが変わるたびに置き直す。
-- **`InputController.swift` に触る** (`CLAUDE.md` §5 の止める条件に当たるので、承認で確かめる)。触るのは `showGrid`、位置を覚える変数 `gridAnchor`、行の位置を読む `caretTopLeft` だけ。キーの処理 (`handle`)・入力欄への反映 (`apply`)・確定・学習・設定には触らない。
+- **`InputController.swift` に触る** (`CLAUDE.md` §5 の止める条件に当たるので、下書きで止めて承認を得た)。触るのは `showGrid`、位置を覚える変数 `gridAnchor`、行の位置を読む `caretTopLeft` だけ。キーの処理 (`handle`)・入力欄への反映 (`apply`)・確定・学習・設定には触らない。
 - 行の矩形を読む呼び出し (`attributes(forCharacterIndex:lineHeightRectangle:)`) が、格子を開くときに 1 回だけ増える (矢印で動かすときは増えない)。候補の窓を置くための入口で、「もしかして」の案内も使っている。
 
 選ばなかった案:
