@@ -157,6 +157,11 @@ internal static class KeepCommittedEnglish135Tests
                 var k = new CompositionTests.Keyboard(languages: memory) { ContextualLearning = true };
                 k.Type("GitHub token wotsukau\n");
                 Assert.Equal("GitHub token をつかう", k.Host.Document);
+                // 日本語の後ろでは かな と覚えていても、英語の後ろの答え (今の文脈の答え) を先に見る
+                Learn(memory, afterEnglish: false, "token", english: false, times: 1);
+                var both = new CompositionTests.Keyboard(languages: memory) { ContextualLearning = true };
+                both.Type("GitHub token wotsukau\n");
+                Assert.Equal("GitHub token をつかう", both.Host.Document, "日本語の後ろでは かな と覚えた");
             });
         }
         finally { romaji.CustomTable = previous; }
@@ -166,7 +171,8 @@ internal static class KeepCommittedEnglish135Tests
     public static void Req135_LearningPerContext_UsesTheContextAtCommit()
     {
         // 設定「学習を前の文脈ごとに分ける」が ON だと、日本語の後ろで覚えた repo は、日本語の後ろでだけ英字。
-        // 次の語を打つときは repo の後ろ (英語の後ろ) なので、そのときに学習を調べ直すと、覚えていない語に見えて書き換えてしまう
+        // 次の語を打つときは repo の後ろ (英語の後ろ) に変わっているので、残すかどうかは repo を確定した時点で決める。
+        // 次の語を確定するときに調べ直す形は、下の OtherAnswers の「英語の後ろでだけ覚えた matcha」で見つかる (日本語の後ろの答えも見るようにしたので、repo では差が出ない)
         WithMemory(memory =>
         {
             var teach = new CompositionTests.Keyboard(languages: memory) { ContextualLearning = true };
