@@ -1175,10 +1175,10 @@ public sealed partial class CompositionDetector
         for (var k = i; k < end; k++)
         {
             if (!Upper(k)) continue;
-            // mini は一覧に無いので、大文字で始まる語が続く形 (4K|Mini|LED) だけ足す。一覧の語 (4K|Game|TV) は SplitsIntoJapanese が見る
+            // 大文字で始まる一覧の語に、大文字で始まる語が続く (4K|Game|TV、2|White|LED)。mini は一覧に無いので、この形 (4K|Mini|LED) だけ足す
             for (var e = end + 1; e < j; e++)
             {
-                if (Upper(e) && Raw(units, k, e).Equals("mini", StringComparison.OrdinalIgnoreCase)) return true;
+                if (Upper(e) && Raw(units, k, e).ToLowerInvariant() is { Length: > 3 } first && (first == "mini" || IsBundledEnglishWord(first))) return true;
             }
             if (Word(k) is { Length: > 3 } word && IsBundledEnglishWord(word)) return !(j < units.Count && units[j].Kana != units[j].Raw && StartsJapaneseAfterUnit(kana + units[j].Kana));
         }
@@ -1223,7 +1223,7 @@ public sealed partial class CompositionDetector
                 if (beforeEnglish && to - from == 1 && !IsNounEnding(kana)) return false;
             }
             // 日本語に読んだ所がまるごと一覧の英単語で、前か後ろも英語 (もちおん|blur = motionblur、4kg|あめ|TV = 4K|game|TV、logo|かせ = logocase)
-            if (from == end ? beforeEnglish && IsWordFromUnit(units, start, end, to) : IsWordNotJapanese(units, from, to)) return false;
+            if (from == end ? beforeEnglish && IsWordFromUnit(units, start, end, to) : tail.Length == 0 && IsWordNotJapanese(units, from, to)) return false;
             // 打ちかけの子音は、打っている途中なら続きを待つ。確定するときは読めない英字
             if (stop == units.Count && tail is not ("" or "n" or "nn") && (final || !_romaji.AnalyzeFragment(tail).IsValid)) return false;
             japanese |= from < to;

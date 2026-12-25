@@ -187,7 +187,7 @@ internal static class NumberUnit133Tests
                 ("60Hzgame", "60Hzgame"), ("4Kgamega", "4Kgameが"), ("4kMoviewo", "4kMovieを"), ("100mLine", "100mLine"), ("10Gbe", "10Gbe"), ("60KMHhodo", "60KMHほど"), ("100Mbpsde", "100Mbpsで"),
                 // 守り: 英単語のすぐ後ろに、大文字の語か英単語が続く形 (monitor の r と IPS の I が り に読まれる)。日本語の後ろなら分ける
                 ("4KmonitorIPS", "4KmonitorIPS"), ("16GBramUSB", "16GBramUSB"), ("4KgameTV", "4KgameTV"), ("4KgamePCwokau", "4KgamePCをかう"), ("10GbaseT", "10GbaseT"),
-                ("4Gbasemonitor", "4Gbasemonitor"), ("2Dlogocase", "2Dlogocase"), ("60HznoIPS", "60HzのIPS"), ("60Hzsakemonitor", "60Hzさけmonitor"),
+                ("4Gbasemonitor", "4Gbasemonitor"), ("2Dlogocase", "2Dlogocase"), ("1WhiteUSB", "1WhiteUSB"), ("10MStoneTV", "10MStoneTV"), ("60HznoIPS", "60HzのIPS"), ("60Hzmonitorgamen", "60Hzmonitorがめん"), ("60Hzsakemonitor", "60Hzさけmonitor"),
                 // 守り: 今も正しい日本語
                 ("60HzmoStereo", "60HzもStereo"), ("60GBUnithahayai", "60GBUnitははやい"), ("1TBundefinedga", "1TBundefinedが"), ("50KBanka", "50KBあんか"),
             })

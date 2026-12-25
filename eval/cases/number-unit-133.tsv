@@ -208,6 +208,9 @@ C:/work/60Hzno	C:/work/60Hzno	full	要件 133 の守り
 10mbikeAir	10mbikeAir	full	要件 133 の守り
 4Gbasemonitor	4Gbasemonitor	full	要件 133 の守り
 2Dlogocase	2Dlogocase	full	要件 133 の守り
+1WhiteUSB	1WhiteUSB	full	要件 133 の守り (Wh は単位の綴り)
+2WhiteLEDwokau	2WhiteLEDをかう	full	要件 133 の守り
+10MStoneTV	10MStoneTV	full	要件 133 の守り
 # 直す行 10: 日本語のすぐ後ろに数字・大文字の語が続く
 100mldake200ml	100mlだけ200ml	full	要件 133
 10kmgoto2pun	10kmごと2ぷん	full	要件 133
@@ -215,3 +218,4 @@ C:/work/60Hzno	C:/work/60Hzno	full	要件 133 の守り
 60HznoIPS	60HzのIPS	full	要件 133
 12PtwoTV	12PtをTV	full	要件 133
 500mLmetan	500mLめたん	full	要件 133 (500mLメタン。meta は一覧の英単語)
+60Hzmonitorgamen	60Hzmonitorがめん	full	要件 133 (game + n)
