@@ -34,7 +34,7 @@ scope: core
 2. 一般アプリでは日本語入力のまま英語も打つので、何も切り替えなくても起きる。コード系アプリは英数入力で始まる。ただし、一度日本語入力に切り替えると次からも日本語入力で始まるので、ターミナルで Claude Code に日本語を打つ人には A の場面も多い。
 3. 新しい考え方ではない。`ok.pdfwookuru` は今も `ok.pdfをおくる` になる。これを、日本語の語と紛れない綴り (image・note・run・app・b) に広げる。
 
-B に都合の悪い事実: 上の 60 個のうち 46 個 (report.pdf・photo.jpg など) は、今も正しい。B で直るのは 13 個 (image.png・memo.txt・note.txt・todo.md・menu.pdf など) で、うち icon と backup は、この 60 個を見てから名前の語に足した。どちらの案も、判定の決まりが注釈を除いて約 240 行 (語の一覧を含む。承認のときは約 220 行と書いた) 増える。
+B に都合の悪い事実: 上の 60 個のうち 46 個 (report.pdf・photo.jpg など) は、今も正しい。B で直るのは 13 個 (image.png・memo.txt・note.txt・todo.md・menu.pdf など) で、うち icon と backup は、この 60 個を見てから名前の語に足した。どちらの案も、判定の決まりが注釈を除いて約 330 行 (語の一覧と、査読で足した守りを含む。承認のときは約 220 行と書いた) 増える。
 
 ## 背景 (誰が、何に困っているか)
 - ファイル名を、入力を切り替えずに打つ人。README と `docs/KNOWN_LIMITS.md` の K79 は、ターミナルを日本語入力のままでもコマンドを打てるとしている。
@@ -78,9 +78,9 @@ B に都合の悪い事実: 上の 60 個のうち 46 個 (report.pdf・photo.jp
 | ローマ字の日本語の名前 15 個 (`shiryou.pdf` など) を、一般アプリの行の頭に | 15 | 15 | 15 |
 
 - 実在のファイル名 1,683 個 (macOS と開発ツールに入っている、小文字の名前) の結果は、最初の表のとおり。
-- 一覧に無い綴り (`msg.txt`・`installer.py`) は、語の頭では今のまま。コマンドの後ろでは打ったまま残る。そこでも残らない 78 個は、最後までローマ字で読める `datetime.py` や、日本語 + 英単語とも読める `coroutines.py` (こroutines)・`onepage-letter.pdf` (おねぱげーletter) など。
+- 一覧に無い綴り (`msg.txt`・`installer.py`) は、語の頭では今のまま。コマンドの後ろでは打ったまま残る。そこでも残らない 78 個 (最後の版では 79 個) は、最後までローマ字で読める `datetime.py` や、日本語 + 英単語とも読める `coroutines.py` (こroutines)・`onepage-letter.pdf` (おねぱげーletter) など。
 - コマンドの後ろの、ローマ字の日本語 + `-` + 英単語の名前 2,700 個 (`shiryou-final.pdf`・`test-kekka.md` など) のうち、打ったまま残るのは 2 → 2,696 個。
-- 今も正しい名前で、新しく崩れるものは 0。この Mac の開発ツールにある、`.` が 2 つ以上の名前 10,324 個 (`webpack.common.js`・`common.py.jinja` など) を、コマンドの後ろと行の頭で打って比べた。拡張子と同じ綴りで始まる英単語 (`test.component`・`main.community`) の 10,400 通りでも 0。
+- 今も正しい名前で、新しく崩れるものは 0。この Mac の開発ツールにある、`.` が 2 つ以上の名前 10,324 個 (`webpack.common.js`・`common.py.jinja` など) を、コマンドの後ろ・行の頭・フォルダーの後ろ (`docs/…`・`b/…`) で打って比べた。拡張子と同じ綴りで始まる英単語 (`test.component`・`main.community`) の 10,400 通りでも 0。
 - このリポジトリの文書にあるコマンド 428 行のうち、行ごと打ったままになるのは 289 → 305 行。悪くなった行は 0。
 - 打ったのと 1 字違う名前 (今の `datas.csv` → `data.csv`) は、どちらの案でも新しく増えない (macOS の語 8,000 と、一覧の語に r・s などを付けた 12,660 で 0)。
 - 拡張子 98 種 × 後ろ 16 種 (助詞・です・だけ など) の 1,568 通りのうち、1,477 で `memo.〜` が、今も正しい `test.〜` と同じ形になる。残り 91 は今のまま (`memo.jsha`・`memo.docxni` のように、拡張子の最後の字が後ろとくっつく形。K10)。
@@ -108,8 +108,10 @@ B に都合の悪い事実: 上の 60 個のうち 46 個 (report.pdf・photo.jp
 
 - 損 2 は、すし・アニメ・でも・ので のような、英単語でもある日本語 1 語だけのとき (`5fun` = 5分・`sushi1` = 寿司1・`an2` = 案2・`errormemo` = errorメモ も)。できた・確認した・だめ・commitした・errorだ と、日本語の名前のファイル (`5gatsunoreport.md` = 5月のreport.md・`kekka2.csv` = 結果2.csv) は守る。`cat demo.py`・`cat sushi.txt` が打ったままになるのと同じ決まりから来る。
 - 上の 17,866 通りの残り (今も文字が崩れている形) には、名前に変わるものがある (`API cいがおちた。log` → `API cigaochita.log`)。
-- 打ち間違えた日本語を、英語の語の後ろに空白で区切って打つと (`API 〜.log wo`)、正しく直る数が減る (文 173 → 162、長音の語 289 → 225)。打ち間違いを、名前の綴りと見るため。
-- Core のテスト 1,760 件は、案 A・案 B とも全部通る。回帰ゲートは broken 0。境界例の一括比較 (light) は 35,892 入力で違い 0 (この入力には `.` が無いので、上の表がその代わり)。乱数の打鍵 3,000 本で例外 0。1 打鍵の重さは、`.` を含む 200 打鍵ほどの長い文で 0.1 ミリ秒ほど増える (コード系も一般も)。
+- 打ち間違えた日本語を、英語の語の後ろに空白で区切って打つと (`API 〜.log wo`)、正しく直る数が減る (文 173 → 163、長音の語 289 → 227)。打ち間違いを、名前の綴りと見るため。
+- 打ち間違えた日本語を、英語の語の後ろで打ち、英単語・略語・`_memo`・`/test` などを続けた 8 つの形では、今は正しく直る 333 (文 173・語 + した・は など 105・長音の語 55) のうち、直らなくなるものは 0 (`-` が 2 つ続く 1 行だけ、2 つ目が長音 ー に戻らない)。査読員の材料 (よんでくれ・しても などの活用形と辞書の語。今はかなに直る 14,785 行) では 41 行が直らなくなるが、綴りは 9 つで、どれも今も別の語になる形 (しなきゃ の打ち間違いが しはんきゃ になる など)。
+- Core のテスト 1,760 件は、案 A・案 B とも全部通る。回帰ゲートは broken 0。境界例の一括比較 (light) は 35,892 入力で違い 0 (この入力には `.` が無いので、上の表がその代わり)。乱数の打鍵 3,000 本で例外 0。
+- 1 打鍵の重さ (最後の版。続けて打った長い文の、終わりの 40 打鍵の中央値): `.` の無い 200 打鍵の文は 1.4 ミリ秒のまま。文の終わりの `.` がある 200 打鍵の文で 0.16 → 0.33、`test.txtwo…` で始まる 170 打鍵で 0.9 → 1.1、名前のすぐ後ろが助詞でない形 (`test.txtkyouha…`) の 170 打鍵で 0.9 → 1.8 ミリ秒。
 
 ### 本物のスペルチェッカーと変換エンジンでの確認 (承認の後に足した)
 ここまでの数は、同梱の英単語の一覧だけで測ったもの。実機では macOS のスペルチェッカーも使うので、`installer.py`・`cat encoder.py`・`app.js` などは今も正しい。その答えを Core につないで、同じ材料を測り直した (入力欄は通していない)。
@@ -124,7 +126,7 @@ B に都合の悪い事実: 上の 60 個のうち 46 個 (report.pdf・photo.jp
 | 英単語・略語 + 日本語 2,348 通りを、英語の語の後ろに (今は正しい 1,838) | - | 変わった数 0 |
 
 - この条件で、新しく崩れる名前は 0。1 つだけ、この条件でしか見えない崩れ方があり、直した: スペルチェッカーは `mtg` を英単語と答えるので、`API mtgshita.log wo` (mtgした。log を) が名前になっていた。
-- 製品の経路 (`mac/build.sh --no-install` で作った版の写し。本体 + azooKey + スペルチェッカー、Zenzai OFF、入力欄は通さない) でも、94 行を直す前後で打ち比べた。`memo.txtを開く`・`このimage.pngを見る`・`cat a.txt >> b.txt` は直り、`寿司。pdfを送る`・`先生。pdfを送ります`・`子供の手。jpgで送ります`・`cat 資料v2.pdf`・`API 確認した。log をみて` は今までどおり。
+- 製品の経路 (`mac/build.sh --no-install` で作った版の写し。本体 + azooKey + スペルチェッカー、Zenzai OFF、入力欄は通さない) でも、116 行を直す前後で打ち比べた。`memo.txtを開く`・`このimage.pngを見る`・`cat a.txt >> b.txt` は直り、`寿司。pdfを送る`・`先生。pdfを送ります`・`子供の手。jpgで送ります`・`cat 資料v2.pdf`・`API 確認した。log をみて` は今までどおり。
 
 ## 今の動き (既に分かっていること)
 - 原因: `CompositionDetector.FindSpans` は、`.` の前の名前だけを見て英語か日本語かを決め、その後で `.` の幅を決める。`memo`・`b` は日本語の区間になるので、`.` は `。` になる。`.` の後ろを見る決まり (`DotSuffixEnd` と、要件 050 の `NameAfterDot`) は、前が英語の区間のときだけ働く。`test.txt` が崩れないのはこのため。
@@ -149,6 +151,7 @@ B に都合の悪い事実: 上の 60 個のうち 46 個 (report.pdf・photo.jp
      - `-` を長音と読むと最後まで読めるもの: `sa-ba-kakunin`・`no-do`。どの部分も英単語で、4 文字以上の語があれば名前とみる (`japanese-mode`)
    - 引用符の中は、閉じの引用符が来てから
    - ここでは、`.` `-` `_` `/` を打った時点の打ち間違いの直しを、確定まで待つ (名前の文字が変わるのを防ぐ)。直すと日本語になるもの (です・ます などで終わる文、よく使う 4 文字以上の語、`-` を長音と読むと よく使う語の頭になるもの) は、今までどおりその時点で直す
+     - 確定のとき、名前と見なかった綴りでも、後ろが名前の続きらしく (短い英字の拡張子 `.vue`・`/main`・`_main`)、直しても日本語にならなければ、直さず打ったまま残す (`cat tarfile.vue`)。待ったために、文字が変わるのが Enter まで見えなくなるのを防ぐ。日本語かは、直した読みが、よく使う語・活用・付属語だけで区切れるか (なおっ|た|よ) で見る。文 (「なおったよ/だめ」「わかった。commitして」) は、今までどおり直す
 3. **日本語のすぐ後ろ** (確定した日本語のすぐ後ろか、同じ入力の中では助詞 の・は・を・に・で・が・と・も・へ のすぐ後ろ): `image`・`data`・`main`・`todo`・`info` の 5 語と、子音 1 文字 (`w` を除く) だけ。`atarashiiimage.png` (あたらしい + image) は今のまま。memo・note を入れない理由は、まとめも (`matomemo`)・子供の手 (`kodomonote`) と綴りが同じだから。英単語すべてに広げた試作では、28,254 語のうち 385 語が崩れた。
 4. **除く語** (名前がその 1 語だけのとき)
    - 1 と 2 の両方で: no・to・ha・he・so・ya・yo・de・are・sore・dare・ore・dame・made・kana・nano・motto・douse・hobo・tame・wake・kawaii・akita・atone・butte・kite・mate・matte・mien・mite・suite・tome・tore・wakatte
@@ -156,9 +159,9 @@ B に都合の悪い事実: 上の 60 個のうち 46 個 (report.pdf・photo.jp
 5. **拡張子**: 小文字で打った、今の一覧 (`SplitStems`) の名前と、それに子音 1〜2 字か笑いの w が付いたもの (`jsonl`・`xlsm`・`mdx`・`pdfwww`) だけ。`.` の後ろがまるごと英単語 (`component`・`common`) なら、その頭の拡張子 (`.com`) では切らない。`.com` などのドメインも入る。日本語として読める `memo.go` (ご) と、一覧に無い `heic`・`key`・`pages`・`webm` は今のまま。`.` の後ろが日本語として最後まで読めるとき (`memo.tsuika`) と、っ で続けて読めるとき (`memo.nettode`) は今のまま。
 6. 2 つ目の `.` へつなぐのは、手前が数字・拡張子・min・test・spec・tar・config・module・local のときだけ (`memo.test.ts`)。「v2.0にしました。logを…」と、間に別の語が入る `memo.v2.txt`・`memo.old.txt` はつながない。
 7. 打ち間違いの直しで、名前を 1 字違いの別の名前にしない。直すと、ローマ字でも読める英単語か 1 の名前になるもの (`imager.py` → `image.py`・`encoder.py` → `encode.py`) は、`.` `-` `_` `/` の手前では直さない。日本語の打ち間違いは今までどおり直す。
-8. 打っている途中は、拡張子まで打った所で `めも。tx` から `memo.txt` に変わり、続きを打っても戻らない。例外は、かなになる 1 文字 (`a.txtwo` で あ。txtwo に戻る)。拡張子が 1 文字 (`.c`) のときは確定で変わる (K79 のコマンド名と同じ)。ほかは、名前の後ろが打ちかけでも (`app.jsonl`・`memo.txtw`)、見えていたとおりに確定する。
+8. 打っている途中は、拡張子まで打った所で `めも。tx` から `memo.txt` に変わり、続きを打っても戻らない。例外は、かなになる 1 文字 (`a.txtwo` で あ。txtwo に戻る)。拡張子が 1 文字 (`.c`) か `.ass` のときは確定で変わる (K79 のコマンド名と同じ)。ほかは、名前の後ろが打ちかけでも (`app.jsonl`・`memo.txtw`)、見えていたとおりに確定する。
 9. **覚えた語を優先する**: 英字と覚えた語は名前とみる。かなと覚えた語 (英字になった語を、F6 でかなに直して確定すると覚える。辞書アプリの「学習した語」でも変えられる) は名前と見ない。
-10. **今も打ったまま残る名前には手を出さない** (`webpack.common.js`・`common.py.jinja`)。例外は、名前の後ろに助詞と、日本語か次の名前が続くとき (`test.pyをじっこうして。…`・`a.txtとb.txt`) だけ。
+10. **今も打ったまま残る名前には手を出さない** (`webpack.common.js`・`common.py.jinja`・`docs/common.py.jinja`)。例外は、名前の後ろに助詞と、日本語か次の名前が続くとき (`test.pyをじっこうして。…`・`report.pdfをさーばーに…`・`a.txtとb.txt`。助詞と同じ音で始まる `test.csvでーたを…` も) だけ。
 
 案 A は 1〜10 をコード系アプリだけに、案 B は 1 と 3〜10 を一般アプリにも効かせる。名前らしい綴りかは、同梱の一覧と覚えた語で決める (実機のスペルチェッカーには聞かない。2 の「今の区切り」は今の判定そのものなので使い、そこで英語になった母音の無い略語 `mtg` だけは聞く)。「手動」・かな入力・カスタムローマ字表で `.` に別のかなを割り当てた人には、何も変えない。1 つだけ例外があり、「手動」の人が Tab を押したとき (今も標準の判定で英字にする) は、提案と結果が `memo.txt` になる。
 
@@ -168,7 +171,7 @@ B に都合の悪い事実: 上の 60 個のうち 46 個 (report.pdf・photo.jp
 - コマンドの後ろで、伸ばした言い方のすぐ後ろに英単語を続ける形も名前になる (`API yabai-errorda.log wo` = やばいーerrorだ)。`shiryou-final.pdf` と綴りで見分けられない。間に読点か空白を打てば変わらない。
 - memo の打ち間違いは `memo.txt` になる (`memop.txt`。今は「めも。txt」)。
 - 英字だけの入力になるので、前後の記号も半角になる (`"memo.txt"`・`memo.txt!`)。後ろの Space は、変換ではなく空白つきの確定になる。どちらも `test.txt` と同じ。
-- 今も正しい名前の後ろの区切りも変わる。`test.pywojikkoushite.logwomisete` は、`test.pywojikkoushite.logをみせて` から `test.pyをじっこうして。logをみせて` になる (良くなる)。
+- 今も正しい名前の後ろの区切りも変わる (良くなる)。`test.pywojikkoushite.logwomisete` は、`test.pywojikkoushite.logをみせて` から `test.pyをじっこうして。logをみせて` に、`report.pdfwosa-ba-niokuru`・`test.csvde-tawomiru` は、全部英字のままから `report.pdfをさーばーにおくる`・`test.csvでーたをみる` になる。代わりに、拡張子のすぐ後ろに to- や de- が続く名前は崩れる (`notes.mdto-do` → `notes.mdとーど`。実在の名前 10,324 個には無かった)。
 - `めも。ついか`・`めも。ねっと` などを打つ途中で、1 打鍵だけ `memo.ts`・`memo.net` と見える。
 - 「あ。pdf」の後で空白を打つと `a.pdf ` になる (続けて `a.pdfwo` と打てば、あ。pdfを のまま)。
 - 一覧に無い綴りの名前で、崩れ方が変わるものがある: `imager.py` は `いまげ。py` から `いまげr。py` に、`datas.csv` は `data.csv` から `datas。csv` になる。打った文字が残るので、F10 で `imager.py`・`datas.csv` に戻せる (今は `r`・`s` が消えていて戻らない)。
@@ -181,7 +184,7 @@ B に都合の悪い事実: 上の 60 個のうち 46 個 (report.pdf・photo.jp
 - `@` の後ろの助詞 (`@memo.txtwoyonde` は今も全部英字)、`memo.txtmade` で終わる形。
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [x] 正解表: `eval/cases/filename-137-code.tsv` (`# app: code`)。直す行は実装前に外れ、守る行は実装前も当たる → 23/37 から 37/37
+- [x] 正解表: `eval/cases/filename-137-code.tsv` (`# app: code`)。直す行は実装前に外れ、守る行は実装前も当たる → 25/40 から 40/40
   ```
   cat b.txt	cat b.txt	full	要件 137 (直す)
   cat a.txt >> b.txt	cat a.txt >> b.txt	full	要件 137 (直す)
@@ -190,6 +193,7 @@ B に都合の悪い事実: 上の 60 個のうち 46 個 (report.pdf・photo.jp
   cat memo.txt|wc	cat memo.txt|wc	full	要件 137 (直す: 後ろが記号)
   cat encoder.py	cat encoder.py	full	要件 137 (直す: 名前の文字が消えない)
   cat encoder_main.py	cat encoder_main.py	full	要件 137 (直す: 名前の文字が消えない)
+  cat tarfile.vue	cat tarfile.vue	full	要件 137 (直す: 名前の文字が消えない。一覧に無い拡張子)
   cat demo.py	cat demo.py	full	要件 137 (直す: 日本語の読みと同じ英単語)
   cat man-config.html	cat man-config.html	full	要件 137 (直す: 名前の -)
   cat app.jsonl	cat app.jsonl	full	要件 137 (直す: 一覧の拡張子 + 子音)
@@ -207,6 +211,7 @@ B に都合の悪い事実: 上の 60 個のうち 46 個 (report.pdf・photo.jp
   cat webpack.common.js	cat webpack.common.js	full	要件 137 (守る: 今も正しい名前)
   this.component	this.component	full	要件 137 (守る: 今も正しい名前)
   cat common.py.jinja	cat common.py.jinja	full	要件 137 (守る: 今も正しい名前)
+  cat docs/common.py.jinja	cat docs/common.py.jinja	full	要件 137 (守る: 今も正しい名前。フォルダーの後ろ)
   API testde-ta.csv wo mite	API testでーた。csv をみて	full	要件 137 (守る: 英単語 + 長音の語)
   API testhandora-.log wo mite	API testはんどらー。log をみて	full	要件 137 (守る: 辞書に無い長音の語)
   API jikna_eigyou	API jikan_eigyou	full	要件 137 (守る: 打ち間違いの直しで ん が消えない)
@@ -216,12 +221,13 @@ B に都合の悪い事実: 上の 60 個のうち 46 個 (report.pdf・photo.jp
   API prwodashita.md wo mite	API prをだした。md をみて	full	要件 137 (守る: 略語 + 日本語)
   API ma-jishita.log wo mite	API まーじした。log をみて	full	要件 137 (守る: 長音)
   API ugokimsaen.	API うごきません。	full	要件 137 (守る: 打ち間違いの直し)
+  API wakstta.commitshite	API わかった。commitして	full	要件 137 (守る: 打ち間違いの直し)
   cat onegaishimsu.	cat おねがいします。	full	要件 137 (守る: 打ち間違いの直し)
   era-.logwomite	えらー。logをみて	full	要件 137 (守る: 長音)
   desu.pdfwookuru	です。pdfをおくる	full	要件 137 (守る)
   cat kekka.csv	cat けっか。csv	full	要件 137 (守る: ローマ字の日本語の名前は今のまま)
   ```
-- [x] 正解表: `eval/cases/filename-137.tsv` (一般アプリ) → 24/39 から 39/39
+- [x] 正解表: `eval/cases/filename-137.tsv` (一般アプリ) → 24/40 から 40/40
   ```
   memo.txt	memo.txt	full	要件 137 (直す)
   memo.txtwohiraku	memo.txtをひらく	full	要件 137 (直す)
@@ -238,6 +244,7 @@ B に都合の悪い事実: 上の 60 個のうち 46 個 (report.pdf・photo.jp
   kyounob.txtwoyomu	きょうのb.txtをよむ	full	要件 137 (直す: 日本語のすぐ後ろの 1 文字)
   memo.pdfwookuru	memo.pdfをおくる	full	要件 137 (受け入れる変化。損 1)
   kotaehab.pdfwomite	こたえはb.pdfをみて	full	要件 137 (受け入れる変化。損 1)
+  report.pdfwosa-ba-niokuru	report.pdfをさーばーにおくる	full	要件 137 (受け入れる変化。良くなる)
   desu.pdfwookuru	です。pdfをおくる	full	要件 137 (守る)
   dekita.csvniidou	できた。csvにいどう	full	要件 137 (守る)
   okurimasu.mdhaato	おくります。mdはあと	full	要件 137 (守る)
@@ -263,28 +270,30 @@ B に都合の悪い事実: 上の 60 個のうち 46 個 (report.pdf・photo.jp
   https://github.com/foo	https://github.com/foo	full	要件 137 (守る: URL のパス)
   shiryouhamemo.txtdesu	しりょうはめも。txtです	full	要件 137 (守る: 日本語のすぐ後ろの memo は今のまま)
   ```
-- [x] テスト: `src/Meltype.Core.Tests/FileNames137Tests.cs` (直すテストは実装前に赤) → 18 件。実装前のコードでは 13 件が赤、守る 5 件は緑
+- [x] テスト: `src/Meltype.Core.Tests/FileNames137Tests.cs` (直すテストは実装前に赤) → 19 件。実装前のコードでは 14 件が赤、守る 5 件は緑
   - よくあるファイル名 69 個のうち、`cat ` の後ろで 66 個、行の頭で 65 個が打ったまま確定する
   - 文の終わり (上の 68 種と 37 種) × 文頭と、辞書の日本語 (`readings.txt`。長音の語も) を文の終わりに置いた形が、今と同じ
   - 打っている途中の見え方が、拡張子まで打った後にかなへ戻らない。BackSpace・F6・F10・Space
   - 打ち間違いの直しで、名前が 1 字違いの別の名前にならない (`imager.py`)。日本語の打ち間違いは今までどおり直る
   - 設定「Tab で変換」が ON のとき、名前の後ろの日本語の変換が今までどおり始まる。名前の後ろが打ちかけでも、見えていたとおりに確定する
-  - 今も打ったまま残る名前 (`webpack.common.js`・`common.py.jinja`) が変わらない
+  - 今も打ったまま残る名前 (`webpack.common.js`・`common.py.jinja`・`docs/common.py.jinja`) が変わらない
+  - コマンドの後ろで、名前と見なかった綴り (`cat tarfile.vue`) も、見えていた文字が Enter で変わらない。打ち間違えた文は今までどおり直る
   - かなと覚えた語は名前と見ない。実機のスペルチェッカーだけが知っている略語 (`mtg`) の後ろでも、日本語の文を変えない
   - 「手動」・かな入力・カスタムローマ字表・日本語を確定した直後・前の行の英語・打ち間違いの直し・コード系と一般の違い
   - 名前・拡張子・助詞・記号を混ぜた乱数の打鍵 3,000 本で、例外が出ずに確定する
-- [x] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過、`tools/boundary-sweep.sh` light で違い 0 → broken 0 / fixed 29 (1465 → 1494/1595)、1799/1799、35,892 入力で違い 0 (比べる相手は、135・136 が入った main `a477382c`)
-- [ ] 査読員が、日本語の文の境界例を自分で作って base と比べる
+- [x] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過、`tools/boundary-sweep.sh` light で違い 0 → broken 0 / fixed 31 (1471 → 1502/1603)、1804/1804、35,892 入力で違い 0 (比べる相手は、135 の追補と 136 が入った main `2e9d3456`)
+- [x] 査読員が、日本語の文の境界例を自分で作って base と比べる → 実装の査読 5 周で、止める 0・直す 0
 - [x] 文書: `docs/KNOWN_LIMITS.md` に、直した範囲と残る形を 1 行 (K119)。README に 1 文足すかは、PR で聞く
 
 案 C のときの完成条件は、`docs/KNOWN_LIMITS.md` の 1 行 (症状・避け方・理由) だけ。
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 ターミナルは、先に英数入力で `cd /tmp` を実行し、日本語入力 (かなキー) にしてから打つ。最初の Enter で確定し、次の Enter で実行する。
+期待は、既定の設定と、確かめる人の設定 (「英語 / 日本語の学習を前の文脈ごとに分ける」が ON、「記号を全角にする」が OFF) の両方で、製品のコードを入力欄なしで動かして打ち、同じになることを確かめた (学習は空)。
 - [ ] ターミナル: `touch b.txt memo.txt` → 打ったまま実行される (間の空白も残る)
 - [ ] ターミナル: `ls b.txt memo.txt` → 2 つとも見える (`b。txt` ができていない。後で 2 つを消す)
 - [ ] ターミナル: `cat docs/note.md` → 打ったまま実行される (ファイルが無いというエラーでよい)
-- [ ] ターミナル (実行しない。確定したら Ctrl+C): `cat shiryouv2.pdf` → `cat 資料v2.pdf` (今までどおり)
+- [ ] ターミナル (実行しない。確定したら Ctrl+C): `cat shiryouv2.pdf` → `cat 資料v2.pdf`、`cat webpack.common.js` → 打ったまま (どちらも今までどおり)
 - [ ] ターミナルの Claude Code の入力欄 (送信しない): `dekimashita.pdfwomitekudasai` → `できました。pdfを見てください` (`。` のまま)
 - [ ] VS Code (日本語入力にしてから): `run.py` → 打ったまま
 - [ ] テキストエディット (案 B): `memo.txtwohiraku` + Space → `memo.txtを開く`。打っている途中で名前がかなに戻らない
@@ -323,3 +332,11 @@ B に都合の悪い事実: 上の 60 個のうち 46 個 (report.pdf・photo.jp
   - 今も正しい `cat webpack.common.js`・`this.component` が、途中の `.com` で切れていた。今も打ったまま残る名前には手を出さない決まり (10) を足した。`common.py.jinja` もこれで直った。
   - `cat tabkakunin.txt` (tab確認)・`cat shiryouver2.pdf` (資料ver2) が英字のまま残った。3 文字の英単語と ver も見分けるようにした (代わりに、一覧の名前が 1 つ戻って 78 → 79 個)。
   - 「かなと覚える」の説明、ローマ字表に `.` を「。」のまま書いた人、笑いの w (`memo.pdfwww`)、効き目を確かめていなかった条件のテスト。
+- 2026-12-25 23:23 実装の査読 3 周目 (同じ 2 人): 2 周目の指摘は解消。止める 0・直す 5・任意 1。直した主なもの:
+  - 前にフォルダーがある正しい名前 (`docs/common.py.jinja`) が、まだ割れていた。手を出さない範囲を、続く英字の終わりまで広げた。
+  - コマンドの後ろで、名前と見なかった綴り (一覧に無い拡張子など) の 1 字の消えが、Enter まで見えなくなっていた (直しを確定まで待つようにしたため)。後ろが名前の続きらしく、直しても日本語にならなければ、直さないことにした。はじめに書いた決まりは「わかった。commitして」のような文の直しを減らしたので、文と名前の両方を数えながら絞った。
+  - 名前の後ろに長い文を打つと、1 打鍵が main の 3 倍ほど重くなっていた。名前を探さない区切りとの見比べを、要るときだけにした。
+  - `report.pdfをさーばーにおくる` のように長音が入ると、助詞の前で切れなかった。
+  - main に入った要件 135 の追補を取り込んだ (衝突は記録の文書 2 つだけ)。
+- 2026-12-25 23:44 実装の査読 4 周目 (同じ 2 人): 3 周目の指摘は解消。止める 0・直す 1・任意 3。直す 1 は、2 人が別々に見つけた同じ所: 3 周目で足した決まりが、くだけた文の打ち間違い (「なおったよ/だめ」「よんでね/test」) を直さなくしていた。文の終わりの形を並べて見分けていたのが原因で、よく使う語・活用・付属語だけで区切れるかを見る形に替えた。条件を 1 つずつ外してテストが気づくかも見て、足りないテストを足し、要らない条件を外した。
+- 2026-12-25 23:49 実装の査読 5 周目 (同じ 2 人): 止める 0・直す 0・任意 3。任意の 1 つ (拡張子のすぐ後ろに to- が続く作った名前) は「受け入れる変化」に書いた。残りは直さない: `API mitayp--` の 2 つ目の `-` が長音に戻らない (まれ)、コマンドの後ろの打ち間違えた日本語 + 拡張子 (`cat dekitayp.py`) は打ったまま残る (コマンドの後ろの名前の決まりどおり)。
