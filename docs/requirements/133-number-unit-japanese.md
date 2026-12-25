@@ -150,7 +150,7 @@ scope: core
 - 書いた例のほかに良くなる形: `kyouha5percentnomasen.`: きょうは5％のませ。ん → きょうは5％のません。、判定の強さが「手動」のときの `60Hzno` (60Hzの)。
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [ ] 正解表: `eval/cases/number-unit-133.tsv` を足す (180 行)。直す行 91 は実装前に外れ、実装後に当たる。守る行 89 は前も後も当たる。試作で確かめた: main 89/180 → 180/180。例:
+- [x] 正解表: `eval/cases/number-unit-133.tsv` を足す (179 行)。直す行 91 は実装前に外れ、実装後に当たる。守る行 88 は前も後も当たる。main 88/179 → 179/179。例:
   ```
   5kgotoshita	5kgおとした	full	要件 133 (5kg落とした。goto)
   60fpsmade	60fpsまで	full	要件 133 (made)
@@ -163,7 +163,7 @@ scope: core
   10Mmo	10Mも	full	要件 133 の守り
   60HzmoStereo	60HzもStereo	full	要件 133 の守り
   ```
-- [ ] テスト: `src/Meltype.Core.Tests/NumberUnit133Tests.cs` を足す (11 件)。今の main では 11 件とも落ちる。
+- [x] テスト: `src/Meltype.Core.Tests/NumberUnit133Tests.cs` を足す (11 件)。main では 11 件とも落ち、実装後は 11 件とも通る。
   - `Req133_SpellCheckerFragment_StaysJapanese`: macOS だけが英単語と答える綴りを差し込み、`50ccbaiku`・`50ccde`・`100mlijou`・`5cmhodo`・`30mbijou`・`3kgfueta`・`10kminai`・`12pthontai` など 24 個が、ライブ変換の ON・OFF とも日本語になる。差し込む語 (本物の答えから): bata bi bijou blu cc ccba ccd ccde cm cmi cmm cmmi dem dl dli dliv et eta gf gfu hod ji kg km ku mb mg mho mi min mina minke mli mo na pt ret sika sinai su tai tbs tho thon uh yas と、英単語用の backup kbit kmh msec secs
   - `Req133_SpellCheckerFragment_KeepsEnglish`: 同じ答えで `3dlive` が英字に戻り、`5gbackup`・`4kbluray`・`60kmhhodo`・`30secsshita`・`100mbitchoudo`・`mp4wo` が崩れない
   - `Req133_CapitalUnit_SplitsLikeLowerCase`: `16GBijounoMacBook`・`60Hzmonitorwokau`・`1TBssdwokau`・`16GBijounoTVto60GHzmosfet` などが分かれ、`60Hzgarmin`・`60Hzoled`・`4KMiniLED`・`60HzmoStereo`・`60GBUnithahayai`・URL が変わらない (同梱の一覧と、差し込んだ答えの両方)
@@ -172,10 +172,10 @@ scope: core
   - `Req133_LearnedEnglish_IsKept`: `goto`・`demo` を英字と覚えさせると、単位の後ろでも英字のまま
   - `Req133_KanaInput_HasNoUnits`: かな入力で `3kb`・`5kg`・`66ml`・`6j5mmoZq` が あのこ・えのき・おおもり・おまえももらった のまま確定する
   - `Req133_CcBeforeVowel_IsUnit`・`Req133_MmBeforeO_AndMah_AreUnits`・`Req133_SymbolAfterUnitRun_KeepsOrder`・`Req133_UrlAndCommand_KeepsEnglish` と、その中の `1ppun`・`50CCijou`・`2mmol`・`10Mmo`・`10MINOLED`・`5000mahijou` の守り
-  - 条件を 1 つずつ外した写し (63 通り) で、テストか正解表のどれかが落ちることを確かめる。試作では 63 通りとも落ちた
-- [ ] 回帰なし: `tools/eval-compare.sh` (base origin/main) の broken 0、Core のテスト全件通過、`tools/boundary-sweep.sh` の full で日本語・英語の損失 0
-- [ ] 本物の答えでの計測 (道具はリポジトリの外にあるので、結果を PR に貼る): 「直し方の案」の A の列から悪くならない。今正しい日本語が崩れた入力が、7 つの標本で 0 件
-- [ ] 文書: `docs/KNOWN_LIMITS.md` の K05 に単位の例外を足し、K11 から `5dpide` を外し (macOS の答えでは今も 5dpiで。同梱の一覧でも 5dpiで になる)、「非目標」の残る形を 1 行足す。`docs/IMPROVEMENT_PLAN.md` の P18 に、決定が変わったことを 1 行足す
+  - 条件を 1 つずつ外した写し (63 通り) で、テストか正解表のどれかが落ちることを確かめる。63 通りとも落ちた
+- [x] 回帰なし: `tools/eval-compare.sh` (base origin/main) の broken 0、Core のテスト全件通過、`tools/boundary-sweep.sh` の full で日本語・英語の損失 0
+- [x] 本物の答えでの計測 (道具はリポジトリの外にあるので、結果を PR に貼る): 「直し方の案」の A の列から悪くならない。今正しい日本語が崩れた入力が、7 つの標本で 0 件
+- [x] 文書: `docs/KNOWN_LIMITS.md` の K05 に単位の例外を足し、K11 から `5dpide` を外し (macOS の答えでは今も 5dpiで。同梱の一覧でも 5dpiで になる)、「非目標」の残る形を 1 行足す (K119。損は K120 に書いた)。`docs/IMPROVEMENT_PLAN.md` の P18 に、決定が変わったことを 1 行足す
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 ライブ変換は ON (既定)。どの項目も、見終わったら確定せずに Esc で消す (変換の学習を増やさないため)。
@@ -197,6 +197,23 @@ scope: core
 - Swift の変更が要る。
 - 「受け入れる変化」に書いた型のほかに、今正しい日本語が崩れる形が見つかり、条件を足しても消えない。
 - 英単語の損が、「直し方の案」の A の列より増える。
+
+## 測った結果 (2026-12-25、実装したコード。base は main `f64b22dd`)
+- 変えた製品コードは `CompositionDetector.cs` (英単語を探す所) と `CompositionText.cs` (単位の分け方と記号の順番) だけ。辞書・設定・学習データの形式・Swift は変えていない。
+- 「直し方の案」の標本を打ち直した (17 万件): A の列と同じ数字で、今正しい日本語が崩れた入力は 0 件。「60Hz + 名前」の行だけは、同じコードの試作で測った値のまま。
+- 回帰ゲート: broken 0 / fixed 91 (1479 → 1570 / 1671、41 表)。Core のテスト 1781/1781 (main は 1770)。品質テスト 1295/1296 (main と同じ。外れは `my name is taro`)。`tools/boundary-sweep.sh` の full: 684,772 入力で変化 0。辞書・スクリプトの検査 (CLAUDE.md §3) も通った。
+- 追加で比べた形 (macOS のスペルチェッカーの答え):
+
+  | 形 | 入力 | 正しい (今 → 直した後) | 今正しい日本語の崩れ |
+  |---|---|---|---|
+  | 訓令式のローマ字 (si・tu・hu・zyou・nn) | 15,885 | 13,688 → 15,708 | 0 |
+  | 判定の強さ 4 つ・ライブ変換・コード系アプリ・笑いの w・z + 記号 OFF・カスタムローマ字表 (それぞれ。日本語 6,165・英単語 2,835) | 9,000 × 9 | どの設定でも増える | 0 |
+  | 2 回に分けて確定 (`60Hz` Enter `no` Enter、`60Hzno` Enter `kara` Enter など) | 1,858 | 変わった 157 件は、英字のまま残っていた日本語が直ったもの | 0 |
+  | 英文の中 (`the 4kmovie`) の英単語 | 6,000 | 4,499 → 4,813 | — (失う英単語は 43。`4kmini` の形がほとんど) |
+
+- 変換エンジンまで通した確認 (製品のコード。入力欄は通さず、普段のデータは読み書きできないようにして動かした): 47 個の打鍵が期待どおり。
+- 開いている PR #143 (要件 136。同じ `CompositionText.cs` を変える) と合わせた写し: コードはぶつからず、Core のテスト 1793/1793、両方の正解表が全部当たる。
+- 見つけた別の不具合 (直していない): カスタムローマ字表 (既定 OFF) に `s` や `k` で始まるキーがあると、`30SECinaiLUT.` の S が小文字になる (30sECいないLUT。)。main でも同じ。正解表の全部の行を使うテストが、この行でだけ落ちたので、この行は正解表から外し、同じ入力を `NumberUnit133Tests` に残した。
 
 ## 測れていないこと
 - 実機の入力欄での表示と変換。外れの数は、Core に macOS のスペルチェッカーの答えを差し込んで測ったもの。漢字変換は、製品のコードを入力欄なしで動かして 47 個の打鍵を見ただけ。
