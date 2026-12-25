@@ -278,7 +278,12 @@ public sealed class CompositionText
             Normalize(final: true);
         }
         // 名前の中にも入る記号 (. - _ /) では、ファイル名の綴りを直さない (cat encoder. → encode. になっていた。要件 137。SpoilsName)
-        else FixTypos(correct: c != '@', mark: c);
+        else
+        {
+            FixTypos(correct: c != '@', mark: c);
+            // 数字の後ろの単位を分け直すと、続きの最後の n・子音が保留に戻る。記号を足す前に単位にする (10kmhashirimasen. が 10kmはしりませ。ん、100Mbps. が 100Mbp。s になっていた。要件 133)
+            if (_pending.Length > 0) Normalize(final: true);
+        }
         // 数字の後の . と , は小数点・桁区切り (GPL3.0、1,000)。ここでは句点・読点にしない。
         if (c is ',' or '.' && _units.Count > 0 && _units[^1].Raw is [var previous] && char.IsAsciiDigit(previous))
         {
@@ -913,8 +918,8 @@ public sealed class CompositionText
     /// (10mmで が 10っまで、5min が 5みん になっていた)。ローマ字として読めない単位 (kg、cm、px) は今までどおり英字になる。
     /// 数字の後ろでよく打つ日本語 (人 nin、個 ko、回 kai、万 man、度 do、時 ji) と同じ綴りの単位は入れない。
     /// cc (50cc 原付)・pp・ppm・ppb は、同じ子音を 2 つ打つと っ + 子音 になるので、これが無いと 50cc が 50っc になっていた。
-    /// 数字 (半角) の直後だけに効く。cc・pp は後ろに母音が続くなら、っか・っぷ のローマ字かもしれないので今までどおり (単位にしない)。
-    /// 後ろが h・y・w (50ccは・50ccや・50ccを) は、単位 + 助詞を優先する。
+    /// 数字 (半角) の直後だけに効く。pp は後ろに母音が続くなら、っぷ のローマ字 (1ppun = 1っぷん) かもしれないので今までどおり (単位にしない)。
+    /// cc は後ろが母音でも単位 (125ccijou = 125cc以上。要件 133)。後ろが h・y・w (50ccは・50ccや・50ccを) は、単位 + 助詞を優先する。
     /// </summary>
     internal static readonly string[] UnitWords =
     [
@@ -922,12 +927,17 @@ public sealed class CompositionText
         "ppm", "ppb", "cal", "pp", "cc", "mm", "cm", "km", "nm", "um", "mg", "kg", "ml", "dl", "ms", "ns", "hz", "kb", "mb", "gb", "tb", "px", "pt", "em", "wh",
     ];
 
+    /// <summary><see cref="UnitWords"/> のいちばん長い単位の文字数。</summary>
+    internal static readonly int MaxUnitWordLength = UnitWords.Max(u => u.Length);
+
     /// <summary>
     /// 数字の後ろに打った英字 (と打ちかけ) が単位で始まるなら、その単位を英字のままの単位 (1 文字ずつ) にする。
     /// 単位の後ろにまだ文字が続くとき (10mm + で) か、確定するとき (final) だけ。より長い単位の打ちかけ (mm + o → mmol) なら待つ。
     /// </summary>
     private void SplitUnitAfterNumber(bool final)
     {
+        // かな入力の数字のキーは かな (あのこ = 3kb)。あkb になっていた (要件 133)
+        if (KanaInput) return;
         ReopenPercentAfterNumber();
         // 最後の数字の位置 (その後ろが英字だけのとき)
         var digit = _units.Count - 1;
@@ -939,13 +949,19 @@ public sealed class CompositionText
         foreach (var unit in UnitWords)
         {
             if (!lower.StartsWith(unit, StringComparison.Ordinal)) continue;
-            if (lower.Length == unit.Length && !final) return; // まだ続きを打つかもしれない
-            if (lower.Length > unit.Length && UnitWords.Any(u => u.Length > unit.Length && u.StartsWith(lower[..(unit.Length + 1)], StringComparison.Ordinal))) return;
+            // まだ続きを打つかもしれない。cc で始まる長い単位は無いので、打った時点で 50cc と見せる (50っc と出ていた。本家と同じ。要件 133)
+            if (lower.Length == unit.Length && !final && run != "cc") return;
+            // より長い単位の打ちかけなら待つ。小文字の 5mmo は 5mmol の打ちかけだが、5mmoo まで打つか確定すれば 5mm + お (要件 133。10M + も は今までどおり)
+            var millimetre = run.StartsWith("mm", StringComparison.Ordinal);
+            if (lower.Length > unit.Length && !(final && run == "mmo") &&
+                UnitWords.Any(u => u.Length > unit.Length && u.StartsWith(millimetre ? lower : lower[..(unit.Length + 1)], StringComparison.Ordinal))) return;
             // 小文字の母音が続くなら、ローマ字の語の途中 (10mina → 10みな) かもしれないので単位にしない
             // ただし単位の最後の文字の前までがローマ字として読めない (51km|ijou の k) なら、母音とつなげても読めないので単位 (51km以上)
-            if (lower.Length > unit.Length && lower[unit.Length] is 'a' or 'i' or 'u' or 'e' or 'o' &&
+            // mAh と打ったもの (5000mAh|ijou) は、ローマ字 (まひ…) ではないので単位 (要件 133)
+            if (lower.Length > unit.Length && lower[unit.Length] is 'a' or 'i' or 'u' or 'e' or 'o' && !run.StartsWith("mAh", StringComparison.Ordinal) &&
                 _detector.Romaji.Analyze(lower[..(unit.Length - 1)]) is { IsValid: true, Partial: "" }) return;
-            if (lower.Length > unit.Length && unit is "cc" or "pp" && lower[unit.Length] is 'a' or 'i' or 'u' or 'e' or 'o') return;
+            // pp + 母音は っぷ (1ppun = 1っぷん)。小文字の cc + 母音は単位 (125ccijou = 125cc以上。本家と同じ。要件 133)
+            if (lower.Length > unit.Length && unit is "cc" or "pp" && lower[unit.Length] is 'a' or 'i' or 'u' or 'e' or 'o' && !run.StartsWith("cc", StringComparison.Ordinal)) return;
             _units.RemoveRange(digit + 1, _units.Count - digit - 1);
             foreach (var letter in run[..unit.Length]) _units.Add(new CompositionUnit(letter.ToString(), letter.ToString()));
             _pending.Clear();
