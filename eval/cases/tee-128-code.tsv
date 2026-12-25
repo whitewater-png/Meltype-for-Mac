@@ -1,0 +1,8 @@
+# 本家 (yksr-melt/Meltype) に報告された -てえ (oshietee・utaitee) の誤判定のうち、この fork では起きないものを守る行。期待は今の Mac 版 Core の出力 (今も当たる行)。
+# コード系アプリ (ターミナル・エディター) で、語の頭の tee コマンドが英字のまま確定すること (K79)。-てえ のかなは一般アプリの表 tee-128.tsv。
+# 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打った結果を測る。実機の記録ではない。
+# 出典の docs/voice/<日付>.md は、ブランチ voice/<日付> にある (main には無い)。
+# カテゴリ: 要件 128 (docs/requirements/128-tee-guard.md)
+# app: code
+tee	tee	full	docs/voice/2026-12-16.md 候補 3 (Unix の tee コマンド)
+tee -a log	tee -a log	full	docs/voice/2026-12-16.md 候補 3 (Unix の tee コマンド)
