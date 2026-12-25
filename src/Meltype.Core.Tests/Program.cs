@@ -10,6 +10,7 @@ namespace Meltype.Tests;
 ///   dotnet run --project src/Meltype.Core.Tests -- --eval       … 品質テストの正解率と外れた例
 ///   dotnet run --project src/Meltype.Core.Tests -- --expect-all eval/cases out.json … 正解表 (eval/cases/*.tsv) の判定結果
 ///   dotnet run --project src/Meltype.Core.Tests -- --explain konnichiwa hello … 1 文字ずつの判定理由
+///   dotnet run --project src/Meltype.Core.Tests -- --repro nihongowohanasu [enter|space|none] … 打ってみた結果の JSON (語を渡さなければ、標準入力から 1 行に 1 つ読む)
 ///   dotnet run --project src/Meltype.Core.Tests -- --self-check   … テストランナー自身の検査 (取りこぼしが FAIL になるか)
 /// Windows では src/Meltype.Tests から実行すると、Windows のスペルチェッカーを使い、Windows 専用のテストもまとめて流す。
 /// </summary>
@@ -38,6 +39,14 @@ internal static class Program
             case "--repro":
                 // 打ったキーをそのまま打ってみて、結果を JSON で返す (GitHub の bot が報告を再現するのに使う)。
                 //   --repro nihongowohanasu [enter|space|none]
+                //   --repro (語の引数なし) … 標準入力から 1 行に 1 つ「打つ文字 [Tab 最後のキー]」を読み、1 行ずつ返す (要件 126。何語も続けて試すとき)
+                if (args.Length == 1)
+                {
+                    Console.InputEncoding = new System.Text.UTF8Encoding(false);
+                    Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+                    Repro.Batch(Console.In, Console.Out);
+                    return 0;
+                }
                 Repro.Type(args.ElementAtOrDefault(1) ?? "", args.ElementAtOrDefault(2) ?? "enter");
                 return 0;
             case "--segments":
