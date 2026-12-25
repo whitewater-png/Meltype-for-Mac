@@ -101,6 +101,37 @@ internal static class Prediction129Tests
     }
 
     [Test]
+    public static void Req129_ConsonantLeftAfterTypo_IsRemovedToo()
+    {
+        // arigat の次に k を打ち間違えて BackSpace で消すと、t は打ちかけではなくなるが、英字のまま見えている
+        foreach (var (typed, back) in new[] { ("arigatk", 0), ("arigatk", 1) })
+        {
+            var engine = new Engine();
+            var k = Keyboard(engine);
+            k.Type(typed);
+            for (var i = 0; i < back; i++) k.Press(VirtualKeys.Back);
+            Assert.Equal("ありが", engine.Last ?? "(聞いていない)", $"{typed} + BackSpace {back} 回 (表示 {k.Showing})");
+        }
+    }
+
+    [Test]
+    public static void Req129_EnglishWithConsonantOnly_NoPrediction()
+    {
+        // 英単語のすぐ後ろが子音だけのときは、除くと英単語で終わるので、英語で終わっているときと同じく出さない (windowsn で windows10 が出ていた)
+        foreach (var typed in new[] { "windowsn", "githubd", "kyouhawindowsn" })
+        {
+            var engine = new Engine();
+            var k = Keyboard(engine);
+            k.Type(typed[..^1]);
+            engine.Asked.Clear();
+            k.Type(typed[^1..]);
+            Assert.True(k.Showing.EndsWith(typed[^7..], StringComparison.Ordinal), $"前提: {typed} は、英単語 + 子音と表示される: {k.Showing}");
+            Assert.Equal("", Predictions(k), typed);
+            Assert.True(engine.Last is null, $"{typed} では聞かない: {engine.Last}");
+        }
+    }
+
+    [Test]
     public static void Req129_PendingConsonant_LearnsTypedKana()
     {
         var engine = new Engine();
@@ -178,6 +209,54 @@ internal static class Prediction129Tests
         ok.Press(VirtualKeys.Return);
         Assert.Equal("OK", ok.Host.Document);
         Assert.Equal("おk→OK", string.Join(",", history.StoredEntries().Select(e => $"{e.Key}→{e.Value.Text}")));
+    }
+
+    [Test]
+    public static void Req129_RegisteredReadingWithConsonant_KeepsUsageOrderAndLimit()
+    {
+        // 使った回数の多い登録語が上に来ること・最大 8 個・重なりを除くことは、子音を含む読みで引いた語でも今までどおり
+        var dictionary = new UserDictionary(null, builtIn: false);
+        dictionary.Add("おk", "OK");
+        dictionary.Add("おk", "👌");
+        var history = new ConversionHistory(null);
+        var k = Keyboard(new Engine(), history: history, dictionary: dictionary);
+        k.Type("ok");
+        Assert.Equal("OK|👌", Predictions(k), "前提: 使う前は登録した順");
+        k.Controller.SelectPrediction(1);
+        Assert.Equal("👌", k.Host.Document);
+        k = Keyboard(new Engine(), history: history, dictionary: dictionary);
+        k.Type("ok");
+        Assert.Equal("👌|OK", Predictions(k), "1 度選んだ語が上");
+
+        for (var i = 0; i < 10; i++) dictionary.Add("ありがt", $"有り難く{i}");
+        k = Keyboard(new Engine(), dictionary: dictionary);
+        k.Type("arigat");
+        var predictions = k.Host.View!.Predictions!;
+        Assert.Equal(8, predictions.Count, "最大 8 個: " + Predictions(k));
+        Assert.Equal(8, predictions.Distinct().Count(), "重ならない: " + Predictions(k));
+    }
+
+    [Test]
+    public static void Req129_LearnedGarbage_IsNotLifted()
+    {
+        // 前に崩れた予測 (ありがt → 有賀to) を選んだことがあっても、子音を含む読みで先頭に引き上げない。履歴の語として後ろに残るだけ
+        var history = new ConversionHistory(null);
+        history.Remember("ありがt", "有賀to", fromPrediction: true);
+        var k = Keyboard(new Engine(), history: history);
+        k.Type("arigat");
+        Assert.Equal("ありがの続き|有賀to", Predictions(k));
+    }
+
+    [Test]
+    public static void Req129_HiraganaMode_KeepsShownKana()
+    {
+        // F6 でひらがなにすると、英単語も見えているとおりのかなで聞く (途中に残る英字は除かない。今までと同じ)
+        var engine = new Engine();
+        var k = Keyboard(engine);
+        k.Type("windowsapuri");
+        engine.Asked.Clear();
+        k.Press(VirtualKeys.F6);
+        Assert.Equal("うぃんどwsあぷり", engine.Last ?? "(聞いていない)");
     }
 
     [Test]

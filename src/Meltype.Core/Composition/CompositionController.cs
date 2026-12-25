@@ -4783,17 +4783,23 @@ public sealed partial class CompositionController
         if (_headCount == 0 && _options.Prediction() && _text.Mode is DisplayMode.Auto or DisplayMode.Hiragana && !_text.IsAlphanumeric && !EndsWithEnglish(final: false))
         {
             var reading = _text.PredictionReading(out var shown);
-            var minLength = _options.PredictionMinLength();
-            if (reading.Length >= minLength)
+            if (reading.Length >= _options.PredictionMinLength())
                 _predictions = CollectPredictions(reading, _options.UserDictionary, _options.History, _options.Predictions, _forgottenPredictions);
-            // 英字の入る読みの登録 (おk → OK) は、打ちかけの子音を含む読みでも引いて、先頭に置く。変換エンジンと履歴は崩れた語 (有賀to) を返すので、この読みでは引かない
-            if (shown.Length > reading.Length && shown.Length >= minLength &&
-                CollectPredictions(shown, _options.UserDictionary, null, null, _forgottenPredictions) is { Count: > 0 } registered)
+            if (RegisteredPredictions(reading, shown) is { Count: > 0 } registered)
                 _predictions = [.. registered.Concat(_predictions).Distinct().Take(MaxPredictions)];
         }
         if (_predictions.Count == 0) _predicting = false;
         else _predictionIndex = Math.Min(_predictionIndex, _predictions.Count - 1);
     }
+
+    /// <summary>
+    /// 英字の入る読みの登録 (おk → OK) を、末尾の子音を除く前の読み (shown) で引いた語 (要件 129)。予測の先頭に置く。除いた子音が無ければ空。
+    /// 辞書の語だけを引く: この読みを変換エンジンに聞くと崩れた語 (有賀to) が返り、履歴にもそれを選んだ記録が残っていることがある。
+    /// </summary>
+    private List<string> RegisteredPredictions(string reading, string shown) =>
+        shown.Length > reading.Length && shown.Length >= _options.PredictionMinLength()
+            ? CollectPredictions(shown, _options.UserDictionary, _options.History, null, _forgottenPredictions, dictionaryOnly: true)
+            : [];
 
     /// <summary>
     /// 予測候補を、ユーザー辞書 → 専門用語集 → 変換エンジン → 変換履歴の順に集める (重複と、読みそのままのひらがなは除く。最大 8 個)。
@@ -4805,7 +4811,7 @@ public sealed partial class CompositionController
     /// 今までどおり、ユーザー辞書・専門用語集で 8 個に満たないときだけ呼ぶ。
     /// </summary>
     internal static List<string> CollectPredictions(string reading, UserDictionary? userDictionary, ConversionHistory? conversionHistory,
-        Func<string, IReadOnlyList<string>>? predictions, IReadOnlySet<string> forgotten)
+        Func<string, IReadOnlyList<string>>? predictions, IReadOnlySet<string> forgotten, bool dictionaryOnly = false)
     {
         var usage = conversionHistory?.Usage() ?? [];
         double Used(string word) => usage.TryGetValue(word, out var score) ? score : 0;
@@ -4822,6 +4828,8 @@ public sealed partial class CompositionController
                 foreach (var word in termSource.PredictUserTerms(reading).OrderByDescending(Used)) yield return word;
                 foreach (var word in termSource.PredictTerms(reading).OrderByDescending(Used)) yield return word;
             }
+            // 辞書の語だけを引くとき (RegisteredPredictions)。履歴は、使った実績の順に並べるためだけに使う
+            if (dictionaryOnly) yield break;
             if (reading.Length <= MaxPredictionReadingLength && predictions?.Invoke(reading) is { } engine)
             {
                 foreach (var word in engine.OrderByDescending(Used).Where(w => !forgotten.Contains(w))) yield return word;
@@ -4907,9 +4915,9 @@ public sealed partial class CompositionController
     /// <summary>予測候補を確定する。読み → 語を履歴に「予測から」の印つきで覚えて、次から予測の上位に出す (変換の最初の候補にはしない。Q17)。</summary>
     private void CommitPrediction(string text)
     {
-        // 予測を引いた読みで覚える (要件 129)。子音を除くと最小の文字数に届かない読み (おk) は、子音を含む読みで引いた登録語なので、そのまま覚える
+        // 予測を引いた読みで覚える (要件 129)。子音を除く前の読みで引いた登録語 (おk → OK) は、その読みで覚える
         var reading = _text.PredictionReading(out var shown);
-        if (reading.Length < _options.PredictionMinLength()) reading = shown;
+        if (RegisteredPredictions(reading, shown).Contains(text)) reading = shown;
         CommitText(text, english: false, _text.TypedRaw, hasJapanese: true);
         _options.History?.Remember(reading, text, fromPrediction: true);
     }
