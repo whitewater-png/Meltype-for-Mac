@@ -1,0 +1,221 @@
+# 数字 + 単位のすぐ後ろの日本語 (要件 133)
+# 一般アプリで打つ (コード系アプリの指定は要らない)。変換エンジンは偽物なので、漢字・カタカナになることは見ない。
+# macOS のスペルチェッカーだけが英単語と答える形 (50ccbaiku・100mlijou・3kgfueta) は、同梱の一覧で測るこの表には書けない。NumberUnit133Tests で守る。
+# 直す行 1: 単位の終わりの文字と、後ろの日本語をつないだ綴りが英単語になる
+5kgotoshita	5kgおとした	full	要件 133 (5kg落とした。goto)
+5kgochita	5kgおちた	full	要件 133 (5kg落ちた。go)
+3kgomoi	3kgおもい	full	要件 133 (3kg重い)
+5kgookii	5kgおおきい	full	要件 133 (5kg大きい)
+5kgo-ba-	5kgおーばー	full	要件 133 (5kgオーバー)
+10kgonaji	10kgおなじ	full	要件 133 (10kg同じ)
+2kgomake	2kgおまけ	full	要件 133 (2kgおまけ)
+5kgonegaishimasu	5kgおねがいします	full	要件 133 (5kgお願いします。gone)
+kyouha5kgochita	きょうは5kgおちた	full	要件 133 (前が日本語)
+10msokureru	10msおくれる	full	要件 133 (10ms遅れる)
+10msosoi	10msおそい	full	要件 133 (10ms遅い)
+10mshayai	10msはやい	full	要件 133 (10ms速い。sha)
+20mginryou	20mgいんりょう	full	要件 133 (gin)
+10kmisoide	10kmいそいで	full	要件 133 (10km急いで)
+30mbooi	30mbおおい	full	要件 133 (30MB多い。boo)
+60hzooi	60hzおおい	full	要件 133 (zoo)
+5cmakeru	5cmあける	full	要件 133 (5cm空ける。cmake)
+3mmakeru	3mmあける	full	要件 133 (3mm空ける。make)
+# 直す行 2: 単位 + 助詞・よく続く短い語
+10msha	10msは	full	要件 133 (sha)
+12ptwo	12ptを	full	要件 133 (two)
+12ptwotsukau	12ptをつかう	full	要件 133 (two + つかう)
+5dpide	5dpiで	full	要件 133 (ide。KNOWN_LIMITS の K11)
+60fpsmade	60fpsまで	full	要件 133 (made)
+500mlmade	500mlまで	full	要件 133 (made)
+16gbdemo	16gbでも	full	要件 133 (demo)
+500mlgoto	500mlごと	full	要件 133 (goto)
+16GBmade	16GBまで	full	要件 133 (made)
+16GBka	16GBか	full	要件 133 (全部大文字の単位 + 2 文字)
+16GBda	16GBだ	full	要件 133
+50CCya	50CCや	full	要件 133
+5mintte	5minって	full	要件 133 (mint)
+12Ptwo	12Ptを	full	要件 133 (大文字の次からが two でも、助詞の を)
+# 直す行 3: 大文字を混ぜて書く単位の後ろが、丸ごと英字のまま残る
+60Hzno	60Hzの	full	要件 133
+60Hzde	60Hzで	full	要件 133
+60Hzijou	60Hzいじょう	full	要件 133
+60Hztango	60Hzたんご	full	要件 133 (tango は英単語の一覧にもあるが、日本語の語)
+kyouha60Hzde	きょうは60Hzで	full	要件 133 (前が日本語)
+100kHzno	100kHzの	full	要件 133
+2.4GHztai	2.4GHzたい	full	要件 133 (2.4GHz帯)
+500mLpetto	500mLぺっと	full	要件 133
+100mLijou	100mLいじょう	full	要件 133
+100mLirete	100mLいれて	full	要件 133
+100kBijou	100kBいじょう	full	要件 133
+2dLijou	2dLいじょう	full	要件 133
+5Kgdesu	5Kgです	full	要件 133
+5Kgotoshita	5Kgおとした	full	要件 133
+10Kmhashitta	10Kmはしった	full	要件 133
+100kWhno	100kWhの	full	要件 133
+5000mAhno	5000mAhの	full	要件 133
+16Gbno	16Gbの	full	要件 133
+100Mbijou	100Mbいじょう	full	要件 133
+# 直す行 4: cc の後ろが母音
+125ccijou	125ccいじょう	full	要件 133 (125cc以上)
+50ccika	50ccいか	full	要件 133 (50cc以下)
+125ccenjin	125ccえんじん	full	要件 133 (125ccエンジン)
+50ccoiru	50ccおいる	full	要件 133 (50ccオイル)
+50ccatari	50ccあたり	full	要件 133 (50ccあたり)
+# 直す行 5: mm の後ろが お
+5mmookii	5mmおおきい	full	要件 133 (5mm大きい)
+5mmookiku	5mmおおきく	full	要件 133
+3mmokure	3mmおくれ	full	要件 133
+# 直す行 6: 記号の前で、単位の後ろの ん・子音の順番が入れ替わる
+10kmhashirimasen.	10kmはしりません。	full	要件 133 (10km走りません。)
+kyouha10kmhashirimasen.ashita	きょうは10kmはしりません。あした	full	要件 133
+125ccenjin,kaimasu	125ccえんじん、かいます	full	要件 133
+100Mbps.	100Mbps。	full	要件 133
+5mins,	5mins、	full	要件 133
+# 直す行 7: 大文字の単位 + 助詞の後ろに英単語が続く
+60HznoTV	60HzのTV	full	要件 133
+144Hznomonitor	144Hzのmonitor	full	要件 133
+60Hzdegithubwotsukau	60Hzでgithubをつかう	full	要件 133
+60kWhomoi	60kWhおもい	full	要件 133 (Who にしない)
+5000mAhijou	5000mAhいじょう	full	要件 133 (途中が大文字の mAh は、母音の前でも単位)
+# 守る行 (直す前も後も同じ): 今も正しい日本語
+50ccgentuki	50ccげんつき	full	要件 133 の守り
+50ccnobaiku	50ccのばいく	full	要件 133 の守り
+5kgyaseta	5kgやせた	full	要件 133 の守り
+10kmhashitta	10kmはしった	full	要件 133 の守り
+5cmhaba	5cmはば	full	要件 133 の守り
+500mlgotoni	500mlごとに	full	要件 133 の守り
+16GBmemori	16GBめもり	full	要件 133 の守り
+2mmolno	2mmolの	full	要件 133 の守り (mmol は mm + お にしない)
+1ppun	1っぷん	full	要件 133 の守り (1分。pp + 母音は っぷ のまま)
+10ppun	10っぷん	full	要件 133 の守り
+# 守る行: 数字 + 1 文字 + 英単語 (4K・3D・5G・100m)。つなぎ目が単位の綴り (km・dl・gb・ml) と重なる
+4kmovie	4kmovie	full	要件 133 の守り
+4kmoviewo	4kmovieを	full	要件 133 の守り
+4kmoviesatsuei	4kmovieさつえい	full	要件 133 の守り
+4kmonitor	4kmonitor	full	要件 133 の守り
+4kgames	4kgames	full	要件 133 の守り
+4kgopro	4kgopro	full	要件 133 の守り (go の後ろに英字が続く)
+3dlogo	3dlogo	full	要件 133 の守り
+3dlogowo	3dlogoを	full	要件 133 の守り
+3dlive	3dlive	full	要件 133 の守り
+3Dlogo	3Dlogo	full	要件 133 の守り
+3Dline	3Dline	full	要件 133 の守り
+4KMovie	4KMovie	full	要件 133 の守り
+4Kgate	4Kgate	full	要件 133 の守り
+5Gbase	5Gbase	full	要件 133 の守り
+5gbluetooth	5gbluetooth	full	要件 133 の守り
+100mLine	100mLine	full	要件 133 の守り
+3dlab	3dlab	full	要件 133 の守り (3 文字の語。b が読めない)
+4kgem	4kgem	full	要件 133 の守り (打ち終わりの m が読めない)
+# 守る行: 単位の綴りで始まる英単語・略語、単位の後ろの英単語、型番
+5mins	5mins	full	要件 133 の守り
+5minsno	5minsの	full	要件 133 の守り
+30secs	30secs	full	要件 133 の守り
+2kms	2kms	full	要件 133 の守り
+10kmhde	10kmhで	full	要件 133 の守り
+5callswo	5callsを	full	要件 133 の守り
+3dlcwo	3dlcを	full	要件 133 の守り
+3wheelsno	3wheelsの	full	要件 133 の守り
+100mbpsno	100mbpsの	full	要件 133 の守り
+1mbyte	1mbyte	full	要件 133 の守り
+16gbram	16gbram	full	要件 133 の守り
+60fpsvideo	60fpsvideo	full	要件 133 の守り
+35mmfilmwo	35mmfilmを	full	要件 133 の守り
+mp4wo	mp4を	full	要件 133 の守り
+usb3no	usb3の	full	要件 133 の守り
+h264wo	h264を	full	要件 133 の守り
+# 守る行: 査読で見つかった、条件が広いと壊れる形
+5minsshika	5minsしか	full	要件 133 の守り (mins の s が っ に読まれる)
+4Kgamega	4Kgameが	full	要件 133 の守り
+4Kmodekara	4Kmodeから	full	要件 133 の守り
+4kphotonara	4kphotoなら	full	要件 133 の守り
+4Kphototo	4Kphotoと	full	要件 133 の守り
+60Hzgame	60Hzgame	full	要件 133 の守り
+60Hzmain	60Hzmain	full	要件 133 の守り
+60Hzmonitorwo	60Hzmonitorを	full	要件 133 の守り
+60Hzmotionblur	60Hzmotionblur	full	要件 133 の守り
+10Gbe	10Gbe	full	要件 133 の守り (10GbE)
+10Mmodelkara	10Mmodelから	full	要件 133 の守り (10M + model)
+10ccon@example.com	10ccon@example.com	full	要件 133 の守り
+https://example.com/60fpsdemo	https://example.com/60fpsdemo	full	要件 133 の守り
+C:/work/60fpsdemo	C:/work/60fpsdemo	full	要件 133 の守り
+ffmpeg -r 60fpsdemo	ffmpeg -r 60fpsdemo	full	要件 133 の守り
+# 直す行 8: 査読で見つかった、単位の後ろの っ の入る語と活用した動詞
+50mgitchaku	50mgいっちゃく	full	要件 133 (git)
+50dpikesshin	50dpiけっしん	full	要件 133
+5mmakete	5mmあけて	full	要件 133 (make)
+10kmareba	10kmあれば	full	要件 133 (mare)
+5cmirete	5cmいれて	full	要件 133 (mire)
+5mmakeyou	5mmあけよう	full	要件 133
+500mLaketara	500mLあけたら	full	要件 133
+# 直す行 9: 大文字の単位の後ろに、日本語と英単語が混ざる
+16GBijounoMacBook	16GBいじょうのMacBook	full	要件 133
+60HzijounoTV	60HzいじょうのTV	full	要件 133
+120HztaiounoiPhone	120HzたいおうのiPhone	full	要件 133
+1TBijounoHDD	1TBいじょうのHDD	full	要件 133
+500mLnopet	500mLのpet	full	要件 133
+60HzkaraTV	60HzからTV	full	要件 133
+60HznoTest	60HzのTest	full	要件 133
+60Hzmonitorwokau	60Hzmonitorをかう	full	要件 133
+1TBssdwokau	1TBssdをかう	full	要件 133
+3Dlogosakusei	3Dlogoさくせい	full	要件 133
+50kWhippen	50kWhいっぺん	full	要件 133
+60Hztteiu	60Hzっていう	full	要件 133
+kyouha60HzijounoTVwokau	きょうは60HzいじょうのTVをかう	full	要件 133
+16GBijounoTVto60GHzmosfet	16GBいじょうのTVと60GHzmosfet	full	要件 133
+60HznoTV,16GBijounoMacBook	60HzのTV、16GBいじょうのMacBook	full	要件 133
+# 守る行: 査読 2 周目で見つかった、今も正しい形
+10Mmo	10Mも	full	要件 133 の守り
+10Mmo.	10Mも。	full	要件 133 の守り
+10Mmo-do	10Mもーど	full	要件 133 の守り
+60HzmoStereo	60HzもStereo	full	要件 133 の守り
+16GBnoMacBook	16GBのMacBook	full	要件 133 の守り
+100mbitchoudo	100mbitちょうど	full	要件 133 の守り
+5kgitta	5kgいった	full	要件 133 の守り
+60GBUnithahayai	60GBUnitははやい	full	要件 133 の守り
+1TBundefinedga	1TBundefinedが	full	要件 133 の守り
+1CCintelkara	1CCintelから	full	要件 133 の守り
+50CCijou	50CCいじょう	full	要件 133 の守り
+50KBanka	50KBあんか	full	要件 133 の守り
+60GHzmosfet	60GHzmosfet	full	要件 133 の守り
+60Hzgarmin	60Hzgarmin	full	要件 133 の守り
+60Hznotepad	60Hznotepad	full	要件 133 の守り
+60Hzoled	60Hzoled	full	要件 133 の守り
+60Hzlogicool	60Hzlogicool	full	要件 133 の守り
+60KMHhodo	60KMHほど	full	要件 133 の守り
+100Mbpsde	100Mbpsで	full	要件 133 の守り
+4kMoviewo	4kMovieを	full	要件 133 の守り
+https://example.jp/60Hzmade	https://example.jp/60Hzmade	full	要件 133 の守り
+# 守る行: 査読 3 周目で見つかった、今も正しい形
+4KMiniLED	4KMiniLED	full	要件 133 の守り
+4KGameTV	4KGameTV	full	要件 133 の守り
+4KModeON	4KModeON	full	要件 133 の守り
+10MINOLED.	10MINOLED。	full	要件 133 の守り
+C:/work/60Hzno	C:/work/60Hzno	full	要件 133 の守り
+10kmatta	10kmあった	full	要件 133 の守り
+4kphotosatsuei	4kphotoさつえい	full	要件 133 の守り
+5mOLEDireru	5mOLEDいれる	full	要件 133 の守り
+# 守る行: 実装の査読で見つかった、英単語のすぐ後ろに大文字の語・数字・英単語が続く形
+4KmonitorIPS	4KmonitorIPS	full	要件 133 の守り (r と I が り に読まれる)
+4KmonitorUSBwokau	4KmonitorUSBをかう	full	要件 133 の守り
+4KgameTV	4KgameTV	full	要件 133 の守り
+4KgamePCwokau	4KgamePCをかう	full	要件 133 の守り
+16GBramUSB	16GBramUSB	full	要件 133 の守り
+10GbaseT	10GbaseT	full	要件 133 の守り
+4kgame2	4kgame2	full	要件 133 の守り
+60hzgame2	60hzgame2	full	要件 133 の守り
+4kgame60fps	4kgame60fps	full	要件 133 の守り
+10mbikeAir	10mbikeAir	full	要件 133 の守り
+4Gbasemonitor	4Gbasemonitor	full	要件 133 の守り
+2Dlogocase	2Dlogocase	full	要件 133 の守り
+1WhiteUSB	1WhiteUSB	full	要件 133 の守り (Wh は単位の綴り)
+2WhiteLEDwokau	2WhiteLEDをかう	full	要件 133 の守り
+10MStoneTV	10MStoneTV	full	要件 133 の守り
+# 直す行 10: 日本語のすぐ後ろに数字・大文字の語が続く
+100mldake200ml	100mlだけ200ml	full	要件 133
+10kmgoto2pun	10kmごと2ぷん	full	要件 133
+3kgfueta2	3kgふえた2	full	要件 133
+60HznoIPS	60HzのIPS	full	要件 133
+12PtwoTV	12PtをTV	full	要件 133
+500mLmetan	500mLめたん	full	要件 133 (500mLメタン。meta は一覧の英単語)
+60Hzmonitorgamen	60Hzmonitorがめん	full	要件 133 (game + n)
