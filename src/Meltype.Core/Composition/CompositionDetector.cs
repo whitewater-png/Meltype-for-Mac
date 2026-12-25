@@ -1222,7 +1222,8 @@ public sealed partial class CompositionDetector
                 // 英語の前が、助詞でない 1 文字だけの日本語 (お|led = oled、ご|pro = gopro)
                 if (beforeEnglish && to - from == 1 && !IsNounEnding(kana)) return false;
             }
-            // 日本語に読んだ所がまるごと一覧の英単語で、前か後ろも英語 (もちおん|blur = motionblur、4kg|あめ|TV = 4K|game|TV、logo|かせ = logocase)
+            // 日本語に読んだ所がまるごと一覧の英単語で、前か後ろも英語 (もちおん|blur = motionblur、4kg|あめ|TV = 4K|game|TV、logo|かせ = logocase)。
+            // 打ちかけの n が残っているとき (monitor|がめん の game + n) は、まるごとではないので見ない
             if (from == end ? beforeEnglish && IsWordFromUnit(units, start, end, to) : tail.Length == 0 && IsWordNotJapanese(units, from, to)) return false;
             // 打ちかけの子音は、打っている途中なら続きを待つ。確定するときは読めない英字
             if (stop == units.Count && tail is not ("" or "n" or "nn") && (final || !_romaji.AnalyzeFragment(tail).IsValid)) return false;
