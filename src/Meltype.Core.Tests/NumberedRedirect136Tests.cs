@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Yukishiro
 
 using Meltype.Config;
+using Meltype.Input;
 
 namespace Meltype.Tests;
 
@@ -61,6 +62,18 @@ internal static class NumberedRedirect136Tests
             Assert.Equal(typed + " ", k.Host.Document, $"{typed} + Space は空白つきで確定する");
             Assert.True(string.IsNullOrEmpty(k.Showing), $"{typed} + Space で変換が始まらない (実際: {k.Showing})");
         }
+    }
+
+    /// <summary>設定「Tab で変換」が ON なら、後ろに日本語が続く形の Tab は、今までどおり変換を始める (数字と記号の区間に保護の印を付けると、確定してしまう)。</summary>
+    [Test]
+    public static void Req136_CodeApp_TabConversion_StillConvertsJapanese()
+    {
+        var k = Keyboard("make ");
+        k.TabConversion = true;
+        k.Type("2>&1kekka");
+        k.Press(VirtualKeys.Tab);
+        Assert.Equal("", k.Host.Document, "Tab で確定しない");
+        Assert.Equal("2>&1けっか", k.Showing, "変換が始まる");
     }
 
     [Test]

@@ -1532,8 +1532,9 @@ public sealed class CompositionText
         // 設定「かな + w を笑いにする」が ON なら、分けた後の形 (new → ね + w) で後ろの語を見る。切り離した後では、数字と記号が前の英語に見えて分けられない
         if (LaughterAfterKana) segments = SplitLaughter(segments);
         string Raw(int i) => i < units.Count ? units[i].Raw : "";
-        // 記号としての読みのままか。カスタムローマ字表で別のかなを割り当てた記号 (; → っ) は、シェルの記号と見ない
-        bool IsSymbol(int i) => units[i] is { Raw: [var c] } unit && (unit.Kana == unit.Raw || unit.Kana == Symbol(c).ToString());
+        // 記号としての読みのままか。カスタムローマ字表で別のかなを割り当てた記号 (; → っ) は、シェルの記号と見ない。
+        // 記号の幅の設定は読まない (区間の覚えの鍵に無い設定もあるので、読むと、入力の途中で設定を変えたときに見え方がずれる)
+        bool IsSymbol(int i) => SymbolsToHalfWidth(units[i].Kana) == units[i].Raw || units[i] is { Raw: "-", Kana: "ー" };
         // end は、打ったまま残す数字と記号の終わり
         var end = 2;
         var joinsNumbers = Raw(2) == "&" && (Raw(3) is [>= '0' and <= '9'] || Raw(3) == "-" && IsSymbol(3) || units.Count == 3 && _pending.Length == 0);
