@@ -46,7 +46,8 @@ scope: core
 
 ## 記録 (ループが書く)
 - わざと崩した木 (2026-12-25。`origin/main` の使い捨ての作業ツリーに、足したテストだけを写して 1 か所ずつ変えた):
-  - `RomajiDetector.cs` の `("て", ["te"])` を `["teq"]` に: テストが赤、`tee-128.tsv` の 8 行が全部外れた (`oshietee` → `おしえtee`、`shitee` → `しtee` など。本家 #3202 と同じ形)。
+  - `RomajiDetector.cs` の `("て", ["te"])` を `["teq"]` に: テストが赤、`tee-128.tsv` の 8 行が全部外れた。3 行 (`oshietee` → `おしえtee`、`wasuretee`、`shitee`) は本家 #3202 と似た `〜tee` の形、残り 5 行は別の崩れ方 (`utaitee` → `うたitええ`、`benkyoushitee` → `べんきょうしたええ` など)。
   - `CompositionDetector.CommandNames` から `tee` を外す: テストが赤、`tee-128-code.tsv` の 2 行が外れた (`tee` → `てえ`、`tee -a log` → `てえーあlog`)。
   - `dictionaries/english.txt`・`english-readable.txt` に `tee` を足す (別々に): どちらも 10 行とも当たったまま。辞書に `tee` を足すだけでは `-てえ` は崩れない。
+  - (査読員が試した崩し) `CompositionDetector.IsEnglishSpanCore` で `tee` をいつも英語にする: テストが赤、`tee-128.tsv` の 8 行が全部 `〜tee` に崩れた (`utaitee` → `うたいtee`。本家 #3202 と同じ形)。
 - 検証 (クラウドの Linux、base origin/main 607838c): Core 1707/1707 (うち、この環境では中身をスキップするテストがある)、eval-compare broken 0 / fixed 0 (1331/1432。新しい表は比べ側の表の一覧にも入るので added には出ない)、`check-dictionaries`・`check-terms` エラー 0 (辞書は変えていない)。
