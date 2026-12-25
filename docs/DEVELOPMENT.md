@@ -96,6 +96,8 @@ dotnet run --project src/Meltype.Core.Tests -- --repro nihongowohanasu [enter|sp
 printf 'parao\npalau\tnone\n' | dotnet run --project src/Meltype.Core.Tests -- --repro    # 語を渡さなければ、標準入力から 1 行に 1 つ「打つ文字 [Tab 最後のキー]」を読み、1 行ずつ返す (何語も続けて試すとき)
 ```
 
+`--repro` の結果をファイルに取るときは、先に `dotnet build -c Release src/Meltype.Core.Tests` をして、`dotnet run --no-build -c Release --project src/Meltype.Core.Tests -- --repro` で流してください。ビルドが要る初回の `dotnet run` は、ビルドの警告を標準出力に混ぜるので、行の番号がずれます。
+
 ### 品質テスト (採点テスト)
 
 `src/Meltype.Core.Tests/QualityTests.cs` に、日本語の文・英文・混在・英語とも日本語とも読める語・英語の後の短い語・記号と数字・小書き文字・大文字・かな入力・コードの行 (コメント / 文字列の判定)・文章ファイルの判定・絵文字・もしかして の例をまとめてあります。期待値は「理想の結果」で書いてあり、`--eval` でカテゴリーごとの正解率と外れた例を表示します。通常のテストでは、全体 95% 以上・どのカテゴリーも 80% 以上を基準にして、ある直しで別の場所が壊れたら気づけるようにしています。Windows の英語スペルチェッカーが使える環境では実際と同じくそれも使います (`MELTYPE_NO_SPELLCHECK=1` で使わずに測れます)。新しい不具合の報告を受けたら、まずここに例を足してから直すのがおすすめです。
