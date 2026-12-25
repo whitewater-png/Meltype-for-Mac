@@ -240,15 +240,12 @@ internal static class KeepCommittedEnglish135Tests
             Assert.Equal(kana + "をかう", Typed(word + "wokau\n").Host.Document, "前提: ひと続きでは かな");
             Assert.Equal(kana + "をかう", Typed(word + "\nwokau\n").Host.Document, word);
         }
-        // 判定の強さ「慎重」では office もひと続きでかなになるので、今までどおり直す (標準では英字のまま残す)
-        foreach (var (level, expected) in new[] { (DetectionLevel.Conservative, "おっふぃせにいく"), (DetectionLevel.Balanced, "officeにいく") })
-        {
-            var k = new CompositionTests.Keyboard { Level = level };
-            k.Type("office\n");
-            Assert.Equal("office", k.Host.Document, $"前提: {level} でも、単独の Enter では英字");
-            k.Type("niiku\n");
-            Assert.Equal(expected, k.Host.Document, level.ToString());
-        }
+        // 判定の強さ「慎重」では office もひと続きでかなになるので、今までどおり直す (標準では残す。Req135_EnglishByItself_IsNotRewritten)
+        var conservative = new CompositionTests.Keyboard { Level = DetectionLevel.Conservative };
+        conservative.Type("office\n");
+        Assert.Equal("office", conservative.Host.Document, "前提: 慎重でも、単独の Enter では英字");
+        conservative.Type("niiku\n");
+        Assert.Equal("おっふぃせにいく", conservative.Host.Document, "慎重の office");
     }
 
     [Test]

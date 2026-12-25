@@ -112,15 +112,16 @@ scope: core
   matcha wonomu	まっちゃをのむ	full	要件 135 (守り)
   GitHub repo wokakunin	GitHub れぽをかくにん	full	要件 135 (守り。残る形)
   ```
-- [x] テスト: `src/Meltype.Core.Tests/KeepCommittedEnglish135Tests.cs` に足した (9 件。実装前は赤 5・守り 4 が書いてあるとおり、実装後は 9 件とも通る) (赤 = 実装前に落ちる。守り = 実装前も通る。守りは、かっこの改造を写しに入れると落ちることを確かめる)
+- [x] テスト: `src/Meltype.Core.Tests/KeepCommittedEnglish135Tests.cs` に足した (10 件。実装前は赤 6・守り 4 が書いてあるとおり、実装後は 10 件とも通る) (赤 = 実装前に落ちる。守り = 実装前も通る。守りは、かっこの改造を写しに入れると落ちることを確かめる)
   - `Req135_EnglishByItself_IsNotRewritten` (赤): `data`・`main`・`remote`・`issue`・`message`・`session`・`office`・`button`・`media`・`radio` を、前に何も無い所・日本語の後ろ・英単語の後ろで、Enter と Space で。入力欄の文字を消す編集が 1 つも出ない。英単語の後ろだけ残さない改造でも落ちる
   - `Req135_EveryWord_MatchesTypingInOneGo` (赤): `english.txt` の、ローマ字としても読める語を全部打つ。単独の Enter で英字になった語は、`wokakunin` を続けると、ひと続きに打った結果と同じになる。語が 80 未満なら落とす
-  - `Req135_LearnedEnglish_IsNotRewritten` (赤): F10 で覚えさせた `repo`、2 回覚えさせた `sushi` と `made` (`Slack made iku`)
+  - `Req135_LearnedEnglish_IsNotRewritten` (赤): F10 で覚えさせた `repo`、2 回覚えさせた `sushi`・`made` (`Slack made iku`)・`demo`
+  - `Req135_CustomRomajiTable_KeepsLearnedWords` (赤。実装の査読で足した): カスタムローマ字表に `nw` のキーがあっても、覚えた `token` は残る
   - `Req135_LearningPerContext_UsesTheContextAtCommit` (赤): 学習を文脈で分ける設定が ON で、日本語の後ろで覚えた語。次の語を確定するときに調べる改造でも落ちる
   - `Req135_KanaInput_KeepsTheSameWords` (赤): かな入力でも `data`・`issue` は残り、`sushi` は今までどおり
   - `Req135_LearnedParticles_AreStillRewritten` (守り。助詞の例外を外す改造で落ちる)
   - `Req135_EnglishOnlyByContext_IsStillRewritten` (守り。英字で確定した語を全部残す改造で落ちる): `I love sushi`・`New York no`・`Google Chrome to`・`iPhone you`・`GitHub repo`
-  - `Req135_JapaneseInOneGo_IsStillRewritten` (守り。単独で英字なら残す改造で落ちる): `matcha`・`tamagotchi`
+  - `Req135_JapaneseInOneGo_IsStillRewritten` (守り。単独で英字なら残す改造・判定の強さを渡さない改造で落ちる): `matcha`・`tamagotchi`、慎重での `office`
   - `Req135_ToEnglishDirection_Unchanged` (守り。日本語を英字に直す向きを止める改造で落ちる): `i want`・`make sure you have`
 - [x] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過 (今あるテストの期待は変えない)
 - [x] 前後の比較 (道具はリポジトリの外。結果を PR に貼る): 上の 69,248 入力で、変わるのは 85 語だけ、変わった入力はすべて「書き換えが止まった」もの。判定の強さ (慎重・積極的)、「一覧の語をかなで」、「英単語の前後に空白」、コード系アプリ、ライブ変換 ON、かな入力のどれでも、85 語の外に変化が無い。2 語目を予測の候補から確定しても、85 語は書き換わらない
@@ -148,7 +149,7 @@ scope: core
 - 要件 133 (`50ccbaiku`): 変えるファイルが重ならない見込み (こちらの製品コードは `CompositionController.cs` だけ)。
 
 ## 測った結果 (2026-12-25、実装したコード)
-- 直し方: 英字で確定した時点で、その語に `wo` を続けて打った形を仮に判定し、英字のままなら確定の記録に印 (`CommitRecord.KeepEnglish`) を付ける。次の確定で、印のある語は書き換えない。製品のコードで変えたのは `CompositionController.cs` だけ (19 行増・2 行減)。
+- 直し方: 英字で確定した時点で、その語に `wo` を続けて打った形を仮に判定し、英字のままなら確定の記録に印 (`CommitRecord.KeepEnglish`) を付ける (覚えた語は、判定しないで付ける)。次の確定で、印のある語は書き換えない。製品のコードで変えたのは `CompositionController.cs` だけ (21 行増・2 行減)。
 - 前後の比較 (base origin/main `4cf66b92`、Core):
 
   | 条件 | 入力 | 直す前の書き換え | 止まった書き換え | 85 語の外の変化 |
@@ -163,11 +164,12 @@ scope: core
   | 2 回覚えさせた語 (541 語) | 2,164 | 2,156 | 2,144 (`to`・`no`・`he` の 12 は残る) | — |
 
   どの条件でも、「書き換えが止まった」以外の変化は 0。
-- 回帰ゲート: broken 0 / fixed 8 (1383 → 1391 / 1492、40 表)。品質テスト 1295/1296 (直す前と同じ。外れは `my name is taro`)。Core のテスト 1769/1769 (1 つのプロセスで全件。main は 1760。うち 2 件は、実機データの写しを渡していないので中身をスキップ)。今あるテストの期待は変えていない。
+- 回帰ゲート: broken 0 / fixed 8 (1383 → 1391 / 1492、40 表)。品質テスト 1295/1296 (直す前と同じ。外れは `my name is taro`)。Core のテスト 1770/1770 (main は 1760。うち 2 件は、実機データの写しを渡していないので中身をスキップ)。今あるテストの期待は変えていない。
 - `tools/boundary-sweep.sh` の light: 1 回打って Enter する形は、35,892 入力で変化 0。
 - 製品の経路 (実装した本体を組み込んだ版。入力欄は通さない): 「変わること」の表の行が全部、書いてあるとおり。85 語は、Enter でも Space でも、`今日は` の後でも、書き換えが 85 → 0。Enter の結果は 85 語ともひと続きと同じ、Space の結果は 85 語とも「語 を確認」。541 語を打って、変わったのはちょうど同じ 85 語 (`GitHub` の後ろで Space で区切っても同じ 85 語)。
 - Mac のビルド: `mac/build.sh --no-install` 成功 (刈り込みの警告 0)。`Meltype --self-test` 293 件・`MeltypeDictionary --self-test` 449 件 (一時フォルダーのデータ) とも PASS。`tools/check-mac-aot-settings.py` は FAIL 0。入れ替えはしていない。
-- 守りのテストの確認: 壊す改造 8 個 (助詞の例外を外す・確定した語を全部残す・単独で英字なら残す・次の語を確定するときに調べる・Enter で確定した語だけ残す・`english-readable.txt` の語だけ残す・英単語の後ろだけ残さない・日本語を英字に直す向きを止める) を 1 つずつ写しに入れ、どれも書いてあるテストが落ちた。
+- カスタムローマ字表に `nw` → ねい がある形 (Core): 覚えていない 85 語の書き換えは 85 → 25 (残る形 3)。2 回覚えさせた 541 語では、`to`・`no`・`he` のほかは書き換わらない。
+- テストの確認: 壊す改造 11 個 (助詞の例外を外す・`demo` も例外に入れる・覚えた語を先に残す行を外す・判定の強さを渡さない・確定した語を全部残す・単独で英字なら残す・次の語を確定するときに調べる・Enter で確定した語だけ残す・`english-readable.txt` の語だけ残す・英単語の後ろだけ残さない・日本語を英字に直す向きを止める) を 1 つずつ写しに入れ、どれも書いてあるテストが落ちた。
 
 ## 測れていないこと
 - 実機の入力欄。Zenzai ON での表示 (書き換えは変換と関係が無いので、変わらない見込み)。
@@ -184,3 +186,5 @@ scope: core
 - 2026-12-25 査読 2 周目: 止める 0・直す 2・任意 8。案 B の得と、損の起きる場所、設定を OFF にしたときの損を足した。1 周目の「前の文脈を使うと `GitHub repo` まで残る」は、測り直すと成り立たなかった (査読員も打たずに書いたものだと認めた) ので、その文を消した。
 - 2026-12-25 直した所の確認: 指摘なし。
 - 2026-12-25 18:16 リョウさんの承認 (案 A) を受けて実装を始めた。main は `4cf66b92`。
+- 2026-12-25 実装 (1 周)。先にテストと正解表を足して赤を確かめ、`CorrectPreviousCommit` に条件を足した。
+- 2026-12-25 実装の査読 (要件書を見た人とは別のエージェント) 1 周目: 止める 0・直す 3・任意 4。判定の強さを渡さない実装を見つけるテストが無かったこと、USAGE と K116 の「前に何も無くても英字になる語は残る」が `matcha` に合わないこと、カスタムローマ字表に `nw` があると `n` で終わる語が外れることを直した (覚えた語はコードで、覚えていない 25 語は文書で)。任意は、`demo` のテスト・「2 回」の書き方・一覧の行を直した。設定が OFF でも判定する点 (1 回 0.09 ms) は、そのままにした。査読員は、設定を組み合わせたでたらめな打鍵 132,000 列 (Core) と 4,000 列 (製品の経路) を直す前と比べ、違いは「書き換えが止まった」だけだった (Core の 1 件だけ、偽の変換エンジンで 4 語目が は → ha になった。製品の経路では同じ)。
