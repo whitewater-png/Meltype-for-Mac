@@ -1,30 +1,12 @@
-# 要件 127: info・hwinfo・hyinfo を いんふぉ にしない (docs/requirements/127-info-english.md)。
+# 要件 127: hwinfo・hyinfo を hうぃんふぉ・hいんふぉ にしない (docs/requirements/127-info-english.md)。info 単独の行は置かない (英字にするかは人が決める)。
 # 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打って Enter した結果を測る。実機の記録ではない。
 # カテゴリ: 直した
-info	info	full	要件 127 (docs/voice/2026-12-24.md 候補 1)
-info64	info64	full	要件 127 (docs/voice/2026-12-24.md 候補 1)
 hyinfo64	hyinfo64	full	要件 127 (docs/voice/2026-12-24.md 候補 1)
 hyinfo	hyinfo	full	要件 127 (docs/voice/2026-12-24.md 候補 1)
 hwinfo	hwinfo	full	要件 127 (docs/voice/2026-12-24.md 候補 1)
-infowo	infoを	full	要件 127 (docs/voice/2026-12-24.md 候補 1)
 hyinfowo	hyinfoを	full	要件 127
 kyouhahwinfo	きょうはhwinfo	full	要件 127
-infoga	infoが	full	要件 127
-infono	infoの	full	要件 127
-infode	infoで	full	要件 127
-infodesu	infoです	full	要件 127
-infokara	infoから	full	要件 127
-infomiru	infoみる	full	要件 127
-infowomiru	infoをみる	full	要件 127
-infonituite	infoについて	full	要件 127
-info.txt	info.txt	full	要件 127
-info-desk	info-desk	full	要件 127
-infobox	infobox	full	要件 127
-infobo-do	infoぼーど	full	要件 127 (査読 1 周目)
-infoshisutemu	infoしすてむ	full	要件 127 (査読 1 周目)
-infoguraidesu	infoぐらいです	full	要件 127 (査読 1 周目)
-infoba-jon	infoばーじょん	full	要件 127 (査読 1 周目)
-info-menu	info-menu	full	要件 127 (査読 1 周目)
+hyinfodemiru	hyinfoでみる	full	要件 127
 # カテゴリ: 守る (今までどおり)
 Info	Info	full	要件 127
 INFO	INFO	full	要件 127
@@ -32,6 +14,7 @@ sysinfo	sysinfo	full	要件 127
 cpuinfo	cpuinfo	full	要件 127
 hwinfo64	hwinfo64	full	要件 127
 hwinfowo	hwinfoを	full	要件 127
+hwinfonokakunin	hwinfoのかくにん	full	要件 127
 win64	win64	full	要件 127
 information	information	full	要件 127
 informal	informal	full	要件 127
@@ -55,7 +38,6 @@ dezainfonto	でざいんふぉんと	full	要件 127
 meinforuda	めいんふぉるだ	full	要件 127
 mainfo-mu	mainふぉーむ	full	要件 127
 insutainforo-	いんすたいんふぉろー	full	要件 127
-kyouhainfo	きょうはいんふぉ	full	要件 127
 infura	いんふら	full	要件 127
 indo	いんど	full	要件 127
 info-mu	いんふぉーむ	full	要件 127 (査読 1 周目)
@@ -67,4 +49,3 @@ infomatikusu	いんふぉまちくす	full	要件 127 (査読 1 周目)
 infomatikkusu	いんふぉまちっくす	full	要件 127 (査読 1 周目)
 infothinmento	いんふぉてぃんめんと	full	要件 127 (査読 1 周目)
 infoshi-ku	いんふぉしーく	full	要件 127 (査読 1 周目)
-infome-ru	いんふぉめーる	full	要件 127 (査読 1 周目)

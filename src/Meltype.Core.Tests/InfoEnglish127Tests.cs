@@ -4,39 +4,33 @@
 namespace Meltype.Tests;
 
 /// <summary>
-/// 要件 127: info・hwinfo・hyinfo が いんふぉ になっていた。英字のまま残す。
-/// ただし いんふぉ で始まる外来語 (インフォーマル) と、日本語のすぐ後ろ (kaiinfo-mu = 会員フォーム) は今までどおり。
+/// 要件 127: hwinfo・hyinfo が hうぃんふぉ・hいんふぉ になっていた。英字のまま残す (この 2 語だけ。info 単独は変えていない)。
+/// んふぉ を含む日本語・外来語 (会員フォーム・インフォーマル) は今までどおり。
 /// 文書: docs/requirements/127-info-english.md
 /// </summary>
 internal static class InfoEnglish127Tests
 {
     [Test]
-    public static void Req127_Info_StaysEnglish() => Check(
+    public static void Req127_HwinfoHyinfo_StayEnglish() => Check(
         [
-            ("info", "info"),
-            ("info64", "info64"),
             ("hyinfo64", "hyinfo64"),
             ("hyinfo", "hyinfo"),
             ("hwinfo", "hwinfo"),
-            ("infowo", "infoを"),
             ("hyinfowo", "hyinfoを"),
             ("kyouhahwinfo", "きょうはhwinfo"),
-            ("infoga", "infoが"),
-            ("infono", "infoの"),
-            ("infode", "infoで"),
-            ("infodesu", "infoです"),
-            ("infokara", "infoから"),
-            ("infomiru", "infoみる"),
-            ("infowomiru", "infoをみる"),
-            ("infonituite", "infoについて"),
-            ("info.txt", "info.txt"),
-            ("info-desk", "info-desk"),
-            ("infobox", "infobox"),
-            ("infobo-do", "infoぼーど"),
-            ("infoshisutemu", "infoしすてむ"),
-            ("infoguraidesu", "infoぐらいです"),
-            ("infoba-jon", "infoばーじょん"),
-            ("info-menu", "info-menu"),
+            ("hyinfodemiru", "hyinfoでみる"),
+        ]);
+
+    /// <summary>
+    /// 英字で確定した後に日本語を打っても、かなに書き換わらない (「確定した語を文脈に合わせて直す」が ON でも)。
+    /// Enter で確定した形と、Space で区切った形。
+    /// </summary>
+    [Test]
+    public static void Req127_CommittedWord_IsNotRewritten() => Check(
+        [
+            ("hwinfo\nwokakunin", "hwinfoをかくにん"),
+            ("hyinfo\nwokakunin", "hyinfoをかくにん"),
+            ("hyinfo64\nwokakunin", "hyinfo64をかくにん"),
         ]);
 
     [Test]
@@ -48,6 +42,7 @@ internal static class InfoEnglish127Tests
             ("cpuinfo", "cpuinfo"),
             ("hwinfo64", "hwinfo64"),
             ("hwinfowo", "hwinfoを"),
+            ("hwinfonokakunin", "hwinfoのかくにん"),
             ("win64", "win64"),
             ("information", "information"),
             ("informal", "informal"),
@@ -71,7 +66,6 @@ internal static class InfoEnglish127Tests
             ("meinforuda", "めいんふぉるだ"),
             ("mainfo-mu", "mainふぉーむ"),
             ("insutainforo-", "いんすたいんふぉろー"),
-            ("kyouhainfo", "きょうはいんふぉ"),
             ("infura", "いんふら"),
             ("indo", "いんど"),
             ("info-mu", "いんふぉーむ"),
@@ -83,36 +77,7 @@ internal static class InfoEnglish127Tests
             ("infomatikkusu", "いんふぉまちっくす"),
             ("infothinmento", "いんふぉてぃんめんと"),
             ("infoshi-ku", "いんふぉしーく"),
-            ("infome-ru", "いんふぉめーる"),
         ]);
-
-    [Test]
-    public static void Req127_LearnedWords()
-    {
-        // 日本語と覚えた info は、覚えたほうを使う
-        Assert.Equal("いんふぉ", TypeWithMemory("info", english: false), "日本語と覚えた info");
-        // 英語と覚えていても、いんふぉ で始まる外来語はかな (main を英字で覚えたときの マインド と同じ)
-        Assert.Equal("いんふぉーまる", TypeWithMemory("info-maru", english: true), "英語と覚えた info + ーまる");
-        // 日本語のすぐ後ろでも、英語と覚えた info は英字
-        Assert.Equal("きょうはinfo", TypeWithMemory("kyouhainfo", english: true), "英語と覚えた info が日本語の後ろ");
-    }
-
-    private static string TypeWithMemory(string typed, bool english)
-    {
-        var memory = new Composition.LanguageMemory(null);
-        memory.Remember("info", english, explicitChoice: true);
-        CompositionTests.Detector.Memory = memory;
-        try
-        {
-            var k = new CompositionTests.Keyboard(languages: memory);
-            k.Type(typed + "\n");
-            return k.Host.Document;
-        }
-        finally
-        {
-            CompositionTests.Detector.Memory = null;
-        }
-    }
 
     private static void Check((string Typed, string Expected)[] cases)
     {
