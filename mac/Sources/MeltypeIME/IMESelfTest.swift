@@ -23,6 +23,7 @@ import Carbon.HIToolbox
 ///  11. 登録提案パネルの畳み (SuggestionPanel): 処理した行の見つけ方・次に選ぶ行・行の位置と高さ・動きの長さ・読み上げの文 (要件 114)・末尾に入る次の提案と、続けて押せない時間 (要件 132)
 ///  12. Zenzai の設定の見張り (ZenzaiPollTiming・ZenzaiWatchCoalescer): タイマーの間隔と許容幅・続けて届く知らせを 1 回にまとめる (要件 115)
 ///  13. 縦の候補一覧の見えている先頭 (CandidateListTop): 範囲の中の移動・下へ出る・上へ出る・1 つずつ動かしたときと同じ (要件 119)
+///  14. 格子の置き場所 (GridPlacement): 縦の一覧と同じ側の、入力の行のすぐ隣・行を覆わない・画面からはみ出さない・行の位置が分からないとき (要件 131)
 enum IMESelfTest {
     /// すべて通れば true。出力は辞書の管理画面の self-test と同じ (群ごとの件数・FAIL の行・最後に合計)。
     static func run(log: (String) -> Void) -> Bool {
@@ -46,6 +47,7 @@ enum IMESelfTest {
             ("登録提案パネルの畳み", checkSuggestionCollapse),
             ("Zenzai の設定の見張り", checkZenzaiPollTiming),
             ("縦の候補一覧の見えている先頭", checkCandidateListTop),
+            ("格子の置き場所", checkGridPlacement),
         ]
         for (name, body) in groups {
             let before = checks
@@ -333,6 +335,153 @@ enum IMESelfTest {
         // コントラストを上げる (ふだんは縁なし)
         check(PanelDisplayOptions.tipBorderWidth(increaseContrast: false) == 0, "ふだんは全文のパネルに縁なし")
         check(PanelDisplayOptions.tipBorderWidth(increaseContrast: true) > 0, "コントラストを上げるなら全文のパネルに縁")
+    }
+
+    // ---- 14. 格子の置き場所 (要件 131) ----
+
+    static func checkGridPlacement(_ check: (Bool, String) -> Void) {
+        typealias P = GridCandidatePanel
+        // 縦の一覧の大きさ (9 行で 180 × 266pt) は 2026-12-25 に実機で測った値。一覧と行のすき間 (1pt) は、窓の枠どうしの関係から出した推定。
+        // 画面の座標は左下が原点。
+        let screen = NSRect(x: 0, y: 42, width: 2056, height: 1248)
+        func grid(_ rows: Int, cellWidth: CGFloat = 100) -> NSSize { P.layout(count: rows * P.columns, cellWidth: cellWidth).contentSize }
+        func listAbove(_ line: NSRect, height: CGFloat = 266) -> NSRect { NSRect(x: line.minX - 15, y: line.maxY + 1, width: 180, height: height) }
+        func listBelow(_ line: NSRect, height: CGFloat = 266) -> NSRect { NSRect(x: line.minX - 15, y: line.minY - 1 - height, width: 180, height: height) }
+        func place(_ rows: Int, list: NSRect?, line: NSRect?, cellWidth: CGFloat = 100, on area: NSRect? = nil) -> NSRect {
+            GridPlacement.beside(list: list, line: line, mouse: .zero).frame(size: grid(rows, cellWidth: cellWidth), visibleFrame: area ?? screen)
+        }
+        /// 格子と行の縦のすき間 (重なっていれば負)。
+        func gap(_ frame: NSRect, _ line: NSRect) -> CGFloat { max(frame.minY - line.maxY, line.minY - frame.maxY) }
+        let lineGap: CGFloat = 1   // 反対の側に出すときも、一覧と行のすき間と同じだけ空ける
+
+        // 画面の下端の近く: 縦の一覧は行の上に出る
+        let low = NSRect(x: 1400, y: 88, width: 1, height: 14)
+        let above = listAbove(low)
+        check((1...11).allSatisfy { place($0, list: above, line: low).minY == above.minY }, "一覧が行の上なら、1〜11 行のどの格子も下端を一覧の下端にそろえる (行から離れない)")
+        check([12, 13, 15].allSatisfy { gap(place($0, list: above, line: low), low) == 1 }, "一覧が行の上なら、一覧より高い格子 (12 行から) も行を覆わず、行のすぐ上に出る")
+        let kept = GridPlacement.beside(list: above, line: low, mouse: .zero)
+        check([11, 2, 11, 5].map { kept.frame(size: grid($0), visibleFrame: screen).minY }.allSatisfy { $0 == above.minY }, "行の上の格子は、行の数が 11 → 2 → 11 → 5 と変わっても下端が動かない")
+        check(place(2, list: above, line: low).minX == above.minX, "行の上の格子も、左端は一覧にそろえる")
+        let wrapped = NSRect(x: above.minX, y: low.minY + 1, width: 180, height: 266)   // 折り返した文の 2 行目のすぐ上に出て、1 行目 (low) に重なった一覧
+        check([2, 11, 12].allSatisfy { gap(place($0, list: wrapped, line: low), low) == 0 }, "一覧が行に重なっていても、格子は行の上端まで上げて行を覆わない")
+
+        // 画面の真ん中・上端: 縦の一覧は行の下に出る (今までどおり)
+        let middle = NSRect(x: 300, y: 700, width: 1, height: 14)
+        let below = listBelow(middle)
+        check([2, 11, 15].allSatisfy { place($0, list: below, line: middle).maxY == below.maxY } && place(2, list: below, line: middle).minX == below.minX, "一覧が行の下なら、今までどおり上端と左端を一覧にそろえる")
+        let top = NSRect(x: 300, y: screen.maxY - 14, width: 1, height: 14)
+        check(place(11, list: listBelow(top), line: top).maxY == listBelow(top).maxY && screen.contains(place(11, list: listBelow(top), line: top)), "画面の上端の行でも、行のすぐ下で画面の中")
+
+        // 一覧と同じ側に入らない格子
+        let edge = NSRect(x: 300, y: screen.minY + 281, width: 1, height: 14)   // 行の下の空き 281pt: 一覧 (266) は入るが、12 行の格子 (286) は入らない
+        check(place(12, list: listBelow(edge), line: edge).minY == edge.maxY + lineGap, "一覧は行の下に入るが格子は入らないとき、行の上へ回る (行を覆わない)")
+        check(place(11, list: listBelow(edge), line: edge).maxY == listBelow(edge).maxY, "同じ行でも、入る格子 (11 行) は下のまま")
+        let small = NSRect(x: 0, y: 0, width: 1440, height: 800)
+        let upper = NSRect(x: 300, y: 500, width: 1, height: 14)   // 行の上の空き 286pt: 12 行の格子 (286 + すき間) は入らない
+        check(place(12, list: listAbove(upper), line: upper, on: small).maxY == upper.minY - lineGap, "一覧が行の上で、格子が上に入らなければ行の下へ回る")
+        let tight = NSRect(x: 0, y: 42, width: 2056, height: above.minY + 286 - 42)   // 12 行の格子 (286) が、行の上にちょうど入る画面
+        let tightBelow = NSRect(x: 0, y: below.maxY - 286, width: 2056, height: 1000)   // 行の下にちょうど入る画面
+        check(place(12, list: above, line: low, on: tight).minY == above.minY && place(12, list: below, line: middle, on: tightBelow).maxY == below.maxY,
+              "ちょうど入る大きさなら、一覧と同じ側に出す")
+        let half = NSRect(x: 300, y: 393, width: 1, height: 14)   // 小さい画面の真ん中。18 行の格子 (418) は上にも下にも入らない
+        check([half, nil].allSatisfy { place(18, list: listBelow(half), line: $0, on: small).maxY == small.maxY }, "どちらの側にも入らない格子は、前と同じく画面の上端にそろえる (はみ出さない)")
+        check(place(60, list: above, line: low).minY == screen.minY && place(60, list: above, line: nil).minY == screen.minY, "画面より高い格子 (起きない大きさ) は、前と同じく画面の下端にそろえる")
+
+        // 画面の左右の端と、出す画面
+        let rightLine = NSRect(x: 2000, y: 700, width: 1, height: 14)
+        let rightList = NSRect(x: screen.maxX - 180, y: rightLine.minY - 1 - 266, width: 180, height: 266)
+        let right = place(2, list: rightList, line: rightLine, cellWidth: 120)
+        check(right.maxX == screen.maxX && screen.contains(right), "右の端からはみ出さない")
+        let rightLowLine = NSRect(x: 2000, y: 88, width: 1, height: 14)
+        let rightLowList = NSRect(x: screen.maxX - 180, y: rightLowLine.maxY + 1, width: 180, height: 266)
+        let rightLow = place(2, list: rightLowList, line: rightLowLine, cellWidth: 120)
+        check(rightLow.maxX == screen.maxX && rightLow.minY == rightLowList.minY, "右下の隅でも、行のすぐ上で右の端からはみ出さない")
+        check(place(2, list: nil, line: NSRect(x: -20, y: 700, width: 1, height: 14)).minX == screen.minX, "左の端からはみ出さない")
+        check(place(2, list: below, line: middle, on: NSRect(x: 200, y: 42, width: 400, height: 1248)).minX == below.minX, "画面より広い格子は、前と同じく左端を一覧にそろえたまま")
+        // 画面が 2 枚 (右隣に並ぶ)。右の端の広い格子 (幅 608) は、格子の真ん中で画面を決めると隣へ移る
+        let screens = [(frame: NSRect(x: 0, y: 0, width: 2056, height: 1329), visibleFrame: screen),
+                       (frame: NSRect(x: 2056, y: 0, width: 1920, height: 1080), visibleFrame: NSRect(x: 2056, y: 0, width: 1920, height: 1055))]
+        let atRight = GridPlacement.beside(list: rightList, line: rightLine, mouse: .zero)
+        check(atRight.area(screens: screens) == screen && atRight.area(screens: Array(screens.reversed())) == screen, "格子は一覧が出ていた画面に出す (隣の画面へ移らない)")
+        check(GridPlacement.beside(list: nil, line: nil, mouse: NSPoint(x: 9000, y: 0)).area(screens: screens) == nil, "どの画面にも無い点なら nil (呼ぶ側が今の画面を使う)")
+
+        // 全画面のアプリ: Dock は隠れているのに、見える範囲 (visibleFrame) は Dock の高さ (42pt) の分だけ狭いまま。macOS の一覧はそこにも出る
+        // (2026-12-25 に実機のいちばん下の行で測った値: 一覧の下端 22pt・上端 288pt)。
+        let lowest = NSRect(x: 5, y: 7, width: 1, height: 14)
+        let inDockStrip = GridPlacement.beside(list: NSRect(x: 5, y: 22, width: 195, height: 266), line: lowest, mouse: .zero)
+        check([1, 2, 11, 12].allSatisfy { inDockStrip.frame(size: grid($0), visibleFrame: inDockStrip.area(screens: screens) ?? .zero).minY == 22 },
+              "全画面のいちばん下の行でも、一覧と同じ所 (行のすぐ上) に出す")
+        let sideDock = [(frame: screens[0].frame, visibleFrame: NSRect(x: 80, y: 0, width: 1976, height: 1290))]   // Dock が左にあるとき
+        check(inDockStrip.frame(size: grid(2), visibleFrame: inDockStrip.area(screens: sideDock) ?? .zero).origin == NSPoint(x: 5, y: 22),
+              "Dock が左にあっても、左端は一覧にそろえる")
+        let rightDock = [(frame: screens[0].frame, visibleFrame: NSRect(x: 0, y: 0, width: 1976, height: 1290))]   // Dock が右にあるとき (一覧は画面の右端に寄る)
+        let atRightDock = GridPlacement.beside(list: NSRect(x: 1861, y: 22, width: 195, height: 266), line: NSRect(x: 2000, y: 7, width: 1, height: 14), mouse: .zero)
+        check(atRightDock.frame(size: grid(2), visibleFrame: atRightDock.area(screens: rightDock) ?? .zero).maxX == 2056, "Dock が右にあっても、画面の右端まで使う")
+        let stickingOut = GridPlacement.beside(list: NSRect(x: 5, y: -10, width: 195, height: 266), line: nil, mouse: .zero)
+        check(stickingOut.area(screens: screens) == NSRect(x: 0, y: 0, width: 2056, height: 1290), "一覧の枠が画面からはみ出していても、画面の外までは使わない")
+
+        // 行の位置が分からない・一覧から離れている: 前と同じ位置 (一覧の上端から下へ、入らなければ上へ。数値で固定)
+        let before: [(rows: Int, minY: CGFloat)] = [(2, 303), (11, 105), (12, 83), (15, 369)]
+        check(before.allSatisfy { place($0.rows, list: above, line: nil).minY == $0.minY }, "行の位置が取れなければ、前と同じ位置に出す")
+        check(before.allSatisfy { place($0.rows, list: above, line: middle).minY == $0.minY }, "一覧から離れた所を返すアプリでは、行の位置を信じず、前と同じ位置に出す")
+        func lineUnder(_ distance: CGFloat) -> NSRect { NSRect(x: 1400, y: above.minY - distance - 14, width: 1, height: 14) }
+        check(place(2, list: above, line: lineUnder(24)).minY == above.minY && place(2, list: above, line: lineUnder(24.5)).minY == 303,
+              "一覧から 24pt までの行は隣とみなし、超えたら信じない")
+        let lowAbove = listAbove(low, height: 42), lowBelow = listBelow(middle, height: 42)
+        check(place(1, list: lowAbove, line: low).minY == lowAbove.minY && place(1, list: lowBelow, line: middle).maxY == lowBelow.maxY, "候補が少なくて低い一覧でも、行の上と下を取り違えない")
+
+        // 一覧の枠が取れない (備え)
+        check(place(2, list: nil, line: middle).maxY == middle.minY - lineGap && place(2, list: nil, line: low).minY == low.maxY + lineGap,
+              "一覧の枠が取れなければ行のすぐ下、入らなければすぐ上 (行を覆わない)")
+        let secondLine = NSRect(x: 3000, y: 500, width: 1, height: 14)   // 2 枚目の画面の行
+        let alone = GridPlacement.beside(list: nil, line: secondLine, mouse: .zero)
+        check(alone.x == secondLine.minX && alone.area(screens: screens) == screens[1].visibleFrame, "一覧の枠が取れなければ、左端も出す画面も行に合わせる")
+        check(GridPlacement.beside(list: nil, line: nil, mouse: NSPoint(x: 500, y: 600)).frame(size: grid(2), visibleFrame: screen).origin == NSPoint(x: 500, y: 534),
+              "一覧も行も取れなければ、今までどおりマウスの位置から下へ")
+
+        // 切れた候補の全文 (要件 102): 行の上の格子の、いちばん下の段のマス
+        let panel = place(2, list: above, line: low)
+        let layout = P.layout(count: 2 * P.columns, cellWidth: 100)
+        let cell = NSRect(x: panel.minX + layout.gridFrame.minX, y: panel.minY + layout.gridFrame.minY, width: 100, height: P.cellHeight)
+        let tip = GridFullTextTip.frame(size: NSSize(width: 149, height: 22), cell: cell, visibleFrame: screen)
+        check(screen.contains(tip) && !tip.intersects(cell), "行の上の格子でも、全文は画面の中に収まり、マスに重ならない")
+
+        // 総当たり: 画面 (2 枚目は座標が負)・行の高さと位置・一覧の高さとすき間・格子の行の数を変える。一覧は macOS と同じく、下に入れば下、入らなければ上に置く。
+        // room は、行と一覧が出る範囲。ふつうの窓では見える範囲、全画面では画面いっぱい (Dock・メニューバーの帯も使う)。
+        var tried = 0, outside = 0, apart = 0, movedBelow = 0
+        let displays = [screens[0], (frame: NSRect(x: -1920, y: -300, width: 1920, height: 1080), visibleFrame: NSRect(x: -1920, y: -300, width: 1920, height: 1055)),
+                        (frame: NSRect(x: 2056, y: 0, width: 1280, height: 800), visibleFrame: NSRect(x: 2136, y: 0, width: 1200, height: 775))]
+        for (display, room) in displays.flatMap({ [($0, $0.visibleFrame), ($0, $0.frame)] }) {
+            for height in [13, 18, 40] as [CGFloat] {
+                for y in stride(from: room.minY, through: room.maxY - height, by: 29) {
+                    for x in [room.minX, room.midX, room.maxX - 1] {
+                        for listHeight in [42, 126, 266] as [CGFloat] {
+                            for listGap in [0, 1, 6] as [CGFloat] {
+                                let line = NSRect(x: x, y: y, width: 1, height: height)
+                                var list = NSRect(x: min(max(x - 15, room.minX), room.maxX - 180), y: y - listGap - listHeight, width: 180, height: listHeight)
+                                if list.minY < room.minY { list.origin.y = line.maxY + listGap }
+                                guard list.maxY <= room.maxY else { continue }
+                                let placement = GridPlacement.beside(list: list, line: line, mouse: .zero)
+                                guard let area = placement.area(screens: [display]) else { continue }
+                                let allowed = max(listGap, lineGap)
+                                for rows in 1...15 {
+                                    let size = grid(rows, cellWidth: 120)
+                                    let frame = placement.frame(size: size, visibleFrame: area)
+                                    tried += 1
+                                    if !display.frame.contains(frame) || (room == display.visibleFrame && !room.contains(frame)) { outside += 1 }
+                                    let hasRoom = line.minY - allowed - size.height >= area.minY || line.maxY + allowed + size.height <= area.maxY
+                                    if hasRoom && !(0...allowed).contains(gap(frame, line)) { apart += 1 }
+                                    if list.maxY <= line.minY, list.maxY - size.height >= area.minY, frame.maxY != list.maxY { movedBelow += 1 }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        check(tried > 50_000 && outside == 0, "総当たり (\(tried) 通り): 画面からはみ出さない (はみ出した \(outside))")
+        check(apart == 0, "総当たり: 行の上か下に入る大きさなら、行を覆わず、一覧より行から離れない (外れた \(apart))")
+        check(movedBelow == 0, "総当たり: 一覧も格子も行の下に入るなら、今までどおり一覧の上端にそろう (外れた \(movedBelow))")
     }
 
     // ---- 7. 登録提案パネル ----
