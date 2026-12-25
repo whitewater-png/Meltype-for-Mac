@@ -320,9 +320,7 @@ public sealed partial class CompositionDetector
         }
         var segments = Find(null);
         if (kanaInput) return segments;
-        // 名前を探さなくても英字のまま残る名前 (webpack.common.js) は、区切りを変えない (打ち間違いの直しから守る印だけ付ける)
-        if (segments.Any(s => s.FileName) && NamesAlreadyEnglish(units, segments, Find(Enumerable.Range(0, units.Count).ToHashSet())) is { Count: > 0 } already)
-            segments = MarkNames(Find(already.Select(name => name.Unit).ToHashSet()), already);
+        if (segments.Any(s => s.FileName)) segments = LeaveNamesAlreadyEnglish(units, segments, Find);
         if (level != DetectionLevel.Manual) segments = HyphenBeforeEnglish(units, segments, startsWord);
         if (level != DetectionLevel.Manual) segments = LettersAfterBackslash(units, pending, segments);
         // 辞書にない英単語 (stackoverflow など) を最初から打っているなら全体を英語にする (カスタム表でしか読めない綴りは除く)。

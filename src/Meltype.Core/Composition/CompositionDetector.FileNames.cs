@@ -66,44 +66,63 @@ public sealed partial class CompositionDetector
     internal bool DotIsRemapped => _romaji.CustomTable?.Invoke() is { } table && table.TryGet(".", out var kana) && kana is not ("。" or "．" or ".");
 
     /// <summary>
-    /// 名前を探さない区切り (plain) でも、もう英字のまま残る名前 (webpack.common.js・this.component・common.py.jinja)。Unit は始まりの単位、Start・End は打った文字の位置。
-    /// 途中の拡張子 (.com) で切らないよう、区切りは変えない。名前の後ろに助詞と、日本語 (test.py|wo|jikkoushite.log…) か次の名前 (a.txt|to|b.txt) が続くときは、切ったほうがよいので含めない。
+    /// 名前を探さなくても、もう打ったまま残る名前 (webpack.common.js・this.component・docs/common.py.jinja) は、途中の拡張子 (.com) で切らず、名前を探さない区切りのままにする
+    /// (打ち間違いの直しから守る印だけ付ける)。名前の後ろに助詞と、日本語 (test.py|wo|jikkoushite.log…) か次の名前 (a.txt|to|b.txt) が続くときは、切ったほうがよいので変えない。
     /// </summary>
-    private List<(int Unit, int Start, int End)> NamesAlreadyEnglish(IReadOnlyList<CompositionUnit> units, IReadOnlyList<CompositionSegment> named, IReadOnlyList<CompositionSegment> plain)
+    /// <param name="find">指定の単位からは名前を探さずに区切る。</param>
+    private List<CompositionSegment> LeaveNamesAlreadyEnglish(IReadOnlyList<CompositionUnit> units, List<CompositionSegment> named, Func<IReadOnlySet<int>, List<CompositionSegment>> find)
     {
-        var text = string.Concat(plain.Select(s => s.Raw));
-        var english = plain.SelectMany(s => Enumerable.Repeat(s.IsEnglish, s.Raw.Length)).ToList();
-        var already = new List<(int Unit, int Start, int End)>();
-        var (unit, start, cutUntil) = (0, 0, 0);
-        for (var k = 0; k < named.Count; k++)
+        var text = string.Concat(named.Select(s => s.Raw));
+        var names = new List<(int Start, int End, bool Cut)>();
+        for (int k = 0, start = 0; k < named.Count; start += named[k++].Raw.Length)
         {
+            if (!named[k].FileName) continue;
             var end = start + named[k].Raw.Length;
-            if (named[k].FileName && start >= cutUntil && english.GetRange(start, end - start).All(e => e))
-            {
-                var run = english.FindIndex(end, e => !e) is var stop and >= 0 ? stop : text.Length;
-                var rest = text[end..run].Split('.')[0];
-                var cut = k + 2 < named.Count && named[k + 2].FileName && TrailingParticles.Contains(named[k + 1].Raw) ||
-                    TrailingParticles.Any(p => rest.Length > p.Length + 1 && rest.StartsWith(p, StringComparison.Ordinal) && ReadsAsJapanese(_romaji.Analyze(rest[p.Length..])));
-                // 切ったら、同じ英字の続きの中の後ろの名前も、切ったまま
-                if (cut) cutUntil = run;
-                else already.Add((unit, start, end));
-            }
-            for (var length = start; unit < units.Count && length < end; unit++) length += units[unit].Raw.Length;
-            start = end;
+            names.Add((start, end, k + 2 < named.Count && named[k + 2].FileName && TrailingParticles.Contains(named[k + 1].Raw) || StartsWithParticleAndJapanese(text[end..])));
         }
-        return already;
+        // 名前の後ろで切るか、名前で終わるものだけなら、見比べる要が無い (名前の後ろに長い文を打つ間を重くしない)
+        if (names.All(name => name.Cut || name.End == text.Length)) return named;
+
+        var plain = find(Enumerable.Range(0, units.Count).ToHashSet());
+        // 打ったままに見える文字。日本語の区間でも、かなにならない 1 文字のフォルダー (b/) は打ったまま
+        var asTyped = plain.SelectMany(s => Enumerable.Repeat(s.IsEnglish || s.Kana == s.Raw, s.Raw.Length)).ToList();
+        var untouched = new List<(int Start, int End)>();
+        var (cutUntil, longer) = (0, false);
+        foreach (var (start, end, cut) in names)
+        {
+            var run = asTyped.IndexOf(false, end) is var stop and >= 0 ? stop : text.Length;
+            // 切ったら、同じ英字の続きの中の後ろの名前 (test.txt|to|memo.txt) も、切ったまま
+            if (cut) cutUntil = run;
+            else if (start >= cutUntil && asTyped.IndexOf(false, start, end - start) < 0)
+            {
+                untouched.Add((start, run));
+                longer |= run > end;
+            }
+        }
+        if (!longer) return named;
+        if (untouched.Count < names.Count)
+        {
+            // 新しく見つけた名前もある (webpack.common.js,memo.txt): 手を出さない所だけ、名前を探さずに区切り直す
+            var skip = new HashSet<int>();
+            for (int u = 0, at = 0; u < units.Count; at += units[u++].Raw.Length) if (untouched.Any(name => at >= name.Start && at < name.End)) skip.Add(u);
+            plain = find(skip);
+        }
+        for (int k = 0, at = 0; k < plain.Count; at += plain[k++].Raw.Length)
+        {
+            if (plain[k].IsEnglish && untouched.Any(name => at >= name.Start && at < name.End)) plain[k] = plain[k] with { FileName = true };
+        }
+        return plain;
     }
 
-    /// <summary>区切りは変えずに、名前の所の英語の区間に、名前の印だけを付ける。</summary>
-    private static List<CompositionSegment> MarkNames(List<CompositionSegment> segments, List<(int Unit, int Start, int End)> names)
+    /// <summary>
+    /// 名前の後ろが、助詞と日本語か (wo|jikkoushite.log…・wo|sa-ba-ni)。最後の子音が打ちかけ (wo|sa-b) でもよい。まるごと英単語 (test.py|note.txt の note) なら違う。
+    /// </summary>
+    private bool StartsWithParticleAndJapanese(string after)
     {
-        var start = 0;
-        for (var k = 0; k < segments.Count; k++)
-        {
-            if (segments[k].IsEnglish && names.Any(name => start >= name.Start && start < name.End)) segments[k] = segments[k] with { FileName = true };
-            start += segments[k].Raw.Length;
-        }
-        return segments;
+        var length = 0;
+        while (length < after.Length && (char.IsAsciiLetterOrDigit(after[length]) || after[length] == '-')) length++;
+        return !IsBundledEnglishWord(after[..length]) && TrailingParticles.Any(p => length > p.Length + 1 && after.StartsWith(p, StringComparison.Ordinal) && after[p.Length] != '-' &&
+            _romaji.Analyze(after[p.Length..length].Replace("-", "")) is var analysis && (ReadsAsJapanese(analysis) || length == after.Length && analysis is { IsValid: true, Kana.Length: > 0 }));
     }
 
     /// <summary>かなと覚えた語か (英字になった語を F6 でかなに直して確定すると覚える)。名前と見ない。</summary>
@@ -282,6 +301,31 @@ public sealed partial class CompositionDetector
         var found = Array.BinarySearch(JapaneseReadings.Value, reading + "ー", StringComparer.Ordinal);
         return found >= 0 || ~found < JapaneseReadings.Value.Length && JapaneseReadings.Value[~found].StartsWith(reading + "ー", StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// コマンドの後ろで直しを確定まで待った綴りの後ろ rest (.vue・/main・_test.js) が名前の続きで、直した綴り right も日本語にならないか。
+    /// それなら直さない (一覧に無い拡張子の package_finder.vue が、Enter で package_finde.vue に変わるのは気づきにくい)。
+    /// 文の続き (.tsugiha…・.commitshite・_eigyou) か、直すと文の終わりの形 (〜した・〜って) や、よく使う語と付属語だけ (じかん・けいか|は) になるものは、今までどおり直す。
+    /// </summary>
+    internal bool KeepsNameSpelling(string right, string rest)
+    {
+        var word = NameRest().Match(rest).Value;
+        if (word.Length == 0 || IsJapaneseFix(right, word[0]) || PlainEnding().IsMatch(right) || IsCommonJapanese?.Invoke(right) == true) return false;
+        var parts = word.Split(['.', '-', '_', '/'], StringSplitOptions.RemoveEmptyEntries);
+        // 一覧の拡張子 (.log) が続くのに名前と見なかった綴りは、文 (わかった。logを…)
+        if (word[0] == '.' && parts.Length > 0 && IsNameExtension(parts[0])) return false;
+        bool LooksEnglish(string part) => !ReadsAsJapanese(_romaji.Analyze(part)) || IsBundledEnglishWord(part);
+        // . があれば、最後が拡張子らしい短い綴りのときだけ (次の文の .commitshite は違う)。日本語の文は、_ や / では終わらない
+        return word.Contains('.') ? parts.Length > 0 && parts[^1].Length <= 5 && LooksEnglish(parts[^1]) : word is "_" or "/" || parts.Any(LooksEnglish);
+    }
+
+    /// <summary>くだけた文の終わり (わかった・やって・した・みて・ない・たい・する・だよ)。</summary>
+    [GeneratedRegex("(?:tta|tte|sh?ita|sh?ite|mite|nai|tai|suru|dayo|dane)\\z")]
+    private static partial Regex PlainEnding();
+
+    /// <summary>綴りのすぐ後ろの、名前の続きになる文字 (. - _ / で始まり、小文字・数字と . - _ / が続く所まで)。</summary>
+    [GeneratedRegex(@"\A[0-9]*[-._/][-._/a-z0-9]*")]
+    private static partial Regex NameRest();
 
     /// <summary>打ち間違いを直した綴り right が、ローマ字としても読める名前か (imager.py を直した image)。1 字違いの名前には気づきにくいので、直さない。</summary>
     internal bool IsReadableName(string right) =>

@@ -16,6 +16,7 @@ konoimage.pngwomiru	このimage.pngをみる	full	要件 137 (直す: 日本語�
 kyounob.txtwoyomu	きょうのb.txtをよむ	full	要件 137 (直す: 日本語のすぐ後ろの 1 文字)
 memo.pdfwookuru	memo.pdfをおくる	full	要件 137 (受け入れる変化。損 1)
 kotaehab.pdfwomite	こたえはb.pdfをみて	full	要件 137 (受け入れる変化。損 1)
+report.pdfwosa-ba-niokuru	report.pdfをさーばーにおくる	full	要件 137 (受け入れる変化。良くなる)
 # カテゴリ: 守る (要件 137)
 desu.pdfwookuru	です。pdfをおくる	full	要件 137 (守る)
 dekita.csvniidou	できた。csvにいどう	full	要件 137 (守る)

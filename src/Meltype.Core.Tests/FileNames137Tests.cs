@@ -72,6 +72,8 @@ internal static class FileNames137Tests
                 ("docs/note.md", "docs/note.md"), ("memo.test.ts", "memo.test.ts"), ("note.min.js", "note.min.js"), ("note.com", "note.com"), ("hoge.txtwoyonde", "hoge.txtをよんで"), ("memo.txtmadeyomu", "memo.txtまでよむ"),
                 ("(memo.txt)wohiraku", "(memo.txt)をひらく"), ("[memo.txt]wohiraku", "「memo.txt」をひらく"), ("memo.txt,note.txt", "memo.txt,note.txt"),
                 ("memo.txttonote.txt", "memo.txtとnote.txt"), ("a.txttob.txtwokurabete", "a.txtとb.txtをくらべて"), ("test.txttotest.csv", "test.txtとtest.csv"),
+                // 今も正しい名前 (webpack.common.js) と並ぶ形
+                ("webpack.common.js,memo.txt", "webpack.common.js,memo.txt"), ("memo.txt,webpack.common.js", "memo.txt,webpack.common.js"),
             }) Assert.Equal(expected, Commit(typed, codeApp), $"{typed} (コード系 {codeApp})");
         }
     }
@@ -84,8 +86,32 @@ internal static class FileNames137Tests
         {
             ("cat webpack.common.js", "cat webpack.common.js"), ("webpack.common.jswonaosu", "webpack.common.jsをなおす"), ("this.component", "this.component"), ("user.communitywohiraku", "user.communityをひらく"),
             ("cat common.py.jinja", "cat common.py.jinja"), ("index.html.mako", "index.html.mako"), ("README.mdwoyomu", "README.mdをよむ"),
+            // フォルダーの後ろ (1 文字のフォルダーも)、まるごと英単語が続く形 (py|note を py の手 にしない)
+            ("cat docs/common.py.jinja", "cat docs/common.py.jinja"), ("cat templates/index.html.jinja", "cat templates/index.html.jinja"), ("cat b/common.py.jinja", "cat b/common.py.jinja"), ("test.pynote.txt", "test.pynote.txt"),
             // 名前と見る綴りの後ろでも、英単語の頭の拡張子では切らない
             ("cat memo.common.js", "cat めも。common.js"),
+        }) Assert.Equal(expected, Commit(typed, codeApp: true), typed);
+    }
+
+    /// <summary>
+    /// コマンドの後ろでは、. や _ を打った時点の打ち間違いの直しを確定まで待つ。名前と見なかった綴り (一覧に無い拡張子・フォルダー) も、見えていた文字が Enter で消えない。
+    /// 打ち間違えた日本語の文は、今までどおり確定で直る。
+    /// </summary>
+    [Test]
+    public static void Req137_CodeApp_AfterCommand_SpellingDoesNotChangeOnlyAtCommit()
+    {
+        foreach (var typed in new[] { "cat tarfile.vue", "cat tarfile.common.js", "cat tarfile/main", "cd tarfile/", "cat errcode_main", "cat iotop_main.vue" })
+        {
+            var k = Keyboard(codeApp: true);
+            k.Type(typed);
+            Assert.Equal(typed[(typed.IndexOf(' ') + 1)..], k.Showing, typed + " の見え方");
+            k.Type("\n");
+            Assert.Equal(typed, k.Host.Document, typed);
+        }
+        foreach (var (typed, expected) in new[]
+        {
+            ("API tsuikashtia.tsugihakorewo", "API ついかした。つぎはこれを"), ("API tsuikashtia.commitshite", "API ついかした。commitして"), ("API wakstta.logwomite", "API わかった。logをみて"), ("API tsugiwoystte.test", "API つぎをやって。test"),
+            ("API keiakha/test", "API けいかは/test"), ("API jikna_memo", "API jikan_memo"),
         }) Assert.Equal(expected, Commit(typed, codeApp: true), typed);
     }
 
@@ -235,13 +261,14 @@ internal static class FileNames137Tests
         Assert.Equal("memo.pdfをおくる", Commit("memo.pdfwookuru"), "損 1");
         Assert.Equal("API sushi.log を", Commit("API sushi.log wo", codeApp: true), "損 2");
         Assert.Equal("test.pyをじっこうして。logをみせて", Commit("test.pywojikkoushite.logwomisete", codeApp: true), "名前 + 文 + . + 次の文");
+        Assert.Equal("report.pdfをさーばーにおくる", Commit("report.pdfwosa-ba-niokuru"), "名前 + 長音のある文");
     }
 
     /// <summary>拡張子まで打ったら、続きを打っても名前がかなに戻らない。</summary>
     [Test]
     public static void Req137_WhileTyping_NameDoesNotFlicker()
     {
-        foreach (var (typed, name) in new[] { ("memo.txtwohiraku", "memo.txt"), ("note.mdhaato", "note.md"), ("b.csvnisuru", "b.csv"), ("memo.txttonote.txt", "memo.txt"), ("image.pngtonote.txt", "image.png"), ("run.pywonaoshite", "run.py") })
+        foreach (var (typed, name) in new[] { ("memo.txtwohiraku", "memo.txt"), ("note.mdhaato", "note.md"), ("b.csvnisuru", "b.csv"), ("memo.txttonote.txt", "memo.txt"), ("image.pngtonote.txt", "image.png"), ("run.pywonaoshite", "run.py"), ("report.pdfwosa-ba-niokuru", "report.pdf") })
         {
             var k = Keyboard();
             for (var i = 0; i < typed.Length; i++)
