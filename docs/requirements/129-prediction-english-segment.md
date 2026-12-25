@@ -172,3 +172,4 @@ scope: core
 - 2026-12-25 11:32 リョウさんの承認を受けて実装 (1 周)。`CompositionText.PredictionReading` を足し、`RefreshPredictions` と `CommitPrediction` で使う。登録した語を子音つきの読みで引く分は、変換エンジンと履歴を外した `CollectPredictions` をもう 1 度呼ぶ。
 - 2026-12-25 実装の査読 (別のエージェント) 1 周目: 止める 0・直す 3。登録語が 2 つ以上あるときの使った順、打ち間違えた子音を消した後の「有賀to」、`docs/LESSONS.md` の記録を直した。任意の指摘から、`windowsn` で予測が出る形とテストの穴 (上限・重なり・F6) も直した。
 - 2026-12-25 実装の査読 2 周目: 止める 0・直す 0。承認の後に minimum の 2 へ足した文 (`arigatk` を消した後に残る子音と、`windowsn` では予測を出さないこと) は、査読で見つかった形をはっきりさせたもので、承認された案の範囲の中と判断した。
+- PR: https://github.com/whitewater-png/Meltype-for-Mac/pull/137
