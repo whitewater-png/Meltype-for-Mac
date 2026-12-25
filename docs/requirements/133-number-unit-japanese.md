@@ -107,12 +107,14 @@ scope: core
    - 単位のすぐ後ろの子音が、続く日本語とくっついて っ に読まれている (`5mins|shika` の s、`60kmh|hodo` の h) と、`bit` (`100mbit|choudo`)。って (`5min|tte`) は日本語。
    - 単位の後ろが小さいかなに読まれる (`4kb|lu|ray` の ぅ)。
    - 利用者が英字と覚えさせた 4 文字以上の語。
-   - 同梱の一覧の語 (`4kmovie`・`3dlogo`・`4k|photo|nara`)。ただし、次は日本語にする: 単位の後ろがまるごと助詞など (`10m|sha` = 10msは、`12p|two` = 12ptを) / 2 文字の語 (`go`。読めない英字が続く `4kgopro` は残す) / 語の次の 1 音まで足した読みが日本語の語の頭になり、後ろが助詞などだけでない (`5k|goto|shita` = おとし。`readings.txt` と、あれば・あけて・いれて などの活用形 26 個で見る)。
+   - すぐ後ろが数字の、型番か単位 + 同梱の一覧の語 (`4k|game|2`・`60hz|game|60fps`)。
+   - 同梱の一覧の語 (`4kmovie`・`3dlogo`・`4k|photo|nara`)。ただし、次は日本語にする: 単位の後ろがまるごと助詞など (`10m|sha` = 10msは、`12p|two` = 12ptを) / 2 文字の語 (`go`。読めない英字が続く `4kgopro` は残す) / 語の次の 1 音まで足した読みが日本語の語の頭になり、後ろが助詞などだけでも、大文字で始まる語 (`10m|bike|Air`) でもない (`5k|goto|shita` = おとし。`readings.txt` と、あれば・あけて・いれて などの活用形 26 個で見る)。
 2. **大文字の入った単位** (60Hz・16GB・500mL・5Kg・5000mAh) は、小文字で打ったときと同じ分け方にする (`60Hz|no`・`16GB|ijouno|MacBook`・`60Hz|monitor|wokau`・`3D|logo|sakusei`)。分け直すのは、今の結果で、単位から始まる英語の区間が単位の後ろまで続いているときだけ。次は今までどおり英字のまま残す。
-   - 分け直すと、読めない英字が残る (`60GHzmosfet`・`60Hzgarmin`。確定するときは、最後の子音も)。
+   - 分け直すと、読めない英字が残る (`60GHzmosfet`・`60Hzgarmin`。確定するときは、最後の子音も)。英単語の最後の子音が、大文字の語の頭の母音とくっついて読まれるのも同じ (`4Kmonito|rI|PS` の り)。
    - まるごと一覧の英単語: 単位の後ろの 4 文字以上 (`60Hz|game`。日本語の語と同じ読みの `60Hz|tango` は日本語)、大文字 1 文字 + 語 (`3D|logo`・`4K|game`)、大文字から始まる 4 文字以上 (`100m|Line`・`4k|Movie`。次の大文字の手前までの `4K|Game|TV` も)。`mini` は一覧に無いが、`4K|Mini|LED` の形だけ足す。ただし、後ろのかなまで足すと日本語の語の頭になるもの (`50mL|ure|shii` = うれし) は日本語。`10Gbe` (10GbE) の e は英字。
-   - 単位の後ろが、日本語として始まらない: 小さいかな・っ (`60Hzlogicool`・`60KMHhodo`。って・っぽい は日本語)、助詞でない 1 文字 + 英語 (`60Hz|o|led`)、英単語の読み + 英語 (`60Hz|motion|blur`)。
-   - URL と `C:/` で始まるパスの中 (`https://example.jp/60Hzmade`・`C:/work/60Hzno`)。
+   - 単位の後ろが、日本語として始まらない: 小さいかな・っ (`60Hzlogicool`・`60KMHhodo`。って・っぽい は日本語)、助詞でない 1 文字 + 英語 (`60Hz|o|led`)。
+   - 日本語に読んだ所がまるごと一覧の英単語で、前か後ろも英語 (`60Hz|motion|blur`・`4K|game|TV`・`4G|base|monitor`・`2D|logo|case`)。
+   - URL と、`C:/`・`C:\` で始まるパスの中 (`https://example.jp/60Hzmade`・`C:/work/60Hzno`)。
 3. 単位のすぐ後ろの `made`・`demo`・`goto` (まで・でも・ごと) と、母音 1 文字 `a`・`i`・`u` は、英単語とみなさない (`60fpsmade`・`16GBdemo`・`100mli`)。次は今までどおり英字のまま: 英字と覚えさせた語、数字のすぐ前が英語 (`ffmpeg -r 60fpsdemo`)、`https://` で始まる URL と `/tmp`・`C:/` のようなパスの中 (`https://example.com/60fpsdemo`)。`day1/60fpsdemo` のような形は日本語になる。
 4. 小文字の `cc` は、後ろが母音でも単位にし、打った時点で `50cc` と見せる (今は次の文字まで 50っc)。`pp` は今のまま (`1ppun` → 1っぷん)。
 5. 小文字の `mm` の後ろの `o` は、`mmol` にならないと分かった時点か確定で、単位 + お にする (`5mmookii`)。`2mmol` と、10M + も (`10Mmo` → 10Mも) は今のまま。`mAh` と打ったものは、後ろが母音でも単位にする (`5000mAhijou`)。ほかの大文字の入った単位 (`10MINOLED`) は今のまま。
@@ -136,21 +138,22 @@ scope: core
 - 英単語として残らなくなる形。数は上の表のとおり。
   - 単位の後ろが日本語として読める英単語: `10mgopen` → 10mgおぺん、`144kgrange` → 144kgらんげ、`60Hzsite` → 60Hzして、`60Hzzero` → 60Hzぜろ、`10mstone` → 10msとね。
   - 同梱の一覧に無く macOS だけが知っている語: `4kmini` → 4kmいに、`60kbrobot` → 60kbろbot。B でも同じ。
-  - 語の後ろまで足すと日本語の語の頭になる形: `4kbikegahoshii` → 4kbいけがほしい (`4kbikewo` は 4kbikeを のまま)。
+  - 語の後ろまで足すと日本語の語の頭になる形: `4kbikegahoshii` → 4kbいけがほしい (`4kbikewo` は 4kbikeを のまま)、`4kmaketesuto`: 4kmakeてすと → 4kmあけてすと。
+  - 英単語のすぐ後ろに、大文字の語・数字・英単語が続く形でも、上と同じ種類の語はかなになる: `60HzmodeHDR` → 60HzもでHDR、`4kgo2` → 4kgお2、`4Kmini2` → 4Kmいに2、`5Gbikedata` → 5Gbいけだた。割合は、後ろに何も無いときより少し多い (ありそうな語で 5.3 % 対 4.3 %。「測った結果」)。
   - 名前のうち、日本語と短い英単語に分かれるもの: `60Hzhevc` → 60Hzへvc (小文字の `60fpshevc` は今も 60fpsへvc)、`1TBKingstonSSD` → 1TBKingsとんSSD (大文字で始まる語の標本では、今正しい 46,355 件のうち 274 件 (0.6 %))。
   - `60fpsdemo` → 60fpsでも。
   - その場では F10 で英字に直せる。次からも英字にしたいときは、**その語だけを打って** F10 で英字にして確定すると覚える (`range` を覚えさせると `144kgrange` も英字になる)。よく使う日本語と同じ読みの語 (`mini`・`demo`) は、2 回くり返すと覚える。数字つきで打った形と、3 文字以下の語 (`bye`) は効かない。
 - `cca`・`cco` を っか・っこ のつもりで数字の後ろに打つ形: `1cco`: 1っこ → 1ccお、`50ccaga`: 50っかが → 50ccあが。今のテスト `UnitsAfterNumbers_DoubledConsonant` の期待を 1 つ変える。
-- 今は偶然日本語に分かれている、小文字の単位 + 英単語 + まで・でも・ごと: `1tbramdemo`: 1tbramでも → 1tbramdemo (`16gbramdemo` は今も英字)。査読員が作った約 69 万の打鍵で、今正しい日本語が崩れたのは 35 件。30 件がこの型 (ぶん の 4 件を含む) で、5 件は打つことのまれな綴り (`60ccipska` など)。
-- 打っている途中の見え方 (確定する文字と食い違うのは、英単語 3,339 語で 9 → 8 とほぼ同じ):
-  - 一瞬かなになる英単語が増える (3,339 語のうち 856 語)。`5mgoal` は `5mgお`・`5mgおあ` と見え、`l` で `5mgoal` になる。
+- 今は偶然日本語に分かれている、小文字の単位 + 英単語 + まで・でも・ごと: `1tbramdemo`: 1tbramでも → 1tbramdemo、`3dlistmade`: 3dlistまで → 3dlistmade (`16gbramdemo` は今も英字)。査読員が作った約 69 万の打鍵で、今正しい日本語が崩れたのは 35 件。30 件がこの型 (ぶん の 4 件を含む) で、5 件は打つことのまれな綴り (`60ccipska` など)。
+- 打っている途中の見え方。打ち終わりに見えている文字と確定する文字で、かなと英字が入れ替わる英単語は、3,339 語で 14 → 11 とほぼ同じ (下書きでは 9 → 8 と書いていた。最終の版で数え直した):
+  - 今は英字に見えている途中で、かなに見えるようになる英単語が増える (3,339 語のうち 857 語。うち 544 語は、打ち終わりには英字に戻る)。`5mgoal` は `5mgお`・`5mgおあ` と見え、`l` で `5mgoal` になる。
   - 日本語でも、途中の綴りが英単語と同じ瞬間は英字に見える。`5kgotosu` は `5kgoto` で英字に見え、`su` まで打つと `5kgおとす` になる (今は確定しても `5kgotoす`)。
 - 速さ: 大文字の単位が 4 つ並ぶ 68 文字の文で、1 打鍵の判定が 0.09 → 0.18 ミリ秒。大文字の単位が無い文は変わらない。
 - 今も崩れている形が、別の崩れ方になる (打鍵: 今 → 直した後): `10msaki`: 10msaki → 10msあき、`5Gbando`: 5Gbando → 5Gbあんど、`4kmainichi`: 4kmaiにち → 4kmあいにち、`60Pto` (60Pと): 60Pto → 60Ptお、`100Mbitto` (100Mbitと): 100Mbitto → 100Mbいっと。
 - 書いた例のほかに良くなる形: `kyouha5percentnomasen.`: きょうは5％のませ。ん → きょうは5％のません。、判定の強さが「手動」のときの `60Hzno` (60Hzの)。
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [x] 正解表: `eval/cases/number-unit-133.tsv` を足す (179 行)。直す行 91 は実装前に外れ、実装後に当たる。守る行 88 は前も後も当たる。main 88/179 → 179/179。例:
+- [x] 正解表: `eval/cases/number-unit-133.tsv` を足す (201 行)。直す行 98 は実装前に外れ、実装後に当たる。守る行 103 は前も後も当たる。main 103/201 → 201/201。例:
   ```
   5kgotoshita	5kgおとした	full	要件 133 (5kg落とした。goto)
   60fpsmade	60fpsまで	full	要件 133 (made)
@@ -164,7 +167,7 @@ scope: core
   60HzmoStereo	60HzもStereo	full	要件 133 の守り
   ```
 - [x] テスト: `src/Meltype.Core.Tests/NumberUnit133Tests.cs` を足す (11 件)。main では 11 件とも落ち、実装後は 11 件とも通る。
-  - `Req133_SpellCheckerFragment_StaysJapanese`: macOS だけが英単語と答える綴りを差し込み、`50ccbaiku`・`50ccde`・`100mlijou`・`5cmhodo`・`30mbijou`・`3kgfueta`・`10kminai`・`12pthontai` など 24 個が、ライブ変換の ON・OFF とも日本語になる。差し込む語 (本物の答えから): bata bi bijou blu cc ccba ccd ccde cm cmi cmm cmmi dem dl dli dliv et eta gf gfu hod ji kg km ku mb mg mho mi min mina minke mli mo na pt ret sika sinai su tai tbs tho thon uh yas と、英単語用の backup kbit kmh msec secs
+  - `Req133_SpellCheckerFragment_StaysJapanese`: macOS だけが英単語と答える綴りを差し込み、`50ccbaiku`・`50ccde`・`100mlijou`・`5cmhodo`・`30mbijou`・`3kgfueta`・`10kminai`・`12pthontai`・`50ccraketto` など 25 個が、ライブ変換の ON・OFF とも日本語になる。差し込む語 (本物の答えから): bata bi bijou blu cc ccba ccd ccde cm cmi cmm cmmi crake dem dl dli dliv et eta gf gfu hod ji kg km ku mb mg mho mi min mina minke mli mo na pt ret sika sinai su tai tbs tho thon uh yas と、英単語用の backup kbit kmh msec secs
   - `Req133_SpellCheckerFragment_KeepsEnglish`: 同じ答えで `3dlive` が英字に戻り、`5gbackup`・`4kbluray`・`60kmhhodo`・`30secsshita`・`100mbitchoudo`・`mp4wo` が崩れない
   - `Req133_CapitalUnit_SplitsLikeLowerCase`: `16GBijounoMacBook`・`60Hzmonitorwokau`・`1TBssdwokau`・`16GBijounoTVto60GHzmosfet` などが分かれ、`60Hzgarmin`・`60Hzoled`・`4KMiniLED`・`60HzmoStereo`・`60GBUnithahayai`・URL が変わらない (同梱の一覧と、差し込んだ答えの両方)
   - `Req133_UnitWithParticles`: 単位 68 種 × 助詞・短い語 30 種が「数字 + 単位 + かな」になる。例外は `50ppmo`・`50ppmade`・`50ppmiman` の 3 つ (`ppm` と区別できない)
@@ -172,7 +175,7 @@ scope: core
   - `Req133_LearnedEnglish_IsKept`: `goto`・`demo` を英字と覚えさせると、単位の後ろでも英字のまま
   - `Req133_KanaInput_HasNoUnits`: かな入力で `3kb`・`5kg`・`66ml`・`6j5mmoZq` が あのこ・えのき・おおもり・おまえももらった のまま確定する
   - `Req133_CcBeforeVowel_IsUnit`・`Req133_MmBeforeO_AndMah_AreUnits`・`Req133_SymbolAfterUnitRun_KeepsOrder`・`Req133_UrlAndCommand_KeepsEnglish` と、その中の `1ppun`・`50CCijou`・`2mmol`・`10Mmo`・`10MINOLED`・`5000mahijou` の守り
-  - 条件を 1 つずつ外した写し (63 通り) で、テストか正解表のどれかが落ちることを確かめる。63 通りとも落ちた
+  - 条件を 1 つずつ外した写し (78 通り) で、テストか正解表のどれかが落ちることを確かめる。78 通りとも落ちた
 - [x] 回帰なし: `tools/eval-compare.sh` (base origin/main) の broken 0、Core のテスト全件通過、`tools/boundary-sweep.sh` の full で日本語・英語の損失 0
 - [x] 本物の答えでの計測 (道具はリポジトリの外にあるので、結果を PR に貼る): 「直し方の案」の A の列から悪くならない。今正しい日本語が崩れた入力が、7 つの標本で 0 件
 - [x] 文書: `docs/KNOWN_LIMITS.md` の K05 に単位の例外を足し、K11 から `5dpide` を外し (macOS の答えでは今も 5dpiで。同梱の一覧でも 5dpiで になる)、「非目標」の残る形を 1 行足す (K119。損は K120 に書いた)。`docs/IMPROVEMENT_PLAN.md` の P18 に、決定が変わったことを 1 行足す
@@ -188,7 +191,7 @@ scope: core
 - [ ] TextEdit: `60fpsmade` → 60fpsまで、`16GBka` → 16GBか
 - [ ] TextEdit: `5mmofusetto` + Space → 5mmオフセット
 - [ ] TextEdit: `10kmarukimasen.` → 10km歩きません。 (「ん」と「。」が入れ替わらない)
-- [ ] TextEdit (変わらないこと): `4kmovie`・`3dlogo`・`5mins`・`mp4wo`・`usb3no`・`1ppun` → 4kmovie・3dlogo・5mins・mp4を・usb3の・1っぷん
+- [ ] TextEdit (変わらないこと): `4kmovie`・`3dlogo`・`5mins`・`mp4wo`・`usb3no`・`1ppunn` → 4kmovie・3dlogo・5mins・mp4を・usb3の・1っぷん
 - [ ] TextEdit (JIS キーボードの Mac だけ): 入力方式を「かな入力 (JIS)」に変えて、「あのこ」(キーは 3・K・B) + Space → あの子 (「あkb」にならない)。終わったら入力方式を戻す
 - [ ] Safari のフォーム: `50ccbaiku` + Space → 50ccバイク
 - [ ] ターミナル (zsh。英数で始まるので、かなキーを押してから): `60Hzno` → 60Hzの、`4kmovie` → 4kmovie
@@ -198,22 +201,33 @@ scope: core
 - 「受け入れる変化」に書いた型のほかに、今正しい日本語が崩れる形が見つかり、条件を足しても消えない。
 - 英単語の損が、「直し方の案」の A の列より増える。
 
-## 測った結果 (2026-12-25、実装したコード。base は main `f64b22dd`)
+## 測った結果 (2026-12-25、実装したコード。base は main `2e9d3456`)
 - 変えた製品コードは `CompositionDetector.cs` (英単語を探す所) と `CompositionText.cs` (単位の分け方と記号の順番) だけ。辞書・設定・学習データの形式・Swift は変えていない。
-- 「直し方の案」の標本を打ち直した (17 万件): A の列と同じ数字で、今正しい日本語が崩れた入力は 0 件。「60Hz + 名前」の行だけは、同じコードの試作で測った値のまま。
-- 回帰ゲート: broken 0 / fixed 91 (1479 → 1570 / 1671、41 表)。Core のテスト 1781/1781 (main は 1770)。品質テスト 1295/1296 (main と同じ。外れは `my name is taro`)。`tools/boundary-sweep.sh` の full: 684,772 入力で変化 0。辞書・スクリプトの検査 (CLAUDE.md §3) も通った。
+- 「直し方の案」の標本を、実装した版と main で全部打ち直した (176,264 件): 「今」と A の列は、どの行も同じ数字だった。今正しい日本語が崩れた入力は 0 件。
+- 回帰ゲート: broken 0 / fixed 98 (1525 → 1623 / 1724、43 表)。Core のテスト 1796/1796 (main は 1785)。品質テスト 1295/1296 (main と同じ。外れは `my name is taro`)。`tools/boundary-sweep.sh` の full: 684,772 入力で変化 0。辞書・スクリプトの検査 (CLAUDE.md §3) も通った。
 - 追加で比べた形 (macOS のスペルチェッカーの答え):
 
   | 形 | 入力 | 正しい (今 → 直した後) | 今正しい日本語の崩れ |
   |---|---|---|---|
+  | 日本語のすぐ後ろに数字・大文字の語 (`3kgfueta2`・`60HznoIPS`) | 63,120 | 44,531 → 61,299 | 0 |
   | 訓令式のローマ字 (si・tu・hu・zyou・nn) | 15,885 | 13,688 → 15,708 | 0 |
-  | 判定の強さ 4 つ・ライブ変換・コード系アプリ・笑いの w・z + 記号 OFF・カスタムローマ字表 (それぞれ。日本語 6,165・英単語 2,835) | 9,000 × 9 | どの設定でも増える | 0 |
+  | 判定の強さ 4 つ・ライブ変換・コード系アプリ・笑いの w・z + 記号 OFF・カスタムローマ字表・学習を文脈ごと + 記号を半角 (それぞれ。日本語 6,165・英単語 2,835) | 9,000 × 10 | 日本語は、どの設定でも約 1,000 増える (標準で 4,959 → 5,984)。英単語で失うのは、どの設定でも 5〜50 | 0 |
   | 2 回に分けて確定 (`60Hz` Enter `no` Enter、`60Hzno` Enter `kara` Enter など) | 1,858 | 変わった 157 件は、英字のまま残っていた日本語が直ったもの | 0 |
-  | 英文の中 (`the 4kmovie`) の英単語 | 6,000 | 4,499 → 4,813 | — (失う英単語は 43。`4kmini` の形がほとんど) |
+
+- 英単語のすぐ後ろに、大文字の語・数字・記号・英単語・日本語が続く形 (`4KmonitorIPS`・`4kgame2`。50,504 件): 数字 + 単位 + 英単語がそのまま残る入力は、今 35,226 → 直した後 40,437。今残るもののうち失うのは 1,471 (4.2 %)。どの種類の語でも、後ろに何も無いときより少し多い。
+
+  | 語の種類 | 今残る | 失う | 同じ語で、後ろに何も無いとき |
+  |---|---|---|---|
+  | よく使う英単語 | 13,202 | 94 (0.7 %) | 0.2 % |
+  | ありそうな語 (movie・monitor・mini) | 10,972 | 583 (5.3 %) | 4.3 % |
+  | まれな語 | 11,052 | 794 (7.2 %) | 4.0 % |
+  | 大文字で始まる語 (`10MStoneTV`・`2WhiteLED`。別の標本 12,500 件) | 11,797 | 22 (0.2 %) | — |
 
 - 変換エンジンまで通した確認 (製品のコード。入力欄は通さず、普段のデータは読み書きできないようにして動かした): 47 個の打鍵が期待どおり。
-- 開いている PR #143 (要件 136。同じ `CompositionText.cs` を変える) と合わせた写し: コードはぶつからず、Core のテスト 1793/1793、両方の正解表が全部当たる。
-- 見つけた別の不具合 (直していない): カスタムローマ字表 (既定 OFF) に `s` や `k` で始まるキーがあると、`30SECinaiLUT.` の S が小文字になる (30sECいないLUT。)。main でも同じ。正解表の全部の行を使うテストが、この行でだけ落ちたので、この行は正解表から外し、同じ入力を `NumberUnit133Tests` に残した。
+- Mac のビルド: `mac/build.sh --no-install` 成功 (刈り込みの警告 0)。`Meltype --self-test` 293 件・`MeltypeDictionary --self-test` 449 件 (一時フォルダーのデータ) とも PASS。`tools/check-mac-aot-settings.py` は FAIL 0。IME の入れ替えはしていない。
+- 実機チェックリストの期待は、リョウさんの設定 (学習を前の文脈ごとに分ける = ON、記号を全角にする = OFF) でも同じになることを、Core で確かめた。
+- 開いている要件 137 (`req/137-filename-dot`。同じ 2 つのファイルを変える。`fb684a87` の版) と合わせた写し: コードのぶつかりは 3 か所で、どれも両方を残せばよい。合わせた版で、Core のテスト 1815/1815、両方の正解表が全部当たる。2 つが混ざる入力 10,780 件 (`50cc.txt`・`60kgram.movwokesu`) で名前が崩れるのは、`50kbijou.png` → 50kbいじょう。png の形だけ。
+- 見つけた別の不具合 (直していない): カスタムローマ字表 (既定 OFF) に `s` や `k` で始まるキーがあると、`30SECinaiLUT.` の S が小文字になる (30sECいないLUT。)。main でも同じ。正解表の全部の行を使うテストが、この行でだけ落ちたので、この行は正解表から外し、同じ入力を `NumberUnit133Tests` に残した。もう 1 つ、変換エンジンが、単位のすぐ後ろの だけ・しか を 竹・歯科 に変換する (`5kgdake` → 5kg竹。main でも同じ)。
 
 ## 測れていないこと
 - 実機の入力欄での表示と変換。外れの数は、Core に macOS のスペルチェッカーの答えを差し込んで測ったもの。漢字変換は、製品のコードを入力欄なしで動かして 47 個の打鍵を見ただけ。
@@ -230,3 +244,7 @@ scope: core
 - 2026-12-25 査読 3 周目 (新しい査読員): 止める 1・直す 6。新しい `mm` + お の決まりが、かな入力の「おまえももらった」を確定で崩していた。元からあった「あのこ」→「あkb」と同じ原因で、かな入力では単位の決まりを使わないことにして両方直した。`4KMiniLED`・`10MINOLED`・`5mmakete` (空けて) も直し、直らない形を最初の「決めてもらうこと」に書いた。
 - 2026-12-25 査読 4 周目 (3 周目と同じ査読員): 止める・直すは無し。「承認をお願いしてよい」。任意の指摘のうち、活用形の追加・大文字の単位での活用形・`mAh` への限定・かな入力の実機項目・文の直しを取り入れて測り直した。
 - 2026-12-25 リョウさんの承認 (案 A) を受けて実装を始めた。main は `f64b22dd` (要件 135 まで)。
+- 2026-12-25 実装 (1 周目)。先に正解表とテストを足して赤を確かめ、用意した試作を入れた。
+- 2026-12-25 実装の査読 1 周目 (要件書を見た人とは別のエージェント): 止める 1・直す 2・任意 4。日本語の側は、自作の標本 (約 75 万件) で新しい型の崩れ 0。英単語の側で、すぐ後ろに大文字の語か数字が続く形が標本から抜けていて、`4KmonitorIPS` が 4KmおにとりPS、`4kgame2` が 4kgあめ2、`4KgameTV` が 4KgあめTV になっていた。どれも「今の動きを残す」例外を足して直した (minimum 1・2 の、数字のすぐ前の語・大文字とくっついた音・前か後ろが英語の語・`C:\`)。同じ原因の `4Gbasemonitor` と `10mbikeAir` も直した。抜けていた形の標本を作って測ると、失う数は 3,070 → 1,471。日本語の標本の数は、1 つも変わっていない。
+- 2026-12-25 実装の査読 2 周目 (1 周目と同じ査読員。main 2e9d3456 を取り込んだ版): 止める 0・直す 1・任意 4。日本語の崩れは 0 のまま。1 周目の直しで「重なっていて要らない」と消した条件が、`1WhiteUSB` (Wh が単位の綴り)・`10MStoneTV` では要るもので、1WhいてUSB に崩れていた。条件を戻し、守る行を足した。任意のうち、`60Hzmonitorgamen` (がめん の n を数えず、英単語 game とみていた) を直し、英単語 + 英単語の損の例を「受け入れる変化」に足した。同じ子音の大文字が続く `16GBlaptopPC` (macOS の答えでは崩れない) は、直さない。
+- 2026-12-25 実装の査読 3 周目 (同じ査読員): コードは指摘なし (標本 127,453 件で、2 周目より悪くなったもの 0、今正しい日本語の崩れ 0)。文書の直す 2・任意 3 (割合の「ほぼ同じ」が表と合わない、PR 本文に承認の後の追記の範囲が足りない、テストの個数、コメント) は全部直した。
