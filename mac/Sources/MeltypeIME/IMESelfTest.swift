@@ -20,7 +20,7 @@ import Carbon.HIToolbox
 ///   8. パネルの動きと格子 (PanelMotion・GridCandidateView): 視差効果を減らすときの長さ・マスの位置と番号 (要件 091)
 ///   9. 格子の番号・位置・見やすさ (GridCandidateView・GridCandidatePanel・PanelDisplayOptions): マスの番号 1〜9 と文字の枠・「7 / 24」・高さ・コントラストを上げるときの塗り・読み上げのラベル (要件 095)
 ///  10. 格子の長い候補の全文 (GridCandidateView・GridFullTextTip): 省略されたかの判定・出す文字列・待ち時間・全文のパネルの置き場所・読み上げは全文 (要件 102)
-///  11. 登録提案パネルの畳み (SuggestionPanel): 処理した行の見つけ方・次に選ぶ行・行の位置と高さ・動きの長さ・読み上げの文 (要件 114)
+///  11. 登録提案パネルの畳み (SuggestionPanel): 処理した行の見つけ方・次に選ぶ行・行の位置と高さ・動きの長さ・読み上げの文 (要件 114)・末尾に入る次の提案と、続けて押せない時間 (要件 132)
 ///  12. Zenzai の設定の見張り (ZenzaiPollTiming・ZenzaiWatchCoalescer): タイマーの間隔と許容幅・続けて届く知らせを 1 回にまとめる (要件 115)
 ///  13. 縦の候補一覧の見えている先頭 (CandidateListTop): 範囲の中の移動・下へ出る・上へ出る・1 つずつ動かしたときと同じ (要件 119)
 ///  14. 格子の置き場所 (GridPlacement): 縦の一覧と同じ側の、入力の行のすぐ隣・行を覆わない・画面からはみ出さない・行の位置が分からないとき (要件 131)
@@ -522,7 +522,7 @@ enum IMESelfTest {
         let b = SuggestionItem(reading: "きごうとう", word: "記号等")
         let c = SuggestionItem(reading: "ぎっと", word: "Git")
         let d = SuggestionItem(reading: "ぎっと", word: "git")
-        // 処理した行の見つけ方 (抜いただけなら番号、そうでなければ nil で全部作り直す)
+        // 処理した行の見つけ方 (抜いただけなら番号、そうでなければ nil)
         check(P.removedIndices(old: [a, b, c], new: [a, c]) == [1], "真ん中の行を処理したら 1 番を抜く")
         check(P.removedIndices(old: [a, b, c], new: [b, c]) == [0] && P.removedIndices(old: [a, b, c], new: [a, b]) == [2], "先頭・最後の行も抜ける")
         check(P.removedIndices(old: [a, b, c], new: [a, b, c]) == [], "何も減らなければ空 (登録に失敗して行が残るとき)")
@@ -532,10 +532,44 @@ enum IMESelfTest {
         check(P.removedIndices(old: [a, b, c], new: [c, a]) == nil, "順番が変わったら作り直す")
         check(P.removedIndices(old: [c, b], new: [d]) == nil, "読みが同じでも語が違えば別の提案 (作り直す)")
         check(P.removedIndices(old: [a, a, b], new: [a, b]) == [1], "同じ提案が 2 つあれば後ろを抜く")
+        // 次の提案が末尾に入る形 (要件 132。一度に出すのは 3 件までなので、4 件以上たまっていると 1 件処理するたびに起きる)
+        let e = SuggestionItem(reading: "ぎっと", word: "GIT")
+        func change(_ old: [SuggestionItem], _ new: [SuggestionItem]) -> String {
+            P.rowChange(old: old, new: new).map { "抜く\($0.removed) 足す\($0.appended)" } ?? "作り直す"
+        }
+        for (old, new, expected, message) in [
+            ([a, b, c], [b, c, d], "抜く[0] 足す1", "先頭を処理して、次の提案が末尾に入る"),
+            ([a, b, c], [a, c, d], "抜く[1] 足す1", "真ん中を処理して、次の提案が末尾に入る"),
+            ([a, b, c], [a, b, d], "抜く[2] 足す1", "最後の行を処理して、次の提案が同じ位置に入る"),
+            ([a, b, c], [c, d, e], "抜く[0, 1] 足す2", "2 行抜けて 2 件入る"),
+            ([a, b, c], [c, d], "抜く[0, 1] 足す1", "2 行抜けて 1 件だけ入る"),
+            ([a, b, c], [a, c], "抜く[1] 足す0", "抜いただけなら足さない"),
+            ([a, b, c], [a, b, c], "抜く[] 足す0", "何も変わらなければ (登録に失敗) 抜かず足さず"),
+            ([a, b, c], [d, b, c], "作り直す", "新しい提案が先頭に入ったら作り直す"),
+            ([a, b, c], [b, d, c], "作り直す", "新しい提案が途中に入ったら作り直す"),
+            ([a, b, c], [c, a, d], "作り直す", "順番が変わったら、末尾に足されていても作り直す"),
+            ([a, b], [a, b, c], "作り直す", "何も抜けずに末尾だけ増えたら作り直す"),
+            ([a, b, c], [d, e], "作り直す", "残る行が 1 つも無ければ作り直す"),
+        ] {
+            let actual = change(old, new)
+            check(actual == expected, "\(message) (期待 \(expected) / 実際 \(actual))")
+        }
+        // 足す行の始めの位置 (要件 132): 今のパネルの下端のすぐ外。エラーの文が出ていれば、その分だけ下
+        check(P.appendedRowStartTop(offset: 0, oldCount: 3, hadError: false) == P.panelHeight(itemCount: 3, hasError: false), "足す行はパネルの下端から入る")
+        check(P.appendedRowStartTop(offset: 0, oldCount: 2, hadError: false) == P.panelHeight(itemCount: 2, hasError: false), "2 行のパネルなら、その下端から入る")
+        check(P.appendedRowStartTop(offset: 0, oldCount: 3, hadError: true) == P.panelHeight(itemCount: 3, hasError: true), "エラーの文が出ていれば、伸びたパネルの下端から入る")
+        check(P.appendedRowStartTop(offset: 1, oldCount: 3, hadError: false) - P.appendedRowStartTop(offset: 0, oldCount: 3, hadError: false) == P.rowHeight + 1,
+              "2 件目は 1 行下から入る (途中で重ならない)")
+        // 押せない時間 (要件 132): 並びを替えた時から 0.3 秒は、次の「登録」「登録しない」を受けない
+        check(P.acceptsClick(now: 100, appliedAt: nil), "まだ処理していなければ受ける")
+        check(!P.acceptsClick(now: 0, appliedAt: 0) && !P.acceptsClick(now: 0.29, appliedAt: 0), "0.3 秒未満は受けない")
+        check(P.acceptsClick(now: 0.3, appliedAt: 0) && P.acceptsClick(now: 5, appliedAt: 0), "0.3 秒たてば受ける")
+        check(P.clickGuardInterval > P.collapseBaseDuration && P.clickGuardInterval < 0.5, "押せない時間は、畳む動きより長く、macOS のダブルクリックの間隔 (0.5 秒) より短い")
         // 次に選ぶ行 (残りの並びの中の番号)
         check(P.indexAfterRemoval(clickedIndex: 1, removed: [1], remainingCount: 2) == 1, "押した行が消えたら、その位置に繰り上がった次の行")
         check(P.indexAfterRemoval(clickedIndex: 0, removed: [0], remainingCount: 2) == 0, "先頭を押したら新しい先頭")
         check(P.indexAfterRemoval(clickedIndex: 2, removed: [2], remainingCount: 2) == 1, "最後の行を押したら新しい最後の行")
+        check(P.indexAfterRemoval(clickedIndex: 2, removed: [2], remainingCount: 3) == 2, "最後の行を押して次の提案が入ったら、同じ位置のその行")
         check(P.indexAfterRemoval(clickedIndex: 1, removed: [], remainingCount: 3) == 1, "行が残れば (登録に失敗) 同じ行")
         check(P.indexAfterRemoval(clickedIndex: 2, removed: [0], remainingCount: 2) == 1, "上の行が消えれば、押した行の番号は 1 つ上がる")
         check(P.indexAfterRemoval(clickedIndex: 2, removed: [0, 2], remainingCount: 1) == 0, "押した行と上の行が消えたら、残った行")
