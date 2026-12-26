@@ -1,0 +1,9 @@
+# 要件 139: 一般アプリでは、引数の後ろの空白の扱いを変えない (docs/requirements/139-argument-space.md)。
+# 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打った結果を測る。実機の記録ではない。
+# カテゴリ: 守る (要件 139。実装前も当たる)
+grep x log	grep xlog	full	要件 139 (守る: 一般アプリは今のまま)
+plan b de iku	plan bでいく	full	要件 139 (守る)
+cp a b	cpあb	full	要件 139 (守る。macOS のスペルチェッカーでは cp あb)
+x jiku	xじく	full	要件 139 (守る)
+tar xf file.tar	tar xffile.tar	full	要件 139 (守る)
+file2 log	file2log	full	要件 139 (守る)
