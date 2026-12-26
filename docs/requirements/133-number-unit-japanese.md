@@ -182,19 +182,20 @@ scope: core
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 ライブ変換は ON (既定)。どの項目も、見終わったら確定せずに Esc で消す (変換の学習を増やさないため)。
-- [ ] TextEdit: `50ccbaiku` + Space → 50ccバイク
-- [ ] TextEdit: `125ccijou` + Space → 125cc以上、`125ccenjin` + Space → 125ccエンジン
-- [ ] TextEdit: `100mlijou` + Space → 100ml以上、`5000mAhijou` + Space → 5000mAh以上
-- [ ] TextEdit: `3kgfueta` + Space → 3kg増えた、`5kgotoshita` + Space → 5kg落とした
-- [ ] TextEdit: `60Hzno` → 60Hzの、`500mLpetto` + Space → 500mLペット
-- [ ] TextEdit: `16GBijounoMacBook` → 16GB以上のMacBook、`60Hzmonitorwokau` + Space → 60Hzmonitorを買う
-- [ ] TextEdit: `60fpsmade` → 60fpsまで、`16GBka` → 16GBか
-- [ ] TextEdit: `5mmofusetto` + Space → 5mmオフセット
-- [ ] TextEdit: `10kmarukimasen.` → 10km歩きません。 (「ん」と「。」が入れ替わらない)
-- [ ] TextEdit (変わらないこと): `4kmovie`・`3dlogo`・`5mins`・`mp4wo`・`usb3no`・`1ppunn` → 4kmovie・3dlogo・5mins・mp4を・usb3の・1っぷん
-- [ ] TextEdit (JIS キーボードの Mac だけ): 入力方式を「かな入力 (JIS)」に変えて、「あのこ」(キーは 3・K・B) + Space → あの子 (「あkb」にならない)。終わったら入力方式を戻す
-- [ ] Safari のフォーム: `50ccbaiku` + Space → 50ccバイク
-- [ ] ターミナル (zsh。英数で始まるので、かなキーを押してから): `60Hzno` → 60Hzの、`4kmovie` → 4kmovie
+2026-12-26 の確認 (`— 2026-12-26` の付いた項目) は、main 58235d72 を入れたリョウさんの普段の IME で、保存先だけを普段のデータの写しに向けて、AI がテキストエディットを画面操作したもの (macOS 27.2.1、ライブ変換 ON・Zenzai ON。確定はせず、画面に出た文字を見た)。「リョウさん」と書いた 2 項目は、保存先を普段のデータに戻した後に、リョウさんが手で確かめた結果 (要件 137 の項目とまとめて「全部期待どおり」との返事)。
+- [x] TextEdit: `50ccbaiku` + Space → 50ccバイク — 2026-12-26: 期待どおり
+- [x] TextEdit: `125ccijou` + Space → 125cc以上、`125ccenjin` + Space → 125ccエンジン — 2026-12-26: 期待どおり
+- [x] TextEdit: `100mlijou` + Space → 100ml以上、`5000mAhijou` + Space → 5000mAh以上 — 2026-12-26: 期待どおり
+- [x] TextEdit: `3kgfueta` + Space → 3kg増えた、`5kgotoshita` + Space → 5kg落とした — 2026-12-26: 期待どおり
+- [x] TextEdit: `60Hzno` → 60Hzの、`500mLpetto` + Space → 500mLペット — 2026-12-26: 期待どおり
+- [x] TextEdit: `16GBijounoMacBook` → 16GB以上のMacBook、`60Hzmonitorwokau` + Space → 60Hzmonitorを買う — 2026-12-26: 期待どおり
+- [x] TextEdit: `60fpsmade` → 60fpsまで、`16GBka` → 16GBか — 2026-12-26: 期待どおり
+- [x] TextEdit: `5mmofusetto` + Space → 5mmオフセット — 2026-12-26: 期待どおり
+- [x] TextEdit: `10kmarukimasen.` → 10km歩きません。 (「ん」と「。」が入れ替わらない) — 2026-12-26: 期待どおり
+- [x] TextEdit (変わらないこと): `4kmovie`・`3dlogo`・`5mins`・`mp4wo`・`usb3no`・`1ppunn` → 4kmovie・3dlogo・5mins・mp4を・usb3の・1っぷん — 2026-12-26: 期待どおり。`1ppunn` だけは、漢字まで変わって「1っ分」と出た (かなの読みは「1っぷん」で、前の版 a477382c でも同じ。漢字を選んだのは変換エンジン)
+- [x] TextEdit (JIS キーボードの Mac だけ): 入力方式を「かな入力 (JIS)」に変えて、「あのこ」(キーは 3・K・B) + Space → あの子 (「あkb」にならない)。終わったら入力方式を戻す — 2026-12-26: 期待どおり (入力方式は、写しの設定だけを変えた)
+- [x] Safari のフォーム: `50ccbaiku` + Space → 50ccバイク — 2026-12-26 リョウさん: 期待どおり
+- [x] ターミナル (zsh。英数で始まるので、かなキーを押してから): `60Hzno` → 60Hzの、`4kmovie` → 4kmovie — 2026-12-26 リョウさん: 期待どおり
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - Swift の変更が要る。
@@ -230,8 +231,8 @@ scope: core
 - 見つけた別の不具合 (直していない): カスタムローマ字表 (既定 OFF) に `s` や `k` で始まるキーがあると、`30SECinaiLUT.` の S が小文字になる (30sECいないLUT。)。main でも同じ。正解表の全部の行を使うテストが、この行でだけ落ちたので、この行は正解表から外し、同じ入力を `NumberUnit133Tests` に残した。もう 1 つ、変換エンジンが、単位のすぐ後ろの だけ・しか を 竹・歯科 に変換する (`5kgdake` → 5kg竹。main でも同じ)。
 
 ## 測れていないこと
-- 実機の入力欄での表示と変換。外れの数は、Core に macOS のスペルチェッカーの答えを差し込んで測ったもの。漢字変換は、製品のコードを入力欄なしで動かして 47 個の打鍵を見ただけ。
-- かな入力は、Core のテスト用キーボードで見ただけ。
+- 実機の入力欄での表示と変換。外れの数は、Core に macOS のスペルチェッカーの答えを差し込んで測ったもの。漢字変換は、製品のコードを入力欄なしで動かして 47 個の打鍵を見ただけ。→ 2026-12-26 に実機で、チェックリストの打鍵だけを確かめた。
+- かな入力は、Core のテスト用キーボードで見ただけ。→ 2026-12-26 に実機で「あのこ」だけを確かめた。
 - 正解表は同梱の一覧で測る。macOS の答えでは、`100Mbps.`・`5mins,` の記号が半角のままになるなど、記号の幅が違うことがある。
 - スペルチェッカーの答えは、macOS の版と、利用者が覚えさせた綴りで変わることがある (測ったのは macOS 27.2.1 の 1 台)。
 - Windows・Linux は対象外 (Core は共通)。
@@ -249,3 +250,4 @@ scope: core
 - 2026-12-25 実装の査読 2 周目 (1 周目と同じ査読員。main 2e9d3456 を取り込んだ版): 止める 0・直す 1・任意 4。日本語の崩れは 0 のまま。1 周目の直しで「重なっていて要らない」と消した条件が、`1WhiteUSB` (Wh が単位の綴り)・`10MStoneTV` では要るもので、1WhいてUSB に崩れていた。条件を戻し、守る行を足した。任意のうち、`60Hzmonitorgamen` (がめん の n を数えず、英単語 game とみていた) を直し、英単語 + 英単語の損の例を「受け入れる変化」に足した。同じ子音の大文字が続く `16GBlaptopPC` (macOS の答えでは崩れない) は、直さない。
 - 2026-12-25 実装の査読 3 周目 (同じ査読員): コードは指摘なし (標本 127,453 件で、2 周目より悪くなったもの 0、今正しい日本語の崩れ 0)。文書の直す 2・任意 3 (割合の「ほぼ同じ」が表と合わない、PR 本文に承認の後の追記の範囲が足りない、テストの個数、コメント) は全部直した。
 - PR: https://github.com/whitewater-png/Meltype-for-Mac/pull/147
+- 2026-12-26 実機の確認 (main 58235d72): チェックリストの 13 項目がすべて済み。`1ppunn` の漢字 (上の項目) のほかは期待どおり。11 項目は AI の画面操作、Safari とターミナルはリョウさん。

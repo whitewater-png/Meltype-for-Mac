@@ -50,7 +50,7 @@ scope: core
 開発用の道具で、入力欄の挙動は変わらない。Mac のターミナルで流せるかだけを見る。
 - [x] Mac のターミナル: `printf 'parao\npalau\tnone\n' | ~/.dotnet/dotnet run -c Release --project src/Meltype.Core.Tests -- --repro` → 2 行の JSON (1 行目 `"committed":"ぱらお"`、2 行目 `"last":"none"` と `"composing":"ぱぁう"`) — 2026-12-25: 期待どおり (リョウさんの Mac、macOS 27.2.1。AI がシェルから流した)
 - [x] Mac のターミナル: `~/.dotnet/dotnet run -c Release --project src/Meltype.Core.Tests -- --repro parao` → 今までと同じ 1 行 — 2026-12-25: 期待どおり。main (bc5f355) と同じ 1 行 (同上)
-- [ ] Mac のターミナル: 引数なしで起動して `kyou` + Return を手で打つと、すぐ 1 行返る。Ctrl+D で終わる — 2026-12-25: 疑似端末では、`kyou` + Return で 1 行返り、Ctrl+D で終了コード 0。**ターミナル.app の画面で手で打つのは未確認**
+- [x] Mac のターミナル: 引数なしで起動して `kyou` + Return を手で打つと、すぐ 1 行返る。Ctrl+D で終わる — 2026-12-25: 疑似端末では、`kyou` + Return で 1 行返り、Ctrl+D で終了コード 0。2026-12-26 リョウさん: ターミナル.app の画面で手で打って、期待どおり
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - 引数ありの形の出力が 1 文字でも変わる。
@@ -63,4 +63,5 @@ scope: core
 - 数字: Core 1711/1711 (査読 2 周目の時点。そのあとテストの行を 2 つ足しただけで件数は同じ)、eval-compare broken 0 / fixed 0 / added 0 / removed 0 (1321/1422)。
 - PR: https://github.com/whitewater-png/Meltype-for-Mac/pull/133
 - 2026-12-25 リョウさんの Mac で、main (bc5f355。要件 129〜134 まで) を取り込んで確かめた。引数の形は、正解表の 1,357 打鍵と境界例 2,110 件で main と違い 0。標準入力の形は、1,796 行を LF・CRLF・CR で流して、1 語ずつの起動と違い 0。別のエージェントの査読: 止める 0・直す 0・任意 3 (うち 2 つを文書に反映。`Program.cs` の引数の数の分岐を見るテストは足していない)。
-- ターミナル.app の画面で手で打つのは未確認。Windows のテストランナーは対象外。
+- 2026-12-26 実機の確認: 残っていた「ターミナル.app の画面で手で打つ」を、リョウさんが確かめた (期待どおり)。チェックリストの 3 項目がすべて済み。
+- Windows のテストランナーは対象外。
