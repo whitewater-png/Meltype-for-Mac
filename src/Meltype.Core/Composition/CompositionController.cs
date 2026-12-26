@@ -2881,11 +2881,13 @@ public sealed partial class CompositionController
     /// <paramref name="text"/> を候補から外してよいか: 外したあとの先頭の候補が、かな系 (読みそのもの・カタカナ・半角カタカナ) でないときだけ。
     /// 外すと先頭がかな系になるとき (読みのままのひらがなしか残らないとき) は、外さない。
     /// 外す語 <paramref name="text"/> 自体がかな系 (読み・カタカナ・半角カタカナ) のときも外さない (逃げ道。外すと起動中ずっと戻らない)。
+    /// 要件 138 で足した英単語の候補は、残っている語に数えない。数えると、何度でも を 1 回外した後は、打っただけで NANDでも になる。
+    /// 損: インスタでは を外して Instagramでは を先頭にすることはできない (候補の一覧からは選べる)。
     /// </summary>
-    private static bool CanHide(string reading, List<string> candidates, string text)
+    private bool CanHide(string reading, List<string> candidates, string text)
     {
         if (IsKanaLike(reading, text)) return false;
-        var first = candidates.FirstOrDefault(c => c != text);
+        var first = candidates.FirstOrDefault(c => c != text && _options.Candidates?.IsAsciiWordWithEnding(reading, c) != true);
         return first is not null && !IsKanaLike(reading, first);
     }
 
