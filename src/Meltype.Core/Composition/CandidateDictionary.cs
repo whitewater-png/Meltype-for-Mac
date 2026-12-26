@@ -219,4 +219,10 @@ public sealed class CandidateDictionary
         }
         return [];
     }
+
+    /// <summary>
+    /// <paramref name="text"/> が、要件 138 で足す候補 (英字の語 + では・だった など) と同じ文字か。
+    /// 変換中の Delete の守り (要件 072) が、この候補を「ほかの語が残っている」と数えないために使う。
+    /// </summary>
+    internal bool IsAsciiWordWithEnding(string reading, string text) => LookupAsciiWords(reading).Contains(text);
 }
