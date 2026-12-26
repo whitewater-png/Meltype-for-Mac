@@ -155,23 +155,43 @@ Delete を 1 回押した後の先頭 (Zenzai OFF。左クリックは写し、�
 - 押したその場で、変換エンジンの答えが替わる形。その文節だけを変換し直すため (いつもの設定で 成功を → SEIKOを、歯を → はを) と、覚えた変換を忘れさせたため (ズームを → Zoomを。これは打ち直しても続く) に起きる。もとの語は一覧に残っていて、外す仕組みとは別。A+ でも E でも同じ。
 
 ## 完成条件 (先に決める。機械で判定できる形。案 A+ の場合)
-- [ ] テスト: `src/Meltype.Core.Tests/DeleteGuard140Tests.cs` (新規。赤 = 実装前に落ちる。守り = 実装前も通る)。下書きの時点で、リポジトリの外の写しに 10 件とも書いて動かし、今のコードで赤 6・守り 4、試作で 10/10 になることを確かめた
+- [x] テスト: `src/Meltype.Core.Tests/DeleteGuard140Tests.cs` (新規 15 件。赤 = 実装前に落ちる。守り = 実装前も通る)。中身の無い見分けだけを置いて、赤 9・守り 6 が書いてあるとおりになることを確かめてから実装した
   - `Req140_Delete_KeepsTheWord_WhenOnlyBundledEnglishRemains` (赤): 何度・内規・得た・何杯 × `CandidateDictionary.Endings` の全部と、ケースを。Delete を 2 回押しても候補が変わらず、打ち直すと、押す前と同じ表示になる
-  - `Req140_Delete_KeepsTheWord_WhenOnlyEmojiOrSymbolsRemain` (赤): 時計を・電車・星を・長音を (ー)・単位 (µ) で同じ
-  - `Req140_Delete_KeepsTheWord_WhenOnlyTermEnglishRemains` (赤): 専門用語集 (it) を ON にして、クラスを・システムを・左クリック・桁を (〓) で同じ
+  - `Req140_Delete_KeepsTheWord_WhenOnlyEmojiOrSymbolsRemain` (赤): 時計を・電車・星を・長音を (ー)・単位 (µ)・お休み (かなの入った顔文字) で同じ
+  - `Req140_Delete_KeepsTheWord_WhenOnlyTermEnglishRemains` (赤): 専門用語集 (テスト用の分野) を ON にして、クラスを・左クリック・桁を (〓) で同じ
+  - `Req140_Delete_KeepsTheWord_WhenOnlyABundledPhraseRemains` (赤。実装で足した): 登録した語の後ろに、同梱の語句の VRChat と、かなだけが残るとき
   - `Req140_Delete_InsideASentence_OtherSentencesStillConvert` (赤): ライブ変換 ON。「時計を見る」の 時計 で Delete を押した後、「新しい時計を買った」がかなにならない
-  - `Req140_Delete_PutsTheFirstOrdinaryWordFirst` (赤): 資格 → 四角 (□ を飛ばす)。専門用語集 ON で 決済 → 決裁 (settlement を飛ばす)
+  - `Req140_Delete_PutsTheFirstOrdinaryWordFirst` (赤): 資格 → 四角 (□ を飛ばす)。専門用語集 ON で 決済 → 決裁 (settlement を飛ばす)。飛ばした語も一覧には残る
   - `Req140_HiddenWord_ComesBack_WhenNoOrdinaryWordRemains` (赤): 外した語の一覧に 何度も・時計 を直接入れておき (要件 138 のテストと同じ形)、残りが英単語・絵文字とかなだけなら、外した語が先頭に出る
+  - `Req140_BundledWordWithKanji_IsCounted_WithLongEndings` (赤。実装で足した): ディー部位防止方では → DV防止法では。要件 138 の追補で「替えられない」としていた形も、minimum の 2・3 のとおり、ほかの語尾と同じになる
+  - `Req140_EnglishOrSymbol_LooksAtTheWordAndItsSource` (赤。実装で足した): 見分けそのもの。文字の種類 (ー・々・全角の数字・半角カタカナ・`𠮷` など) と、どの辞書の語か
   - `Req140_RegisteredEnglishAndEmoji_AreCounted` (守り): 同じ読みに 2 つ登録し (NAND と 何度、🌸 と 桜)、先頭のほうを外すと、もう 1 つの登録した語が先頭に来る
   - `Req140_RegisteredWord_StillHides_WhenTheEngineAnswerIsEnglish` (守り): 登録した 国際標準 を外すと、変換エンジンの答えの ISO が先頭に来る
-  - `Req140_BundledWordWithKanji_IsCounted` (守り): ディー部位防止方 → DV防止法
-  - `Req140_Delete_BetweenOrdinaryWords_StaysTheSame` (守り): 橋 → 箸
-- [ ] 今あるテストのうち、期待を変えるのは `LoanwordEndings138Tests.Req138_Delete_OldEndings_StayTheSame` の 1 件だけ (今の動きを守っているテスト。新しい期待に直す)。試作で全件を流し、落ちたのはこの 1 件だった。要件 138 の `IsAsciiWordWithEnding` は、別のテストが直接見ているので広げず、新しい見分けを足す
-- [ ] 正解表: 足さない (候補の中身を書けない)
-- [ ] 回帰なし: `tools/eval-compare.sh` の broken 0・fixed 0、Core のテスト全件通過、`-- --eval` は main と同じ
-- [ ] 前後の比較 (製品の経路。結果を PR に貼る): 「どれくらい起きるか」の表の打鍵で、もとの語が一覧から外れて、英単語・絵文字・記号が先頭に来るものが 0 (その読みだけを変換エンジンに渡した 1 番目の答えと同じ文字のものは除く)。英単語・絵文字・記号と関係の無い組は、押した後の先頭が今と同じ (違ったら、1 語だけで打ち直して比べる。まとめて流すと、変換エンジンの答えが揺れることがある)。普段の文 98 も、いつもの設定の写しで打つ
-- [ ] Mac のビルド: `mac/build.sh --no-install`、自己検査 2 つ、`tools/check-mac-aot-settings.py` が main と同じ
-- [ ] 文書: minimum の 7
+  - `Req140_BundledWordWithKanji_IsCounted` (守り): ディー部位防止方 → DV防止法 (語だけと、を)
+  - `Req140_Delete_BetweenOrdinaryWords_StaysTheSame` (守り): 橋 → 箸、専門用語集 ON で 会場を → 階乗を
+  - `Req140_Delete_IsRefused_WhenTheNextOrdinaryWordIsKana` (守り。実装で足した): 飛ばした後の次がかななら、その後ろに普通の語があっても外さない
+  - `Req140_ChosenEnglish_StaysFirst_WhenAnotherWordIsHidden` (守り。実装で足した): 選んで覚えた英単語は、ほかの語が外れていても先頭のまま
+- [x] 条件を 1 つずつ外した写し 24 通りで、どれも上のテストか、要件 072・138 のテストが落ちる (はじめは 2 通りで落ちず、テストの例を替えた)
+- [x] 今あるテストのうち、動きの期待を変えたのは `LoanwordEndings138Tests.Req138_Delete_OldEndings_StayTheSame` の 1 件だけ。**決めたときと違う点**: 要件 138 の見分け (`IsAsciiWordWithEnding`) は残すつもりだったが、新しい見分けに全部含まれて使う所が無くなったので消した。それを直接見ていた `Req138_Delete_CountsNoneOfTheAddedEnglishWords` の後ろの 4 行も消した (キー操作の期待はそのまま)
+- [x] 正解表: 足さない (候補の中身を書けない)
+- [x] 回帰なし (base main 0bfcb458。別のエージェントが流した): `tools/eval-compare.sh` は broken 0 / fixed 0 / added 0 / removed 0 (1760/1861)。Core のテスト 1859/1859 (main は 1844)。品質テスト 1295/1296 で main と同じ
+- [x] 前後の比較 (製品の経路、main 0bfcb458 と打ち比べ): 下の表。もとの語が一覧から外れて、英単語・絵文字・記号が先頭に来る組。後に残る 7 組は、その読みだけを変換エンジンに渡した 1 番目の答え (シフトJIS → Shift_JIS、メガバイト毎秒 → MB/s など。前の版と同じ)。英単語・絵文字・記号と関係の無い組は、合わせて 21,503 組で、押した後の先頭が 1 つも変わらない
+
+  | 打った読み | 設定 | 通り | 前 → 後 |
+  |---|---|---|---|
+  | 英字の入った語のある読み (語だけ・を・も) | 既定 | 4,641 | 1,874 → 0 |
+  | 同じ読み + ほかの語尾 19 個 | 既定 | 29,392 | 13,286 → 0 |
+  | 絵文字・記号・同音語のある読み | 既定 | 16,162 | 10,777 → 0 |
+  | よく使う読みの 5 分の 1 | 既定 | 12,100 | 1,149 → 0 |
+  | 専門用語集の、英字だけの語の読み | 写し | 15,783 | 3,373 → 7 |
+  | 専門用語集の、残りの読み | 写し | 2,652 | 984 → 0 |
+  | よく使う読みの 5 分の 1 | 写し | 12,100 | 1,239 → 0 |
+  | 絵文字・記号・同音語のある読みの 4 分の 1 | 写し | 4,041 | 2,708 → 0 |
+  | 英字の入った語のある読みの半分、Zenzai ON | 既定 | 2,321 | 521 → 0 |
+
+  普段の文 98 (リョウさんのいつもの設定の写し): 絵文字・記号に替わる文 30 → 0、英単語 4 → 0、次に打っただけで表示が変わる文 36 → 6 (検討 → 見当 などの残る形)
+- [x] Mac のビルド: `mac/build.sh --no-install` 成功 (刈り込みの警告 0)。`Meltype --self-test` 293 件・`MeltypeDictionary --self-test` 449 件 PASS、`tools/check-mac-aot-settings.py` は FAIL 0 (main と同じ)
+- [x] 文書: `docs/USAGE.md` の Delete の行と、`docs/KNOWN_LIMITS.md` の K111
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 外した語は IME を起動し直すまで残り、押した語の学習 (azooKey の分も) は取り消せずに消える。普段のデータではなく、写しで確かめる (要件 138 の追補と同じやり方)。候補を見る項目は、確定せずに Esc で消す。「いま」の値は、リョウさんの設定の写しで、入力欄を通さずに出した。
@@ -192,4 +212,5 @@ Delete を 1 回押した後の先頭 (Zenzai OFF。左クリックは写し、�
 - 試作は、案を環境変数で切り替える形で 1 つにまとめた。今の動きに切り替えた試作と、手を入れていない版で、4,641 通りの押した後の先頭を比べ、違いは 1 通りだった。その 1 通りも、単独で 4 回ずつ打つと両方で同じになった (まとめて流したときの、変換エンジンの揺れ)。
 - 査読 1 周目 (別のエージェント。止める 2・直す 9・任意 8): 案 A+ の決まりから、専門用語集の記号 (桁を → 〓を) と `ー` が漏れていた。「害が無くなる」と言い過ぎていた (同じ読みの語への入れ替わりが残る)。登録した語が外れなくなる形があった。案 E と、普段の文での比べ方が無かった。どれも打って確かめてから、決まりと試作を直し、測り直した。
 - 査読 2 周目 (同じ査読員。止める 0・直す 2・任意 5): 普段の文にカタカナの語がほとんど無かったので 38 文を足した。押したその場だけ答えが替わる形を書き足した。任意の指摘も全部入れた。3 周目 (直した所だけ。止める 0・直す 1・任意 2): 普段の文の内訳の数え違い 1 文を直し、任意の 2 つも入れた。残る指摘なし。
+- 2026-12-26 20:55 リョウさん「A+ で承認」。main 0bfcb458 (要件 139 まで) の上に載せ直して実装した。1 周。変えたのは `CompositionController.cs` (`CanHide`・`FilterHidden`・新しい `FirstOrdinary`・`IsBundledEnglishOrSymbol`) と `CandidateDictionary.cs` (`IsEnglishOrSymbol`・`HasKanaOrKanji`・`AllEndings`) だけ。設定・学習データの形式・辞書・Swift は変えていない。
 - 計測でしていないこと: 実機の入力欄、かな入力とカスタムローマ字表での打鍵、リョウさんが OFF にしている専門用語集 (医療・土木・ネットスラング)、公開版 1.5.0 そのもの。
