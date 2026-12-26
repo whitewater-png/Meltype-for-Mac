@@ -51,8 +51,8 @@ Meltype for Mac が、どのアプリの入力欄で何まで効くかの一覧�
 - **Hermes のチャット欄**: 以前 `We'うぇへれすし` になった記録 (K32) は、今回の 8 項目では再現しませんでした。
 - **ターミナル**: 英数・かなの切り替えで、入力メニューの表示と動きがずれる件 (K34) は出ませんでした。
 
-## VS Code・Slack は未確認です
+## VS Code・Slack は、打鍵表をまだ試していません
 
-VS Code と Slack はまだ試していません。使っている方は、上の打鍵表の結果を [Issue](https://github.com/whitewater-png/Meltype-for-Mac/issues) で教えてもらえると助かります。
+VS Code は、日本語入力のまま `make 2>&1` と `run.py` を打って、打ったまま確定することだけ確かめました (2026-12-25・26)。Slack はまだ何も試していません。VS Code か Slack を使っている方は、上の打鍵表の結果を [Issue](https://github.com/whitewater-png/Meltype-for-Mac/issues) で教えてもらえると助かります。
 
 既知の制限の全体は [KNOWN_LIMITS.md](KNOWN_LIMITS.md) にあります。
