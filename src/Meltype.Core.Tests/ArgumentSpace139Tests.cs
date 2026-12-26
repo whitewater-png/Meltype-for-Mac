@@ -217,6 +217,7 @@ internal static class ArgumentSpace139Tests
         var lines = new (string First, string? Field, string Typed, string Expected)[]
         {
             ("API v2 - ", null, "sushi", "すし"), ("cat x | ", null, "made", "まで"), ("x API ", null, "ha", "は"),
+            ("cat log\n\nx - ", "cat log\nx - ", "sushi", "すし"), // 自分の記録では前の行とつながり (logx)、入力欄の文字では離れている
             ("cat x log\n", "Hello world\nx go ", "so", "そ"), // 前の行の英単語は、語数に数えない
             ("cat x log\n", "cat x log\nHello ", "so", "so"), ("cat x log\n", "cat x log\nI want ", "to go", "to go"), // 印の無い行は、今までどおり英文の途中
         }.Select(line => (Line: line, Keyboard: Press(Keyboard(), line.First))).ToList();
@@ -265,7 +266,7 @@ internal static class ArgumentSpace139Tests
         {
             ("y\n\nare", "yあれ"), ("cat x\n\nmade", "cat xまで"), ("cat file2\n\nsore", "cat file2それ"),
             ("cat x |\n\nsushi", "cat x |すし"), ("kill s 5\n\nsore", "kill s 5それ"), ("cat x 2>&1\n\nmade", "cat x 2>&1まで"),
-            ("cat test log\n\ngpg are wo", "cat test loggpg あれを"), ("cat test log\n\nx run wo", "cat test logx るんを"),
+            ("cat test log\n\ngpg are", "cat test loggpg あれ"), ("cat test log\n\nx run", "cat test logx るん"),
         }) Assert.Equal(expected, Commit(typed), typed.Replace("\n", "⏎"));
     }
 
