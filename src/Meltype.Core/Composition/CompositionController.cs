@@ -1295,6 +1295,8 @@ public sealed partial class CompositionController
                     _spaceStartedConversion = true;
                     StartConversion();
                     _spaceBeforeNext = _text.PlainArgument();
+                    // コマンドの後ろの n は、見えている n を 1 番目に出す。ん は次の候補 (Shift+Space・矢印・Tab で始めた変換は、今までどおり ん が 1 番目)
+                    if (_text.IsLoneNArgument && _clauses is [var clause]) Prefer(clause, _text.Raw);
                 }
                 return;
             case VirtualKeys.Back:
@@ -1525,8 +1527,8 @@ public sealed partial class CompositionController
         _plainArguments.Add(WordsOfLastLine(_lastCommitText!)[^1]);
     }
 
-    /// <summary>最後の行を空白で区切った語。</summary>
-    private static string[] WordsOfLastLine(string text) => text[(text.LastIndexOfAny(['\n', '\r']) + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    /// <summary>最後の行 (改行の後ろ) を空白で区切った語。</summary>
+    private static string[] WordsOfLastLine(string text, StringSplitOptions options = StringSplitOptions.RemoveEmptyEntries) => text[(text.LastIndexOfAny(['\n', '\r']) + 1)..].Split(' ', options);
 
     /// <summary>
     /// 前の文字が、空白つきで確定した引数 (API v2 |) で終わるか。後ろに記号だけ・数字だけの語 (API v2 - |・kill s 5) があってもよい。
@@ -1539,9 +1541,16 @@ public sealed partial class CompositionController
             _plainArguments.Contains(last);
     }
 
-    /// <summary>英文の途中か (<see cref="IsEnglishSentence"/>)。空白つきで確定した引数は、英文の語に数えず、除いた残りで見る (x Slack の後ろの to を と と読む)。</summary>
-    private bool IsEnglishSentenceBeyondArguments(string? text) => IsEnglishSentence(text) &&
-        (_plainArguments.Count == 0 || IsEnglishSentence(string.Join(' ', WordsOfLastLine(text!).Where(word => !_plainArguments.Contains(word))) + " "));
+    /// <summary>
+    /// 英文の途中か (<see cref="IsEnglishSentence"/>)。空白つきで確定した引数は、後ろの語とつないで数える (x Slack は 1 語なので、後ろの to を と と読む)。
+    /// 引数の後ろの空白が消えていたときと同じ数え方にして、後ろの語の読み方を変えない (要件 139)。
+    /// </summary>
+    private bool IsEnglishSentenceBeyondArguments(string? text)
+    {
+        if (_plainArguments.Count == 0 || text is null) return IsEnglishSentence(text);
+        var words = WordsOfLastLine(text, StringSplitOptions.None);
+        return IsEnglishSentence(string.Concat(words.Select((word, i) => i == words.Length - 1 || _plainArguments.Contains(word) ? word : word + " ")));
+    }
 
     /// <summary>前の文字が行頭か (改行で終わる。その後ろが空白だけでもよい)。</summary>
     private static bool EndsAtLineStart(string before)

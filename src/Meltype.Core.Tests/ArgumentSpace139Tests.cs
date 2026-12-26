@@ -160,12 +160,27 @@ internal static class ArgumentSpace139Tests
             ("cat x ⎋◎", "cat x", "Esc で変換をやめてから、別の欄へ移る"), ("cat x \b◎", "cat x", "BackSpace で変換をやめてから"),
             ("cat x ⎋␣log\n", "cat xlog", "Esc の後に Shift+Space で始めた変換"), ("cat x→log\n", "cat xlog", "矢印で始めた変換"),
             ("cat x ←2\n", "cat ｘ", "← の後の数字は候補の番号"), ("cat x ↓↑2\n", "cat ｘ", "↓↑ で 1 番目に戻した後も候補の番号"), ("cat x ↓↑log\n", "cat xlog", "↓↑ で選んだ候補"),
+            ("cat n→log\n", "cat んlog", "矢印で始めた変換の n"), ("cat n↓\n", "cat ん", "↓ で始めた変換の n"), ("cat n␣log\n", "cat んlog", "Shift+Space で始めた変換の n"),
             ("cat x⑥ log\n", "cat xlog", "F6 でかなにした語"), ("cat n⑥ log\n", "cat んlog", "F6 でかなにした n"), ("cat n⑦ \n", "cat ん", "F7 でカタカナにした n"), ("cat n⑩ log\n", "cat n log", "F10 で英字にした n は、その場で確定する"),
         }) Assert.Equal(expected, Press(Keyboard(), keys).Host.Document, why);
         // 打っている途中の n は、今までどおり打ちかけの子音 (→ は変換に入る。確定してアプリに渡さない)
         var arrow = Press(Keyboard(), "cat n→");
         Assert.Equal("cat ", arrow.Host.Document, "n の後の → では確定しない");
         Assert.True(!arrow.Host.Events.Any(e => e.EndsWith(":27")), "→ はアプリに渡らない: " + string.Join("|", arrow.Host.Events));
+    }
+
+    /// <summary>コマンドの後ろの n は n のままだが、ん も選べる: Space では n の次、Shift+Space では今までどおり 1 番目。確定した後の F6 でも ん に直せる。</summary>
+    [Test]
+    public static void Req139_LoneN_CanStillBecomeKana()
+    {
+        foreach (var keys in new[] { "cat n  ", "cat n ↓", "cat n␣" }) Assert.Equal("ん", Press(Keyboard(), keys).Showing, keys);
+        foreach (var keys in new[] { "cat n⑥\n", "cat nn\n", "cat n  \n" }) Assert.Equal("cat ん", Press(Keyboard(), keys).Host.Document, keys);
+        Assert.Equal("ン", Press(Keyboard(), "cat n␣↓").Showing, "Shift+Space の次の候補は、今までどおり ン");
+        Assert.Equal("cat んlog", Press(Keyboard(), "cat n  log\n").Host.Document, "もう 1 回の Space で ん を選んだら、空白を入れない");
+        var toggle = Press(Keyboard(), "cat n\n");
+        Assert.Equal("cat n", toggle.Host.Document);
+        Assert.True(toggle.Controller.TryToggleLastWord(toEnglish: false, toggle.Host.Document), "確定した直後の F6");
+        Assert.Equal("cat ん", Press(toggle, "\n").Host.Document, "確定した直後の F6 と Enter");
     }
 
     /// <summary>前に打った英単語 (run・rebase・a) を日本語に書き戻さない。よく使う日本語の読み (sore・are) は、今までどおり戻す。</summary>
@@ -204,8 +219,8 @@ internal static class ArgumentSpace139Tests
             }
             Assert.Equal($"{head} をつかう", Commit($"{head} wo tsukau"), head + " wo tsukau");
         }
-        // 印は、英文の語にも数えない
-        foreach (var (typed, expected) in new[] { ("x Slack to Zoom", "x Slack とZoom"), ("x - Slack to iu", "x - Slack という"), ("run the API v2 to iu", "run the API v2 という"), ("API v2 de kaku", "API v2 でかく"), ("plan b no hou ga ii", "plan b のほうがいい"), ("API v2 -ringo", "API v2 -ringo"), ("API n desu", "API n です") })
+        // 印は、英文の語にも数えない (後ろの語とつないで 1 語。gpg hey の hey も、行の始めのあいさつではない)
+        foreach (var (typed, expected) in new[] { ("x Slack to Zoom", "x Slack とZoom"), ("x - Slack to iu", "x - Slack という"), ("run the API v2 to iu", "run the API v2 という"), ("gpg hey yo", "gpg hey よ"), ("x I'll go", "x I'll go"), ("API v2 de kaku", "API v2 でかく"), ("plan b no hou ga ii", "plan b のほうがいい"), ("API v2 -ringo", "API v2 -ringo"), ("API n desu", "API n です") })
             Assert.Equal(expected, Commit(typed), typed);
     }
 
@@ -267,6 +282,7 @@ internal static class ArgumentSpace139Tests
             ("y\n\nare", "yあれ"), ("cat x\n\nmade", "cat xまで"), ("cat file2\n\nsore", "cat file2それ"),
             ("cat x |\n\nsushi", "cat x |すし"), ("kill s 5\n\nsore", "kill s 5それ"), ("cat x 2>&1\n\nmade", "cat x 2>&1まで"),
             ("cat test log\n\ngpg are", "cat test loggpg あれ"), ("cat test log\n\nx run", "cat test logx るん"),
+            ("grep x log\n\nto", "grep x logと"), ("grep x log\n\nha iu", "grep x logはいう"),
         }) Assert.Equal(expected, Commit(typed), typed.Replace("\n", "⏎"));
     }
 
@@ -384,7 +400,7 @@ internal static class ArgumentSpace139Tests
             Press(tab, $"cat {argument}⇥");
             Assert.Equal("cat ", tab.Host.Document, $"「Tab で変換」の {argument} + Tab は、変換を始める");
             tab.Type("log\n");
-            Assert.Equal($"cat {argument}log", tab.Host.Document, $"Tab で始めた変換 ({argument})");
+            Assert.Equal(argument == "n" ? "cat んlog" : $"cat {argument}log", tab.Host.Document, $"Tab で始めた変換 ({argument})");
         }
         // カスタムローマ字表で別のかなを割り当てた字は、変換するかながある
         var romaji = CompositionTests.Detector.Romaji;

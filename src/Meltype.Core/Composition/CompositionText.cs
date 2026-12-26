@@ -1876,6 +1876,8 @@ public sealed class CompositionText
     /// <summary>変換用の区間分け。末尾の入力途中の子音は確定扱い (n → ん) にして日本語区間の読みに含める。</summary>
     public IReadOnlyList<CompositionSegment> ConversionSegments()
     {
+        // コマンドの後ろの n (rm n log) は、確定では n のままだが、変換では今までどおり ん の候補を出す (要件 139)
+        if (IsLoneNArgument) return [new CompositionSegment(false, PendingText(final: true), Raw)];
         var segments = Segments(final: true).ToList();
         if (segments.Count > 0 && !segments[^1].IsEnglish)
         {
