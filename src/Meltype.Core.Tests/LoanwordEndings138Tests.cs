@@ -65,6 +65,15 @@ internal static class LoanwordEndings138Tests
     }
 
     [Test]
+    public static void Req138_UserCandidates_AcceptNewEndings()
+    {
+        // 利用者の candidates.txt と同じ読み込み (AddText) の語にも効く。同じ読みの漢字の語は足さない
+        var own = new CandidateDictionary();
+        own.AddText("てすとご TestWord 試験語");
+        Assert.Equal("TestWordでは", string.Join("|", own.Lookup("てすとごでは")), "利用者の補助辞書");
+    }
+
+    [Test]
     public static void Req138_Guards_StayTheSame()
     {
         var dictionary = CandidateDictionary.Load(null);
@@ -75,7 +84,7 @@ internal static class LoanwordEndings138Tests
         foreach (var (reading, longer) in new[] { ("えふでは", "えふで"), ("しーとは", "しーと"), ("ぽすとは", "ぽすと") })
             Assert.Equal(string.Join("|", dictionary.Lookup(longer).Select(w => w + "は")), string.Join("|", dictionary.Lookup(reading)), reading + ": 長い語が先");
         // 新しい語尾で足すのは英字の語だけ。漢字・絵文字・顔文字は足さない (あくまでも に 😈 を出さない)
-        foreach (var reading in new[] { "はしでは", "えがおでは", "あくまでも", "いかにも", "からには", "なかにも", "おねがいでした", "がっくりでした", "おやすみでは" })
+        foreach (var reading in new[] { "はしでは", "とうてんでは", "えがおでは", "あくまでも", "いかにも", "からには", "なかにも", "おねがいでした", "がっくりでした", "おやすみでは" })
             Assert.Equal("", string.Join("|", dictionary.Lookup(reading)), reading);
         // 2 文字以下の読みには足さない (何でも・足すには・ピントは に、NaNでも・TASには・pingとは を付けない)
         foreach (var reading in new[] { "なんでも", "なんにも", "たすには", "あいとは", "ぴんとは", "ででは", "でには" })
@@ -83,10 +92,6 @@ internal static class LoanwordEndings138Tests
         // 語尾でない続きには足さない
         foreach (var reading in new[] { "りなっくすではない", "りなっくすだったら", "りなっくすでし", "りなっくすしんだった", "では", "でも" })
             Assert.True(!dictionary.Lookup(reading).Any(w => w.StartsWith("Linux", StringComparison.Ordinal) || w.EndsWith("では", StringComparison.Ordinal)), reading + ": " + string.Join("|", dictionary.Lookup(reading)));
-        // 利用者の candidates.txt と同じ読み込み (AddText) の語にも効く
-        var own = new CandidateDictionary();
-        own.AddText("てすとご TestWord 試験語");
-        Assert.Equal("TestWordでは", string.Join("|", own.Lookup("てすとごでは")), "利用者の補助辞書");
         // Enter の確定・Space のあと Enter の確定は変わらない
         foreach (var (typed, expected) in new[] { ("rinakkusudeha\n", "りなっくすでは"), ("rinakkusudeha \n", "りなっくすでは"), ("nandemo \n", "なんでも") })
         {

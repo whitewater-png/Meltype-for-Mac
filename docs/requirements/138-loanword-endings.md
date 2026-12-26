@@ -32,6 +32,7 @@ scope: core
 - [x] テスト: `src/Meltype.Core.Tests/LoanwordEndings138Tests.cs`
   - `Req138_LoanwordPlusEnding_IsOffered`: 数語 × 7 つの語尾で、Space の候補に「英単語 + 語尾」が出る。最初の候補は今までどおり (実装前は赤)
   - `Req138_AllAsciiWords_AcceptEveryEnding`: 補助辞書の英字の語 (読みが 3 文字以上) すべてで同じことを `Lookup` で確かめる (実装前は赤)
+  - `Req138_UserCandidates_AcceptNewEndings`: 利用者の補助辞書と同じ読み込みの語にも効く (実装前は赤)
   - `Req138_Guards_StayTheSame`: 今までの語尾の結果、語尾でない続き、絵文字・顔文字・漢字だけの語、2 文字以下の読み、Enter の確定が変わらない (実装前も後も緑)
 - [x] 正解表: 足さない。正解表は確定した文字を比べるもので、候補の中身を書けない
 - [x] 回帰なし: `tools/eval-compare.sh` の broken 0・fixed 0、Core のテスト全件通過
@@ -39,7 +40,7 @@ scope: core
 ## 損 (分かっていて受け入れるもの)
 - **2 文字以下の読みには効かない**: `らんでは` → `LANでは`、`ろむでは` → `ROMでは`、`いめでは` → `IMEでは` は出ないまま (`LANを` は前から出る)。2 文字の読み (90 個) は普通の語と重なりやすく、`なんでも` に `NaNでも`、`たすには` に `TASには`、`ぴんとは` に `pingとは` が付くため。候補が増えるだけでなく、変換中の Delete (要件 072) で `何でも` を外せるようになり、次から `NaNでも` が先頭に出る (査読で見つかった)。
 - 3 文字以上でも、普通の語に付くものが少し残る。読みの辞書 (`readings.txt`、20,181 語) とその後ろに助詞 12 種を付けた形で、語の区切りを取り違えて当たるのは 5 つの読み: `なんどでも` → `NANDでも`、`じゃすとは` → `JASとは`、`とろんとは` → `TRONとは`、`きゅーとは` → `Qとは`、`ふろすとは` → `FLOSSとは`。ほかに、普通の語と同じ読みの英単語 (`らいん` → `LINE`、`けーす` など 73 個) にも、語尾付きの候補が出る。
-- 足した候補は変換エンジンの答えの後ろに付くので、そのままでは最初の候補にならない。ただし、変換エンジンの答えが 1 つだけの読みで、それを変換中の Delete で外すと、足した候補が先頭になる (`何度でも` を外すと `NANDでも`)。今までの語尾 (`りなっくすを`) と同じ仕組み。
+- 足した候補は変換エンジンの答えの後ろに付くので、そのままでは最初の候補にならない。ただし、変換エンジンの答えが 1 つだけの読みで、それを変換中の Delete で外すと、足した候補が先頭になる (`ケースでは` を外すと `CASEでは`、`何度でも` を外すと `NANDでも`)。今までの語尾 (`りなっくすを`) と同じ仕組み。
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 - [ ] TextEdit: `rinakkusudeha` + Space を何度か押す → 候補に `Linuxでは` (または、文節が分かれて `Linux` + `では`) が出る
@@ -51,7 +52,8 @@ scope: core
 - 登録語・学習の結果が変わる。
 
 ## 記録 (ループが書く)
-- 赤の確認: 実装前は `Req138_LoanwordPlusEnding_IsOffered` と `Req138_AllAsciiWords_AcceptEveryEnding` が FAIL、守りの `Req138_Guards_StayTheSame` は PASS。
+- 赤の確認: 実装前は `Req138_LoanwordPlusEnding_IsOffered`・`Req138_AllAsciiWords_AcceptEveryEnding`・`Req138_UserCandidates_AcceptNewEndings` が FAIL、守りの `Req138_Guards_StayTheSame` は PASS。
 - 査読 1 周目 (別エージェント。止める 0・直す 4・任意 2): 2 文字の読みで `何でも` などの Delete の挙動が変わる、テストをすり抜ける変異が 2 つ、「損」の数え漏れ、記録の文書が未更新。対応: 新しい語尾は 3 文字以上の読みだけにし、守りの行・損の節・文書を足した。
 - 変異の確認 (直した後): 読みの長さの条件をゆるめる・英字の条件を外す・`IsPlainPair` を外す、のどれでも `Req138_Guards_StayTheSame` が FAIL。
-- 検証 (クラウドの Linux、base origin/main 58235d7): Core 1818/1818、eval-compare broken 0 / fixed 0 (1703/1804)、`check-dictionaries`・`check-terms` エラー 0 (辞書は変えていない)。**実機と azooKey の変換は未確認。**
+- 検証 (クラウドの Linux、base origin/main 58235d7): Core 1819/1819、eval-compare broken 0 / fixed 0 (1703/1804)、`check-dictionaries`・`check-terms` エラー 0 (辞書は変えていない)。**実機と azooKey の変換は未確認。**
+- 査読 2 周目 (止める 0・直す 1・任意 1): 守りのテストに新しい働きの確認が混ざり、実装前に緑でなくなっていた。別のテストに分け、守りの行に読みが 3 文字以上の漢字の語を足した。任意の指摘 (「損」の例) も反映。
