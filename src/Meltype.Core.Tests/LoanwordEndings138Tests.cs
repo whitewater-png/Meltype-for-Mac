@@ -145,10 +145,6 @@ internal static class LoanwordEndings138Tests
         Assert.True(before[0] == "言い分では" && before.Contains("EVでは") && before.Contains("eVでは"), "前提: " + string.Join("|", before));
         k.Press(0x2E);
         Assert.Equal(string.Join("|", before), string.Join("|", Candidates(k)), "Delete を押しても変わらない");
-        // 数えないのは、138 で足す候補だけ (同梱の辞書に無い英字の語・前からある語尾・2 文字の読みは、今までどおり数える)
-        var dictionary = CandidateDictionary.Load(null);
-        foreach (var (reading, text, added) in new[] { ("いーぶいでは", "eVでは", true), ("なんどでも", "NANDでも", true), ("なんどでも", "ABCでも", false), ("なんどでも", "何度でも", false), ("なんども", "NANDも", false), ("なんでも", "NaNでも", false) })
-            Assert.Equal(added, dictionary.IsAsciiWordWithEnding(reading, text), reading + " → " + text);
     }
 
     [Test]
@@ -196,14 +192,15 @@ internal static class LoanwordEndings138Tests
     [Test]
     public static void Req138_Delete_OldEndings_StayTheSame()
     {
-        // 守り: 138 の前からある語尾 (も・を) と語だけの動きは、この追補では変えない (外れて、英単語が先頭に来る)
+        // 138 の前からある語尾 (も・を) と、語だけでも同じ。138 の追補のときは外れて英単語が先頭に来ていて、要件 140 で直した (全部の語尾は DeleteGuard140Tests)
         foreach (var (keys, reading, text, english) in new[] { ("nanndomo", "なんども", "何度も", "NANDも"), ("nanndowo", "なんどを", "何度を", "NANDを"), ("nanndo", "なんど", "何度", "NAND") })
         {
             var k = new CompositionTests.Keyboard(history: new ConversionHistory(null), converter: new OneClauseConverter((reading, text)));
             k.Type(keys + " ");
             Assert.Equal(text, Candidates(k)[0], "前提: 先頭");
+            Assert.True(Candidates(k).Contains(english), "前提: 英単語の候補がある: " + string.Join("|", Candidates(k)));
             k.Press(0x2E);
-            Assert.Equal(english, Candidates(k)[0], reading + " で Delete を押した後の先頭");
+            Assert.Equal(text, Candidates(k)[0], reading + " で Delete を押した後の先頭");
         }
     }
 }

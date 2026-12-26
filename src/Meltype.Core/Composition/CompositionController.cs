@@ -2941,21 +2941,46 @@ public sealed partial class CompositionController
             if (candidate == keep || !_hiddenConversions.Contains(reading, candidate) || !CanHide(reading, result, candidate)) continue;
             result = result.Where(c => c != candidate).ToList();
         }
+        // 先頭の語を外したときは、飛ばした英単語・絵文字・記号ではなく、守りが見た普通の語を先頭にする (資格 を外すと □ でなく 四角。要件 140)
+        if (result[0] != candidates[0] && FirstOrdinary(reading, result) is { } first)
+        {
+            result.Remove(first);
+            result.Insert(0, first);
+        }
         return result;
     }
 
     /// <summary>
-    /// <paramref name="text"/> を候補から外してよいか: 外したあとの先頭の候補が、かな系 (読みそのもの・カタカナ・半角カタカナ) でないときだけ。
+    /// <paramref name="text"/> を候補から外してよいか: 外したあとの先頭の普通の語 (<see cref="FirstOrdinary"/>) が、かな系 (読みそのもの・カタカナ・半角カタカナ) でないときだけ。
     /// 外すと先頭がかな系になるとき (読みのままのひらがなしか残らないとき) は、外さない。
     /// 外す語 <paramref name="text"/> 自体がかな系 (読み・カタカナ・半角カタカナ) のときも外さない (逃げ道。外すと起動中ずっと戻らない)。
-    /// 要件 138 で足した英単語の候補は、残っている語に数えない。数えると、何度でも を 1 回外した後は、打っただけで NANDでも になる。
-    /// 損: インスタでは を外して Instagramでは を先頭にすることはできない (候補の一覧からは選べる)。
+    /// 損: おかしな変換 (等ラベル) を外して、同梱の英単語 (Laravel) を先頭にすることはできない (候補の一覧からは選べる。選べば、次から先頭に出る)。
     /// </summary>
-    private bool CanHide(string reading, List<string> candidates, string text)
+    private bool CanHide(string reading, List<string> candidates, string text) =>
+        !IsKanaLike(reading, text) && FirstOrdinary(reading, candidates, except: text) is { } first && !IsKanaLike(reading, first);
+
+    /// <summary>同梱の英単語・絵文字・記号 (<see cref="IsBundledEnglishOrSymbol"/>) を飛ばした、先頭の候補。無ければ null。</summary>
+    private string? FirstOrdinary(string reading, List<string> candidates, string? except = null) =>
+        candidates.FirstOrDefault(c => c != except && !IsBundledEnglishOrSymbol(reading, c));
+
+    /// <summary>
+    /// 変換中の Delete の守りが「ほかの語が残っている」と数えない候補か (要件 140): 同梱の語 (補助辞書・絵文字・専門用語集・語句) のうち、絵文字・顔文字と、
+    /// かなも漢字も無いもの (英単語・数字・記号)。数えると、何度も を 1 回外した後は打っただけで NANDも、時計を は ⏰を になる。語尾 (を・では など) は外して見る。
+    /// 登録した語と、変換エンジンの 1 番目の答えは、同じ文字でも数える (登録した 国際標準 を外すと、変換エンジンの答えの ISO が先頭に来る)。
+    /// </summary>
+    private bool IsBundledEnglishOrSymbol(string reading, string candidate)
     {
-        if (IsKanaLike(reading, text)) return false;
-        var first = candidates.FirstOrDefault(c => c != text && _options.Candidates?.IsAsciiWordWithEnding(reading, c) != true);
-        return first is not null && !IsKanaLike(reading, first);
+        var dictionary = _options.UserDictionary;
+        if (candidate == Convert(reading) || dictionary?.LookupUserWords(reading).Contains(candidate) == true) return false;
+        foreach (var ending in CandidateDictionary.AllEndings)
+        {
+            if (!reading.EndsWith(ending, StringComparison.Ordinal) || !candidate.EndsWith(ending, StringComparison.Ordinal)) continue;
+            var (stem, word) = (reading[..^ending.Length], candidate[..^ending.Length]);
+            if (_options.Candidates?.IsEnglishOrSymbol(stem, word) == true) return true;
+            if (dictionary is not null && !CandidateDictionary.HasKanaOrKanji(word) &&
+                (dictionary.LookupTermCandidates(stem).Contains(word) || dictionary.Lookup(stem).Contains(word))) return true;
+        }
+        return false;
     }
 
     /// <summary>読みそのもの・カタカナ・半角カタカナか (要件 072 の「かな系」)。</summary>

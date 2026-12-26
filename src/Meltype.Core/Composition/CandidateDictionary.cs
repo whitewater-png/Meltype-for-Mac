@@ -103,6 +103,18 @@ public sealed class CandidateDictionary
     internal bool IsPlainPair(string reading, string word) => _plainPairs.Contains((reading, word));
 
     /// <summary>
+    /// 「読み → 語」の組が、普通の語の代わりにならないものか: 絵文字・顔文字の辞書の語は全部、普通の補助辞書の語は、かなも漢字も 1 字も無いもの (NAND・★・ー)。
+    /// 変換中の Delete の守り (要件 140) が、「ほかの語が残っている」と数えないために使う。両方の辞書にある組は、普通の補助辞書の語として文字で見る (<see cref="IsEmojiChoice"/> と同じ)。
+    /// </summary>
+    internal bool IsEnglishOrSymbol(string reading, string word) =>
+        IsPlainPair(reading, word) ? !HasKanaOrKanji(word) : _emojiPairs.Contains((reading, word));
+
+    /// <summary>かな (半角カタカナも) か漢字を 1 字でも含むか。ー や 々 だけのものは記号とみなす (含まない)。</summary>
+    internal static bool HasKanaOrKanji(string text) =>
+        text.EnumerateRunes().Any(r => r.Value is >= 0x3041 and <= 0x3096 or >= 0x30A1 and <= 0x30FA or >= 0xFF66 and <= 0xFF6F or >= 0xFF71 and <= 0xFF9D
+            or >= 0x3400 and <= 0x4DBF or >= 0x4E00 and <= 0x9FFF or >= 0xF900 and <= 0xFAFF or >= 0x20000 and <= 0x3FFFF);
+
+    /// <summary>
     /// 要件 075: 確定した文節 (読み → 候補) が、学習しない絵文字・顔文字の候補か。助詞つきの文節 (えがおが → 😊が) は、助詞を外した形でも調べる。
     /// 対象: 絵文字辞書にある組で、語が Unicode の絵文字を含む、または 2 文字以上の顔文字。
     /// 対象外: 1 文字の記号 (★ ° € 矢印・括弧)、普通の補助辞書にも同じ組がある語。
@@ -203,6 +215,9 @@ public sealed class CandidateDictionary
     // 絵文字を学習しない判定の範囲まで変わるので分けてある。どれかが別のものの末尾になる組は無いので、当たる語尾は 1 つだけ
     private static readonly string[] AsciiWordEndings = ["では", "にも", "には", "とは", "でも", "だった", "でした"];
 
+    /// <summary>補助辞書の語の後ろに付く語尾の全部 (語だけの "" も)。どれか 1 つを外せば、辞書にある組になる。</summary>
+    internal static readonly string[] AllEndings = [.. Endings, .. AsciiWordEndings];
+
     /// <summary>
     /// <see cref="Endings"/> では当たらない読みを、語 + では・だった など (りなっくす|では → Linuxでは) として引く (要件 138)。
     /// 普通の補助辞書の英字を含む語だけ。漢字の語は変換エンジンが出し、絵文字は あくまでも に 😈 が出るなど余計な候補が増えるので足さない。
@@ -219,10 +234,4 @@ public sealed class CandidateDictionary
         }
         return [];
     }
-
-    /// <summary>
-    /// <paramref name="text"/> が、要件 138 で足す候補 (英字の語 + では・だった など) と同じ文字か。
-    /// 変換中の Delete の守り (要件 072) が、この候補を「ほかの語が残っている」と数えないために使う。
-    /// </summary>
-    internal bool IsAsciiWordWithEnding(string reading, string text) => LookupAsciiWords(reading).Contains(text);
 }
