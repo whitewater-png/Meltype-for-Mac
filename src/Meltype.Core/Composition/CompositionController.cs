@@ -2929,7 +2929,7 @@ public sealed partial class CompositionController
     }
 
     /// <summary>
-    /// 変換中の Delete で外した (読み, 文字) を候補から除く (要件 072)。外した語を 1 つずつ、外したあとの先頭の候補がかな系でないときだけ除く
+    /// 変換中の Delete で外した (読み, 文字) を候補から除く (要件 072)。外した語を 1 つずつ、外したあとの先頭の普通の語がかな系でないときだけ除く
     /// (<see cref="CanHide"/>)。<paramref name="keep"/> は今選んでいる候補で、外さない。
     /// </summary>
     private List<string> FilterHidden(string reading, List<string> candidates, string? keep = null)
