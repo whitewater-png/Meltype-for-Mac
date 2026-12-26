@@ -196,6 +196,27 @@ public sealed class CandidateDictionary
                 return words.Select(w => w + rest).ToList();
             }
         }
+        return LookupAsciiWords(reading);
+    }
+
+    // 英字を含む語 (りなっくす → Linux) の後ろにだけ、ほかに付いていてよい語尾 (要件 138)。Endings に足すと、登録語・専門用語集・
+    // 絵文字を学習しない判定の範囲まで変わるので分けてある。どれかが別のものの末尾になる組は無いので、当たる語尾は 1 つだけ
+    private static readonly string[] AsciiWordEndings = ["では", "にも", "には", "とは", "でも", "だった", "でした"];
+
+    /// <summary>
+    /// <see cref="Endings"/> では当たらない読みを、語 + では・だった など (りなっくす|では → Linuxでは) として引く (要件 138)。
+    /// 普通の補助辞書の英字を含む語だけ。漢字の語は変換エンジンが出し、絵文字は あくまでも に 😈 が出るなど余計な候補が増えるので足さない。
+    /// </summary>
+    private IReadOnlyList<string> LookupAsciiWords(string reading)
+    {
+        foreach (var ending in AsciiWordEndings)
+        {
+            if (!reading.EndsWith(ending, StringComparison.Ordinal)) continue;
+            var head = reading[..^ending.Length];
+            // 2 文字以下の読みは普通の語と重なりやすい (なん|でも → NaNでも、たす|には → TASには、ぴん|とは → pingとは) ので使わない。損: らん|では → LANでは は出ない
+            if (head.Length < 3 || !_entries.TryGetValue(head, out var words)) return [];
+            return words.Where(w => w.Any(char.IsAsciiLetter) && IsPlainPair(head, w)).Select(w => w + ending).ToList();
+        }
         return [];
     }
 }
