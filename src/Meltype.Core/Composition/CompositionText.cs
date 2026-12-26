@@ -1349,18 +1349,19 @@ public sealed class CompositionText
         new SegmentsConditions(
             final, PrecedingEnglish, FollowingEnglish, PrecedingEnglishSentence, PrecedingWordStart, CompositionDetector.IsNewlineAfter(PrecedingTail),
             PrecedingOpener, KanaInput, CodeApp(), LaughterAfterKana, EnglishContinuation, EffectiveLevel, _detector.Memory?.Version ?? -1,
-            CompositionDetector.IsNumberAfter(PrecedingTail), SymbolWidth(), Punctuation()),
+            CompositionDetector.IsNumberAfter(PrecedingTail), SymbolWidth(), Punctuation(), AfterPlainArgument),
         _detector.Memory, _detector.SpellChecker);
 
     /// <summary>
     /// 区間分けの結果を決める条件のうち、打った内容・学習とスペルチェッカーの参照以外のもの (要件 111)。値で比べる (record struct の ==)。
     /// Final から MemoryVersion までは、今までの文字列の鍵の後半 (前後・判定の強さ・学習の版) と同じ並び。
     /// AfterNumber・SymbolWidth・Punctuation は文字列の鍵に無かったもの (区間分けが読む: 数字の直後の判定・/ : などの幅・数字の後ろの , を読点にするときの字)。
+    /// AfterPlainArgument は要件 139 で足した (後ろの語を英語に寄せるか)。
     /// </summary>
     internal readonly record struct SegmentsConditions(
         bool Final, bool? PrecedingEnglish, bool? FollowingEnglish, bool PrecedingEnglishSentence, bool PrecedingWordStart, bool AfterNewline,
         string? PrecedingOpener, bool KanaInput, bool CodeApp, bool LaughterAfterKana, bool EnglishContinuation, DetectionLevel Level, int MemoryVersion,
-        bool AfterNumber, SymbolWidthStyle SymbolWidth, PunctuationStyle Punctuation);
+        bool AfterNumber, SymbolWidthStyle SymbolWidth, PunctuationStyle Punctuation, bool AfterPlainArgument);
 
     /// <summary>区間分けの覚えの鍵 (要件 111)。<see cref="SameAs"/> で比べる。入力途中の子音は入っていない (<see cref="Segments"/> が別に比べる)。</summary>
     internal readonly struct SegmentsCacheKey(
@@ -1512,7 +1513,9 @@ public sealed class CompositionText
         if (final && CommandNameInput(units, frozen, pendingFrozen) is { } command) return [new CompositionSegment(true, "", command)];
         if (frozen == 0 && !pendingFrozen)
         {
-            var segments = _detector.Segment(units, Pending, PrecedingEnglish, FollowingEnglish, EffectiveLevel, PrecedingEnglishSentence, KanaInput, final, PrecedingWordStart, PrecedingOpener, CompositionDetector.IsNewlineAfter(PrecedingTail), CompositionDetector.IsNumberAfter(PrecedingTail), CodeApp(), AfterCommand);
+            // コマンドの後ろの n も、打ち終わりで ん に変えず、見えているとおり英字にする (rm n log。要件 139)
+            if (final && IsLoneNArgument) return [new CompositionSegment(true, "", "n")];
+            var segments = _detector.Segment(units, Pending, PrecedingEnglishFor(units), FollowingEnglish, EffectiveLevel, PrecedingEnglishSentence, KanaInput, final, PrecedingWordStart, PrecedingOpener, CompositionDetector.IsNewlineAfter(PrecedingTail), CompositionDetector.IsNumberAfter(PrecedingTail), CodeApp(), AfterCommand);
             return NumberedRedirect(units, segments, final) ?? segments;
         }
         var result = new List<CompositionSegment>();
@@ -1604,6 +1607,40 @@ public sealed class CompositionText
     private string? CommandNameInput(IReadOnlyList<CompositionUnit> units, int frozen, bool pendingFrozen) =>
         frozen == 0 && !pendingFrozen && !KanaInput && EffectiveLevel != DetectionLevel.Manual && PrecedingWordStart && CodeApp() &&
         string.Concat(units.Select(u => u.Raw)) + Pending is var command && CompositionDetector.CommandNames.Contains(command) ? command : null;
+
+    /// <summary>前の文字が、変換するかなの無い引数 (x・v2・gpg。<see cref="PlainArgument"/>) を空白つきで確定したものか。Controller が渡す (要件 139)。既定は false。</summary>
+    public Func<string?, bool> EndsWithPlainArgument { get; set; } = _ => false;
+
+    /// <summary>
+    /// 変換するかなの無い引数を空白つきで確定した、そのすぐ後ろか (API v2 |)。
+    /// 記号・オプション・ファイル名には英語の語 (コマンド) の後ろとして働くが、文字・数字で始まる語は、日本語の文の続きかもしれないので英語に寄せない
+    /// (API v2 de kaku の で、API v2 a-kaibu の あー、API v2 60fpsmade の まで)。
+    /// </summary>
+    private bool AfterPlainArgument => EndsWithPlainArgument(PrecedingTail);
+
+    private bool? PrecedingEnglishFor(IReadOnlyList<CompositionUnit> units) =>
+        (units.Count > 0 ? units[0].Raw : Pending) is [var first, ..] && char.IsAsciiLetterOrDigit(first) && AfterPlainArgument ? null : PrecedingEnglish;
+
+    /// <summary>コード系アプリで、同じ行の英語の語 (コマンド) と空白のすぐ後ろから打っているか (grep |x)。字下げした行の頭は含まない。</summary>
+    private bool AfterCommandOnThisLine => AfterCommand && !CompositionDetector.IsNewlineAfter(PrecedingTail);
+
+    /// <summary>コマンドの後ろに打った n 1 文字か (rm n log)。行の頭の n は、今までどおり ん。</summary>
+    public bool IsLoneNArgument => Mode == DisplayMode.Auto && !KanaInput && EffectiveLevel != DetectionLevel.Manual && AfterCommandOnThisLine && Raw == "n";
+
+    /// <summary>
+    /// コード系アプリで、打ち終わりの形で見ても打ったままの半角で、変換するかなの無い語 (x・xf・file2・v1.0.0) なら、その文字。違えば null (要件 139)。
+    /// 1 番目の候補は打ったままの文字なので、候補を選び直さずに続けて打ったら、Space は引数の区切りだったとみて空白を入れる (grep x log が grep xlog になっていた)。
+    /// コマンドの後ろでは英字を含む語、行の頭などほかの語の頭では英字だけの語 (gpg・k)。英単語 + 数字 (iphone15) は、行の頭では今までどおり (要件 030)。
+    /// 打っている途中の見え方では決めない: 途中だけ英字に見える de・no まで英字になる (Claude Code de kaku)。
+    /// </summary>
+    public string? PlainArgument()
+    {
+        if (Mode != DisplayMode.Auto || KanaInput || EffectiveLevel == DetectionLevel.Manual || !CodeApp()) return null;
+        var raw = Raw;
+        if (!raw.Any(char.IsAsciiLetter)) return null;
+        var allowed = AfterCommandOnThisLine ? raw.All(c => c is > ' ' and <= '~') : PrecedingWordStart && raw.All(char.IsAsciiLetter);
+        return allowed && Display(final: true) == raw ? raw : null;
+    }
 
     /// <summary>打ち終わりの区分が、一覧のコマンド名 1 区間 (コード系アプリで英字に確定する) か。確定し直しの対象から除くために Controller が見る。</summary>
     public bool IsCommandName => Mode == DisplayMode.Auto && CommandNameInput(_units, FrozenCount(_units), PendingFrozen(FrozenCount(_units), _units.Count)) is not null;

@@ -482,6 +482,7 @@ public sealed partial class CompositionController
         _host = host;
         _options = options ?? new CompositionOptions();
         _text.CodeApp = () => _options.CodeApp();
+        _text.EndsWithPlainArgument = EndsWithPlainArgument;
         _text.Level = () => _options.Level();
         _text.TypoCorrector = _options.RomajiTypos;
         // よく使う日本語の読み (kyouha = 今日は) は、一度英字にして確定しただけでは英語として覚えない。
@@ -1114,6 +1115,7 @@ public sealed partial class CompositionController
         _lastCommitTime = long.MinValue / 2;
         ClearCorrectable();
         _lastWord = null;
+        _plainArguments.Clear();
     }
 
     /// <summary>入力言語が対象外になったとき。判定を止め、未処理のキー・クリックは順番どおりに通す。</summary>
@@ -1277,20 +1279,22 @@ public sealed partial class CompositionController
                 // 英語と判定した語で終わっているなら、変換ではなく確定して空白を入れる
                 // (日本語の部分は、ライブ変換が ON なら漢字にして、OFF なら見えているかなのまま確定)。
                 // 数字だけ (1、12) は、前が英文なら確定して空白 (I have 2 cats)。それ以外は変換して ① 一 Ⅰ などの候補を出す。
-                if (_text.IsAlphanumericAt(final: true) && !DigitsStartConversion())
+                // コマンドの後ろの n (rm n log) は、x・file2 と同じく変換の形にする (下の最後の分岐。要件 139)
+                if (_text.IsAlphanumericAt(final: true) && !DigitsStartConversion() && !_text.IsLoneNArgument)
                 {
                     Commit(suffix: " ", fixEnglish: true);
                 }
                 // chosen は文節を見ない: 固定した文節を含む確定は CommitText が確定し直しを記録しない。Esc で戻った後の古い文節で誤って真にしない (R45 任意 1)
                 // 打ち直しの後ろに残した文節 (本家 #972) も確定に含める (CommitText は _retypeSuffix を捨てるので、ここで足す)。
                 // 後ろに日本語があれば、この確定は英語で終わっていない (Commit() と同じ補正。次の数字だけの Space を「英文の後ろ」と誤らない。Q18)
-                else if (EndsWithEnglish(final: true)) CommitText(TakeFixedClauses() + FixEnglishTypo(_text.RenderSegments(final: true, _options.LiveConversion() ? Convert : null)) + SuffixText + " ", english: !SuffixHasJapanese, _text.TypedRaw, ChosenByUser(clausesInUse: false), hasEnglish: true, hasJapanese: SuffixHasJapanese || _text.Segments(final: true).Any(s => !s.IsEnglish), SegmentRaws(converting: false));
+                else if (EndsWithEnglish(final: true) && !_text.IsLoneNArgument) CommitText(TakeFixedClauses() + FixEnglishTypo(_text.RenderSegments(final: true, _options.LiveConversion() ? Convert : null)) + SuffixText + " ", english: !SuffixHasJapanese, _text.TypedRaw, ChosenByUser(clausesInUse: false), hasEnglish: true, hasJapanese: SuffixHasJapanese || _text.Segments(final: true).Any(s => !s.IsEnglish), SegmentRaws(converting: false));
                 else if (_text.Mode == DisplayMode.Auto && _detector.IsEnglishAtWordEnd(_text.Raw, _options.Level())) CommitText(TakeFixedClauses() + FixEnglishTypo(_text.Raw) + SuffixText + " ", english: !SuffixHasJapanese, _text.Raw, ChosenByUser(clausesInUse: false), hasEnglish: true, hasJapanese: SuffixHasJapanese);
                 else
                 {
                     // Space で変換した = 語の後に空白を打とうとした、とも取れる (確定し直して英語にするときに空白を足す)。
                     _spaceStartedConversion = true;
                     StartConversion();
+                    _spaceBeforeNext = _text.PlainArgument();
                 }
                 return;
             case VirtualKeys.Back:
@@ -1467,7 +1471,7 @@ public sealed partial class CompositionController
         _text.PrecedingEnglish = _lastCommitEnglish;
         _atLineStart = _precedingText is { Length: > 0 } && EndsAtLineStart(_precedingText);
         UpdateLearningContext();
-        _text.PrecedingEnglishSentence = _lastCommitEnglish == true && IsEnglishSentence(_lastCommitText);
+        _text.PrecedingEnglishSentence = _lastCommitEnglish == true && IsEnglishSentenceBeyondArguments(_lastCommitText);
         // 保護区間 (/tmp/foo) を始めてよいか: 自分の確定の末尾で決める (日本語を確定した直後の /fuka は守らない)。確定が無い・分からなければ語の頭
         _text.PrecedingTail = _precedingText;
         _text.FollowingEnglish = null;
@@ -1482,7 +1486,7 @@ public sealed partial class CompositionController
                 _text.PrecedingEnglish = LanguageOf(before);
                 _atLineStart = before.Length == 0 || EndsAtLineStart(before);
                 UpdateLearningContext();
-                _text.PrecedingEnglishSentence = IsEnglishSentence(before);
+                _text.PrecedingEnglishSentence = IsEnglishSentenceBeyondArguments(before);
                 _text.PrecedingTail = before;
             }
             _followingText = after;
@@ -1490,6 +1494,54 @@ public sealed partial class CompositionController
             UpdateView();
         });
     }
+
+    // ---- 変換するかなの無い引数 (要件 139) ----
+
+    /// <summary>Space で始めた変換が、変換するかなの無い引数 (x・file2) のものなら、その文字 (<see cref="CompositionText.PlainArgument"/>)。違えば null。変換中だけ意味を持つ (次の変換を始めるときに消す)。</summary>
+    private string? _spaceBeforeNext;
+
+    /// <summary>
+    /// 次の文字・数字・Tab・貼り付けなどで続けたら (暗黙の確定)、打った空白を入れて確定する場面か。Enter・Esc・BackSpace・もう 1 回の Space は今までどおり
+    /// (Space を押した時点で確定すると、次の Enter がアプリに届き、ターミナルでは実行、チャットでは送信になる)。
+    /// 候補を選び直した後と、前に選んだ候補・略入力の候補が 1 番目に出て、見えているのが打ったままの文字でないときは、今までどおり空白を入れない。
+    /// </summary>
+    private bool ContinuesWithSpace =>
+        _converting && _spaceBeforeNext is { } argument && !_clauses.Any(c => c.Changed) && string.Concat(_clauses.Select(c => c.Text)) == argument;
+
+    /// <summary>
+    /// この入力欄で、空白つきで確定した引数の綴り (x・v2・gpg)。英単語とは限らないので、後ろの語を英語に寄せず、英文の語にも数えない。メモリの中だけで、保存しない。
+    /// </summary>
+    private readonly HashSet<string> _plainArguments = new(StringComparer.Ordinal);
+
+    private const int MaxPlainArguments = 200;
+
+    private void CommitPlainArgument(string argument)
+    {
+        Diagnostics.Log.Decision($"変換するかなが無いので、引数の区切りとみて空白を入れました: {Diagnostics.Log.Text(argument)}");
+        CommitText(argument + " ", english: true, argument, hasEnglish: true, plainArgument: true);
+        if (_plainArguments.Count >= MaxPlainArguments) _plainArguments.Clear();
+        _plainArguments.Add(argument);
+        // 自分の記録では、前の行の語とつながることがある (Terminal.app は Enter を IME に渡さないので、log⏎ の後の x は logx)。その綴りも覚える
+        _plainArguments.Add(WordsOfLastLine(_lastCommitText!)[^1]);
+    }
+
+    /// <summary>最後の行を空白で区切った語。</summary>
+    private static string[] WordsOfLastLine(string text) => text[(text.LastIndexOfAny(['\n', '\r']) + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>
+    /// 前の文字が、空白つきで確定した引数 (API v2 |) で終わるか。後ろに記号だけ・数字だけの語 (API v2 - |・kill s 5) があってもよい。
+    /// 空白で終わらなくてもよい: Terminal.app では、記号や数字で終わる行の次の行も、自分の記録ではすぐ後ろに見える。
+    /// </summary>
+    private bool EndsWithPlainArgument(string? text)
+    {
+        if (_plainArguments.Count == 0 || text is null) return false;
+        return WordsOfLastLine(text).LastOrDefault(word => _plainArguments.Contains(word) || !word.All(c => c is > ' ' and <= '~' && !char.IsAsciiLetter(c))) is { } last &&
+            _plainArguments.Contains(last);
+    }
+
+    /// <summary>英文の途中か (<see cref="IsEnglishSentence"/>)。空白つきで確定した引数は、英文の語に数えず、除いた残りで見る (x Slack の後ろの to を と と読む)。</summary>
+    private bool IsEnglishSentenceBeyondArguments(string? text) => IsEnglishSentence(text) &&
+        (_plainArguments.Count == 0 || IsEnglishSentence(string.Join(' ', WordsOfLastLine(text!).Where(word => !_plainArguments.Contains(word))) + " "));
 
     /// <summary>前の文字が行頭か (改行で終わる。その後ろが空白だけでもよい)。</summary>
     private static bool EndsAtLineStart(string before)
@@ -1692,6 +1744,9 @@ public sealed partial class CompositionController
             // (選んだ文を Shift+Space で再変換したときは、何も打っていないので、最初から番号で選べる)
             case var typed when VirtualKeys.IsDigit(typed) && !shift && !_candidatesMoved && !_reconvertRomaji && _options.TypeDigitsAfterConversion():
                 return false;
+            // 変換するかなの無い引数 (cat x 2) のすぐ後の数字は、候補の番号ではなく次の引数。候補を動かした後は、番号で選べる (要件 139)
+            case var next when VirtualKeys.IsDigit(next) && !_candidatesMoved && ContinuesWithSpace:
+                return false;
             // 候補ウィンドウの番号どおりに選んで、そのまま確定する (範囲外の番号はキーだけ消費して何もしない)。
             // 縦の一覧は、見えている 1 行目から数える (一覧を動かすと番号が振り直されるため。要件 119)。格子は先頭から数える。
             case var digit when VirtualKeys.IsDigit(digit) && !shift:
@@ -1848,6 +1903,7 @@ public sealed partial class CompositionController
         if (_headCount == 0 && _text.Mode == DisplayMode.Auto && _text.KeepLoneHyphen()) return false;
         if (_headCount == 0 && _text.Mode == DisplayMode.Auto && _text.KeepSymbolsOnly()) return false; // 記号だけ (要件 055)。Space と同じく変換を始めない
         _text.FixTypos();
+        if (_text.IsLoneNArgument) return true; // コマンドの後ろの n。Space と同じく変換の形にする (要件 139)
         var commitsAlphanumeric = _text.IsAlphanumericAt(final: true) && !DigitsStartConversion();
         return !commitsAlphanumeric && !EndsWithEnglish(final: true) && !(_text.Mode == DisplayMode.Auto && _detector.IsEnglishAtWordEnd(_text.Raw, _options.Level()));
     }
@@ -1971,7 +2027,8 @@ public sealed partial class CompositionController
     /// </summary>
     private void EndConversionForNewInput()
     {
-        if (!_options.ContinueAfterConversion())
+        // 引数の後ろの空白 (grep x |log) は、変換後も続けて入力する設定でも、その場で確定して入れる (要件 139)
+        if (!_options.ContinueAfterConversion() || ContinuesWithSpace)
         {
             Commit(implicitly: true);
             BeginComposition();
@@ -2066,6 +2123,7 @@ public sealed partial class CompositionController
     /// </summary>
     private void StartConversion(bool preferJapanese = false)
     {
+        _spaceBeforeNext = null;
         _tabStartedConversion = false;
         _gridCandidates = false;
         _candidateListTop = 0;
@@ -3489,6 +3547,11 @@ public sealed partial class CompositionController
 
     private void Commit(string suffix = "", bool fixEnglish = false, bool implicitly = false)
     {
+        if (implicitly && ContinuesWithSpace)
+        {
+            CommitPlainArgument(_spaceBeforeNext!);
+            return;
+        }
         var converting = _converting && _clauses.Count > 0;
         // 変換後も続けて入力: 固定した文節 + 未変換の文節 (変換していなければ、表示のまま)。
         var fixedOnly = !converting && _headCount > 0;
@@ -4350,7 +4413,7 @@ public sealed partial class CompositionController
     /// 今確定しようとしている語 (raw) で文脈がはっきりしたら、直前に確定した英語とも日本語とも読める語を確定し直す。
     /// 例: 「i」を Space で「胃」にした後に want と打つ → 「I want」、「sushi 」の後に「がすき」 → 「すしがすき」。
     /// </summary>
-    private void CorrectPreviousCommit(string raw, bool english)
+    private void CorrectPreviousCommit(string raw, bool english, string text)
     {
         if (_correctable.Count == 0 || !_options.AutoCorrect()) return;
         var previous = _correctable[^1];
@@ -4373,6 +4436,10 @@ public sealed partial class CompositionController
         {
             // 日本語をひと続きに打っても英字のままの語 (data・issue) と、英字と覚えた語は、分けて打っても英字のまま (dataを確認。要件 135)。
             if (previous.KeepEnglish) return;
+            // コード系アプリで、打ったままの半角で確定した語 (b・v2) は、日本語が続いたとは限らない。前の語は、よく使う日本語の読み (OK sore v2 の それ) と
+            // 助詞 (Claude Code no v2 の の) のときだけ戻し、ほかの英単語 (npm run b の run) と 1 文字の a・i (cp a b) は戻さない (要件 139)
+            if (_options.CodeApp() && text.TrimEnd(' ') == raw && _detector.IsCommonJapanese?.Invoke(previous.Raw) != true &&
+                !Particles.Contains(_detector.Romaji.ConvertForDisplay(previous.Raw.ToLowerInvariant(), final: true))) return;
             // 英語の機能語のすぐ後ろで確定した語 (Are you・I want to go) は、後ろに日本語が続いても英語のまま (Are you すし？)。
             if (StaysEnglishAfterFunctionWord(previous)) return;
             // 英語で確定した語を日本語に (Space で空白を入れていたら取る)。
@@ -4603,7 +4670,7 @@ public sealed partial class CompositionController
     }
 
     /// <summary>確定して入力する。英語だったか日本語だったか・確定した文字列を、次の入力の文脈として覚えておく。</summary>
-    private void CommitText(string text, bool english, string raw = "", bool chosen = false, bool hasEnglish = false, bool hasJapanese = false, SegmentRawSet? raws = null)
+    private void CommitText(string text, bool english, string raw = "", bool chosen = false, bool hasEnglish = false, bool hasJapanese = false, SegmentRawSet? raws = null, bool plainArgument = false)
     {
         _escReverted = false;
         var spaceIntended = _spaceStartedConversion;
@@ -4656,7 +4723,7 @@ public sealed partial class CompositionController
             raws = new SegmentRawSet([raw], [], JapaneseWord: false);
         }
         else if (!hadFixed && !fromToggle && TryRevertPairedInfinitive(raw, english, pendingRevert)) { /* 戻した。この語はふつうに日本語で確定する */ }
-        else if (!hadFixed && !fromToggle) CorrectPreviousCommit(raw, english);
+        else if (!hadFixed && !fromToggle) CorrectPreviousCommit(raw, english && !plainArgument, text);
         // 英語とも日本語とも読める語を、文脈を決めずに (選び直さずに) 確定したときだけ、後で確定し直せるようにしておく。
         if (!hadFixed && !fromToggle && !chosen && !afterFirstSound && !commandName && _detector.IsAmbiguousWord(raw))
         {

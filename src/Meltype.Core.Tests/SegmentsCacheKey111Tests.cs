@@ -505,6 +505,16 @@ internal static class SegmentsCacheKey111Tests
         OnlyTheNewKeyNotices(text, "句読点 (、 → ，)", () => text.Punctuation = () => PunctuationStyle.Comma, "100、", "100，");
     }
 
+    /// <summary>要件 139 で足した条件: 前の語が、空白つきで確定した引数 (API v2 |) だと分かると、後ろの語を英語に寄せない。</summary>
+    [Test]
+    public static void AfterPlainArgument_NotInLegacyKey_ChangesTheNextWord()
+    {
+        var argument = false;
+        var text = new CompositionText(NewDetector()) { CodeApp = () => true, PrecedingEnglish = true, PrecedingTail = "API v2 ", EndsWithPlainArgument = _ => argument };
+        foreach (var c in "made") text.Append(c);
+        OnlyTheNewKeyNotices(text, "変換するかなの無い引数の後ろ", () => argument = true, "made", "まで");
+    }
+
     [Test]
     public static void SymbolWidth_NotInLegacyKey_ChangesTheColonBetweenDigits()
     {
