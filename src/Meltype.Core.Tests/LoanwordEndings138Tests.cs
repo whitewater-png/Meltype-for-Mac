@@ -56,11 +56,10 @@ internal static class LoanwordEndings138Tests
     public static void Req138_AllAsciiWords_AcceptEveryEnding()
     {
         var dictionary = CandidateDictionary.Load(null);
-        var words = AsciiWords().Where(w => w.Reading.Length >= 2).ToList();
+        var words = AsciiWords().Where(w => w.Reading.Length >= 3).ToList();
         Assert.True(words.Count > 1000, "補助辞書の英字の語: " + words.Count);
-        // 語尾の頭まで含む長い語 (えふで|は・しーと|は) が前から当たる読みは、今までの結果のまま (足さない)
         var missing = (from w in words from e in NewEndings
-                       where !dictionary.Contains((w.Reading + e.Kana)[..^1]) && !dictionary.Lookup(w.Reading + e.Kana).Contains(w.Word + e.Kana)
+                       where !dictionary.Lookup(w.Reading + e.Kana).Contains(w.Word + e.Kana)
                        select w.Reading + e.Kana + " → " + w.Word + e.Kana).ToList();
         Assert.True(missing.Count == 0, missing.Count + " 件出ない: " + string.Join("、", missing.Take(20)));
     }
@@ -76,11 +75,18 @@ internal static class LoanwordEndings138Tests
         foreach (var (reading, longer) in new[] { ("えふでは", "えふで"), ("しーとは", "しーと"), ("ぽすとは", "ぽすと") })
             Assert.Equal(string.Join("|", dictionary.Lookup(longer).Select(w => w + "は")), string.Join("|", dictionary.Lookup(reading)), reading + ": 長い語が先");
         // 新しい語尾で足すのは英字の語だけ。漢字・絵文字・顔文字は足さない (あくまでも に 😈 を出さない)
-        foreach (var reading in new[] { "はしでは", "えがおでは", "あくまでも", "いかにも", "からには", "なかにも" })
+        foreach (var reading in new[] { "はしでは", "えがおでは", "あくまでも", "いかにも", "からには", "なかにも", "おねがいでした", "がっくりでした", "おやすみでは" })
             Assert.Equal("", string.Join("|", dictionary.Lookup(reading)), reading);
-        // 語尾でない続きには足さない。1 文字の読みにも足さない
+        // 2 文字以下の読みには足さない (何でも・足すには・ピントは に、NaNでも・TASには・pingとは を付けない)
+        foreach (var reading in new[] { "なんでも", "なんにも", "たすには", "あいとは", "ぴんとは", "ででは", "でには" })
+            Assert.Equal("", string.Join("|", dictionary.Lookup(reading)), reading);
+        // 語尾でない続きには足さない
         foreach (var reading in new[] { "りなっくすではない", "りなっくすだったら", "りなっくすでし", "りなっくすしんだった", "では", "でも" })
             Assert.True(!dictionary.Lookup(reading).Any(w => w.StartsWith("Linux", StringComparison.Ordinal) || w.EndsWith("では", StringComparison.Ordinal)), reading + ": " + string.Join("|", dictionary.Lookup(reading)));
+        // 利用者の candidates.txt と同じ読み込み (AddText) の語にも効く
+        var own = new CandidateDictionary();
+        own.AddText("てすとご TestWord 試験語");
+        Assert.Equal("TestWordでは", string.Join("|", own.Lookup("てすとごでは")), "利用者の補助辞書");
         // Enter の確定・Space のあと Enter の確定は変わらない
         foreach (var (typed, expected) in new[] { ("rinakkusudeha\n", "りなっくすでは"), ("rinakkusudeha \n", "りなっくすでは"), ("nandemo \n", "なんでも") })
         {

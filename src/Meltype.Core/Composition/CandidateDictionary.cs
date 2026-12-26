@@ -213,8 +213,8 @@ public sealed class CandidateDictionary
         {
             if (!reading.EndsWith(ending, StringComparison.Ordinal)) continue;
             var head = reading[..^ending.Length];
-            // 1 文字の読みは、その読みだけの文節のときだけ (Lookup と同じ)
-            if (head.Length < 2 || !_entries.TryGetValue(head, out var words)) return [];
+            // 2 文字以下の読みは普通の語と重なりやすい (なん|でも → NaNでも、たす|には → TASには、ぴん|とは → pingとは) ので使わない。損: らん|では → LANでは は出ない
+            if (head.Length < 3 || !_entries.TryGetValue(head, out var words)) return [];
             return words.Where(w => w.Any(char.IsAsciiLetter) && IsPlainPair(head, w)).Select(w => w + ending).ToList();
         }
         return [];
