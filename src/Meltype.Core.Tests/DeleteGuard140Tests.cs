@@ -111,12 +111,12 @@ internal static class DeleteGuard140Tests
     });
 
     [Test]
-    public static void Req140_Delete_KeepsTheWord_WhenOnlyABundledPhraseSymbolRemains()
+    public static void Req140_Delete_KeepsTheWord_WhenOnlyABundledPhraseRemains()
     {
-        // 同梱の語句 (phrases.txt) の記号 (なかてん → ・)。登録した語の後ろに残るのが、それと、かなだけのとき
+        // 同梱の語句 (phrases.txt) の英単語 (ぶいあーるちゃっと → VRChat。補助辞書には無い)。登録した語の後ろに残るのが、それと、かなだけのとき
         var dictionary = new UserDictionary(null);
-        dictionary.Add("なかてん", "仲店");
-        Keeps("nakatenn", "なかてん", "仲店", "・", dictionary);
+        dictionary.Add("ぶいあーるちゃっと", "仮想空間");
+        Keeps("buia-ruchatto", "ぶいあーるちゃっと", "仮想空間", "VRChat", dictionary);
     }
 
     /// <summary>「時計を見る」「新しい時計を買った」を、本物の変換エンジンと同じ所で文節に分ける。</summary>
@@ -290,10 +290,10 @@ internal static class DeleteGuard140Tests
     public static void Req140_EnglishOrSymbol_LooksAtTheWordAndItsSource()
     {
         var dictionary = new CandidateDictionary();
-        dictionary.AddText("てすと TEST 試験 𠮷 㐂 神 １２３ テ ｦ ﾝ ぁ ー ｰ 々 × (笑)");
+        dictionary.AddText("てすと TEST 試験 𠮷 㐂 \uFA19 １２３ テ ｦ ﾝ ぁ ー ｰ 々 × (笑)");
         dictionary.AddTabText("てすと\t😀\t(´～｀)ｵﾔｽﾐ\t(笑)\nわらい\t(笑)");
         foreach (var word in new[] { "TEST", "１２３", "ー", "ｰ", "々", "×", "😀", "(´～｀)ｵﾔｽﾐ" }) Assert.True(dictionary.IsEnglishOrSymbol("てすと", word), word + " は、英単語か記号");
-        foreach (var word in new[] { "試験", "𠮷", "㐂", "神", "テ", "ｦ", "ﾝ", "ぁ" }) Assert.True(!dictionary.IsEnglishOrSymbol("てすと", word), word + " は、普通の語");
+        foreach (var word in new[] { "試験", "𠮷", "㐂", "\uFA19", "テ", "ｦ", "ﾝ", "ぁ" }) Assert.True(!dictionary.IsEnglishOrSymbol("てすと", word), word + " は、普通の語");
         Assert.True(!dictionary.IsEnglishOrSymbol("てすと", "ABC"), "辞書に無い組は、見分けの外");
         Assert.True(dictionary.IsEnglishOrSymbol("わらい", "(笑)") && !dictionary.IsEnglishOrSymbol("てすと", "(笑)"), "絵文字の辞書の語でも、補助辞書に同じ組があれば普通の語 (要件 075 と同じ)");
     }
