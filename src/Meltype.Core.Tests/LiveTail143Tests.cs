@@ -139,18 +139,29 @@ internal static class LiveTail143Tests
     }
 
     /// <summary>
-    /// 受け入れる変化: 見えている文字を基準に働くキーも、ふつうの日本語の語と同じになる。今日は を確定した後の fuji は、↓ で変換が始まり (確定してカーソルが動いていた)、
-    /// 設定「Esc で一段ずつ戻す」の Esc で、打ったローマ字に戻る (入力ごと消えていた)。
+    /// 一緒に変わる動き: 見えている文字を基準に働くキーも、ふつうの日本語の語 (nihon) と同じになる。今日は を確定した後の fuji は、矢印で変換が始まり (確定して矢印がアプリに渡っていた)、
+    /// 設定「Esc で一段ずつ戻す」の Esc で、打ったローマ字に戻る (入力ごと消えていた)。判定の強さ「手動」では、英字に直す提案 (Tab → doha) が出ない。
     /// </summary>
     [Test]
-    public static void Req143_Accepted_ArrowAndEscActOnWhatIsShown()
+    public static void Req143_KeysActOnWhatIsShown()
     {
-        var arrow = Typed("fuji", "今日は");
-        arrow.Press(VirtualKeys.Down);
-        Assert.True(arrow.Host.Document.Length == 0 && arrow.Host.View is { Converting: true }, $"↓ で変換を始める: 「{arrow.Host.Document}」");
-        var escape = Typed("fuji", "今日は", k => k.EscStepsBack = true);
-        escape.Press(VirtualKeys.Escape);
-        Assert.Equal("fuji", escape.Showing, "Esc 1 回で、打ったローマ字に戻る");
+        foreach (var word in new[] { "nihon", "fuji" })
+        {
+            foreach (var arrow in new[] { VirtualKeys.Left, VirtualKeys.Right, VirtualKeys.Up, VirtualKeys.Down })
+            {
+                var k = Typed(word, "今日は");
+                k.Press(arrow);
+                Assert.True(k.Host.Document.Length == 0 && k.Host.View is { Converting: true }, $"{word} + 矢印 {arrow:X2} で変換を始める: 「{k.Host.Document}」");
+            }
+            var escape = Typed(word, "今日は", k => k.EscStepsBack = true);
+            escape.Press(VirtualKeys.Escape);
+            Assert.Equal(word, escape.Showing, $"{word} + Esc で、打ったローマ字に戻る");
+        }
+        foreach (var (typed, offer) in new[] { ("ko-doha", null), ("kyouhajira", null), ("kyouhanoti", null), ("kyouhanotio", "notio"), ("kyouhanotion", "notion") })
+        {
+            var hint = Typed(typed, setup: k => k.Level = Meltype.Config.DetectionLevel.Manual).Host.View!.Hint;
+            Assert.True(offer is null ? !hint.Contains("英字に)") : hint.Contains($"Tab → {offer} (英字に)"), $"{typed} の「手動」の提案: {hint}");
+        }
     }
 
     /// <summary>英単語のすぐ後ろ (空白なし) の での は、Deno ではない。Enter でも Space でも英字のまま確定していた。</summary>
