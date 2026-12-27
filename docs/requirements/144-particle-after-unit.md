@@ -105,7 +105,7 @@ Space で変換したときと、ライブ変換の表示に出る。「だけ�
 | 査読員が、壊れそうな形を狙って作った打鍵 | 12,668 | 161 (歯科 + 予約・会・先生・駅前 などと「ない」を機械的に組み合わせたもの 99、辞書の珍しい語 36、いないと・いないな など 10、ほか 16)。良くなった (か、どちらでもない) のは 1,592 |
 | 登録した苗字・MC・DJ・CM + 名前 (友也・朋子・紗英・菜乃花 など) | 210 | 6 (変わったのは 27。悪くなったのは 香坂万里小路 → 香坂までの工事・香坂スラ子 → 香坂すら小 など、苗字の後ろではまず打たない語)。名前を覚えた状態の 18 打鍵では 0 |
 
-実装 (main `d8fc7114` の上) で、Core のテストは全部通り (1897 / 1897)、`tools/eval-compare.sh` も broken 0 だった。
+実装 (要件 145 までの main `2113a2fc` を取り込んだもの) で、Core のテストは全部通り (1912 / 1912)、`tools/eval-compare.sh` も broken 0 だった。
 
 ## 比べて、採らなかったやり方
 | やり方 | 分かったこと |
@@ -190,7 +190,7 @@ Space で変換したときと、ライブ変換の表示に出る。「だけ�
   - 決まりだけを、変換エンジンを通さずに確かめる表 (足した): `Req144_Rules_WordBefore`・`Req144_Rules_WhatFollowsTheParticle`・`Req144_Rules_ShikaAfterWord`
 - [x] 条件を 1 つずつ外すと、どれも上のテストのどれかが落ちる (製品のコードを、条件のまとまりごとに 96 通りに壊して確かめた。落ちなかったものは、テストの例を足すか、要らない条件として外した。続きの文字の 1 つ 1 つは、決まりだけの表で守る)
 - [x] 正解表 (`eval/cases`): 足さない (Core の偽のエンジンでは漢字にならない)。`number-unit-133.tsv` の `5minsshika`・`100mldake200ml` は今も当たっていて、そのまま守りになる
-- [x] 回帰なし: `tools/eval-compare.sh` は broken 0 / fixed 0、Core のテストは 1897 / 1897、`mac/build.sh --no-install` は成功 (刈り込みの警告 0)。`Meltype --self-test` 293 件・`MeltypeDictionary --self-test` 449 件 PASS、`tools/check-mac-aot-settings.py` は FAIL 0
+- [x] 回帰なし: `tools/eval-compare.sh` は broken 0 / fixed 0、Core のテストは 1912 / 1912 (要件 145 までの main を取り込んだ状態。main は 1887)、`mac/build.sh --no-install` は成功 (刈り込みの警告 0)。`Meltype --self-test` 293 件・`MeltypeDictionary --self-test` 449 件 PASS、`tools/check-mac-aot-settings.py` は FAIL 0
 - [x] **本物の変換エンジンで確かめる** (偽のエンジンでは、azooKey の答えが変わったことに気づけない)。打鍵と期待の表 `eval/kanji/after-typed-word-144.tsv` (1,736 行) を、製品の経路で main と打ち比べた。直った数は、承認のときの案 B と同じ。悪くなったのは、上の表に書いた 5 つ (4 と 1) だけで、承認のときより少ない。計測の口 (`ViewProbe`) のソースと使い方は共有メモにある (下の記録の欄)
 - [x] 文書: `docs/KNOWN_LIMITS.md` に、残る形 (非目標と、案 B の「損」「残る」) を 1 行 (K124)
 
