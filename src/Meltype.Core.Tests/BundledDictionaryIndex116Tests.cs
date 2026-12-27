@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Yukishiro
 
 using System.Diagnostics;
-using System.Runtime;
 using Meltype.Composition;
 using Meltype.Detection;
 
@@ -161,6 +160,12 @@ internal static class BundledDictionaryIndex116Tests
         // 同梱のファイルを読んで作った辞書が、作った後に持ち続けるメモリ (GC の後)。今までの形と比べる。
         // 目安の見積もり (要件 116): 意味 4.7 MB → 1.8 MB、英訳 8.5 MB → 2.3 MB。ぶれに強いように、今までの形の 6 割を上限にする。
         // 実装の前は MeaningDictionary・TranslationDictionary が今までの形そのものなので、ほぼ 10 割になり外れる。
+        // 先に、大きさの分かっている物で数え方を確かめる: 10 MB の配列と、1 つ 64 バイトの配列 10 万個 (入れ物を足して 7,200,024 バイト)
+        foreach (var (size, make) in new (long, Func<object>)[] { (10 * 1024 * 1024, () => new byte[10 * 1024 * 1024]), (7_200_024, () => Enumerable.Range(0, 100_000).Select(_ => new byte[40]).ToArray()) })
+        {
+            var counted = Retained(make);
+            Assert.True(Math.Abs(counted - size) < size / 20, $"数え方が違う: {size:N0} バイトの物が {counted:N0} バイト");
+        }
         var legacyMeanings = Retained(() => LegacyMeaningDictionary.Parse(MeaningsText));
         var meanings = Retained(() => MeaningDictionary.Parse(MeaningsText));
         var legacyTranslations = Retained(() => LegacyTranslationDictionary.Parse(TranslationsText));
@@ -199,11 +204,7 @@ internal static class BundledDictionaryIndex116Tests
 
     // ---- 比べ方 ----
 
-    /// <summary>
-    /// make が作ったものが、GC の後に持ち続けるメモリ。前後とも、すき間を詰めてから数える。
-    /// 詰めずに数えると、片付けた後のすき間も「使っている」に入り、前に流したテストしだいで値が変わる
-    /// (減った後の量が -7.33 MB と出たまま通っていて、要件 144 のテストが前に増えたら、減っているのに落ちた)。
-    /// </summary>
+    /// <summary>make が作ったものが、GC の後に持ち続けるメモリ。</summary>
     private static long Retained(Func<object> make)
     {
         var before = LiveBytes();
@@ -213,15 +214,18 @@ internal static class BundledDictionaryIndex116Tests
         return after - before;
     }
 
+    /// <summary>
+    /// GC の後に残っている物の大きさ。GC の報告の、置き場の大きさからすき間を引いた値を使う。
+    /// GC.GetTotalMemory は使わない: 置き場の空きを含む概算で、10 MB の配列が 6.10 MB と出ることもある。前に流したテストしだいで値が変わり、
+    /// 減った後の量が -7.33 MB と出たまま通っていて、要件 144 のテストが前に増えたら、減っているのに落ちた。
+    /// </summary>
     private static long LiveBytes()
     {
-        for (var i = 0; i < 2; i++)
-        {
-            GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
-            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
-            GC.WaitForPendingFinalizers();
-        }
-        return GC.GetTotalMemory(forceFullCollection: false);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        var info = GC.GetGCMemoryInfo(GCKind.FullBlocking);
+        return info.HeapSizeBytes - info.FragmentedBytes;
     }
 
     /// <summary>意味の辞書の引き方 (今までの形と新しい形を同じ手順で比べるため)。</summary>
