@@ -515,6 +515,24 @@ internal static class SegmentsCacheKey111Tests
         OnlyTheNewKeyNotices(text, "変換するかなの無い引数の後ろ", () => argument = true, "made", "まで");
     }
 
+    /// <summary>要件 147 で足した条件: 英単語のすぐ後ろの made・demo は、前の語で決まる (my|demo は英字、web|demo は でも)。</summary>
+    [Test]
+    public static void PrecedingTail_NotInLegacyKey_ChangesTheWordAfterEnglish()
+    {
+        var text = new CompositionText(NewDetector()) { PrecedingEnglish = true, PrecedingTail = "my" };
+        foreach (var c in "demo") text.Append(c);
+        OnlyTheNewKeyNotices(text, "前の語 (my → web)", () => text.PrecedingTail = "web", "demo", "でも");
+    }
+
+    /// <summary>要件 143 で足した条件: 前の文字が英字なら、すぐ後ろの deno を での と読む。GitHub/ と GitHub は、旧い鍵に入る条件 (前が英語・語の頭でない など) が同じ。</summary>
+    [Test]
+    public static void AfterLetter_NotInLegacyKey_ChangesDeno()
+    {
+        var text = new CompositionText(NewDetector()) { PrecedingEnglish = true, PrecedingTail = "GitHub/" };
+        foreach (var c in "deno") text.Append(c);
+        OnlyTheNewKeyNotices(text, "前の文字が英字 (GitHub/ → GitHub)", () => text.PrecedingTail = "GitHub", "deno", "での");
+    }
+
     [Test]
     public static void SymbolWidth_NotInLegacyKey_ChangesTheColonBetweenDigits()
     {

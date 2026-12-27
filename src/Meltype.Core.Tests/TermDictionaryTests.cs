@@ -248,17 +248,15 @@ internal static class TermDictionaryTests
     public static void Terms_FiftyThousandWords_StayFast()
     {
         var text = Synthetic(50000);
-        GC.Collect();
-        var before = GC.GetTotalMemory(true);
         var stopwatch = Stopwatch.StartNew();
         var dictionary = new UserDictionary(null, builtIn: false);
         dictionary.LoadTerms([text]);
         var load = stopwatch.ElapsedMilliseconds;
-        var after = GC.GetTotalMemory(true);
-        GC.KeepAlive(dictionary);
+        // プロセス全体のメモリの差は、先に走ったテストで 0.7〜19.5 MB と動くので、辞書から参照をたどって数える (HeldMemory)。
+        var held = HeldMemory.BytesOf(dictionary);
         Assert.True(dictionary.TermCount >= 49000, "5 万行 (同じ読み・語の重複を除く) を読めた: " + dictionary.TermCount);
         Assert.True(load < 3000, $"5 万語の読み込みと索引作成が遅すぎる: {load} ms");
-        Assert.True(after - before < 100L * 1024 * 1024, $"5 万語のメモリが大きすぎる: {(after - before) / 1024 / 1024} MB");
+        Assert.True(held < 100L * 1024 * 1024, $"5 万語のメモリが大きすぎる: {held / 1024 / 1024} MB");
 
         // 1 キーごとの処理 (Split・Lookup・予測) を 1000 回ずつ
         var sentence = string.Concat(Enumerable.Repeat("きょうはてんきがよいのでさんぽにいきます", 2)); // 38 文字
@@ -273,7 +271,7 @@ internal static class TermDictionaryTests
         var splitEmpty = Time(() => empty.Split(sentence));
         var predict = Time(() => dictionary.PredictTerms("あ").ToList());
         var lookup = Time(() => { dictionary.Lookup("あいうえお"); dictionary.LookupTermCandidates("あいう"); });
-        Console.WriteLine($"  [規模] 5 万語 読み込み {load} ms / メモリ増 {(after - before) / 1024.0 / 1024:F1} MB / Split {split} µs (語 0 件 {splitEmpty} µs) / 予測 {predict} µs / Lookup {lookup} µs");
+        Console.WriteLine($"  [規模] 5 万語 読み込み {load} ms / メモリ {held / 1024.0 / 1024:F1} MB / Split {split} µs (語 0 件 {splitEmpty} µs) / 予測 {predict} µs / Lookup {lookup} µs");
         // 実際のキー入力 (ライブ変換 + 予測) で、1 キーあたりの平均時間を語 0 件と比べる
         double PerKey(UserDictionary d)
         {

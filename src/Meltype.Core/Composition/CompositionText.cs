@@ -182,7 +182,7 @@ public sealed class CompositionText
                    // 語の頭の大文字の X 1 文字 (SNS の X) も、次の文字と合わせて小書き文字 (xn = ん・xa = ぁ) にしない。
                    !(last.Raw is "X" && IsLoneCapitalX(_units.Count - 1, last.Raw)) &&
                    // 英単語の最後の t (commit の t) も、続けて打った s と合わせて ts (つ) にしない。
-                   !(last.Raw is "t" or "T" && _pending.Length > 0 && _pending[0] is 's' or 'S' && EndsWithEnglishWordFromUnit(_units.Count, tsuFollows: true)))
+                   !(last.Raw is "t" or "T" && _pending.Length > 0 && _pending[0] is 's' or 'S' && EndsWithEnglishWordFromUnit(_units.Count, tsuFollows: true, capitalS: _pending[0] is 'S')))
             {
                 pulled.Insert(0, last.Raw);
                 _units.RemoveAt(_units.Count - 1);
@@ -198,7 +198,7 @@ public sealed class CompositionText
             // (commit + suru・site → こっみつる・こっみつぃて ではなく commitする・commitして)。
             // 読めない子音がいくつか残っていても同じ (reflect + sareta の ct + s → reflectされた。refェcつァれた になっていた。本家 #77、P45-3)。
             if (_pending.Length >= 1 && _pending[^1] is 't' or 'T' && c is 's' or 'S' && _pending.ToString().All(char.IsAsciiLetter) &&
-                EndsWithEnglishWordFromUnit(_units.Count, _pending.ToString(), tsuFollows: true))
+                EndsWithEnglishWordFromUnit(_units.Count, _pending.ToString(), tsuFollows: true, capitalS: c is 'S'))
             {
                 foreach (var letter in _pending.ToString()) _units.Add(new CompositionUnit(letter.ToString(), letter.ToString()));
                 _pending.Clear();
@@ -563,12 +563,12 @@ public sealed class CompositionText
     /// 単位 start から最後の t までを、t + s の つ まで含めて読むと日本語の語かその頭になるか
     /// (shitsumon の しつ、teishutsu の しゅつ)。前の かな から読んでもよい (ochitsuku の おちつ)。本家 35beb60 (P45-11)。
     /// </summary>
-    private bool ReadsAsJapaneseWithTsu(int start, int count, string extra)
+    private bool ReadsAsJapaneseWithTsu(int start, int count, string extra, bool capitalS)
     {
         var last = count;
         if (extra.Length == 0 && count > start && _units[count - 1].Raw is "t" or "T") last = count - 1;
         else if (extra is not ("t" or "T")) return false;
-        if (ReadsAsJapaneseAfterParticle(start, last)) return true;
+        if (ReadsAsJapaneseAfterParticle(start, last) || (!capitalS && ReadsAsJapaneseAcrossEnding(start, last))) return true;
         var kana = "";
         for (var i = last - 1; i >= 0; i--)
         {
@@ -600,6 +600,38 @@ public sealed class CompositionText
         return _detector.IsJapaneseWordOrPrefix(reading) || TypoCorrector?.IsReadingPrefix(reading) == true;
     }
 
+    /// <summary>
+    /// 英単語 (単位 start から last の前まで + 最後の t) の頭が、前の かな から続く言葉 (て・から・ます・です・た・な・ば・なら・たら・より・でしょう・ましょう・ません) の終わりで、
+    /// 残り + t + s の つ が日本語の語かその頭になるか (たべ|te|a|t の teat、だ|ka|ra|t の karat、たべま|su|i|t の suit、で|sho|u|t の shout)。要件 153。
+    /// 得: 食べて熱い・だから作る・食べますいつも・でしょうつまり・すみませんつまり が英字に割れない。
+    /// 損: かな のすぐ後ろに空白なしで続けた karat・teat・tenet・bait・rebait・taut と、で・ま の後ろの shout・suit、ま の後ろの sent、から などの後ろの bats、ば の後ろの huts は、する・複数形の s が続くと割れる
+    /// (あとでshoutする → あとでしょうつる)。語の頭・空白の後ろ・大文字を含む綴り (Shoutsuru、shoutSuru) は今までどおり英単語。
+    /// ね (neat) と、名詞のすぐ後ろ (それいご|あつい の goat) は、英単語を守るため対象にしない。
+    /// </summary>
+    private bool ReadsAsJapaneseAcrossEnding(int start, int last)
+    {
+        if (start < 1 || !IsKanaUnit(_units[start - 1])) return false;
+        for (var i = start; i < last; i++)
+        {
+            if (!IsKanaUnit(_units[i]) || _units[i].Raw.Any(char.IsAsciiLetterUpper)) return false;
+        }
+        // れば + いつ (re|ba|i|t の rebait)
+        if (last == start + 3) return IsRebaUnits(start) && _units[start + 2].Kana == "い";
+        if (last != start + 2) return false;
+        var (before, head, next) = (_units[start - 1].Kana, _units[start], _units[start + 1]);
+        // 言葉の終わりが英単語の中にある: から + つ、でしょう・ましょう + つ、ません (n 1 つ) + つ。か は ka だけ (ca で打った carat は英単語のまま)
+        if (head.Raw == "ka" && next.Kana == "ら") return true;
+        if (head.Kana == "しょ" && next.Kana == "う" && before is "で" or "ま") return true;
+        if (head.Kana == "せ" && next is { Kana: "ん", Raw: "n" } && before == "ま") return true;
+        // 言葉の終わりが英単語の頭の 1 音: て + あつ・ねつ、ます + いつ、た + うつ、なら + ばつ、より + おつ
+        if (head.Kana is not ("て" or "た" or "な" or "ば") && (before + head.Kana) is not ("ます" or "です" or "から" or "なら" or "たら" or "より")) return false;
+        var reading = next.Kana + "つ";
+        return _detector.IsJapaneseWordOrPrefix(reading) || TypoCorrector?.IsReadingPrefix(reading) == true;
+    }
+
+    /// <summary>単位 i から れ|ば (re|ba) と続くか。れば + いつ の中の bait を、長い英単語 rebait の終わりとみて英字に残さないために使う (要件 153)。</summary>
+    private bool IsRebaUnits(int i) => i >= 0 && i + 1 < _units.Count && _units[i].Raw == "re" && _units[i + 1].Raw == "ba";
+
     private static bool IsParticleUnit(CompositionUnit unit) =>
         unit.Kana is "も" or "は" or "が" or "を" or "に" or "で" or "と" or "の" or "へ" or "や" && unit.Raw.All(char.IsAsciiLetter);
 
@@ -629,7 +661,7 @@ public sealed class CompositionText
         return false;
     }
 
-    private bool EndsWithEnglishWordFromUnit(int count, string extra = "", bool tsuFollows = false)
+    private bool EndsWithEnglishWordFromUnit(int count, string extra = "", bool tsuFollows = false, bool capitalS = false)
     {
         var letters = extra;
         for (var i = count - 1; i >= 0 && _units[i].Raw.Length > 0 && _units[i].Raw.All(char.IsAsciiLetter); i--)
@@ -643,7 +675,7 @@ public sealed class CompositionText
             // ただし、その断片 (ment) が知っている英単語で、さらに前へ伸ばした並び (unemployment・empowerment) も知っている英単語なら、断片は長い語の終わりなので日本語とは見ない
             // (P46-20 が ment・dent・pant を読みの頭として飛ばし、main の規則 (伸ばす音の u から始まる語・同梱の一覧にない母音 1 つの単位から始まる語を見ない) が長い語を飛ばすと、
             // どちらも見られずに t と s が つ にまとまった。5 回目の統合の確認)
-            if (tsuFollows && ReadsAsJapaneseWithTsu(i, count, extra) && !IsPartOfLongerEnglishWord(i, letters)) continue;
+            if (tsuFollows && ReadsAsJapaneseWithTsu(i, count, extra, capitalS) && (IsRebaUnits(i - 1) || !IsPartOfLongerEnglishWord(i, letters))) continue;
             // 英字の並びの途中にある母音 1 つの単位 (kyo|u、sense|i) から始まる語は、同梱の一覧の語 (IsBundledEnglishWord) のときだけ見る。
             // 実機の NSSpellChecker は、日本語の音の途中から始まる短い語 (kyo|u|mo|l の umol) も英単語と答えるので、きょうも + like の
             // l を英字に残し、kyoumolike が きょumolいけ になっていた。変更前の条件に AND を 1 つ足しただけなので、l・x・t を英字に
@@ -1349,7 +1381,7 @@ public sealed class CompositionText
         new SegmentsConditions(
             final, PrecedingEnglish, FollowingEnglish, PrecedingEnglishSentence, PrecedingWordStart, CompositionDetector.IsNewlineAfter(PrecedingTail),
             PrecedingOpener, KanaInput, CodeApp(), LaughterAfterKana, EnglishContinuation, EffectiveLevel, _detector.Memory?.Version ?? -1,
-            CompositionDetector.IsNumberAfter(PrecedingTail), SymbolWidth(), Punctuation(), AfterPlainArgument),
+            CompositionDetector.IsNumberAfter(PrecedingTail), SymbolWidth(), Punctuation(), AfterPlainArgument, PrecedingTail, AfterLetter),
         _detector.Memory, _detector.SpellChecker);
 
     /// <summary>
@@ -1357,11 +1389,13 @@ public sealed class CompositionText
     /// Final から MemoryVersion までは、今までの文字列の鍵の後半 (前後・判定の強さ・学習の版) と同じ並び。
     /// AfterNumber・SymbolWidth・Punctuation は文字列の鍵に無かったもの (区間分けが読む: 数字の直後の判定・/ : などの幅・数字の後ろの , を読点にするときの字)。
     /// AfterPlainArgument は要件 139 で足した (後ろの語を英語に寄せるか)。
+    /// PrecedingTail は要件 147 で足した (英単語のすぐ後ろの made・demo を、前の語で決める)。
+    /// AfterLetter は要件 143 で足した (すぐ後ろの deno を での と読むか)。
     /// </summary>
     internal readonly record struct SegmentsConditions(
         bool Final, bool? PrecedingEnglish, bool? FollowingEnglish, bool PrecedingEnglishSentence, bool PrecedingWordStart, bool AfterNewline,
         string? PrecedingOpener, bool KanaInput, bool CodeApp, bool LaughterAfterKana, bool EnglishContinuation, DetectionLevel Level, int MemoryVersion,
-        bool AfterNumber, SymbolWidthStyle SymbolWidth, PunctuationStyle Punctuation, bool AfterPlainArgument);
+        bool AfterNumber, SymbolWidthStyle SymbolWidth, PunctuationStyle Punctuation, bool AfterPlainArgument, string? PrecedingTail, bool AfterLetter);
 
     /// <summary>区間分けの覚えの鍵 (要件 111)。<see cref="SameAs"/> で比べる。入力途中の子音は入っていない (<see cref="Segments"/> が別に比べる)。</summary>
     internal readonly struct SegmentsCacheKey(
@@ -1515,7 +1549,7 @@ public sealed class CompositionText
         {
             // コマンドの後ろの n も、打ち終わりで ん に変えず、見えているとおり英字にする (rm n log。要件 139)
             if (final && IsLoneNArgument) return [new CompositionSegment(true, "", "n")];
-            var segments = _detector.Segment(units, Pending, PrecedingEnglishFor(units), FollowingEnglish, EffectiveLevel, PrecedingEnglishSentence, KanaInput, final, PrecedingWordStart, PrecedingOpener, CompositionDetector.IsNewlineAfter(PrecedingTail), CompositionDetector.IsNumberAfter(PrecedingTail), CodeApp(), AfterCommand);
+            var segments = _detector.Segment(units, Pending, PrecedingEnglishFor(units), FollowingEnglish, EffectiveLevel, PrecedingEnglishSentence, KanaInput, final, PrecedingWordStart, PrecedingOpener, CompositionDetector.IsNewlineAfter(PrecedingTail), CompositionDetector.IsNumberAfter(PrecedingTail), CodeApp(), AfterCommand, PrecedingTail, AfterLetter);
             return NumberedRedirect(units, segments, final) ?? segments;
         }
         var result = new List<CompositionSegment>();
@@ -1533,10 +1567,11 @@ public sealed class CompositionText
         else if (frozen < units.Count || _pending.Length > 0)
         {
             var precedingEnglish = result[^1].IsEnglish;
+            var precedingTail = PrecedingTail + string.Concat(result.Select(s => s.IsEnglish ? s.Raw : s.Kana));
             foreach (var segment in _detector.Segment([.. units.Skip(frozen)], Pending, precedingEnglish, FollowingEnglish, EffectiveLevel,
                          PrecedingEnglishSentence && precedingEnglish, KanaInput, final,
                          // 1 音確定のあとの続きは、直前の単位が空白・開きの記号のときだけ語の頭 (確定した 1 音の直後の /ashita は守らない)
-                         CompositionDetector.IsWordBoundaryRaw(units[frozen - 1].Raw), codeApp: CodeApp())) Add(segment);
+                         CompositionDetector.IsWordBoundaryRaw(units[frozen - 1].Raw), codeApp: CodeApp(), precedingTail: precedingTail)) Add(segment);
         }
         return result;
     }
@@ -1834,7 +1869,7 @@ public sealed class CompositionText
     {
         if (Mode != DisplayMode.Auto || EffectiveLevel != DetectionLevel.Manual || IsNumeric) return null;
         var suggested = _detector.Segment(_units, Pending, PrecedingEnglish, FollowingEnglish, DetectionLevel.Balanced, PrecedingEnglishSentence, KanaInput, startsWord: PrecedingWordStart, precedingOpener: PrecedingOpener, afterNewline: CompositionDetector.IsNewlineAfter(PrecedingTail), afterNumber: CompositionDetector.IsNumberAfter(PrecedingTail),
-            codeApp: CodeApp(), afterCommand: AfterCommand);
+            codeApp: CodeApp(), afterCommand: AfterCommand, precedingTail: PrecedingTail, afterLetter: AfterLetter);
         if (!suggested.Any(s => s.IsEnglish) || suggested.SequenceEqual(Segments())) return null;
         return string.Join(" ", suggested.Where(s => s.IsEnglish).Select(s => s.Raw));
     }
@@ -1849,7 +1884,7 @@ public sealed class CompositionText
     public bool PrecedingEnglishSentence { get; set; }
 
     /// <summary>
-    /// キャレットの前の確定済みの文字列 (語の頭と開きの記号を決めるのに、末尾の 1 文字だけ使う)。無い・分からないなら null。
+    /// キャレットの前の確定済みの文字列 (語の頭と開きの記号は、末尾の 1 文字で決める。要件 147 は最後の 2 語を見る)。無い・分からないなら null。
     /// 入力欄・自分の確定の記録から Controller が決める。
     /// </summary>
     public string? PrecedingTail { get; set; }
@@ -1866,6 +1901,9 @@ public sealed class CompositionText
     /// コード系アプリでは、前の文字が日本語 (ASCII 以外) でなければ語の頭 (Terminal.app は Enter を IME に渡さず、ls⏎ のあとも記録の末尾が ls のままなので)。
     /// </summary>
     public bool PrecedingWordStart => CompositionDetector.IsWordStartAfter(PrecedingTail, CodeApp());
+
+    /// <summary>キャレットの前の文字が英字か (Zoom|deno。要件 143)。コード系アプリでは、前の行の語かもしれないので false (<see cref="PrecedingWordStart"/>)。</summary>
+    private bool AfterLetter => !PrecedingWordStart && char.IsAsciiLetter(PrecedingTail![^1]);
 
     /// <summary>キャレットの前の文字が開きの記号なら、その記号 (保護区間の範囲を、対応する閉じの記号までにする)。無ければ null。</summary>
     public string? PrecedingOpener => CompositionDetector.OpenerBefore(PrecedingTail);
@@ -1989,8 +2027,13 @@ public sealed class CompositionText
                 // 後ろに別の区間 (英字など) が続くなら、変換する区間の右は入力欄の後ろの文字ではない (要件 051: 右文脈を渡さない)
                 ConvertingBeforeMore = segments.Skip(i + 1).Any(s => s.IsEnglish ? s.Raw.Length > 0 : s.Kana.Length > 0);
                 ConvertingAfterEnglish = i > 0 && segments[i - 1].IsEnglish;
+                ConvertingAfter = builder.ToString();
                 try { builder.Append(convert(kana)); }
-                finally { ConvertingBeforeMore = ConvertingAfterEnglish = false; }
+                finally
+                {
+                    ConvertingBeforeMore = ConvertingAfterEnglish = false;
+                    ConvertingAfter = "";
+                }
             }
             else builder.Append(kana);
             builder.Append(pending);
@@ -2003,6 +2046,9 @@ public sealed class CompositionText
 
     /// <summary><see cref="RenderSegments"/> が区間を変換している最中で、その区間のすぐ前が英語の区間のとき true (要件 141)。</summary>
     internal bool ConvertingAfterEnglish { get; private set; }
+
+    /// <summary><see cref="RenderSegments"/> が区間を変換している最中の、その区間より前の表示 (要件 144)。変換していないときは空。</summary>
+    internal string ConvertingAfter { get; private set; } = "";
 
     /// <summary>
     /// 確定のときの区間分け (RenderSegments と同じ): 区間と、確定したときのかな (日本語の区間のみ。語末の n は ん にし、読み切れない子音は英字のまま後ろに付ける)。

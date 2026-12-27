@@ -53,7 +53,7 @@ scope: core
   - `Compare_CatchesAChangedOrderOfTheSameKey` (対照): 同梱の辞書の同じ書き方の 2 行を入れ替えたものと元を比べると、上の比べ方が違いを出す (比べ方が、重複の順番の崩れを捕まえられる)。
   - `BundledCounts_SameAsTheExpandedForm`: `Count` が今までと同じ。既定のコンストラクターは空の辞書。
   - `Meanings_DuplicateKeys_KeepTheFileOrderEvenWhenApart`・`Meanings_MissingEmptyAndCase`・`Meanings_LineRules_SameAsTheOldParse`・`Meanings_Stems_FirstWordWins_AndWholeWordsComeFirst`・`Translations_DuplicatesMissingEmptyAndCase`: 小さい辞書で、離れた重複の順番・無い語・空・大文字小文字・全角半角・半角カタカナ・CRLF と行末の `\r` が 2 つ・`#` の行・タブの足りない行・4 列目・空の書き方・BOM・サロゲートペア・ひとりのサロゲート・意味が空の行・語幹の先勝ちと語そのものの優先を、期待する値と、今までの形との比較の両方で確かめる。
-  - `BundledDictionaries_UseMuchLessResidentMemory`: 同梱のファイルを読んで作った辞書が GC の後に持ち続けるメモリ (`GC.GetTotalMemory(true)` の前後の差。ファイルを読むところから測る) が、今までの形の 6 割未満 (見積もりは 意味 約 4 割・英訳 約 3 割。ぶれに強いように緩くした)。数字は `[規模]` の行に出す。
+  - `BundledDictionaries_UseMuchLessResidentMemory`: 同梱のファイルを読んで作った辞書が GC の後に持ち続けるメモリ (`GC.GetTotalMemory(true)` の前後の差。ファイルを読むところから測る) が、今までの形の 6 割未満 (見積もりは 意味 約 4 割・英訳 約 3 割。ぶれに強いように緩くした)。数字は `[規模]` の行に出す。 (2026-12-27 から、測り方だけを `HeldMemory.BytesOf` (辞書から参照をたどって数える) に替えた。`GC.GetTotalMemory` の差は、先に走ったテストで値が動いて落ちることがあったため。上限の 6 割は変えていない。今の値は 意味 4.51 → 1.72 MB・英訳 8.22 → 2.18 MB)
   - `BundledDictionaries_EachLookupStaysFast`: 同梱の 2 つの辞書の全部の書き方で引いたときの 1 回の平均が 50 µs 未満 (目安は数 µs。CI の遅い機械でも通るように緩くした)。
   - 実装の前に外れること: `BundledDictionaries_UseMuchLessResidentMemory` は、実装の前は `MeaningDictionary`・`TranslationDictionary` が今までの形そのものなので、比がほぼ 1 になり外れる。結果を比べるテストは実装の前も通る (守りのテスト)。比べ方が違いを捕まえられることは対照のテストで示す。
 - [ ] 要件 112 のテスト (`SessionWarmup112Tests`、先読みした辞書と今読んだ辞書で同じ打鍵の結果が同じ・読むのは 1 回) が今までどおり通る (CI で確かめる)。
