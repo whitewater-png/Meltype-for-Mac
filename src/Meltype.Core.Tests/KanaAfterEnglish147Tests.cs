@@ -186,7 +186,7 @@ internal static class KanaAfterEnglish147Tests
         foreach (var (typed, before) in new[]
         {
             ("made", "I "), ("demo", "this is a "), ("made", "Zoom\n"), ("demo", "Zoom "), ("made", "(PDF)"),
-            ("handmade", null), ("Handmade", null), ("Homemade", null), ("made", "hand"), ("hand-made", null), ("(PDF)made", null), ("(PDF)dashi", null), ("dashi", "(PDF)"), ("live-demo", null), ("live_demo", null), ("liveDemo", null), ("childNode", null), ("childnode", null), ("rootnode", null),
+            ("handmade", null), ("Handmade", null), ("Homemade", null), ("MyHandmade", null), ("made", "hand"), ("hand-made", null), ("(PDF)made", null), ("(PDF)dashi", null), ("dashi", "(PDF)"), ("live-demo", null), ("live_demo", null), ("liveDemo", null), ("childNode", null), ("childnode", null), ("rootnode", null),
             ("https://example.com/livedemo", null), ("https://example.com/60fpsdemo", null), ("https://github.com/Foo/livedemo", null), ("https://example.com/PDFmade", null), ("docs/livedemo", null), ("/tmp/livedemo", null), ("Desktop/custommade", null), ("src/Components/webdemo", null), ("src/Livedemo", null),
             ("livedemo", "docs/"), ("livedemo", "https://example.com/"), ("demo", "info@web"), ("#livedemo", null), ("my-livedemo", null), ("my-Livedemo", null), ("my-2made", null), ("-livedemo", null), ("www.example.webdemo", null), ("this.livedemo", null), ("mydemo", null), ("thisdemo", null), ("darkmode", null), ("landingpage", null),
         })
@@ -202,7 +202,7 @@ internal static class KanaAfterEnglish147Tests
         // 語だけを打った形は、前から かな
         foreach (var (typed, kana) in Endings) Assert.Equal(kana, Typed(typed + "\n").Host.Document, typed);
         // 英文の途中の 1 語の綴り。Space で変換を始めない (始めると、空白が消えて前後の語まで崩れる)
-        foreach (var typed in new[] { "I made it", "I love Google. Livedemo is ready", "I use Zoom, Livedemo and Slack", "I use example.livedemo today", "Homemade cookies", "I like selfmade things", "I like Livedemo things", "The Livedemo is ready", "Our Custommade shoes", "the custommade one", "we have a webdemo today", "I saw the webdemo and it was good" })
+        foreach (var typed in new[] { "I made it", "I love Google. Livedemo is ready", "I use Zoom, Livedemo and Slack", "It's Livedemo", "I use example.livedemo today", "Homemade cookies", "I like selfmade things", "I like Livedemo things", "The Livedemo is ready", "Our Custommade shoes", "the custommade one", "we have a webdemo today", "I saw the webdemo and it was good" })
         {
             Assert.Equal(typed, Typed(typed + "\n").Host.Document, typed);
         }

@@ -176,6 +176,8 @@ macOS のスペルチェッカーの本物の答えを、Core のテスト用キ
 - F10 で英字に戻しても覚えないので、同じ綴りは毎回 F10 が要る。
 - くっつけた綴りを途中で確定すると、次に英単語を確定しても英字に戻らない: `live` Enter `demo` Enter `Google` → liveでもGoogle (いまは livedemoGoogle)。
 - 数字や記号の語をはさんだ英文は、英文の途中と見ない (前からの限界): `In 2026, livedemo is ready` → In 2026, liveでもis ready。
+- the・my などの後ろで、綴りの前に記号が付いた形: `the key=livedemo is ready` → the key=liveでもis ready。
+- 数字で終わる語 + Space + `made`: 英文の `iPhone15 made in China` は、いまの「iPhone15made in China」(空白が消える) から「iPhone15までいんChina」になる。どちらも正しくない。
 - 長い URL を途中で確定して、続きを打つ形: 直前の文字は 20 文字までしか見ないので、URL と分からなくなる。`https://github.com/whitewater/iPhone` Enter `demo` → …iPhoneでも (名前とはっきり分かる語の後ろだけ)。
 - 点でつないだ名前でも、最後の綴りが拡張子と同じか、知らない語なら、拡張子とみてかなになる: `com.example.appdemo` → com.example.appでも。
 - ローマ字の文の再変換で、2 文字の語か `-` の入った語 + made があると、英文でも候補が出る: `usmade shoes are nice` → usまで shoes are nice (Esc で元に戻る)。

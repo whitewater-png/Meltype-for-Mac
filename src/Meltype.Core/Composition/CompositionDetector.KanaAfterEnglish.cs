@@ -56,9 +56,10 @@ public sealed partial class CompositionDetector
         if (symbols.Contains(":/", StringComparison.Ordinal) || symbols.Contains('@') || symbols.Contains('#') && !isNumber) return false;
         // 数字と記号だけの並び (100、10/5、2026-10-05) に、英語の綴りは続かない
         if (!token.Any(char.IsAsciiLetter)) return true;
-        // つなげて 1 語の英単語 (Hand|made) と、英文の中でしか使わない語のすぐ後ろ (my|demo)。1 文字の I・A は名前のことがある。- の入った決まった語 (log-in) は除く
+        // つなげて 1 語の英単語 (Hand|made。MyHand|made は最後の大文字から) と、英文の中でしか使わない語のすぐ後ろ (my|demo)。1 文字の I・A は名前のことがある。- の入った決まった語 (log-in) は除く
         var gap = start > 0 ? token[start - 1] : from > 0 ? before[from - 1] : '\0';
-        if (name.All(char.IsAsciiLetter) && (name + typed).ToLowerInvariant() is var joined && (IsBundledEnglishWord(joined) || IsSpellWord(joined))) return false;
+        var last = name[Math.Max(0, name.AsSpan().LastIndexOfAnyInRange('A', 'Z'))..];
+        if (last.All(char.IsAsciiLetter) && (last + typed).ToLowerInvariant() is var joined && (IsBundledEnglishWord(joined) || IsSpellWord(joined))) return false;
         if (IsSentenceOnlyWord(name) && name is not ("I" or "A") && !IsHyphenatedEnglishWord(token.ToLowerInvariant())) return false;
 
         // 1 つ前の語。空白か - で区切ったもの (Visual Studio |Code、Hello-|Work)
@@ -66,10 +67,10 @@ public sealed partial class CompositionDetector
         var earlier = afterSpace ? before[..from].TrimEnd(' ', '\u00a0') : gap == '-' ? token[..(start - 1)] : "";
         var previous = earlier[(earlier.LastIndexOfAny([' ', '\u00a0', '\u3000', '\t', '\n', '\r', '-', '/']) + 1)..];
         // 名前とはっきり分かる語: 拡張子つき (readme.md)、途中に大文字がある (PDF・iPhone)、大文字のある語 + - + 数字 (GPT-4)、
-        // 大文字で始まる固有名詞 (Zoom)、大文字で始まる語が続いた名前 (Visual Studio Code。Google. Live のように、間に記号があれば別の文)
+        // 大文字で始まる固有名詞 (Zoom)、大文字で始まる語が続いた名前 (Visual Studio Code。Google. や It's のような、記号の入った語の後ろは除く)
         if (gap == '.' && IsExtension(name) || name.Skip(1).Any(char.IsAsciiLetterUpper) || isNumber && gap == '-' && previous.Any(char.IsAsciiLetterUpper) ||
             char.IsAsciiLetterUpper(name[0]) && (_proper.Contains(name.ToLowerInvariant()) ||
-                previous is [>= 'A' and <= 'Z', ..] && EndsWithLetterOrDigit(previous) && !IsSentenceOnlyWord(previous))) return true;
+                previous is [>= 'A' and <= 'Z', ..] && previous.All(char.IsAsciiLetterOrDigit) && !IsSentenceOnlyWord(previous))) return true;
         // 英語の綴りが続きやすい所: 英文の途中とコマンドの後ろ、the・my などと空白の後ろ、パスの中、点や - でつないだ名前 (e-mail のような決まった語は除く)
         return !(inSentence || afterSpace && IsSentenceOnlyWord(previous) || symbols.Contains('/') || gap == '.' ||
             symbols.Contains('-') && !IsHyphenatedEnglishWord(token.ToLowerInvariant()));
