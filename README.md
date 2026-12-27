@@ -14,7 +14,7 @@ https://github.com/user-attachments/assets/1b35e133-098b-411b-8ee0-d8805fc6fb69
 Mac の標準的な IME の仕組み (Input Method Kit) で動く Meltype です。「英数」「かな」を切り替えなくても、ローマ字のまま日本語と英語を打ち分けられます。
 英単語 (`google` `github` …) は英字のまま、英語とも日本語とも読める語は前後の文脈で判定します。メニューバーの入力メニューに、ふつうの日本語入力として表示されます。
 
-このリポジトリは、雪代 / Yukishiro さんの [Meltype](https://github.com/yksr-melt/Meltype) (Windows 版が本家) をもとにした **Mac 版の開発リポジトリ**です。判定・変換の中核 (`src/Meltype.Core`) は本家と共通で、Mac 用の IME (Swift) と、Mac 向けの機能追加を加えています。
+このリポジトリは、雪代 / Yukishiro さんの [Meltype](https://github.com/meltype/Meltype) (Windows 版が本家) をもとにした **Mac 版の開発リポジトリ**です。判定・変換の中核 (`src/Meltype.Core`) は本家と共通で、Mac 用の IME (Swift) と、Mac 向けの機能追加を加えています。
 
 > 動かないところがあれば、[Issues](https://github.com/whitewater-png/Meltype-for-Mac/issues) から教えてください。
 > 「どのアプリで」「何と打って」「どうなったか」(できればスクリーンショット) があると助かります。
@@ -265,4 +265,4 @@ General Public License for more details.
 ## 開発に参加する
 
 Mac 版のビルド・インストール・トラブルシューティングは [mac/README.md](mac/README.md)、実装計画と実装済みの内容は [docs/IMPROVEMENT_PLAN.md](docs/IMPROVEMENT_PLAN.md) を見てください。本家 (主に Windows 版) の開発手順は [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) にありますが、コマンドは Windows 向けです。
-本家 (Windows 版) の情報は <https://github.com/yksr-melt/Meltype> にあります。
+本家 (Windows 版) の情報は <https://github.com/meltype/Meltype> にあります。

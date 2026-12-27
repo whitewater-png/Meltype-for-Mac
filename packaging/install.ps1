@@ -76,7 +76,7 @@ if (Test-Path -LiteralPath $uninstallSource) {
         DisplayIcon     = $exe
         InstallLocation = $target
         UninstallString = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$uninstaller`" -FromSettings"
-        URLInfoAbout    = 'https://github.com/yksr-melt/Meltype'
+        URLInfoAbout    = 'https://github.com/meltype/Meltype'
     }
     foreach ($name in $values.Keys) { Set-ItemProperty -Path $key -Name $name -Value $values[$name] }
     foreach ($name in 'NoModify', 'NoRepair') { Set-ItemProperty -Path $key -Name $name -Value 1 -Type DWord }

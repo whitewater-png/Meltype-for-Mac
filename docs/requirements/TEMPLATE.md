@@ -13,7 +13,7 @@ scope: core     # core (C#) | dictionary | swift (実機必須) | docs
 
 ## 今の動き (既に分かっていること)
 - 関係する場所: `src/Meltype.Core/...`、正解表の行、`docs/KNOWN_LIMITS.md` の該当
-- 本家 (yksr-melt/Meltype) の扱い: 取り込み済み / 未取り込み / 本家に無い (分かる範囲で。クラウドからは本家に届かない)
+- 本家 (meltype/Meltype) の扱い: 取り込み済み / 未取り込み / 本家に無い (分かる範囲で。クラウドからは本家に届かない)
 
 ## minimum の要件 (これだけは満たす)
 1.
