@@ -439,6 +439,7 @@ final class ZenzaiModel {
             if rename(temp.path, statusFile.path) != 0 { try? manager.removeItem(at: temp); return }
             knownState = status.state
             knownStateLoaded = true
+            CompanionBridge.shared.emitZenzaiStatusChanged()
         } catch {
             Self.logger.error("Zenzai の状態を保存できませんでした")
         }

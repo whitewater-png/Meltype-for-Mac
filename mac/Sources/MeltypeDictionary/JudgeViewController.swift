@@ -373,4 +373,18 @@ final class JudgeViewController: NSViewController, NSTextFieldDelegate {
         guard isViewLoaded, hasResult, learned.learnedVersion() != shownLearnedVersion else { return }
         refresh()
     }
+
+    /// 外部連携から「判定を調べる」タブへ語を流し込んで即調べる。
+    func inspectExternal(typed: String, before: String?, after: String?) {
+        _ = view
+        typedField.stringValue = String(typed.prefix(120))
+        if let before { beforeField.stringValue = String(before.prefix(DetectionExplainInput.contextLength)) }
+        if let after { afterField.stringValue = String(after.prefix(DetectionExplainInput.contextLength)) }
+        fixNotice = nil
+        showAllWords = false
+        syncWithSettings()
+        if !typedField.stringValue.isEmpty {
+            refresh()
+        }
+    }
 }

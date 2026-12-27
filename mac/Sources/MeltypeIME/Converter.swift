@@ -171,9 +171,33 @@ final class MeltypeConverter {
         return filtered
     }
 
-    /// Zenzai を、今の要求に使うか: 設定が ON で、モデルが準備でき、このプロセスで止められていない。
-    private var zenzaiActive: Bool {
-        guard let zenzai, zenzai.isUsable else { return false }
+    /// 実行時のみの Zenzai 一時バイパス期限 (高負荷・バッテリー低下時に外部ローカル連携から TTL つきで退避。config.json は変えない)。
+    private var zenzaiBypassUntil: Date?
+    /// Zenzai 推論の開始/終了を外部へ伝えるコールバック (GPU 協調スケジューリング用)。
+    var onZenzaiInferring: ((Bool) -> Void)?
+
+    /// 実行時のみの Zenzai 一時バイパスを設定する (ttlSeconds <= 0 で即解除、上限 180 秒)。
+    func setZenzaiBypass(ttlSeconds: TimeInterval) {
+        if ttlSeconds <= 0 {
+            zenzaiBypassUntil = nil
+        } else {
+            zenzaiBypassUntil = Date().addingTimeInterval(min(ttlSeconds, 180))
+        }
+    }
+
+    /// 現在、実行時バイパスにより Zenzai を一時退避中か。
+    var isZenzaiBypassed: Bool {
+        guard let until = zenzaiBypassUntil else { return false }
+        if Date() >= until {
+            zenzaiBypassUntil = nil
+            return false
+        }
+        return true
+    }
+
+    /// Zenzai を、今の要求に使うか: 設定が ON で、モデルが準備でき、このプロセスで止められておらず、一時バイパス中でもない。
+    var zenzaiActive: Bool {
+        guard let zenzai, zenzai.isUsable, !isZenzaiBypassed else { return false }
         return zenzaiEnabled()
     }
 
@@ -201,6 +225,8 @@ final class MeltypeConverter {
             return inSession(for: reading) { converter.requestCandidates(composing, options: request) }
         }
         request.zenzaiMode = zenzaiMode(weight: zenzai.weightURL, context: context, rightContext: rightContext)
+        onZenzaiInferring?(true)
+        defer { onZenzaiInferring?(false) }
         let start = Date()
         let result = inSession(for: reading) { converter.requestCandidates(composing, options: request) }
         noteZenzaiRequest(from: start)
@@ -231,13 +257,15 @@ final class MeltypeConverter {
     /// 読み込みはメインスレッドで起きる (KanaKanjiConverter はスレッドセーフではない) ので、最初のキーの変換で起きると、そのキーが待たされる。
     /// 1 回だけ、最後の変換から zenzaiIdleSeconds 以上あいているときに、ほかのセッションに触れない既定のセッションで 1 語を要求する。
     /// 先読みの要求も noteZenzaiRequest を通るので、読み込めなかったときは同じ安全弁 (このプロセスでは使わない) が働く。
-    func warmUpZenzaiIfIdle() {
+    func warmUpZenzaiIfIdle(force: Bool = false) {
         guard !zenzaiWarmedUp, zenzaiActive, let zenzai,
-              Date().timeIntervalSince(lastRequestAt) >= Self.zenzaiIdleSeconds else { return }
+              force || Date().timeIntervalSince(lastRequestAt) >= Self.zenzaiIdleSeconds else { return }
         var composing = ComposingText()
         composing.insertAtCursorPosition("あ", inputStyle: .direct)
         var request = options
         request.zenzaiMode = zenzaiMode(weight: zenzai.weightURL, context: nil)
+        onZenzaiInferring?(true)
+        defer { onZenzaiInferring?(false) }
         let start = Date()
         _ = converter.requestCandidates(composing, options: request)
         converter.stopComposition()
