@@ -118,7 +118,9 @@ internal static class OneLetterUnit146Tests
     [Test]
     public static void Req146_LongSentenceAfterEnglish() => Check(
         ("4Kanimewomitainarakonohousoukyokuga", "4Kあにめをみたいならこのほうそうきょくが"), ("3Danimenosaiseiniryouwotsukaunode", "3Dあにめのさいせいにりょうをつかうので"),
-        ("4Kgamewomiteiruhitogaooi", "4Kgameをみているひとがおおい"), ("4Kgamegamirenai", "4Kgameがみれない"), ("4Kmodewokiteiru", "4Kmodeをきている"), ("4Kaudiowokikutamenokiki", "4Kaudioをきくためのきき"));
+        ("4Kgamewomiteiruhitogaooi", "4Kgameをみているひとがおおい"), ("4Kgamegamirenai", "4Kgameがみれない"), ("4Kmodewokiteiru", "4Kmodeをきている"), ("4Kaudiowokikutamenokiki", "4Kaudioをきくためのきき"),
+        // 英単語 + 助詞 とも読める日本語の語 (しん|が|た) は、日本語のまま
+        ("5Gshingatagaooi", "5Gしんがたがおおい"), ("5Gshingatawokau", "5Gしんがたをかう"), ("3Dshinhatsubaigaooi", "3Dしんはつばいがおおい"), ("4Ktakenokogaooi", "4Kたけのこがおおい"), ("2Ltomeganewomiteiru", "2Lとめがねをみている"));
 
     /// <summary>min・sec を単位と決めた後に続きを打って、単位でなくなったら戻る (iPhone 13 mini から)。</summary>
     [Test]

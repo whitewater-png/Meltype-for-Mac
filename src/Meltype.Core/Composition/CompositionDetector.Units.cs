@@ -420,6 +420,9 @@ public sealed partial class CompositionDetector
         var wordKana = Kana(units, from, wordEnd) + (wordEnd >= units.Count && pending is "n" or "nn" ? "ん" : "");
         var after = wordEnd >= units.Count ? "" : KanaRun(units, wordEnd, pending, out _);
         var follow = after.Length == 0 ? UnitFollow.Nothing with { FirstIsSuffix = true } : FollowOf(after, true, UnitWordLists.SuffixesAfterEveryUnit, NoWords);
+        // 知っている日本語の語が、英単語の終わりをまたぐ (5G|しんがた の shin|がた) なら日本語
+        if (after.Length > 0 && after[0] != 'を' && _romaji.Analyze(Raw(units, from, wordEnd).ToLowerInvariant()).IsValid &&
+            FollowOf(rest, false, NoWords, NoWords) is { FirstUnknown: false, OnlyPrefix: false } whole && whole.FirstLength > wordKana.Length) return true;
         // 助詞 1 文字の後ろが短い語幹 (4K|game|を|みて) や打ちかけでも、助詞とみる。続きを打つたびに game と がめ が入れ替わらないように、比べるのは助詞まで
         // ただし、全体が日本語としてすらすら読めるなら日本語 (5G|の|めもり を gnome|もり にしない)
         if (after.Length > 0 && !follow.FirstIsSuffix && "をがはもにでとへの".Contains(after[0]) &&

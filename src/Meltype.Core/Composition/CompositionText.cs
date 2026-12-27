@@ -52,7 +52,7 @@ public sealed class CompositionText
         set
         {
             // F6〜F10 で見せる字を、確定する字と同じにする (5kmo は 5kmお と見えて 5kも で確定するので、F7 で 5kモ と見せる。要件 146)
-            if (value != DisplayMode.Auto && _mode == DisplayMode.Auto && !KanaInput && !IsEmpty)
+            if (value != DisplayMode.Auto && !KanaInput && !IsEmpty)
             {
                 SplitUnitAfterNumber(final: true);
                 Normalize(final: false);
@@ -1042,7 +1042,7 @@ public sealed class CompositionText
         var split = _units.Skip(digit + 1).TakeWhile(IsUnread).Count();
         if (split == 0 || split > 1 && !UnitLengths(run).Contains(split)) return;
         // ローマ字として次の字とつながらなければ (4k|no)、打ち直しても同じ
-        if (_detector.Romaji.AnalyzeFragmentForKana(lower) is not { Tokens: [var first, ..] } || first.Romaji.Length == 1 && first.Kana == _units[digit + 1].Raw) return;
+        if (_detector.Romaji.AnalyzeFragmentForKana(lower) .Tokens.Count == 0) return;
         // 1 文字ずつの決まり (英単語の最後の n の扱いなど) を通すために、打ち直す
         var again = new CompositionText(_detector) { TypoCorrector = TypoCorrector };
         foreach (var c in run) again.Append(c);
