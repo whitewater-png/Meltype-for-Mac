@@ -129,6 +129,23 @@ internal static class LearnedDigits141Tests
         Assert.Equal("file|1|を見る|かくにん", string.Join("|", k.Host.View!.Clauses!), "固定した文節を伸ばして、縮める");
     }
 
+    /// <summary>ATOK スタイルの ↓ で、前の英字だけを確定した (部分確定) 後も、残った数字の扱いは変わらない。</summary>
+    [Test]
+    public static void Req141_AfterPartialCommit_StaysAsTyped()
+    {
+        var learned = Learned(("1", "１"));
+        var k = Keyboard(learned);
+        k.TokMode = true;
+        k.Type("file1womiru ");
+        k.Press(VirtualKeys.Down);
+        Assert.Equal("file", k.Host.Document, "前提: ↓ で英字だけを確定");
+        Assert.Equal("1を見る", k.Showing);
+        for (var i = 0; i < 6 && k.Showing != "一を見る"; i++) k.Type(" ");
+        k.Type("\n");
+        Assert.Equal("file一を見る", k.Host.Document, "選んだその場では入る");
+        Assert.Equal("１", learned.Get("1"), "選び直しても、1 だけの学習は変わらない");
+    }
+
     [Test]
     public static void Req141_ReconvertedSelection_StaysAsTyped()
     {
