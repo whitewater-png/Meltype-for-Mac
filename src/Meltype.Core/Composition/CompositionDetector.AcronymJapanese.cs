@@ -75,7 +75,7 @@ public sealed partial class CompositionDetector
         {
             var word = rest[k..end];
             if (end < rest.Length ? IsBundledEnglishWord(word) && StartsJapaneseAfterWord(word[^1], rest[end..], final)
-                : IsBundledEnglishWord(word) || !final && (_english.IsPrefix(word) || _proper.HasPrefix(word))) return true;
+                : IsBundledEnglishWord(word) || !final && _english.IsPrefix(word)) return true;
         }
         return false;
     }

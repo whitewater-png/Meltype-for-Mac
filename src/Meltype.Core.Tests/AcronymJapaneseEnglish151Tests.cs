@@ -40,7 +40,7 @@ internal static class AcronymJapaneseEnglish151Tests
     [Test]
     public static void Req151_UnreadableWord_KeepsJapanese() => ShowsAndCommits(
         ("AWSsikakugoogle", "AWSしかくgoogle"), ("AWSsikakuslack", "AWSしかくslack"), ("AWSsikakuiphone", "AWSしかくiphone"),
-        ("OBSsetteigamennslack", "OBSせっていがめんslack"), ("Zoomkaigislack", "Zoomかいぎslack"), ("AWSkaizengithub", "AWSかいぜんgithub"), ("AWSkaningithub", "AWSかにんgithub"));
+        ("OBSsetteigamennslack", "OBSせっていがめんslack"), ("Zoomkaigislack", "Zoomかいぎslack"), ("AWSkaizengithub", "AWSかいぜんgithub"), ("AWSkaningithub", "AWSかにんgithub"), ("AWSteemaflaunt", "AWSてえまflaunt"));
 
     /// <summary>英字の語の後ろに日本語が続く。英字の語が 2 つ続いてもよい。</summary>
     [Test]
@@ -129,7 +129,7 @@ internal static class AcronymJapaneseEnglish151Tests
     [Test]
     public static void Req151_OutOfScope_Unchanged()
     {
-        foreach (var typed in new[] { "Companysikakugoogle", "JRhonslack", "AWSsikakugithubmitai", "Asikakugithub" }) Assert.Equal(typed, Committed(typed), typed);
+        foreach (var typed in new[] { "Companysikakugoogle", "JRhonslack", "AWSsikakugithubmitai", "AWSsikakuwebwomiru", "Asikakugithub" }) Assert.Equal(typed, Committed(typed), typed);
         Assert.Equal("AWSのせっていgithub", Committed("AWSnosetteigithub"));
         Assert.Equal("awsしかくもってますgithub", Committed("awssikakumottemasugithub"));
         Assert.Equal("AWSしかくもってます", Committed("AWSsikakumottemasu"));
@@ -141,8 +141,8 @@ internal static class AcronymJapaneseEnglish151Tests
     {
         Assert.Equal("AWSしかくgoogl", Showing("AWSsikakugoogl"));
         Assert.Equal("AWSしかくinstagr", Showing("AWSsikakuinstagr"));
-        Assert.Equal("AWSしかくbarcelon", Showing("AWSsikakubarcelon")); // 固有名詞の一覧だけにある語
-        Assert.Equal("AWSしかくbranc", Showing("AWSsikakubranc")); // english.txt だけにある語
+        Assert.Equal("AWSしかくbarcelon", Showing("AWSsikakubarcelon")); // 固有名詞の一覧の語
+        Assert.Equal("AWSしかくbranc", Showing("AWSsikakubranc")); // english.txt の語
         // 1 文字だけ続けた所は、確定と同じ全部ローマ字 (次の文字で日本語に戻る)
         Assert.Equal("AWSsikakuslackw", Showing("AWSsikakuslackw"));
         Assert.Equal("AWSsikakuslackk", Showing("AWSsikakuslackk"));
