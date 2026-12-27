@@ -20,6 +20,7 @@ internal static class SpaceCommitAsShown150Tests
             ["きかんは"] = "きかんは=期間は", ["きょうはとてもあつい"] = "きょう=今日|はとても=はとても|あつい=熱い", ["きょう"] = "きょう=今日", ["きょうは"] = "きょうは=今日は", ["かいぎ"] = "かいぎ=会議",
             ["りょう"] = "りょう=量", ["まで"] = "まで=間で", ["から"] = "から=から", ["なの"] = "なの=名の", ["Aなの"] = "Aなの=Aなの", ["の"] = "の=の", ["を"] = "を=を",
             ["だけ"] = "だけ=竹", ["Aだけ"] = "Aだけ=Aだけ", ["だけ200"] = "だけ200=岳200", ["Aだけ200"] = "Aだけ200=Aだけ200", ["えんの"] = "えんの=塩の", ["35えんの"] = "35=35|えんの=円の",
+            ["まい"] = "まい=米", ["3まい"] = "3まい=3枚", ["35まい"] = "35=35|まい=枚", ["5まん。"] = "5=5|まん。=マン。", ["まん。"] = "まん。=マン。", ["35まん。"] = "35=35|まん。=万。",
             // 直す前の道だけが頼む読み (記号の入った数字や登録語を含む読み全体)
             ["しょくじだけ200"] = "しょくじだけ200=食事岳200", ["12/25だけ"] = "12/25だけ=12/25岳", ["1,980えんの"] = "1,980えんの=1,980円の",
         };
@@ -123,6 +124,34 @@ internal static class SpaceCommitAsShown150Tests
     {
         Assert.Equal("githubからiphone ", Space("githubkaraiphone", history: History(("から", "空"))));
         Assert.Equal("githubなのiphone ", Space("githubnanoiphone", Words(("なの", "菜乃"))));
+    }
+
+    /// <summary>数字の付いた短い読み (3まい) では、同じ読みの別の語を覚えていても (舞)、登録していても使わない。万 + 句点 (5マン。) も今までどおり 5万。</summary>
+    [Test]
+    public static void Req150_ShortCounter_IgnoresLearnedOrRegisteredWord()
+    {
+        foreach (var (words, history) in new[] { (Words(), History(("まい", "舞"))), (Words(("まい", "舞")), History()) })
+        {
+            Assert.Equal("3枚iphone ", Space("3maiiphone", words, history));
+            Assert.Equal("iphone3枚google ", Space("iphone3maigoogle", words, history), "英単語の番号の後ろ");
+            var k = new CompositionTests.Keyboard(live: true, history: history, userDictionary: words, converter: new RecordedConverter());
+            k.Host.PrecedingText = "3";
+            k.Type("maiiphone ");
+            Assert.Equal("枚iphone ", k.Host.Document, "確定した 3 の後ろ");
+        }
+        Assert.Equal("5万。iphone ", Space("5mann.iphone"));
+    }
+
+    /// <summary>変換中に消して打ち直した文節 (設定 DeleteClauseOnBackspace) の後ろに残した文節は、この確定にも入る。</summary>
+    [Test]
+    public static void Req150_KeepsClausesAfterRetypedOne()
+    {
+        var k = new CompositionTests.Keyboard(live: true, userDictionary: Words(("こうさか", "香坂"))) { DeleteClauseOnBackspace = true };
+        k.Type("e,shiran ");
+        k.Press(Meltype.Input.VirtualKeys.Right);
+        k.Press(Meltype.Input.VirtualKeys.Back);
+        k.Type("kousakanogithub ");
+        Assert.Equal("え香坂のgithub知らん ", k.Host.Document);
     }
 
     /// <summary>登録した名前 + さん (要件 152)・記号の入った数字 + 円 (要件 149) は、表示も確定も正しいまま。</summary>

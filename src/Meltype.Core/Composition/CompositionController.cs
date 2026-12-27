@@ -3727,13 +3727,18 @@ public sealed partial class CompositionController
     /// <summary>
     /// 英字で終わる入力 (こうさかのiphone) を Space で確定するときの、日本語の区間の字 (要件 150)。
     /// ライブ変換が漢字で見せる長さなら、Enter の確定と同じ字 (<see cref="LiveConvert"/>)。登録した語・覚えた変換・文脈の手がかりを使う。
-    /// それより短い読みは、かなで見せていても漢字にする (きょうiphone → 今日iphone)。ただし、エンジンの答えがかなのままの読み
-    /// (githubからiphone の から) は、別の語を覚えていても (から → 空) かなのまま。
+    /// それより短い読みは、かなで見せていても漢字にする (きょうiphone → 今日iphone)。ただし、次の 2 つでは、登録した語・覚えた変換を使わない:
+    /// エンジンの答えがかなのままの読み (githubからiphone の から を、覚えた 空 にしない) と、数字の付いた読み (3まいiphone の まい を、覚えた 舞 にしない)。
     /// </summary>
-    private string CommitBeforeEnglish(string kana) =>
-        ShowsLiveConversion(kana) ? LiveConvert(kana) : ConvertBeforeEnglish(kana) == kana ? kana : ConvertByClauses(kana);
+    private string CommitBeforeEnglish(string kana)
+    {
+        if (ShowsLiveConversion(kana)) return ConvertByClauses(kana);
+        var plain = ConvertBeforeEnglish(kana);
+        // 数字は、読みの中 (3まい) か、すぐ前 (iphone3|まい、3 を確定してから まい)
+        return plain == kana || kana.Any(char.IsDigit) || TextBeforeConverting is [.., var last] && char.IsDigit(last) ? plain : ConvertByClauses(kana);
+    }
 
-    /// <summary>短い読みを、かなのままにするかを決めるための答え (<see cref="CommitBeforeEnglish"/>)。<see cref="Convert"/> の答えのうち、前の語のすぐ後ろの助詞 (要件 144) と、数字のすぐ後ろの 円・人・個 (要件 149) だけを直す。</summary>
+    /// <summary>短い読みの、登録した語・覚えた変換を使わない答え (<see cref="CommitBeforeEnglish"/>)。<see cref="Convert"/> の答えのうち、前の語のすぐ後ろの助詞 (要件 144) と、数字のすぐ後ろの 円・人・個 (要件 149) だけを直す。</summary>
     private string ConvertBeforeEnglish(string kana)
     {
         var converted = Convert(kana);
