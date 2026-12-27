@@ -630,6 +630,8 @@ public sealed partial class CompositionDetector
                 // カスタム表: 実機のスペルチェッカーだけが英単語と言う短い綴り (hast) の後ろに表のキーが続き (kt)、
                 // 区間と続きの英字を合わせると表でだけ最後まで読める綴りになる (hastkt = ha + st + kt) なら、英語の区間にしない。
                 if (!kanaInput && !ReferenceMode && j < n && IsTableOnlyContinuation(table.Raw(i, j), table.Raw(j, n) + pending)) continue;
+                // 〜ん (n 1 回) の後ろの って・っす など (すみませ|n|t|te) は、英単語 (sent) に割らない (要件 148)
+                if (!kanaInput && SplitsSpokenEnding(units, table, i, j, pending, japaneseStart, PrecededByEnglish(i) == true)) continue;
                 // english-readable.txt の語 (remote = れもて) が、日本語の語 + 助詞 + 日本語の語 (そ|れ|も|て… = それも + て…) の途中から始まっているなら、英語にしない (要件 039)。
                 if (!kanaInput && ReadableWordSplitsIntoJapanese(units, i, j, pending)) continue;
                 // 英語の区間のすぐ後ろ (空白なし) の助詞 1 つ + 大文字で始まる語 (JavaScript|to|Python、iPhone|to|Android、usb|to|HDMI、dll|to|Cargo) の助詞は、
