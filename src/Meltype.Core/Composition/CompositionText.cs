@@ -1349,7 +1349,7 @@ public sealed class CompositionText
         new SegmentsConditions(
             final, PrecedingEnglish, FollowingEnglish, PrecedingEnglishSentence, PrecedingWordStart, CompositionDetector.IsNewlineAfter(PrecedingTail),
             PrecedingOpener, KanaInput, CodeApp(), LaughterAfterKana, EnglishContinuation, EffectiveLevel, _detector.Memory?.Version ?? -1,
-            CompositionDetector.IsNumberAfter(PrecedingTail), SymbolWidth(), Punctuation(), AfterPlainArgument, PrecedingTail),
+            CompositionDetector.IsNumberAfter(PrecedingTail), SymbolWidth(), Punctuation(), AfterPlainArgument, PrecedingTail, AfterLetter),
         _detector.Memory, _detector.SpellChecker);
 
     /// <summary>
@@ -1358,11 +1358,12 @@ public sealed class CompositionText
     /// AfterNumber・SymbolWidth・Punctuation は文字列の鍵に無かったもの (区間分けが読む: 数字の直後の判定・/ : などの幅・数字の後ろの , を読点にするときの字)。
     /// AfterPlainArgument は要件 139 で足した (後ろの語を英語に寄せるか)。
     /// PrecedingTail は要件 147 で足した (英単語のすぐ後ろの made・demo を、前の語で決める)。
+    /// AfterLetter は要件 143 で足した (すぐ後ろの deno を での と読むか)。
     /// </summary>
     internal readonly record struct SegmentsConditions(
         bool Final, bool? PrecedingEnglish, bool? FollowingEnglish, bool PrecedingEnglishSentence, bool PrecedingWordStart, bool AfterNewline,
         string? PrecedingOpener, bool KanaInput, bool CodeApp, bool LaughterAfterKana, bool EnglishContinuation, DetectionLevel Level, int MemoryVersion,
-        bool AfterNumber, SymbolWidthStyle SymbolWidth, PunctuationStyle Punctuation, bool AfterPlainArgument, string? PrecedingTail);
+        bool AfterNumber, SymbolWidthStyle SymbolWidth, PunctuationStyle Punctuation, bool AfterPlainArgument, string? PrecedingTail, bool AfterLetter);
 
     /// <summary>区間分けの覚えの鍵 (要件 111)。<see cref="SameAs"/> で比べる。入力途中の子音は入っていない (<see cref="Segments"/> が別に比べる)。</summary>
     internal readonly struct SegmentsCacheKey(
@@ -1516,7 +1517,7 @@ public sealed class CompositionText
         {
             // コマンドの後ろの n も、打ち終わりで ん に変えず、見えているとおり英字にする (rm n log。要件 139)
             if (final && IsLoneNArgument) return [new CompositionSegment(true, "", "n")];
-            var segments = _detector.Segment(units, Pending, PrecedingEnglishFor(units), FollowingEnglish, EffectiveLevel, PrecedingEnglishSentence, KanaInput, final, PrecedingWordStart, PrecedingOpener, CompositionDetector.IsNewlineAfter(PrecedingTail), CompositionDetector.IsNumberAfter(PrecedingTail), CodeApp(), AfterCommand, PrecedingTail);
+            var segments = _detector.Segment(units, Pending, PrecedingEnglishFor(units), FollowingEnglish, EffectiveLevel, PrecedingEnglishSentence, KanaInput, final, PrecedingWordStart, PrecedingOpener, CompositionDetector.IsNewlineAfter(PrecedingTail), CompositionDetector.IsNumberAfter(PrecedingTail), CodeApp(), AfterCommand, PrecedingTail, AfterLetter);
             return NumberedRedirect(units, segments, final) ?? segments;
         }
         var result = new List<CompositionSegment>();
@@ -1836,7 +1837,7 @@ public sealed class CompositionText
     {
         if (Mode != DisplayMode.Auto || EffectiveLevel != DetectionLevel.Manual || IsNumeric) return null;
         var suggested = _detector.Segment(_units, Pending, PrecedingEnglish, FollowingEnglish, DetectionLevel.Balanced, PrecedingEnglishSentence, KanaInput, startsWord: PrecedingWordStart, precedingOpener: PrecedingOpener, afterNewline: CompositionDetector.IsNewlineAfter(PrecedingTail), afterNumber: CompositionDetector.IsNumberAfter(PrecedingTail),
-            codeApp: CodeApp(), afterCommand: AfterCommand, precedingTail: PrecedingTail);
+            codeApp: CodeApp(), afterCommand: AfterCommand, precedingTail: PrecedingTail, afterLetter: AfterLetter);
         if (!suggested.Any(s => s.IsEnglish) || suggested.SequenceEqual(Segments())) return null;
         return string.Join(" ", suggested.Where(s => s.IsEnglish).Select(s => s.Raw));
     }
@@ -1868,6 +1869,9 @@ public sealed class CompositionText
     /// コード系アプリでは、前の文字が日本語 (ASCII 以外) でなければ語の頭 (Terminal.app は Enter を IME に渡さず、ls⏎ のあとも記録の末尾が ls のままなので)。
     /// </summary>
     public bool PrecedingWordStart => CompositionDetector.IsWordStartAfter(PrecedingTail, CodeApp());
+
+    /// <summary>キャレットの前の文字が英字か (Zoom|deno。要件 143)。コード系アプリでは、前の行の語かもしれないので false (<see cref="PrecedingWordStart"/>)。</summary>
+    private bool AfterLetter => !PrecedingWordStart && char.IsAsciiLetter(PrecedingTail![^1]);
 
     /// <summary>キャレットの前の文字が開きの記号なら、その記号 (保護区間の範囲を、対応する閉じの記号までにする)。無ければ null。</summary>
     public string? PrecedingOpener => CompositionDetector.OpenerBefore(PrecedingTail);
