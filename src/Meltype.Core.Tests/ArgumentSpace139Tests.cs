@@ -9,7 +9,7 @@ namespace Meltype.Tests;
 
 /// <summary>
 /// 要件 139: コード系アプリ (ターミナル) で、変換するかなの無い引数 (x・xf・file2・v1.0.0) の後ろに打った空白を消さない (grep x log が grep xlog になっていた)。
-/// Space では今までどおり変換の形になり、候補を選び直さずに続けたとき (文字・数字・Tab・貼り付け) に空白を入れる。Enter・Esc・BackSpace・もう 1 回の Space は変えない。
+/// Space では確定せず、候補を選び直さずに続けたとき (文字・数字・Tab・貼り付け) に空白を入れる。Esc・BackSpace・もう 1 回の Space は変えない。Space の後の見え方と Enter は、要件 145 (<see cref="ArgumentSpaceLook145Tests"/>)。
 /// </summary>
 internal static class ArgumentSpace139Tests
 {
@@ -95,7 +95,7 @@ internal static class ArgumentSpace139Tests
             var tab = Keyboard();
             tab.Type($"cat {argument} ");
             Assert.Equal("cat ", tab.Host.Document, argument + ": Space では確定しない");
-            Assert.Equal(argument, tab.Showing, argument + ": Space の後の見え方");
+            Assert.Equal(argument + " ", tab.Showing, argument + ": Space の後の見え方 (要件 145)");
             tab.Press(VirtualKeys.Tab);
             Assert.Equal($"cat {argument} ", tab.Host.Document, argument + " + Tab");
             Assert.True(tab.Host.Events.Contains("down:09"), argument + ": Tab はアプリに渡る");
@@ -114,15 +114,15 @@ internal static class ArgumentSpace139Tests
         }
     }
 
-    /// <summary>Enter は確定だけ (アプリに渡さない = 実行・送信しない)。Esc・BackSpace・もう 1 回の Space・↓ も今までどおり。</summary>
+    /// <summary>Enter は、見えているとおり空白も入れて確定するだけ (要件 145。アプリに渡さない = 実行・送信しない)。Esc・BackSpace・もう 1 回の Space・↓ は今までどおり。</summary>
     [Test]
-    public static void Req139_EnterEscBackspaceAndCandidates_StayAsBefore()
+    public static void Req139_EnterOnlyCommits_EscBackspaceAndCandidatesStayAsBefore()
     {
         foreach (var argument in new[] { "x", "file2", "n", "v2" })
         {
             var k = Keyboard();
             k.Type($"cat {argument} \n");
-            Assert.Equal("cat " + argument, k.Host.Document, argument + " + Space + Enter");
+            Assert.Equal($"cat {argument} ", k.Host.Document, argument + " + Space + Enter");
             Assert.True(!k.Host.Events.Any(e => e is "passed:0D" or "down:0D"), argument + ": 1 回目の Enter はアプリに渡さない: " + string.Join("|", k.Host.Events));
             k.Type("\n");
             Assert.True(k.Host.Events.Any(e => e is "passed:0D" or "down:0D"), argument + ": 2 回目の Enter はアプリに渡る");
@@ -142,12 +142,12 @@ internal static class ArgumentSpace139Tests
         down.Press(VirtualKeys.Down);
         down.Type("1log\n");
         Assert.Equal("cat xlog", down.Host.Document, "↓ の後の 1 は候補の番号");
-        // Shift+Enter は、Enter と同じく空白を入れずに確定する
+        // Shift+Enter も、Enter と同じ
         var shiftEnter = Keyboard();
         shiftEnter.Type("cat x ");
         shiftEnter.Host.PhysicalShift = true;
         shiftEnter.Press(VirtualKeys.Return);
-        Assert.Equal("cat x", shiftEnter.Host.Document, "Shift+Enter");
+        Assert.Equal("cat x ", shiftEnter.Host.Document, "Shift+Enter");
     }
 
     /// <summary>空白を入れるのは、Space で始めた変換を、そのまま続けたときだけ。値はどれも直す前と同じ。</summary>
@@ -362,7 +362,7 @@ internal static class ArgumentSpace139Tests
         history.Remember("10", "十");
         var k = new CompositionTests.Keyboard(history: history) { CodeApp = true };
         k.Type("cat file10 ");
-        Assert.Equal("file10", k.Showing, "10 → 十 を選んだことがある");
+        Assert.Equal("file10 ", k.Showing, "10 → 十 を選んだことがある");
         k.Type("log\n");
         Assert.Equal("cat file10 log", k.Host.Document);
         // かながある語は、前に英字を選んでいて 1 番目に出ても、今までどおり
