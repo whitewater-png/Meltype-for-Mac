@@ -116,7 +116,7 @@ internal static class ArgumentSpace139Tests
 
     /// <summary>Enter は、見えているとおり空白も入れて確定するだけ (要件 145。アプリに渡さない = 実行・送信しない)。Esc・BackSpace・もう 1 回の Space・↓ は今までどおり。</summary>
     [Test]
-    public static void Req139_EnterEscBackspaceAndCandidates_StayAsBefore()
+    public static void Req139_EnterOnlyCommits_EscBackspaceAndCandidatesStayAsBefore()
     {
         foreach (var argument in new[] { "x", "file2", "n", "v2" })
         {

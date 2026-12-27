@@ -84,6 +84,7 @@ internal static class ArgumentSpaceLook145Tests
             Assert.Equal($"cat {argument} ", k.Host.Document, argument + " + Space + Enter: 見えているとおり、空白も確定する");
             Assert.True(k.Showing is null or "", argument + ": 未確定の文字は残らない");
             Assert.True(!ReachedApp(k, "0D"), argument + ": 1 回目の Enter はアプリに渡さない (実行・送信しない)");
+            Assert.True(!k.Controller.TryToggleLastWord(toEnglish: false, k.Host.Document), argument + ": 確定した直後の F6 は効かない (打ったままの綴りに、かなの読みは無い)");
             k.Type("log\n");
             Assert.Equal($"cat {argument} log", k.Host.Document, argument + ": Enter の後に続けて打つ");
             k.Type("\n");
@@ -122,19 +123,22 @@ internal static class ArgumentSpaceLook145Tests
         }
     }
 
-    /// <summary>引数 + Space で実行した行の、次の行は、今までと同じに読む (英語の後ろとみない。「あれ」が英字にならない。要件 139 の minimum 6)。⇧ は Shift+Enter、⇥ は Tab、⇓ は Shift+↓ (1 音確定)、⎋ は Esc。</summary>
+    /// <summary>引数 + Space で実行した行の、次の行は、今までと同じに読む (英語の後ろとみない。「あれ」が英字にならない。要件 139 の minimum 6)。⇧ は Shift+Enter、Ⓞ は Option+Enter、⇥ は Tab、⇓ は Shift+↓ (1 音確定)、⎋ は Esc。</summary>
     [Test]
     public static void Req145_AfterEnter_TheNextLineReadsAsBefore()
     {
         foreach (var returnsText in new[] { true, false })
         {
-            foreach (var line in new[] { "cat x \n\n", "API v2 \n\n", "cat file2 \n\n", "gpg \n\n", "cat x ⇧", "API v2 ⇧", "cat x ⇩\n" })
+            foreach (var line in new[] { "cat x \n\n", "API v2 \n\n", "cat file2 \n\n", "gpg \n\n", "cat x ⇧", "API v2 ⇧", "cat x ⇩\n", "API v2 \nⓄ", "cat x \nⓄ" })
             {
-                foreach (var (rest, expected) in new[] { ("are", "あれ"), ("sake", "さけ"), ("made", "まで"), ("!chuui", "！ちゅうい"), ("run", "るん") })
+                foreach (var (rest, expected) in new[] { ("are", "あれ"), ("sake", "さけ"), ("made", "まで"), ("!chuui", "！ちゅうい"), ("run", "るん"), ("n", "ん") })
                     Assert.Equal(expected, ReadAfter(line, rest, returnsText), $"{line.Replace("\n", "⏎")}{rest} (前の文字を返す欄 {returnsText})");
             }
+            // 行の頭の 1 語だけの行も、次の行の語とつないで英文とみない
+            foreach (var line in new[] { "gpg \n\n", "gpg ⇧", "gpg \nⓄ" })
+                Assert.Equal("Slack ではなす", ReadAfter(line, "Slack de hanasu", returnsText), $"{line.Replace("\n", "⏎")}Slack de hanasu (前の文字を返す欄 {returnsText})");
             // 引数の後に英語の語を打った行・Tab の補完で終わった行の次は、今までどおり英語の後ろ
-            foreach (var line in new[] { "cat x log\n\n", "cat x \nlog\n\n", "cat x ⇥\n" })
+            foreach (var line in new[] { "cat x log\n\n", "cat x \nlog\n\n", "cat x log\nⓄ", "cat x ⇥\n" })
                 Assert.Equal("are", ReadAfter(line, "are", returnsText), $"{line.Replace("\n", "⏎")}are (前の文字を返す欄 {returnsText})");
             // Enter で確定した後に、別の英語の語を部分確定・1 音確定して終わった行の次も、今までどおり
             foreach (var line in new[] { "cat x \nlogwo ⇩⎋⎋\n", "cat x \nlog⇓⎋\n" })
@@ -158,6 +162,7 @@ internal static class ArgumentSpaceLook145Tests
             if (n is not null) AssertCandidates(Press(Keyboard("cat n "), vk), n, name + " (n)");
         }
         AssertCandidates(Press(Keyboard("cat x "), VirtualKeys.Space, shift: true), "ｘ", "Shift+Space");
+        AssertCandidates(Press(Keyboard("cat file3 ", setup: k => k.TokMode = true), VirtualKeys.Left), "file3", "ATOK スタイルの ←");
         var up = Press(Keyboard("cat x "), VirtualKeys.Up);
         Assert.True(up.Host.View is { Converting: true, Candidates.Count: > 1 } && up.Showing != "x", "↑ は最後の候補");
         // 窓を開いた後の数字は候補の番号、続けて打った語は空白なし (今までどおり)
@@ -207,6 +212,8 @@ internal static class ArgumentSpaceLook145Tests
             Assert.Equal($"cat {argument} ", k.Host.Document, argument + " + Tab");
             Assert.True(ReachedApp(k, "09"), argument + ": Tab はアプリに渡る");
         }
+        var shiftTab = Press(Keyboard("cat x ", setup: k => k.TabGrid = true), VirtualKeys.Tab, shift: true);
+        Assert.True(shiftTab.Host.Document == "cat x " && ReachedApp(shiftTab, "09"), "Shift+Tab も、確定してアプリに渡す: " + shiftTab.Host.Document);
         var grid = Press(Keyboard("cat x  ", setup: k => k.TabGrid = true), VirtualKeys.Tab);
         Assert.Equal("cat ", grid.Host.Document, "窓を開いた後の Tab では確定しない");
         Assert.True(grid.Host.View is { Grid: true }, "窓を開いた後の Tab は、今までどおり格子を出す");
@@ -232,6 +239,15 @@ internal static class ArgumentSpaceLook145Tests
         kana.Press(VirtualKeys.Space);
         Assert.True(kana.Host.View is { Converting: true, Candidates.Count: > 1 }, "かな入力: " + kana.Showing);
         AssertCandidates(Keyboard("cat ast ", setup: k => k.ConsonantAbbreviations = true), "明日", "子音の略入力の候補が 1 番目に出る");
+        // ローマ字の文の再変換。前に打った引数と同じ綴り (xf) になっても、ふつうの変換の見え方
+        var dictionary = new UserDictionary(null);
+        Assert.Equal(null, dictionary.AddNew("えっくすえふ", "xf"));
+        var again = new CompositionTests.Keyboard(userDictionary: dictionary) { CodeApp = true };
+        again.Type("cat xf ");
+        again.Controller.CommitPending();
+        Assert.True(again.Controller.ReconvertRomaji("ekkusuefu"), "ローマ字の再変換が始まる");
+        again.Controller.Pump();
+        Assert.True(again.Host.View is { Converting: true, Candidates.Count: > 1 }, "ローマ字の再変換は候補の窓を出す: " + again.Showing);
     }
 
     /// <summary>line を打った後に rest + Enter を打って、rest の分だけ入力欄に入った文字。</summary>
@@ -261,6 +277,7 @@ internal static class ArgumentSpaceLook145Tests
                 {
                     '\n' => (VirtualKeys.Return, false),
                     '⇧' => (VirtualKeys.Return, true),
+                    'Ⓞ' => (VirtualKeys.Return, false),
                     '⇩' => (VirtualKeys.Down, false),
                     '⇓' => (VirtualKeys.Down, true),
                     '⎋' => (VirtualKeys.Escape, false),
@@ -271,8 +288,8 @@ internal static class ArgumentSpaceLook145Tests
                     _ => ((int)char.ToUpperInvariant(c), char.IsAsciiLetterUpper(c)),
                 };
                 var readable = returnsText && !_composing;
-                char? typed = c switch { '\n' or '⇧' => '\r', '⇩' or '⇓' or '⎋' => null, '⇥' => '\t', _ => c };
-                var result = _session.HandleKey(vk, typed, shift, false, false, false, readable ? Text : null, readable ? "" : null);
+                char? typed = c switch { '\n' or '⇧' or 'Ⓞ' => '\r', '⇩' or '⇓' or '⎋' => null, '⇥' => '\t', _ => c };
+                var result = _session.HandleKey(vk, typed, shift, control: false, alt: c == 'Ⓞ', command: false, readable ? Text : null, readable ? "" : null);
                 foreach (var commit in result.Commits) Text = Text[..^commit.DeleteBefore] + commit.Text;
                 _composing = result.View is not null;
                 if (!result.Consumed && typed is { } passed) Text += passed == '\r' ? '\n' : passed;

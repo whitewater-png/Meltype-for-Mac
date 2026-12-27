@@ -804,6 +804,7 @@ public sealed partial class CompositionController
         }
         _reconvertOriginal = text;
         _reconvertRomaji = true;
+        _spaceBeforeNext = null;
         _tabStartedConversion = false;
         _gridCandidates = false;
         _candidateListTop = 0;
@@ -1510,7 +1511,7 @@ public sealed partial class CompositionController
 
     // ---- 変換するかなの無い引数 (要件 139) ----
 
-    /// <summary>Space で始めた変換が、変換するかなの無い引数 (x・file2) のものなら、その文字 (<see cref="CompositionText.PlainArgument"/>)。違えば null。変換中だけ意味を持つ (次の変換を始めるときに消す)。</summary>
+    /// <summary>Space で始めた変換が、変換するかなの無い引数 (x・file2) のものなら、その文字 (<see cref="CompositionText.PlainArgument"/>)。違えば null。変換中だけ意味を持つ (次の変換・再変換を始めるときに消す)。</summary>
     private string? _spaceBeforeNext;
 
     /// <summary>
@@ -1528,7 +1529,7 @@ public sealed partial class CompositionController
     private bool ShowsTypedSpace => ContinuesWithSpace && !_candidatesMoved;
 
     /// <summary>
-    /// 直前の確定が、空白つきの引数を見せている間の Enter だったか (<see cref="CommitTypedSpace"/>)。次の確定で消す。
+    /// 直前の確定が、空白つきの引数を見せている間の Enter (Shift+Enter・ATOK スタイルの ↓ も) だったか (<see cref="CommitTypedSpace"/>)。次の確定で消す。
     /// 続けて打って確定した引数・Tab で補完した引数には付けない (付けると、次の行の who -a が うぉーあ に崩れる)。
     /// </summary>
     private bool _typedSpaceCommitted;
@@ -3976,7 +3977,7 @@ public sealed partial class CompositionController
     /// </summary>
     private int _candidateListTop;
 
-    /// <summary>変換を始めてから、候補を動かす操作 (Space・↓・↑・PageUp/Down・← →) をしたか。TypeDigitsAfterConversion が ON のとき、動かす前の数字は入力になる。</summary>
+    /// <summary>変換を始めてから、候補を動かす操作 (Space・↓・↑・PageUp/Down・← →) をしたか。TypeDigitsAfterConversion が ON のとき、動かす前の数字は入力になる。引数の後の Space を空白つきで見せるのも、動かす前だけ (<see cref="ShowsTypedSpace"/>)。</summary>
     private bool _candidatesMoved;
 
     /// <summary>再変換で置き換えた元の文字列 (Esc で取り消すときに書き戻す)。再変換中でなければ null。</summary>
@@ -4239,6 +4240,7 @@ public sealed partial class CompositionController
     /// 変換中でない Enter・Tab をアプリに渡した。アプリの入力欄には改行・タブが入るので、自分の確定の記録 (直後の 1.5 秒は入力欄より優先して使う) にも入れる。
     /// 入れないと、2 行目の文頭の語が直前の行の最後の文字につながって見え (Hi therePlease)、英文と読めない (実機のトレースで見つかった)。
     /// Space (Shift+Space も。選択が無ければアプリに空白が入る) も同じ: 日本語を確定してから Space で空白を入れ、/tmp/foo を打つとき、空白の後を語の頭と読めず、パスを守れない (査読 R57 必須 A)。
+    /// 空白つきの引数を Enter で確定した直後 (<see cref="CommitTypedSpace"/>) に行が変わったら、次の行は英語の後ろとみない (要件 145)。
     /// </summary>
     public void NoteBreakKeyPassedToApp(int vk, bool shift = false)
     {
@@ -4270,6 +4272,15 @@ public sealed partial class CompositionController
         var joined = _lastCommitText + added;
         _lastCommitText = joined.Length > 20 ? joined[^20..] : joined;
         if (vk == VirtualKeys.Return && _typedSpaceCommitted) _lastCommitEnglish = false;
+    }
+
+    /// <summary>
+    /// 修飾キーつきの Enter (Option+Enter の改行・Cmd+Enter の送信など) をアプリに渡した。改行が入るとは限らないので、記録には足さず、文脈も変えない。
+    /// 空白つきの引数を Enter で確定した直後 (<see cref="CommitTypedSpace"/>) だけは、行が変わったものとして、英語の後ろとみない。
+    /// </summary>
+    public void NoteModifiedReturnPassedToApp()
+    {
+        if (_typedSpaceCommitted) _lastCommitEnglish = false;
     }
 
     /// <summary>ローマ字としても読める英語の代名詞 (you → よう、are → あれ、we → うぇ)。</summary>
@@ -4929,7 +4940,7 @@ public sealed partial class CompositionController
         }
         if (ShowsTypedSpace)
         {
-            _host.Show(new CompositionView(_spaceBeforeNext + " ", [], -1, false, "Enter 確定　Space/↓ 候補　Esc 戻る", Reading: ReadingForDialog(string.Concat(_clauses.Select(c => c.Reading)))));
+            _host.Show(new CompositionView(_spaceBeforeNext + " ", [], -1, false, (_options.TokMode() ? "Enter/↓ 確定　Space 候補" : "Enter 確定　Space/↓ 候補") + "　Esc 戻る", Reading: ReadingForDialog(string.Concat(_clauses.Select(c => c.Reading)))));
             return;
         }
         if (_converting && _clauses.Count > 0)
