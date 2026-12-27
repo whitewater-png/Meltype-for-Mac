@@ -83,6 +83,9 @@ internal sealed partial record TypedWordFollower(string Reading, params string[]
         return separated && !text.AsSpan(start).ContainsAnyExceptInRange('0', '9') ? TypedWord.DateOrTime : TypedWord.Quantity;
     }
 
+    /// <summary>文字列 (text) の最後にある英数字の語 (今日は5kg → 5kg)。無ければ空。</summary>
+    public static string LastWord(string text) => text[WordStart(text)..];
+
     private static int WordStart(string text)
     {
         var start = text.Length;

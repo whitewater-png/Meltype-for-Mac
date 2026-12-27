@@ -2373,14 +2373,16 @@ public sealed partial class CompositionController
         var clauses = new List<Clause>();
         var registered = new List<Clause>();
         var at = 0;
+        RegisteredWord? registeredBefore = null;
         foreach (var (reading, word) in pieces)
         {
             var start = at;
             at += reading.Length;
+            if (word is not null) registeredBefore = new RegisteredWord(reading, word);
             if (word is null)
             {
-                // 登録語で割った途中の部分の右は、続きの読み (入力欄の後ろの文字ではない)。登録語のすぐ後ろ (食事|だけ) には、前に語があることを伝える (要件 144)
-                clauses.AddRange(WithTypedBefore(start == 0 ? _typedBefore : AfterRegisteredWord, () => WithoutRightContext(at < kana.Length, () => ConvertWithEngine(reading, fullCandidates))));
+                // 登録語で割った途中の部分の右は、続きの読み (入力欄の後ろの文字ではない)。登録語のすぐ後ろ (食事|だけ・香坂|さん) には、前に語があることを伝える (要件 144・152)
+                clauses.AddRange(WithTypedBefore(start == 0 ? _typedBefore : AfterRegisteredWord, () => WithoutRightContext(at < kana.Length, () => ConvertWithEngine(reading, fullCandidates)), registeredBefore));
                 continue;
             }
             var clause = fullCandidates || _hiddenConversions.Contains(reading, word)
@@ -2562,13 +2564,13 @@ public sealed partial class CompositionController
                 if (previous.Length > 0) _chunkContext = (true, ContextOf(previous));
                 // 右文脈 (キャレットの後ろの文字) は最後の区切りだけ。途中の区切りの右は続きの読みで、入力欄の後ろの文字ではない
                 var chunkFailed = false;
-                // 前の語 (5kg) のすぐ後ろは、最初の区切りだけ (要件 144)
+                // 前の語 (5kg・香坂) のすぐ後ろは、最初の区切りだけ (要件 144・152)
                 var converted = WithTypedBefore(index == 0 ? _typedBefore : "", () => WithoutRightContext(index < chunks.Count - 1, () =>
                 {
                     var result = ConvertWithEngineOnce(chunk, out var f, fullCandidates);
                     chunkFailed = f;
                     return result;
-                }));
+                }), index == 0 ? _registeredBefore : null);
                 failed |= chunkFailed;
                 clauses.AddRange(converted);
                 previous += string.Concat(converted.Select(c => c.Text));
@@ -2600,13 +2602,16 @@ public sealed partial class CompositionController
     /// <summary>登録した語のすぐ後ろを表す <see cref="_typedBefore"/>。漢字の語 (香坂) も、英字の語と同じに扱う。</summary>
     private const string AfterRegisteredWord = "A";
 
-    /// <summary>convert の間、変換する読みのすぐ前の文字を before にする。</summary>
-    private T WithTypedBefore<T>(string before, Func<T> convert)
+    /// <summary>今変換している読みのすぐ前の登録語 (要件 152)。無ければ null (英数字の語の後ろ・何も無いところ)。</summary>
+    private RegisteredWord? _registeredBefore;
+
+    /// <summary>convert の間、変換する読みのすぐ前の文字を before に、すぐ前の登録語を registered にする。</summary>
+    private T WithTypedBefore<T>(string before, Func<T> convert, RegisteredWord? registered = null)
     {
-        var outer = _typedBefore;
-        _typedBefore = before;
+        var (outer, outerRegistered) = (_typedBefore, _registeredBefore);
+        (_typedBefore, _registeredBefore) = (before, registered);
         try { return convert(); }
-        finally { _typedBefore = outer; }
+        finally { (_typedBefore, _registeredBefore) = (outer, outerRegistered); }
     }
 
     /// <summary>ライブ変換と確定で、今変換している区間のすぐ前の文字 (確定済みの文字と、この入力の前の区間)。</summary>
@@ -2781,7 +2786,7 @@ public sealed partial class CompositionController
         // 答えは、見える形で比べる: 助詞だけの文節 (間で) は、後の決まり (Particles) で かな (まで) になる
         static string Shown(IEnumerable<ConversionClause> clauses) => string.Concat(clauses.Select(c => Particles.Contains(c.Reading) ? c.Reading : c.Text));
         var shown = Shown(parts);
-        if (TypedWordFollower.Find(kana, shown, before) is not { } found) return null;
+        if (TypedWordFollower.Find(kana, shown, before) is not { } found) return ConvertSuffixAfterWord(kana, shown, typedBefore);
         if (found.IsAnswer(shown))
         {
             follower = found;
@@ -2794,19 +2799,37 @@ public sealed partial class CompositionController
         return answer;
     }
 
+    /// <summary>
+    /// 登録した語・英単語のすぐ後ろの さん・様・版・用 など (香坂|さんは) の答え (要件 152)。今の答え (shown) のままでよければ null。
+    /// 頼み方は <see cref="ConvertAfterTypedWord"/> と同じで、読みの頭に語を付けて頼み直す。決まりは <see cref="SuffixAfterWord"/>。
+    /// 覚えた変換 (自分で選んだ 山は) は、今までどおり先に出す。
+    /// </summary>
+    private IReadOnlyList<ConversionClause>? ConvertSuffixAfterWord(string kana, string shown, string typedBefore)
+    {
+        if (SuffixAfterWord.Find(kana, shown, _registeredBefore, typedBefore) is not { } suffix) return null;
+        if (EngineClauses(suffix.Head.Reading + kana, null) is not { } asked || WithoutHead(asked, suffix.Head.Reading, suffix.Head.Text) is not { Count: > 0 } answer) return null;
+        if (!suffix.Accepts(string.Concat(answer.Select(c => c.Text)))) return null;
+        return suffix.MayBePlaceName && _registeredBefore is { } word && EngineClauses(word.Reading + kana, null) is { } whole
+            && SuffixAfterWord.IsPlaceName(string.Concat(whole.Select(c => c.Text)), shown, word) ? null : answer;
+    }
+
     /// <summary>頼み直すときに、読みの頭に付ける字。打った語をそのまま付けると、数字で終わる語 (h264・iphone15) の後ろで 岳・子か になるので、いつも同じ英字にする。</summary>
     private const string TypedWordHead = "A";
 
-    /// <summary>head を付けて頼んだ答えから、head の分を外す (Aだけ=Aだけ → だけ=だけ、A=A|しかない=しかない → しかない=しかない)。head が別の字に変わっていて外せなければ null。</summary>
-    private static List<ConversionClause>? WithoutHead(IReadOnlyList<ConversionClause> clauses, string head)
+    /// <summary>
+    /// 読み head (字は headText。省くと head と同じ) を付けて頼んだ答えから、head の分を外す (Aだけ=Aだけ → だけ=だけ、A=A|しかない=しかない → しかない=しかない、たなかしは=田中氏は → しは=氏は)。
+    /// head が別の字に変わっていて外せなければ null。
+    /// </summary>
+    private static List<ConversionClause>? WithoutHead(IReadOnlyList<ConversionClause> clauses, string head, string? headText = null)
     {
+        headText ??= head;
         if (clauses.Count == 0) return null;
         var first = clauses[0];
         var text = NormalizeHalfWidth(first.Text, first.Reading);
-        if (!first.Reading.StartsWith(head, StringComparison.Ordinal) || !text.StartsWith(head, StringComparison.Ordinal)) return null;
+        if (!first.Reading.StartsWith(head, StringComparison.Ordinal) || !text.StartsWith(headText, StringComparison.Ordinal)) return null;
         // 頭だけの文節なら捨てる
-        if (first.Reading.Length == head.Length) return text.Length == head.Length ? [.. clauses.Skip(1)] : null;
-        return [new ConversionClause(first.Reading[head.Length..], text[head.Length..]), .. clauses.Skip(1)];
+        if (first.Reading.Length == head.Length) return text.Length == headText.Length ? [.. clauses.Skip(1)] : null;
+        return [new ConversionClause(first.Reading[head.Length..], text[headText.Length..]), .. clauses.Skip(1)];
     }
 
     /// <summary>
