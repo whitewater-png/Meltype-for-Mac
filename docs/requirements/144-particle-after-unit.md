@@ -195,7 +195,7 @@ Space で変換したときと、ライブ変換の表示に出る。「だけ�
 - [x] 正解表 (`eval/cases`): 足さない (Core の偽のエンジンでは漢字にならない)。`number-unit-133.tsv` の `5minsshika`・`100mldake200ml` は今も当たっていて、そのまま守りになる
 - [x] 回帰なし: `tools/eval-compare.sh` は broken 0 / fixed 0、Core のテストは 1912 / 1912 (要件 145 までの main を取り込んだ状態。main は 1887)、`mac/build.sh --no-install` は成功 (刈り込みの警告 0)。`Meltype --self-test` 293 件・`MeltypeDictionary --self-test` 449 件 PASS、`tools/check-mac-aot-settings.py` は FAIL 0
 - [x] **本物の変換エンジンで確かめる** (偽のエンジンでは、azooKey の答えが変わったことに気づけない)。打鍵と期待の表 `eval/kanji/after-typed-word-144.tsv` (1,874 行) を、製品の経路で main と打ち比べた。直った数は、承認のときの案 B と同じ。悪くなったのは、上の表に書いた 5 つ (4 と 1) だけで、承認のときより少ない。計測の口 (`ViewProbe`) のソースと使い方は共有メモにある (下の記録の欄)
-- [x] 文書: `docs/KNOWN_LIMITS.md` に、残る形 (非目標と、案 B の「損」「残る」) を 1 行 (K124)
+- [x] 文書: `docs/KNOWN_LIMITS.md` に、残る形 (非目標と、案 B の「損」「残る」) を 1 行 (K126)
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 **先に設定で Zenzai を OFF にする** (ON では、直す前から正しい答えが出るため)。10 の後で元に戻す。
