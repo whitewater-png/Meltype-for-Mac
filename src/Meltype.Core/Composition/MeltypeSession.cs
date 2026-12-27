@@ -519,6 +519,7 @@ public sealed class MeltypeSession
             // Cmd+A・Cmd+X などの Return 以外の修飾キーをアプリに渡したときは、入力欄や選択が変わるかもしれないので直前の文脈を捨てる (要件 090)。
             if (!modifier) _controller.NoteBreakKeyPassedToApp(vk, shift);
             else if (vk != VirtualKeys.Return) _controller.ResetContext();
+            else _controller.NoteModifiedReturnPassedToApp();
         }
         Feed(down with { IsUp = true });
         if (modifier && _controller.IsComposing) Feed(new KeyEvent(control ? VirtualKeys.LControl : VirtualKeys.LMenu, 0, false, true, false, down.TimeMs));
