@@ -138,6 +138,21 @@ internal static class LiveTail143Tests
         foreach (var (name, kana) in new[] { ("nike", "にけ"), ("jira", "じら"), ("ikea", "いけあ") }) Assert.Equal("きょうは" + kana, Typed("kyouha" + name).Showing, name + ": Enter で確定するとおり、かなで見える");
     }
 
+    /// <summary>
+    /// 受け入れる変化: 見えている文字を基準に働くキーも、ふつうの日本語の語と同じになる。今日は を確定した後の fuji は、↓ で変換が始まり (確定してカーソルが動いていた)、
+    /// 設定「Esc で一段ずつ戻す」の Esc で、打ったローマ字に戻る (入力ごと消えていた)。
+    /// </summary>
+    [Test]
+    public static void Req143_Accepted_ArrowAndEscActOnWhatIsShown()
+    {
+        var arrow = Typed("fuji", "今日は");
+        arrow.Press(VirtualKeys.Down);
+        Assert.True(arrow.Host.Document.Length == 0 && arrow.Host.View is { Converting: true }, $"↓ で変換を始める: 「{arrow.Host.Document}」");
+        var escape = Typed("fuji", "今日は", k => k.EscStepsBack = true);
+        escape.Press(VirtualKeys.Escape);
+        Assert.Equal("fuji", escape.Showing, "Esc 1 回で、打ったローマ字に戻る");
+    }
+
     /// <summary>英単語のすぐ後ろ (空白なし) の での は、Deno ではない。Enter でも Space でも英字のまま確定していた。</summary>
     [Test]
     public static void Req143_DenoAfterEnglishWord_IsParticles()
@@ -166,6 +181,11 @@ internal static class LiveTail143Tests
         }
         // 守り: ターミナルは Enter を IME に渡さないので、前の行の語 (ls) が、すぐ前にあるように見える
         Assert.Equal("deno", Typed("deno\n", "ls", k => k.CodeApp = true).Host.Document, "ターミナルの行の頭");
+        // 判定の強さ「手動」で、英字に直す提案 (Tab → deno) も出さない
+        foreach (var (before, offered) in new[] { ("Zoom", false), ("npm:", true) })
+        {
+            Assert.Equal(offered, Typed("deno", before, k => k.Level = Meltype.Config.DetectionLevel.Manual).Host.View!.Hint.Contains("Tab → deno"), $"[{before}] 手動の提案");
+        }
     }
 
     /// <summary>守り: かな入力 (JIS) は変えない。</summary>
