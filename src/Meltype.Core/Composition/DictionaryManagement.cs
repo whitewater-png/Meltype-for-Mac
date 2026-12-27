@@ -238,7 +238,8 @@ internal static class DictionaryManagement
 
                 // 前後の文字: 今と同じ分類の条件は試さない (変わりようがない)
                 var beforeNow = CompositionController.LanguageOf(before);
-                if (beforeNow != true) Variant("before-english", Segmented(detector, typed, "meeting", after, level));
+                // 英単語と空白の後ろで試す (空白なしだと、demo・made は でも・まで になる。要件 147)
+                if (beforeNow != true) Variant("before-english", Segmented(detector, typed, "meeting ", after, level));
                 if (beforeNow != false) Variant("before-japanese", Segmented(detector, typed, "今日は", after, level));
                 if (beforeNow != null) Variant("before-none", Segmented(detector, typed, "", after, level));
                 var afterNow = CompositionController.LanguageOfStart(after);
