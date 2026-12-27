@@ -90,6 +90,15 @@ internal static class AfterTypedWord144Tests
             ["Aしかりょうきんはらわないとだね"] = "Aしか=Aしか|りょうきん=料金|はらわ=払わ|ないとだね=ないとだね", ["しかよやくとれないといけない"] = "しか=歯科|よやく=予約|とれ=取れ|ないといけない=ないといけない",
             ["Aしかよやくとれないといけない"] = "Aしか=Aしか|よやく=予約|とれ=取れ|ないといけない=ないといけない", ["しかよやくきゃんせるりょうかからない"] = "しか=歯科|よやく=予約|きゃんせるりょう=キャンセル料|かからない=かからない",
             ["Aしかよやくきゃんせるりょうかからない"] = "Aしか=Aしか|よやく=予約|きゃんせるりょう=キャンセル料|かからない=かからない",
+            ["しかよやくいれなくちゃ"] = "しか=歯科|よやく=予約|いれ=入れ|なくちゃ=なくちゃ", ["Aしかよやくいれなくちゃ"] = "Aしか=Aしか|よやく=予約|いれ=入れ|なくちゃ=なくちゃ",
+            ["しかよやくきめなければならない"] = "しか=歯科|よやく=予約|きめ=決め|なければならない=なければならない", ["Aしかよやくきめなければならない"] = "Aしか=Aしか|よやく=予約|きめ=決め|なければならない=なければならない",
+            ["しかよやくきめないと"] = "しか=歯科|よやく=予約|きめないと=決めないと", ["Aしかよやくきめないと"] = "Aしか=Aしか|よやく=予約|きめないと=決めないと", ["しかりょうきんしらべないと"] = "しか=歯科|りょうきん=料金|しらべないと=調べないと",
+            ["Aしかりょうきんしらべないと"] = "Aしか=Aしか|りょうきん=料金|しらべないと=調べないと", ["しかよやくきめないとこまる"] = "しか=歯科|よやく=予約|きめない=決めない|とこまる=と困る",
+            ["Aしかよやくきめないとこまる"] = "Aしか=Aしか|よやく=予約|きめない=決めない|とこまる=と困る", ["しかよやくせずにいった"] = "しか=歯科|よやくせず=予約せず|にいった=に行った", ["Aしかよやくせずにいった"] = "Aしか=Aしか|よやくせず=予約せず|にいった=に行った",
+            ["しかよやくへんこうできませんか"] = "しか=歯科|よやく=予約|へんこう=変更|できませんか=できませんか", ["Aしかよやくへんこうできませんか"] = "Aしか=Aしか|よやく=予約|へんこう=変更|できませんか=できませんか",
+            ["しかますいしてたべられない"] = "しか=歯科|ますいして=麻酔して|たべられない=食べられない", ["Aしかますいしてたべられない"] = "Aしか=Aしか|ますいして=麻酔して|たべられない=食べられない", ["しかどうさしません"] = "しか=歯科|どうさ=動作|しません=しません",
+            ["Aしかどうさしません"] = "Aしか=Aしか|どうさ=動作|しません=しません", ["しかくえない"] = "しかく=資格|えない=得ない", ["Aしかくえない"] = "Aしか=Aしか|くえない=食えない", ["しかみたいです"] = "しかみたいです=歯科みたいです",
+            ["Aしかみたいです"] = "Aしか=Aしか|みたいです=見たいです",
         };
 
         /// <summary>そのテストだけの答え (Answers と同じ書き方)。</summary>
@@ -138,7 +147,7 @@ internal static class AfterTypedWord144Tests
     public static void Req144_DakeAndShika_AfterQuantity() =>
         All(("5kgdake", "5kgだけ"), ("100mldake", "100mlだけ"), ("16GBdake", "16GBだけ"), ("3kgshika", "3kgしか"), ("5minsshika", "5minsしか"),
             ("5kgdakeno", "5kgだけの"), ("5kgdakenomondai", "5kgだけの問題"), ("16GBshikanai", "16GBしかない"), ("16GBshikatundenai", "16GBしか積んでない"),
-            ("3.5dake", "3.5だけ"), ("1,000dake", "1,000だけ"), ("1GBshikakurenai", "1GBしかくれない"));
+            ("3.5dake", "3.5だけ"), ("1,000dake", "1,000だけ"), ("1GBshikakurenai", "1GBしかくれない"), ("5kgshikakuenai", "5kgしか食えない"));
 
     [Test]
     public static void Req144_OtherParticles_AfterQuantity() =>
@@ -169,7 +178,7 @@ internal static class AfterTypedWord144Tests
             ("12/25shikahennkoudekinakute", "12/25しか変更できなくて"), ("12/25shikahennkoudekimasenn", "12/25しか変更できません"), ("12/25shikayoyakudekinaidesu", "12/25しか予約できないです"),
             ("12/25shikayoyakudekimasenn.sumimasenn", "12/25しか予約できません。すみません"), ("12/25shikayoyakutorikesenai", "12/25しか予約取り消せない"), ("12/25shikanitteigaawanai", "12/25しか日程が合わない"),
             ("12/25shikanitteigaawazu", "12/25しか日程が合わず"), ("12/25shikanyuukaiwomitomenai", "12/25しか入会を認めない"), ("12/25shikayoyakugadekinai", "12/25しか予約ができない"), ("12/25shikakyannseruwouketukenai", "12/25しかキャンセルを受け付けない"), ("12/25shikayoyakudekinai.wasurenaide", "12/25しか予約できない。忘れないで"), ("iphoneshikataioushinai", "iphoneしか対応しない"), ("androidshikataioushinakatta", "androidしか対応しなかった"),
-            ("iphoneshikanonndeinai", "iphoneしか飲んでいない"), ("12/25shikamitaikotoganai", "12/25しか見たいことがない"));
+            ("iphoneshikanonndeinai", "iphoneしか飲んでいない"), ("12/25shikamitaikotoganai", "12/25しか見たいことがない"), ("iphoneshikadousashimasenn", "iphoneしか動作しません"));
 
     /// <summary>登録した語・同梱の語句で区切った続きも、変換エンジンには前の語が伝わらない (食事だけ → 食事竹。登録しなければ正しいのに、登録すると崩れる)。</summary>
     [Test]
@@ -250,10 +259,12 @@ internal static class AfterTypedWord144Tests
         All(("MTshika", "MT歯科"), ("MTshikanoyoyaku", "MT歯科の予約"), ("MTshikaniikanai", "MT歯科に行かない"), ("MTshikaheikanai", "MT歯科へ行かない"), ("MTshikamadeikenai", "MT歯科まで行けない"), ("MTshikanankaikanai", "MT歯科なんか行かない"),
             ("PCshikatohaienai", "PC歯科とは言えない"), ("MTshikakurinikkuniikanai", "MT歯科クリニックに行かない"), ("MTshikakurinikkunimazudennwasuru", "MT歯科クリニックにまず電話する"), ("MTshikakurinikkunochizu", "MT然クリニックの地図"),
             ("AWSshikakumottenai", "AWS資格持ってない"), ("5kgshikaniikanai", "5kg歯科に行かない"), ("5kgshikamadeikenai", "5kg歯科まで行けない"),
-            ("24hshikakurinikku", "24h歯科クリニック"), ("24hshikadayo", "24h歯科だよ"), ("24hshikananode", "24h歯科なので"), ("24hshikakana", "24h歯科かな"),
+            ("24hshikakurinikku", "24h歯科クリニック"), ("24hshikadayo", "24h歯科だよ"), ("24hshikananode", "24h歯科なので"), ("24hshikakana", "24h歯科かな"), ("24hshikamitaidesu", "24h歯科みたいです"),
             // 予定のメモ: 打ち消しに見える言い方が後ろにあっても、しか と組になる形 (すぐ後ろが打ち消しの動詞) でなければ、歯科 のまま
             ("12/25shikayoyakushinakya", "12/25歯科予約しなきゃ"), ("12/25shikayoyakutoranaito", "12/25歯科予約取らないと"), ("12/25shikayoyakuwasurezuni", "12/25歯科予約忘れずに"), ("12/25shikayoyakushinaitone", "12/25歯科予約しないとね"),
-            ("12/25shikayoyakushinaitonaa", "12/25歯科予約しないとなあ"), ("12/25shikayoyakushinakereba", "12/25歯科予約しなければ"), ("12/25shikayoyakuarunodeikenai", "12/25歯科予約あるので行けない"), ("12/25shikadenaosenakatta", "12/25歯科で治せなかった"), ("12/25shikayoyakushinaitoyabai", "12/25歯科予約しないとやばい"), ("12/25shikaryoukinharawanaitodane", "12/25歯科料金払わないとだね"), ("12/25shikayoyakutorenaitoikenai", "12/25歯科予約取れないといけない"), ("12/25shikayoyakukyannseruryoukakaranai", "12/25歯科予約キャンセル料かからない"), 
+            ("12/25shikayoyakushinaitonaa", "12/25歯科予約しないとなあ"), ("12/25shikayoyakushinakereba", "12/25歯科予約しなければ"), ("12/25shikayoyakuarunodeikenai", "12/25歯科予約あるので行けない"), ("12/25shikadenaosenakatta", "12/25歯科で治せなかった"), ("12/25shikayoyakushinaitoyabai", "12/25歯科予約しないとやばい"), ("12/25shikaryoukinharawanaitodane", "12/25歯科料金払わないとだね"), ("12/25shikayoyakutorenaitoikenai", "12/25歯科予約取れないといけない"), ("12/25shikayoyakukyannseruryoukakaranai", "12/25歯科予約キャンセル料かからない"),
+            ("12/25shikayoyakuirenakutya", "12/25歯科予約入れなくちゃ"), ("12/25shikayoyakukimenakerebanaranai", "12/25歯科予約決めなければならない"), ("12/25shikayoyakukimenaito", "12/25歯科予約決めないと"), ("12/25shikaryoukinnshirabenaito", "12/25歯科料金調べないと"),
+            ("12/25shikayoyakukimenaitokomaru", "12/25歯科予約決めないと困る"), ("12/25shikayoyakusezuniitta", "12/25歯科予約せずに行った"), ("12/25shikayoyakuhennkoudekimasennka", "12/25歯科予約変更できませんか"), ("12/25shikamasuishitetaberarenai", "12/25歯科麻酔して食べられない"),
             ("12/25shikatuuin", "12/25歯科通院"), ("12/25shikatuuinnyasumenai", "12/25歯科通院休めない"),
             ("10:30shikananodederarenai", "10:30歯科なので出られない"), ("MTshikakaraikanai", "MT歯科から行かない"), ("MTshikanaraikanai", "MT歯科なら行かない"), ("12/25shikagomuri", "12/25シカゴ無理"),
             ("12/25shikatuuinndeokuremasu.sumimasenn", "12/25歯科通院で遅れます。すみません"), ("12/25shikayoyakuarimasu.sankadekimasenn", "12/25歯科予約あります。参加できません"), ("12/25shikayoyakusumimasenn", "12/25歯科予約すみません"),
@@ -288,15 +299,29 @@ internal static class AfterTypedWord144Tests
         Assert.Equal("竹香坂", Convert("dakekousaka", words: words), "登録した語の前");
     }
 
-    /// <summary>選んだ文字の再変換 (Shift+Space) では、選んだ所の前の文字が分からない。別の場所の直前の確定 (5kg) を、すぐ前の語とみなさない。</summary>
+    /// <summary>
+    /// 選んだ文字の再変換では、直前に確定した別の場所の「5kg」を、前の語とみなさない。読みに戻して (BackSpace・Esc) 変換し直しても、ライブ変換でも同じ。
+    /// 次の入力からは、いつもどおり前の語を見る。
+    /// </summary>
     [Test]
     public static void Req144_ReconvertedSelection_IgnoresTheLastCommit()
     {
-        var k = Keyboard();
-        k.Type("5kg\n");
-        Assert.True(k.Controller.ReconvertKana("しか", "歯科"), "再変換できる");
-        k.Controller.Pump();
-        Assert.Equal("歯科", k.Showing);
+        foreach (var live in new[] { false, true })
+            foreach (var back in new[] { VirtualKeys.Back, VirtualKeys.Escape })
+            {
+                var how = $"(ライブ変換 {live}、キー {back})";
+                var k = Keyboard(live: live);
+                k.Type("5kg\n");
+                Assert.True(k.Controller.ReconvertKana("だけのもんだい", "竹の問題"), "再変換できる " + how);
+                k.Controller.Pump();
+                Assert.Equal("竹の問題", k.Showing, how);
+                k.Press(back);
+                Assert.Equal(live ? "竹の問題" : "だけのもんだい", k.Showing, "読みに戻した表示 " + how);
+                k.Type(" ");
+                Assert.Equal("竹の問題", k.Showing, "変換し直す " + how);
+                k.Type("\n5kg\ndakenomondai \n");
+                Assert.Equal("5kg竹の問題5kgだけの問題", k.Host.Document, "次の入力 " + how);
+            }
     }
 
     /// <summary>長い読み (50 文字より長い) でも、単位のすぐ後ろにある最初の区切りの助詞は直す。</summary>
@@ -390,7 +415,7 @@ internal static class AfterTypedWord144Tests
 
     /// <summary>読み reading の今の答え shown を、頼み直した答え answer に替えるか。</summary>
     private static bool Replaces(TypedWord before, string reading, string shown, string answer) =>
-        TypedWordFollower.Find(reading, shown, before) is { } f && !f.IsAnswer(shown) && !f.KeepsShown(shown) && f.Accepts(answer, shown, before);
+        TypedWordFollower.Find(reading, shown, before) is { } f && !f.IsAnswer(shown) && !f.KeepsShown(shown, before) && f.Accepts(answer, shown, before);
 
     /// <summary>助詞の後ろに続く文字ごとに、替えるもの (yes) と替えないもの (no)。空白で区切る。_ は、続きが無い。</summary>
     private static void Next(TypedWord before, string reading, string shown, string particle, string yes, string no)
@@ -425,8 +450,9 @@ internal static class AfterTypedWord144Tests
                      (TypedWord.Quantity, "くらい", "くらい", "暗い", "位 くらい"), (TypedWord.DateOrTime, "くらい", "くらい", "暗い", ""), (TypedWord.Word, "くらい", "くらい", "", "暗い"),
                      (TypedWord.Word, "ほど", "ほど", "解", "程 ほど"), (TypedWord.Word, "ごと", "ごと", "言", "毎 ごと"),
                      (TypedWord.Word, "いか", "以下", "", "イカ"), (TypedWord.DateOrTime, "いか", "以下", "", "イカ"), (TypedWord.DateOrTime, "いない", "以内", "", "いない"), (TypedWord.Word, "のみ", "のみ", "", "飲み"),
-                     (TypedWord.Quantity, "しかない", "しかない", "鹿内 歯科ない 資格れない 歯科ださない 歯科だせない 歯科だそう 歯科だして 歯科だしたい 歯科だします",
-                         "資格 シカゴ 歯科クリニック 歯科センター 歯科オフィス 歯科医院 歯科院 歯科診療 歯科治療 歯科検診 歯科健診 歯科通院 歯科衛生士 歯科技工士 歯科助手 歯科外来 歯科大学 歯科だよ 歯科だし、 歯科なので 歯科なんです 歯科かな 歯科かも"),
+                     (TypedWord.Quantity, "しかない", "しかない", "鹿内 歯科ない 資格れない 資格得ない 歯科ださない 歯科だせない 歯科だそう 歯科だして 歯科だしたい 歯科だします 歯科みたいもの",
+                         "シカゴ 歯科クリニック 歯科センター 歯科オフィス 歯科医院 歯科院 歯科診療 歯科治療 歯科検診 歯科健診 歯科通院 歯科衛生士 歯科技工士 歯科助手 歯科外来 歯科大学 歯科だよ 歯科だし、 歯科なので 歯科なんです 歯科かな 歯科かも 歯科みたいな 歯科みたいに 歯科みたいだ 歯科みたいです"),
+                     (TypedWord.Word, "しかない", "しかない", "鹿内 資格れない", "資格 資格得ない シカゴ"),
                  })
         {
             foreach (var shown in yes.Split(' ', StringSplitOptions.RemoveEmptyEntries)) Assert.True(Replaces(before, reading, shown, answer), $"{before} の後ろ: {shown} → {answer}");
@@ -441,10 +467,13 @@ internal static class AfterTypedWord144Tests
         foreach (var before in new[] { TypedWord.Word, TypedWord.DateOrTime })
         {
             Next(before, "しかない", "歯科", "しか",
-                "できない 予約できない 予約できなかった 予約できなくて 予約できなければ 予約できません 予約できず 予約ができない 予約できないです 予約できないでしょう 予約できないと困る 取れない 予約取り消せない 書けない 上げない 任せない 死ねない 食べない 求めない 入れない 入ってない 飲んでない 飲んでいない " +
-                "日程が合わない 日程が合わなかった 日程が合わず 出さない 待たない 呼ばない 読まない 走らない 対応しない 対応しなかった 対応しないと言われた 対応しないという 対応しないといわれた 対応しないと思う 対応しないと聞いた 対応しないと書いてある 対応しないとの 予約取れないと困る 入会を認めない 出ない 出なかった 出ません 出ず 見たいものがない 見たいことがなかった 予約できない。忘れないで",
+                "できない 予約できない 予約できなかった 予約できなくて 予約できなければ 予約できません 予約できず 予約ができない 予約できないです 予約できないでしょう 予約できないと困る 取れない 取れなかった 取れません 取れず 取れないと言われた 予約取り消せない 書けない 上げない 任せない 死ねない 食べない 求めない 入れない 入ってない 入ってなくて 入ってなければ 入ってないと困る 飲んでない 飲んでいない 持って行けない " +
+                "日程が合わない 日程が合わなかった 日程が合わず 出さない 待たない 呼ばない 読まない 走らない 対応しない 対応しなかった 対応しません 対応せず 対応しないと言われた 対応しないという 対応しないといわれた 対応しないと思う 対応しないと聞いた 対応しないと書いてある 対応しないとの 入会を認めない 出ない 出なかった 出ません 出ず 見たいものがない 見たいことがなかった 予約できない。忘れないで",
                 "予約 予約済み 予約です 予約あります 予約しなきゃ 予約しないと 予約しないとね 予約しないとな 予約しないとよ 予約しないとなあ 予約しないとなぁ 予約しないとなー 予約しないと、 予約しないと。 予約しないと？ 予約しないと！ 予約しないといけない 予約しないとだめ 予約しないとダメ 予約しないと駄目 予約しないとやばい 予約取り直さないとだね 料金払わないといかん 予約取れないといけない 予約取れないといかん 予約取れないとだめ 予約取れないとダメ 予約取れないと駄目 予約取れないとまずい 予約取れないとマズい 予約取れないとやばい 予約取れないとヤバい キャンセル料かからない " +
-                "予約しなければ 予約しなくて 予約忘れない 予約漏れなく 予約わからない 予約分からない 予約遅れないように 予約しないで 予約入れないと 予約変えないと 予約かもしれない 予約すみません 予約だねー 予約必ず 連絡来ない 担当がいない 予約がない 辛いかない 予約あるので行けない 予約あります。参加できません 通院で遅れます。すみません");
+                "予約できないといけない 予約できないといかん 予約できないといかない 予約できないとだめ 予約できないとダメ 予約できないと駄目 予約できないとまずい 予約できないとマズい 予約できないとやばい 予約できないとヤバい 入ってないといけない " +
+                "予約決めないと 予約決めないとね 予約決めないと困る 予約取れないと困る 予約決めなければならない 予約取れなければ 予約入れなくちゃ 予約決めなくていい 予約取れなくて 料金払わなくちゃ 料金払わなければ 予約せずに行った 予約取れずに 予約できずに 料金払わずに " +
+                "予約できませんか 予約取れませんか 予約しませんか 麻酔して食べられない " +
+                "予約しなければ 予約しなくて 予約忘れない 予約漏れなく 予約漏れないか 予約わからない 予約分からない 予約遅れないように 予約しないで 予約入れないと 予約変えないと 予約かもしれない 予約すみません 予約だねー 予約必ず 連絡来ない 担当がいない 予約がない 辛いかない 予約あるので行けない 予約あります。参加できません 通院で遅れます。すみません");
             Next(before, "しかない", "然", "しか",
                 "やることがない なかった なかろう なくて なければ なさそう やりません 使わず 使わずに 使わず、 使わず。 使わぬ わからん やらねえ 使えねー 無理 むり ダメ だめ 駄目", "クリニックの地図 占い ずっと通う 予約です");
         }

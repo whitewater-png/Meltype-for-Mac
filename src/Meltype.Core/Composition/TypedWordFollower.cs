@@ -26,7 +26,7 @@ internal enum TypedWord
 /// これらの語は変換エンジンに渡さずに決めるので、続きの「だけ」は、前に語があることが伝わらないまま、単独の語 (竹) として変換されていた。
 /// このファイルは決まりだけを持つ: どの助詞を、どの語の後ろで頼み直すか (<see cref="Find"/>・<see cref="KeepsShown"/>)、頼み直した答えを採用するか (<see cref="Accepts"/>)、
 /// 覚えた変換とどちらを先に出すか (<see cref="PrefersLearned"/>)。変換エンジンに頼むのは CompositionController.ConvertAfterTypedWord。
-/// 得: 量・製品名・登録した語に助詞を続けられる。損: 名前や日付の後ろの 歯科 は、後ろに「ない」が出てくると しか と読むことがある (MT歯科予約できない → MTしか予約できない)。
+/// 得: 量・製品名・登録した語に助詞を続けられる。損: 名前や日付の後ろの 歯科 は、すぐ後ろに打ち消しの動詞が続くと しか と読む (MT歯科予約できない → MTしか予約できない)。
 /// 条件は、本物の azooKey の答えを約 1 万 7 千打鍵で打ち比べて決めた (要件 144)。どれを外しても、どこかの語が崩れる (AfterTypedWord144Tests)。
 /// </summary>
 /// <param name="Reading">助詞の読み。変換する読みがこれで始まるとき。</param>
@@ -115,8 +115,12 @@ internal sealed partial record TypedWordFollower(string Reading, params string[]
     /// <summary>今の答えが、もう採用する答えで始まっている (5kgまで・5kg位)。頼み直すと ばかり見る → ばかりみる のような余計な変化が出るので、そのまま使う。</summary>
     public bool IsAnswer(string shown) => Answers.Any(a => shown.StartsWith(a, StringComparison.Ordinal));
 
-    /// <summary>今の答えのままにする (頼み直さない) か: 資格・シカゴ・歯科クリニック・歯科だよ など、しか で始まる普通の語。数量の後ろでも (24h歯科クリニック)。</summary>
-    public bool KeepsShown(string shown) => Reading == "しか" && WordFromShika().IsMatch(shown);
+    /// <summary>
+    /// 今の答えのままにする (頼み直さない) か: 資格・シカゴ・歯科クリニック・歯科だよ など、しか で始まる普通の語。数量の後ろでも (24h歯科クリニック)。
+    /// 資格 だけは、数量の後ろでは見ない: 5kg資格得ない (しか食えない)・5kg資格んでない (しか組んでない) が直らなくなる。5kg資格試験 は、頼み直しても しか にならない。
+    /// </summary>
+    public bool KeepsShown(string shown, TypedWord before) =>
+        Reading == "しか" && WordFromShika().IsMatch(shown) && (ComparesWithDental(before) || !shown.StartsWith("資格", StringComparison.Ordinal));
 
     /// <summary>頼み直した答え (text) を採用するか。shown は、見えている今の答え。</summary>
     public bool Accepts(string text, string shown, TypedWord before)
@@ -200,26 +204,30 @@ internal sealed partial record TypedWordFollower(string Reading, params string[]
     [GeneratedRegex("ない|なか[っろ]|なく|なけ|なさ|ません|ず(?=に|$|、|。)|ぬ$|ん$|ねえ|ねー|無理|むり|ダメ|だめ|駄目", RegexOptions.CultureInvariant)]
     private static partial Regex Negative();
 
-    /// <summary>漢字で始まる動詞の、活用の最後のかなの前まで (取|れない・合|わない・見つか|らない・取り消|せない)。</summary>
-    private const string VerbStem = "([一-龠々][ぁ-ん]{1,2})?[一-龠々][ぁ-ん]{0,2}";
+    /// <summary>漢字で始まる動詞の、活用の最後のかなの前まで (取|れない・合|わない・見つか|らない・取り消|せない)。〜して + 別の動詞 (麻酔して食べられない) は、1 つの動詞ではない。</summary>
+    private const string VerbStem = "([一-龠々](?!して)[ぁ-ん]{1,2})?[一-龠々][ぁ-ん]{0,2}";
+
+    /// <summary>どの動詞でも通す打ち消し。〜ずに (予約せずに行った) と 〜ませんか (変更できませんか) は、歯科 のほうが自然なので除く。</summary>
+    private const string Negated = "なか|ません(?!か)|ず(?!に)";
 
     /// <summary>
     /// しか のすぐ後ろが、打ち消しの動詞 1 つ。名詞 (と が・を) が前に付いてもよい: 予約できない・日程が合わない・入ってない・出ない・見たいものがない。
     /// 間に別の言い方が入れば合わない (予約あります。参加できません・予約あるので行けない・予約かもしれない・予約だねー)。
+    /// 1 行目 (できない・入ってない) は、〜なくて・〜なければ・〜ないと も通す。「しなければならない」の意味にならないため (予約できないと困る)。いけない・だめ などが続くときは除く。
+    /// 2 行目 (取れない・決めない・合わない・しない) は、通さない。予約決めないと・料金払わなくちゃ・予約取らなければ は、「しなければならない」の意味で 歯科 の後ろによく来る。
+    /// 忘れない・漏れない・わからない・(料金) かからない・遅れないように・しないで も、歯科 のほうが自然なので除く。
     /// 名詞 + がない (予約がない) と見分けられない 泳がない・急がない の形と、歯科から行かない が 辛い|か|ない になる 行かない・書かない の形は、入れない。
-    /// 「しなければならない」の意味の 〜ないと・〜なければ・〜なくて (予約しないと・料金払わないとだね・予約取れないとまずい) と、
-    /// 忘れずに・漏れなく・遅れないように・しないで・わからない・(料金) かからない は、歯科 のほうが自然なので除く。
     /// </summary>
     [GeneratedRegex(
-        "^(?![^、。？！]{0,12}(忘れ|漏れ|わから|分から|かから|ないよう|ないで(?!す|し)|(入れ|変え)ないと))" +
+        "^(?![^、。？！]{0,12}(忘れ|漏れ|わから|分から|かから|ないよう|ないで(?!す|し)))" +
         "([一-龠々ァ-ヶーA-Za-z0-9]{0,8}[がを]?(" +
-            "(でき|" + VerbStem + "([えけげせねべめれ]|[てで]い?))(ない(?!と(いけ|いか[んな]|だ|ダメ|駄目|まず|マズ|やば|ヤバ))|なか|なく|なけ|ません|ず)" +
-            "|(" + VerbStem + "[さたばまらわ]|し)(ない(?!と(?!言|い[うえわっ]|思|聞|書|の))|なか|ず))" +
+            "(でき|" + VerbStem + "[てで]い?)(" + Negated + "|ない(?!と(いけ|いか[んな]|だ|ダメ|駄目|まず|マズ|やば|ヤバ))|なく|なけ)" +
+            "|(" + VerbStem + "[えけげせねべめれさたばまらわ]|し)(" + Negated + "|ない(?!と(?!言|い[うえわっ]|思|聞|書|の))))" +
         "|出(ない|なか|ません|ず)" +
         "|[^、。？！]{1,8}(もの|こと)が(ない|なか))", RegexOptions.CultureInvariant)]
     private static partial Regex NegatedVerb();
 
-    /// <summary>しか で始まる普通の語と、歯科だよ・歯科なので・歯科かな。資格れない (しかくれない) と 歯科ださない (しか出さない) は違う。</summary>
-    [GeneratedRegex("^(資格(?!れ)|シカゴ|歯科(クリニック|センター|オフィス|医|院|診|治療|検診|健診|通院|衛生|技工|助手|外来|大学|だ(?![さすせそ]|し[てたま])|なの|なん|か[なも]))", RegexOptions.CultureInvariant)]
+    /// <summary>しか で始まる普通の語と、歯科だよ・歯科なので・歯科かな・歯科みたいです。資格れない (しかくれない)・歯科ださない (しか出さない)・歯科みたいもの (しか見たいもの) は違う。</summary>
+    [GeneratedRegex("^(資格(?!れ)|シカゴ|歯科(クリニック|センター|オフィス|医|院|診|治療|検診|健診|通院|衛生|技工|助手|外来|大学|だ(?![さすせそ]|し[てたま])|なの|なん|か[なも]|みたい(?=[なにだで])))", RegexOptions.CultureInvariant)]
     private static partial Regex WordFromShika();
 }

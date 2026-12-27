@@ -734,9 +734,10 @@ public sealed partial class CompositionController
         // 選んだことでキャレットは動いている。直前の語は、あとの F10 / F6 の対象にしない (ReconvertRomaji と同じ)
         _lastWord = null;
         BeginComposition();
+        _precedingUnknown = true;
         _reconvertOriginal = original;
         _text.SetKana(kana);
-        StartConversion(fromSelection: true);
+        StartConversion();
         if (!_converting)
         {
             _text.Clear();
@@ -1473,6 +1474,7 @@ public sealed partial class CompositionController
         _text.KanaInput = _options.KanaInput();
         _text.LaughterAfterKana = _options.LaughterAfterKana();
         ResetPrediction();
+        _precedingUnknown = false;
         _reconvertOriginal = null;
         _reconvertRomaji = false;
         _firstSoundCommitted = false;
@@ -2169,9 +2171,8 @@ public sealed partial class CompositionController
     /// <summary>
     /// 英語区間はそのまま、日本語区間は文脈を付けて変換エンジンで文節に区切って変換する。
     /// 英語区間も、ローマ字として読めれば日本語の候補 (go → 語 ご ゴ) を後ろに足す。preferJapanese (Shift+Space) なら前に出す。
-    /// fromSelection は、選んだ文字の再変換。選んだ所の前の文字は分からない (<see cref="PrecedingForConversion"/> は、別の場所の直前の確定)。
     /// </summary>
-    private void StartConversion(bool preferJapanese = false, bool fromSelection = false)
+    private void StartConversion(bool preferJapanese = false)
     {
         _spaceBeforeNext = null;
         _tabStartedConversion = false;
@@ -2220,7 +2221,7 @@ public sealed partial class CompositionController
             // 後ろに英字などの区間が続くなら、この区間の右は入力欄の後ろの文字ではない
             var more = segments.Skip(s + 1).Any(x => x.IsEnglish ? x.Raw.Length > 0 : x.Kana.Length > 0);
             // すぐ前の文字 (確定済みの文字と、この入力の前の区間) も伝える。5kg|だけ の だけ を、前に語がある助詞として変換する (要件 144)
-            var before = (fromSelection ? null : PrecedingForConversion) + string.Concat(clauses.Select(c => c.Text));
+            var before = PrecedingWordText + string.Concat(clauses.Select(c => c.Text));
             try { japanese = WithTypedBefore(before, () => WithoutRightContext(more, () => ConvertJapanese(segment.Kana))); }
             finally { _offerEngineClause = false; }
             // 英語の区間のすぐ後ろの数字 (file1) には、数字だけで覚えた変換 (1 → ①) を使わない (要件 141)
@@ -2607,7 +2608,15 @@ public sealed partial class CompositionController
     }
 
     /// <summary>ライブ変換と確定で、今変換している区間のすぐ前の文字 (確定済みの文字と、この入力の前の区間)。</summary>
-    private string TextBeforeConverting => (PrecedingForConversion ?? "") + _text.ConvertingAfter;
+    private string TextBeforeConverting => PrecedingWordText + _text.ConvertingAfter;
+
+    /// <summary>
+    /// すぐ前の語 (5kg) を見るときの、確定済みの文字。選んだ文字の再変換では、選んだ所の前の文字が分からない (<see cref="PrecedingForConversion"/> は、別の場所の直前の確定) ので空。
+    /// </summary>
+    private string PrecedingWordText => _precedingUnknown ? "" : PrecedingForConversion ?? "";
+
+    /// <summary>今の入力が、選んだ文字の再変換から始まった (<see cref="ReconvertKana"/>)。読みに戻して変換し直しても同じなので、次の入力を始めるまで変えない。</summary>
+    private bool _precedingUnknown;
 
     /// <summary>この長さ (文字数) を超える読みは区切って変換する。</summary>
     internal const int ConvertChunkLength = 50;
@@ -2773,7 +2782,7 @@ public sealed partial class CompositionController
             follower = found;
             return null;
         }
-        if (found.KeepsShown(shown)) return null;
+        if (found.KeepsShown(shown, before)) return null;
         if (EngineClauses(TypedWordHead + kana, null) is not { } asked || WithoutHead(asked, TypedWordHead) is not { Count: > 0 } answer) return null;
         if (!found.Accepts(Shown(answer), shown, before)) return null;
         follower = found;
