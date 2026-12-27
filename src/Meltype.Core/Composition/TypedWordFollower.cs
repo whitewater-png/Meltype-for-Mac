@@ -83,13 +83,6 @@ internal sealed partial record TypedWordFollower(string Reading, params string[]
         return separated && !text.AsSpan(start).ContainsAnyExceptInRange('0', '9') ? TypedWord.DateOrTime : TypedWord.Quantity;
     }
 
-    /// <summary><see cref="Before"/> が見る部分だけ (最後の英数字の語と、その前の 1 文字)。変換結果の覚えの鍵に使う。</summary>
-    public static string Tail(string text)
-    {
-        var start = WordStart(text);
-        return start == text.Length ? "" : text[Math.Max(0, start - 1)..];
-    }
-
     private static int WordStart(string text)
     {
         var start = text.Length;
