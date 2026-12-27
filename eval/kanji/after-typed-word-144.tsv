@@ -4,7 +4,7 @@
 #   前の答え = main 65938479 (要件 144 の前)、今の答え = 要件 144 の実装。どちらも 2026-12-27 に、製品の本体と azooKey を入力欄なしで動かし、打鍵の後に Space・Enter で確定した文字 (既定の設定、Zenzai OFF、学習なし)。実機の記録ではない。
 #   条件: 空 = 既定のまま。登録 = めるたいぷ→Meltype、こうさか→香坂、うぃんどうず→Windows、ゆーちゅーぶ→YouTube、きょうせらどーむ→京セラドーム を登録。用語集 = 専門用語集 (IT・映像・ビジネス) を ON。
 # 使い方: 決まり (TypedWordFollower) を変えたら、助詞の組と 守り の組を両方打ち、今の答えと比べる。片方だけ見ると、もう片方が崩れる。azooKey の答えが変わると、決まりを変えていなくても変わる。
-# 正解の数 (前 → 今。守り の組は、悪くなった数も): 単位+助詞 185 行 91 → 164、英単語+助詞 185 行 90 → 138、単位の文 145 行 82 → 129、英単語の文 42 行 13 → 39、英単語+しか〜ない 60 行 34 → 58、日付や名前+しか〜ない 35 行 10 → 32、登録語の文 33 行 6 → 33、用語集の語 126 行 26 → 115、守り: 英字の名前+歯科 98 行 96 → 96 (悪化 0)、守り: 予定のメモの歯科 45 行 29 → 29 (悪化 0)、守り: 登録語+普通の語 19 行 16 → 16 (悪化 0)、守り: 英単語+普通の語 46 行 34 → 34 (悪化 0)、守り: 同じ読みで始まる語 480 行 443 → 438 (悪化 5)、守り: 紛らわしい語 132 行 108 → 116 (悪化 1)
+# 正解の数 (前 → 今。守り の組は、悪くなった数も): 単位+助詞 185 行 91 → 164、英単語+助詞 185 行 90 → 138、単位の文 145 行 82 → 129、英単語の文 42 行 13 → 39、英単語+しか〜ない 60 行 34 → 58、日付や名前+しか〜ない 77 行 19 → 73、登録語の文 33 行 6 → 33、用語集の語 126 行 26 → 115、守り: 英字の名前+歯科 98 行 96 → 96 (悪化 0)、守り: 予定のメモの歯科 108 行 77 → 77 (悪化 0)、守り: 登録語+普通の語 19 行 16 → 16 (悪化 0)、守り: 英単語+普通の語 46 行 34 → 34 (悪化 0)、守り: 同じ読みで始まる語 480 行 443 → 439 (悪化 4)、守り: 紛らわしい語 132 行 108 → 116 (悪化 1)
 単位+助詞	5kgdakeugokasu	5kgだけ動かす	5kg竹動かす		
 単位+助詞	5kgdakenokosu	5kgだけ残す			
 単位+助詞	5kgdaketukau	5kgだけ使う			
@@ -657,6 +657,48 @@
 日付や名前+しか〜ない	kousakashikaikanai	香坂しか行かない	香坂視界かない	香坂しかいかない	登録
 日付や名前+しか〜ない	kousakashikaikenai	香坂しか行けない			登録
 日付や名前+しか〜ない	kousakashikayoyakudekinai	香坂しか予約できない	香坂歯科予約できない		登録
+日付や名前+しか〜ない	12/25shikayoyakudekizu	12/25しか予約できず	12/25歯科予約できず		登録
+日付や名前+しか〜ない	12/25shikayoyakutorezu	12/25しか予約取れず	12/25歯科予約取れず		登録
+日付や名前+しか〜ない	12/25shikaaiteorazu	12/25しか空いておらず|12/25しか開いておらず	12/25然開いておらず		登録
+日付や名前+しか〜ない	12/25shikayasumezuni	12/25しか休めずに			登録
+日付や名前+しか〜ない	12/25shikayoyakudekimasenn.sumimasenn	12/25しか予約できません。すみません	12/25歯科予約できません。すみません		登録
+日付や名前+しか〜ない	12/25shikaaitemasenn.gomennnasai	12/25しか空いてません。ごめんなさい|12/25しか開いてません。ごめんなさい	12/25然開いてません。ごめんなさい		登録
+日付や名前+しか〜ない	12/25shikayoyakudekinaikamosirenai	12/25しか予約できないかもしれない	12/25歯科予約できないかもしれない		登録
+日付や名前+しか〜ない	12/25shikayoyakudekinai.mondainai?	12/25しか予約できない。問題ない？	12/25歯科予約できない。問題ない？		登録
+日付や名前+しか〜ない	iphoneshikatukaene-	iphoneしか使えねー			登録
+日付や名前+しか〜ない	iphoneshikamottenee	iphoneしか持ってねえ	iphoneしかもってねえ	iphoneしかもってねえ	登録
+日付や名前+しか〜ない	iphoneshikawakaranee	iphoneしかわからねえ	iphone四川からねえ		登録
+日付や名前+しか〜ない	iphoneshikanasasou	iphoneしかなさそう			登録
+日付や名前+しか〜ない	iphoneshikanakute	iphoneしかなくて			登録
+日付や名前+しか〜ない	iphoneshikamottenakute	iphoneしか持ってなくて			登録
+日付や名前+しか〜ない	iphoneshikataiousitenakute,androidhamuri	iphoneしか対応してなくて、androidは無理	iphone然対応してなくて、androidは無理		登録
+日付や名前+しか〜ない	iphoneshikaugokazu	iphoneしか動かず			登録
+日付や名前+しか〜ない	iphoneshikatukawazu	iphoneしか使わず			登録
+日付や名前+しか〜ない	iphoneshikatukaimasenn	iphoneしか使いません	iphone然使いません		登録
+日付や名前+しか〜ない	kousakashikawakaranai.sumimasenn	香坂しかわからない。すみません	香坂子かわからない。すみません		登録
+日付や名前+しか〜ない	kousakashikainai.mousiwakenai	香坂しかいない。申し訳ない			登録
+日付や名前+しか〜ない	12/25shikanitteiganai	12/25しか日程がない	12/25然日程がない		登録
+日付や名前+しか〜ない	12/25shikayasumiganai	12/25しか休みがない	12/25然休みがない		登録
+日付や名前+しか〜ない	12/25shikauketukenai	12/25しか受け付けない			登録
+日付や名前+しか〜ない	iphoneshikaugokimasenn	iphoneしか動きません	iphone然動きません		登録
+日付や名前+しか〜ない	12/25shikaaimasenn	12/25しか会いません|12/25しか合いません	12/25然会いません		登録
+日付や名前+しか〜ない	iphoneshikanonndeinai	iphoneしか飲んでいない	iphone歯科のんでいない		登録
+日付や名前+しか〜ない	12/25shikasannkadekimasenn	12/25しか参加できません	12/25然参加できません		登録
+日付や名前+しか〜ない	10:30shikajikanngaaiteinai	10:30しか時間が空いていない|10:30しか時間が開いていない	10:30然時間が開いていない		登録
+日付や名前+しか〜ない	iphoneshikataiousiteimasenn	iphoneしか対応していません	iphone然対応していません		登録
+日付や名前+しか〜ない	12/25shikakyannserudekinai	12/25しかキャンセルできない	12/25歯科キャンセルできない		登録
+日付や名前+しか〜ない	12/25shikahennkoudekimasenn	12/25しか変更できません	12/25歯科変更できません		登録
+日付や名前+しか〜ない	12/25shikarennrakutorenai	12/25しか連絡取れない	12/25歯科連絡取れない		登録
+日付や名前+しか〜ない	12/25shikanyuukaidekinakatta	12/25しか入会できなかった	12/25歯科入会できなかった		登録
+日付や名前+しか〜ない	12/25shikakakuninndekinakereba	12/25しか確認できなければ	12/25歯科確認できなければ		登録
+日付や名前+しか〜ない	12/25shikahennkoudekinakute	12/25しか変更できなくて	12/25歯科変更できなくて		登録
+日付や名前+しか〜ない	12/25shikayoyakutorikesenai	12/25しか予約取り消せない	12/25歯科予約取り消せない		登録
+日付や名前+しか〜ない	12/25shikanitteigaawazu	12/25しか日程が合わず	12/25歯科日程が合わず		登録
+日付や名前+しか〜ない	12/25shikanyuukaiwomitomenai	12/25しか入会を認めない	12/25歯科入会を認めない		登録
+日付や名前+しか〜ない	androidshikataiousinakatta	androidしか対応しなかった	android歯科対応しなかった		登録
+日付や名前+しか〜ない	12/25shikayoyakudekinaidesu	12/25しか予約できないです	12/25歯科予約できないです		登録
+日付や名前+しか〜ない	12/25shikamitaikotoganai	12/25しか見たいことがない	12/25歯科みたいことがない		登録
+日付や名前+しか〜ない	12/25shikakakuninntorenai	12/25しか確認取れない	12/25歯科確認取れない		登録
 登録語の文	shokujidake	食事だけ	食事竹		登録
 登録語の文	shokujidakeno	食事だけの	食事竹の		登録
 登録語の文	shokujidakedemo	食事だけでも			登録
@@ -922,7 +964,7 @@
 守り: 予定のメモの歯科	12/25shikaikanaito	12/25歯科行かないと	12/25しか行かないと	12/25しか行かないと	登録
 守り: 予定のメモの歯科	10:30shikaikanakya	10:30歯科行かなきゃ	10:30しかいかなきゃ	10:30しかいかなきゃ	登録
 守り: 予定のメモの歯科	12/25shikayoyakushinakya	12/25歯科予約しなきゃ			登録
-守り: 予定のメモの歯科	12/25shikayoyakushinaito	12/25歯科予約しないと	12/25然予約しないと	12/25然予約しないと	登録
+守り: 予定のメモの歯科	12/25shikayoyakushinaito	12/25歯科予約しないと	12/25然予約しないと	12/25しか予約しないと	登録
 守り: 予定のメモの歯科	12/25shikayoyakutoranakya	12/25歯科予約取らなきゃ			登録
 守り: 予定のメモの歯科	12/25shikayoyakutoranaito	12/25歯科予約取らないと			登録
 守り: 予定のメモの歯科	12/25shikayoyakuirenaito	12/25歯科予約入れないと			登録
@@ -959,6 +1001,69 @@
 守り: 予定のメモの歯科	kousakashikaikanakya	香坂歯科行かなきゃ	香坂しかいかなきゃ	香坂しかいかなきゃ	登録
 守り: 予定のメモの歯科	kousakashikayoyakushinakya	香坂歯科予約しなきゃ			登録
 守り: 予定のメモの歯科	kousakashikayoyakuwasurezuni	香坂歯科予約忘れずに			登録
+守り: 予定のメモの歯科	12/25shikatuuinndeokuremasu.sumimasenn	12/25歯科通院で遅れます。すみません			登録
+守り: 予定のメモの歯科	12/25shikatuuinndeokuremasu.gomennnasai	12/25歯科通院で遅れます。ごめんなさい			登録
+守り: 予定のメモの歯科	12/25shikayoyakuarimasu.sankadekimasenn	12/25歯科予約あります。参加できません			登録
+守り: 予定のメモの歯科	12/25shikayoyakuarimasu,sumimasenn	12/25歯科予約あります、すみません			登録
+守り: 予定のメモの歯科	12/25shikayoyakuarimasu.mondainaidesuka?	12/25歯科予約あります。問題ないですか？			登録
+守り: 予定のメモの歯科	12/25shikayoyakusumimasenn	12/25歯科予約すみません			登録
+守り: 予定のメモの歯科	12/25shikayoyakukakuninnmousiwakenai	12/25歯科予約確認申し訳ない			登録
+守り: 予定のメモの歯科	12/25shikayoyakumousiwakearimasenn	12/25歯科予約申し訳ありません			登録
+守り: 予定のメモの歯科	12/25shikatuuinnyasumenai	12/25歯科通院休めない			登録
+守り: 予定のメモの歯科	12/25shikatuuinnsankadekimasenn	12/25歯科通院参加できません			登録
+守り: 予定のメモの歯科	12/25shikayoyakudane-	12/25歯科予約だねー			登録
+守り: 予定のメモの歯科	12/25shikayoyakudesune-	12/25歯科予約ですねー			登録
+守り: 予定のメモの歯科	12/25shikayoyakudanee	12/25歯科予約だねえ			登録
+守り: 予定のメモの歯科	12/25shikayoyakuiidesunee	12/25歯科予約いいですねえ			登録
+守り: 予定のメモの歯科	12/25shikayoyakukanarazu	12/25歯科予約必ず			登録
+守り: 予定のメモの歯科	12/25shikayoyakunohazu	12/25歯科予約のはず			登録
+守り: 予定のメモの歯科	12/25shikayoyakutoriaezu	12/25歯科予約とりあえず			登録
+守り: 予定のメモの歯科	12/25shikayoyakutoriaezu,	12/25歯科予約とりあえず、			登録
+守り: 予定のメモの歯科	12/25shikayoyakukamosirenai	12/25歯科予約かもしれない			登録
+守り: 予定のメモの歯科	12/25shikayoyakukamosiremasenn	12/25歯科予約かもしれません			登録
+守り: 予定のメモの歯科	12/25shikayoyakukamo.wakaranai	12/25歯科予約かも。わからない			登録
+守り: 予定のメモの歯科	12/25shikayoyakusukunai	12/25歯科予約少ない			登録
+守り: 予定のメモの歯科	12/25shikayoyakusukunaku	12/25歯科予約少なく			登録
+守り: 予定のメモの歯科	12/25shikayoyakumondainai	12/25歯科予約問題ない			登録
+守り: 予定のメモの歯科	12/25shikayoyakumondainasi	12/25歯科予約問題なし			登録
+守り: 予定のメモの歯科	12/25shikayoyakumatigainai	12/25歯科予約間違いない			登録
+守り: 予定のメモの歯科	12/25shikayoyakusikatanai	12/25歯科予約仕方ない			登録
+守り: 予定のメモの歯科	12/25shikayoyakusinasai	12/25歯科予約しなさい	12/25然予約しなさい	12/25しか予約しなさい	登録
+守り: 予定のメモの歯科	12/25shikajusinnsitekinasai	12/25歯科受診してきなさい	12/25然受診してきなさい	12/25しか受診してきなさい	登録
+守り: 予定のメモの歯科	12/25shikayoyakukyannserusinakute	12/25歯科予約キャンセルしなくて			登録
+守り: 予定のメモの歯科	12/25shikayoyakumottainai	12/25歯科予約もったいない			登録
+守り: 予定のメモの歯科	12/25shikayoyakuarigatougozaimasu.mondaiarimasenn	12/25歯科予約ありがとうございます。問題ありません			登録
+守り: 予定のメモの歯科	12/25shikayoyakuteisei,gonenn	12/25歯科予約訂正、ご縁	12/25歯科予約訂正、5年	12/25歯科予約訂正、5年	登録
+守り: 予定のメモの歯科	kousakashikayoyakuarimasu.sumimasenn	香坂歯科予約あります。すみません			登録
+守り: 予定のメモの歯科	MTshikayoyakushimashita.yasumimasenn	MT歯科予約しました。休みません	MT然予約しました。やすみません	MTしか予約しました。やすみません	登録
+守り: 予定のメモの歯科	MTshikajusinn.12jikaranaratukamaranai	MT歯科受診。12時からなら捕まらない	MT歯科受診。12次からなら捕まらない	MT歯科受診。12次からなら捕まらない	登録
+守り: 予定のメモの歯科	12/25shikakyannserusimasu.sumimasenn	12/25歯科キャンセルします。すみません	12/25然キャンセルします。すみません	12/25しかキャンセルします。すみません	登録
+守り: 予定のメモの歯科	12/25shikahennkousitakamo	12/25歯科変更したかも	12/25然変更したかも	12/25然変更したかも	登録
+守り: 予定のメモの歯科	12/25shikayasumidesu.renndekimasenn	12/25歯科休みです。連できません	12/25然休みです。恋できません	12/25しか休みです。恋できません	登録
+守り: 予定のメモの歯科	12/25shikayoyakuokurenaiyouni	12/25歯科予約遅れないように			登録
+守り: 予定のメモの歯科	12/25shikauketukezumi	12/25歯科受付済み	12/25然受付済み	12/25然受付済み	登録
+守り: 予定のメモの歯科	12/25shikarennrakumati.kaesemasenn	12/25歯科連絡待ち。返せません	12/25然連絡待ち。返せません	12/25しか連絡待ち。返せません	登録
+守り: 予定のメモの歯科	12/25shikayoyakuganai	12/25歯科予約がない	12/25然予約がない	12/25しか予約がない	登録
+守り: 予定のメモの歯科	12/25shikayoyakuarimasenn	12/25歯科予約ありません			登録
+守り: 予定のメモの歯科	12/25shikayoyakunonaiyou	12/25歯科予約の内容	12/25然予約の内容	12/25然予約の内容	登録
+守り: 予定のメモの歯科	12/25shikakuri-ninngudesu.derenakutesumimasenn	12/25歯科クリーニングです。出れなくてすみません			登録
+守り: 予定のメモの歯科	MTshikanohyoubannhawarukunai	MT歯科の評判は悪くない			登録
+守り: 予定のメモの歯科	MTshikashoukaisimasenn?	MT歯科紹介しません？	MT然紹介しません？	MTしか紹介しません？	登録
+守り: 予定のメモの歯科	kousakashikahokennshouwasureta	香坂歯科保険証忘れた			登録
+守り: 予定のメモの歯科	12/25shikajusinnhisuke	12/25歯科受診日付け	12/25歯科受信費助	12/25歯科受信費助	登録
+守り: 予定のメモの歯科	12/25shikarennrakukonai	12/25歯科連絡来ない			登録
+守り: 予定のメモの歯科	12/25shikarennrakugakonai	12/25歯科連絡が来ない			登録
+守り: 予定のメモの歯科	12/25shikarennrakuarimasenn	12/25歯科連絡ありません			登録
+守り: 予定のメモの歯科	12/25shikatantougainai	12/25歯科担当がいない			登録
+守り: 予定のメモの歯科	12/25shikayoyakujikannwakaranai	12/25歯科予約時間わからない			登録
+守り: 予定のメモの歯科	12/25shikayoyakumorenaku	12/25歯科予約漏れなく			登録
+守り: 予定のメモの歯科	12/25shikayoyakukaenaito	12/25歯科予約変えないと			登録
+守り: 予定のメモの歯科	12/25shikayoyakumousiwakegozaimasenn	12/25歯科予約申し訳ございません			登録
+守り: 予定のメモの歯科	12/25shikayoyakumatigaenaiyouni	12/25歯科予約間違えないように			登録
+守り: 予定のメモの歯科	12/25shikayoyakuokurenaide	12/25歯科予約遅れないで			登録
+守り: 予定のメモの歯科	12/25shikahennkousinaitoikenai	12/25歯科変更しないといけない			登録
+守り: 予定のメモの歯科	12/25shikasannkasinakute	12/25歯科参加しなくて			登録
+守り: 予定のメモの歯科	12/25shikahennkousinaide	12/25歯科変更しないで	12/25然変更し内で	12/25しか変更しないで	登録
 守り: 登録語+普通の語	kousakashika	香坂歯科			登録
 守り: 登録語+普通の語	kousakashikaiin	香坂歯科医院			登録
 守り: 登録語+普通の語	kousakashikanoyoyaku	香坂歯科の予約			登録
@@ -1077,7 +1182,7 @@
 守り: 同じ読みで始まる語	5kgikasumi	5kgイカスミ|5kgいか墨|5kgイカ墨			
 守り: 同じ読みで始まる語	5kginainoni	5kgいないのに			
 守り: 同じ読みで始まる語	5kginaihito	5kgいない人			
-守り: 同じ読みで始まる語	5kginaikara	5kgいないから		5kg以内から	
+守り: 同じ読みで始まる語	5kginaikara	5kgいないから			
 守り: 同じ読みで始まる語	5kginainode	5kgいないので			
 守り: 同じ読みで始まる語	5kginaitoki	5kgいない時|5kgいないとき			
 守り: 同じ読みで始まる語	5kginainnda	5kgいないんだ			
@@ -1533,7 +1638,7 @@
 守り: 紛らわしい語	iphonesikaiwosinai	iphone司会をしない	iphone視界をしない	iphone視界をしない	
 守り: 紛らわしい語	iphonesikaniikanai	iphone歯科に行かない			
 守り: 紛らわしい語	iphonesikanoyoyakugatorenai	iphone歯科の予約が取れない			
-守り: 紛らわしい語	iphonesikahakikanai	iphone歯科は効かない|iphone歯科は聞かない	iphone歯科は聴かない	iphoneしか破棄かない	
+守り: 紛らわしい語	iphonesikahakikanai	iphone歯科は効かない|iphone歯科は聞かない	iphone歯科は聴かない	iphone歯科は聴かない	
 守り: 紛らわしい語	iphonesikawoerabanai	iphone歯科を選ばない			
 守り: 紛らわしい語	iphonesikadenai	iphoneしか出ない	iphone歯科でない		
 守り: 紛らわしい語	iphonesikademasenn	iphoneしか出ません	iphone然出ません		
@@ -1621,7 +1726,7 @@
 守り: 紛らわしい語	MTsikaiwosinai	MT司会をしない	MT視界をしない	MT視界をしない	
 守り: 紛らわしい語	MTsikaniikanai	MT歯科に行かない			
 守り: 紛らわしい語	MTsikanoyoyakugatorenai	MT歯科の予約が取れない			
-守り: 紛らわしい語	MTsikahakikanai	MT歯科は効かない|MT歯科は聞かない	MT歯科は聴かない	MTしか破棄かない	
+守り: 紛らわしい語	MTsikahakikanai	MT歯科は効かない|MT歯科は聞かない	MT歯科は聴かない	MT歯科は聴かない	
 守り: 紛らわしい語	MTsikawoerabanai	MT歯科を選ばない			
 守り: 紛らわしい語	MTsikadenai	MTしか出ない	MT歯科でない		
 守り: 紛らわしい語	MTsikademasenn	MTしか出ません	MT然出ません		
