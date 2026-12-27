@@ -76,7 +76,7 @@ internal static class UnitWordLists
     /// </summary>
     public readonly record struct UnitFirstWord(string Word, string Units, string Next = "", string NotNext = "", bool MustContinue = false);
 
-    private const string ParticleHeads = "のにをでがはもとなだへや";
+    public const string ParticleHeads = "のにをでがはもとなだへや";
 
     public static readonly UnitFirstWord[] UnitFirstWords =
     [
@@ -105,7 +105,7 @@ internal static class UnitWordLists
     /// <summary>数えることばの後ろに来る、よく使う語の一覧に無いか、短い続き (3秒後・3回目・2度来て・3個した)。</summary>
     public static readonly string[] AfterCounter =
     [
-        "め", "ご", "まえ", "かん", "ぶん", "はん", "あと", "さき", "いじょう", "いか", "いない", "いこう", "いぜん", "いがい", "ぜんご", "みまん", "きざみ", "おき", "ちょう", "きて", "きた", "きま", "こな", "くる", "くれ", "くだ", "した", "して", "する", "しま", "しな", "みた", "みて", "みる", "たり", "いら", "いり",
+        "め", "ご", "まえ", "かん", "ぶん", "はん", "あと", "さき", "いじょう", "いか", "いない", "いこう", "いぜん", "いがい", "ぜんご", "みまん", "きざみ", "おき", "ちょう", "きて", "きた", "きま", "こな", "くる", "くれ", "くだ", "した", "して", "する", "しま", "しな", "みた", "みて", "みる", "たり", "いら", "いり", "いっ",
         "な", "さ", "ぞ", "わ", "じゃ", "ばかり", "のみ", "らしい", "みたい", "だろ", "でしょ",
     ];
 

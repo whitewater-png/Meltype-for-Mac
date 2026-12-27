@@ -52,8 +52,6 @@ public sealed partial class CompositionDetector
         var text = run.Text;
         // 続きを打つまで待つ。大文字が続くなら略語 (3DCG・4KTV)
         if (text.Length < 2 || !char.IsAsciiLetter(text[0]) || char.IsAsciiLetterUpper(text[1]) && listed == 0) return listed;
-        // 60psika は、60psi + か より 60p + しか
-        if (text.StartsWith("psika", StringComparison.Ordinal)) return 1;
         // 60Hz は正しい書き方。cc は同じ字の重なり。RTX4070Ti のような 3 桁以上の数 + Ti は製品名
         if (text.StartsWith("Hz", StringComparison.Ordinal) || text.StartsWith("cc", StringComparison.OrdinalIgnoreCase) || run.Number.Length > 2 && text.StartsWith("Ti", StringComparison.Ordinal)) return listed;
         if (listed > 0) return text.Length == listed ? listed : ShorterUnitLength(run, listed);
@@ -70,6 +68,8 @@ public sealed partial class CompositionDetector
         foreach (var length in CompositionText.UnitLengths(run.Text))
         {
             if (length < 3 || length >= run.Text.Length || FollowAfterLongUnit(run, length, honorific: false) is not { StartsWithSuffixWord: true, Unknown: false } rest) continue;
+            // 5min以下 と 5mini + 角煮・カメラ: 以下 の後ろは、終わりか助詞だけ
+            if (ReadLetters(run.Text[length..], run.Final, run.LongVowel).Kana is ['い', 'か', var next, ..] && !UnitWordLists.ParticleHeads.Contains(next)) continue;
             if (FollowAfterNumber(run) is var plain && (plain.Unknown || plain.Cost - rest.Cost >= 0.9)) return length;
         }
         return 0;
@@ -182,7 +182,7 @@ public sealed partial class CompositionDetector
         var plain = FollowAfterNumber(run);
         if (vowel && follow.OnlyPrefix && follow.Cost >= 1) return run.LongVowel && plain.Unknown;
         // 数えることば + よく続く語 (2|ほ|くれた・3|ぎょう|いらない) は、決まった数字でなければ日本語。2 文字以上の数えることば (5|ぎが|いじょう) は、どの数字でも
-        if (UnitWordLists.Counters.Any(c => (!run.Typical || c.Length >= 2) && kana.Length > c.Length + (c.Length >= 2 ? 1 : 2) && kana.StartsWith(c, StringComparison.Ordinal) && UnitWordLists.AfterCounter.Any(w => w.Length >= 2 && kana.AsSpan(c.Length).StartsWith(w)))) return false;
+        if (UnitWordLists.Counters.Any(c => (!run.Typical || c.Length >= 2) && kana.Length > c.Length + 1 && kana.StartsWith(c, StringComparison.Ordinal) && UnitWordLists.AfterCounter.Any(w => w.Length >= 2 && kana.AsSpan(c.Length).StartsWith(w)))) return false;
         // 10|してみた・5|しらない は、10s|いて…・5s|いらない より日本語
         if (letter == 's' && kana is ['し', 'て' or 'た' or 'ま' or 'な' or 'よ' or 'ら' or 'り' or 'る' or 'ろ', ..]) return false;
         var moreNatural = follow.Cost + 0.05 < plain.Cost;
@@ -417,15 +417,26 @@ public sealed partial class CompositionDetector
         if (units[wordEnd - 1] is { Kana: "っ", Raw: "r" or "l" or "h" or "w" or "y" or "m" or "f" or "v" }) return false;
         // 長音が続くなら、日本語の語の途中 (pure|ー|ya|ー)
         if (wordEnd < units.Count && units[wordEnd].Kana == "ー") return true;
+        var wordKana = Kana(units, from, wordEnd) + (wordEnd >= units.Count && pending is "n" or "nn" ? "ん" : "");
         var after = wordEnd >= units.Count ? "" : KanaRun(units, wordEnd, pending, out _);
         var follow = after.Length == 0 ? UnitFollow.Nothing with { FirstIsSuffix = true } : FollowOf(after, true, UnitWordLists.SuffixesAfterEveryUnit, NoWords);
+        // 助詞 1 文字の後ろが短い語幹 (4K|game|を|みて) や打ちかけでも、助詞とみる。続きを打つたびに game と がめ が入れ替わらないように、比べるのは助詞まで
+        // ただし、全体が日本語としてすらすら読めるなら日本語 (5G|の|めもり を gnome|もり にしない)
+        if (after.Length > 0 && !follow.FirstIsSuffix && "をがはもにでとへの".Contains(after[0]) &&
+            (after[0] == 'を' || FollowOf(rest, false, char.ToLowerInvariant(units[from - 1].Raw[0])) is not { Unknown: false, Cost: <= 2 })) follow = follow with { FirstIsSuffix = true, FirstLength = 1 };
+        if (follow.FirstIsSuffix && after.Length > follow.FirstLength)
+        {
+            unreadable = -1;
+            after = after[..follow.FirstLength];
+            follow = FollowOf(after, true, UnitWordLists.SuffixesAfterEveryUnit, NoWords);
+        }
         var word = (Raw(units, from, wordEnd) + (wordEnd >= units.Count ? pending : "")).ToLowerInvariant();
         var romaji = _romaji.Analyze(word) is { IsValid: true, Partial: "" or "n" };
         // 英単語の後ろが助詞などでないとき (movie|さつえい・logo|さくせい) は、ローマ字として読めない綴りか、っ で終わる読み (sound|でき) だけ英単語。safari|らりー・wake|ます は日本語
         if (!follow.FirstIsSuffix && (romaji && units[wordEnd - 1].Kana != "っ" || !follow.Natural || follow.OnlyPrefix || after.Length == 1 || StartsWithAuxiliary(after))) return true;
         // n で終わる 3 文字の語 (bin・pan) も、日本語の語 (瓶・パン) と同じ読みなら日本語。run (るん)・tie は英語
-        if (romaji && (!capital || fromJapanese && IsJapaneseOriginWord(word) || word is [_, _, 'n']) && Array.BinarySearch(JapaneseReadings.Value, rest[..^after.Length], StringComparer.Ordinal) >= 0) return true;
-        var japanese = FollowOf(rest, false, char.ToLowerInvariant(units[from - 1].Raw[0]));
+        if (romaji && (!capital || fromJapanese && IsJapaneseOriginWord(word) || word is [_, _, 'n']) && Array.BinarySearch(JapaneseReadings.Value, wordKana, StringComparer.Ordinal) >= 0) return true;
+        var japanese = FollowOf(follow.FirstIsSuffix && after.Length > 0 ? wordKana + after : rest, false, char.ToLowerInvariant(units[from - 1].Raw[0]));
         return !japanese.Unknown && !japanese.OnlyPrefix && japanese.Cost + (unreadable >= 0 ? 0.5 : 0) + 0.05 < 1 + follow.Cost;
     }
 

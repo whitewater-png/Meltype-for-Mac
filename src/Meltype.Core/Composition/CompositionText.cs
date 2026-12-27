@@ -51,6 +51,12 @@ public sealed class CompositionText
         get => _mode;
         set
         {
+            // F6〜F10 で見せる字を、確定する字と同じにする (5kmo は 5kmお と見えて 5kも で確定するので、F7 で 5kモ と見せる。要件 146)
+            if (value != DisplayMode.Auto && _mode == DisplayMode.Auto && !KanaInput && !IsEmpty)
+            {
+                SplitUnitAfterNumber(final: true);
+                Normalize(final: false);
+            }
             _mode = value;
             Case = LetterCase.AsTyped;
             if (value != DisplayMode.Auto) RestoreTypedSpelling();
@@ -665,8 +671,9 @@ public sealed class CompositionText
     {
         // 大文字の略語の後ろの小文字 (ED + cyau = ちゃう) は、略語の続きではない
         if (_units.Count > 0 && _units[^1].Raw is [.., var last] && char.IsAsciiLetterUpper(last) && extra.Any(char.IsAsciiLetterLower)) return false;
-        // 数字のすぐ後ろの 1 文字の単位 (3d|chizu の d) は、略語 (dc) の頭ではない (要件 146)
-        if (_units.Count > 1 && _units[^1].Raw is [var unit] && CompositionDetector.IsOneLetterUnit(unit) && _units[^2].Raw is [var number] && char.IsAsciiDigit(number)) return false;
+        // 数字のすぐ後ろの 1 文字の単位 (3d|chizu・60p|choudo) は、略語 (dc・pc) の頭ではない (要件 146)。2vc・2pc の v と、1 桁の数の後ろの p は略語の頭
+        if (_units.Count > 1 && _units[^1].Raw is [var unit] && unit != 'v' && CompositionDetector.IsOneLetterUnit(unit) && IsDigits(_units[^2].Raw) &&
+            (unit != 'p' || _units.Count > 2 && IsDigits(_units[^3].Raw))) return false;
         var letters = extra;
         for (var i = _units.Count - 1; i >= 0 && _units[i].Raw.Length > 0 && _units[i].Raw.All(char.IsAsciiLetter); i--)
         {
@@ -983,14 +990,13 @@ public sealed class CompositionText
         if (digit - number.Length < 0 || _units[digit - number.Length].Raw != "#") length = _detector.UnitLengthAfterNumber(new(run, number, final, _hyphenFollows), length);
         if (length == 0)
         {
-            RejoinOneLetterUnit(digit, run, lower);
+            RejoinUnit(digit, run, lower);
             return;
         }
-        _units.RemoveRange(digit + 1, _units.Count - digit - 1);
-        foreach (var letter in run[..length]) _units.Add(new CompositionUnit(letter.ToString(), letter.ToString()));
-        _pending.Clear();
-        _pending.Append(run[length..]);
+        ReplaceRunAfterNumber(digit, run, run[..length].Select(letter => new CompositionUnit(letter.ToString(), letter.ToString())));
     }
+
+    private static bool IsDigits(string raw) => raw is [var c] && char.IsAsciiDigit(c);
 
     /// <summary>単位 digit で終わる数字 (5.7 のような小数も)。</summary>
     private string NumberEndingAt(int digit)
@@ -1027,22 +1033,20 @@ public sealed class CompositionText
     }
 
     /// <summary>
-    /// 前の打鍵で 1 文字の単位に分けた並びが、続きを打って単位でなくなった (8s|よ → 8しょく、2l|いお → 2lion) なら、はじめから打ち直した形に戻す (要件 146)。
+    /// 前の打鍵で単位に分けた並びが、続きを打って単位でなくなった (8s|よ → 8しょく、2l|いお → 2lion、13min|いか → 13みにから) なら、はじめから打ち直した形に戻す (要件 146)。
     /// </summary>
-    private void RejoinOneLetterUnit(int digit, string run, string lower)
+    private void RejoinUnit(int digit, string run, string lower)
     {
         static bool IsUnread(CompositionUnit unit) => unit.Raw is [var c] && char.IsAsciiLetter(c) && unit.Kana == unit.Raw;
-        // 分けてあるのは、数字のすぐ後ろの読めない英字 1 文字だけのとき (2 文字以上の単位 5min|おき は、一度分けたらそのまま)
-        if (run.Length < 2 || digit + 1 >= _units.Count || !IsUnread(_units[digit + 1]) || digit + 2 < _units.Count && IsUnread(_units[digit + 2])) return;
+        // 分けてあるのは、数字のすぐ後ろの読めない英字が、1 文字か、一覧の単位と同じ文字数のとき
+        var split = _units.Skip(digit + 1).TakeWhile(IsUnread).Count();
+        if (split == 0 || split > 1 && !UnitLengths(run).Contains(split)) return;
         // ローマ字として次の字とつながらなければ (4k|no)、打ち直しても同じ
         if (_detector.Romaji.AnalyzeFragmentForKana(lower) is not { Tokens: [var first, ..] } || first.Romaji.Length == 1 && first.Kana == _units[digit + 1].Raw) return;
         // 1 文字ずつの決まり (英単語の最後の n の扱いなど) を通すために、打ち直す
         var again = new CompositionText(_detector) { TypoCorrector = TypoCorrector };
         foreach (var c in run) again.Append(c);
-        _units.RemoveRange(digit + 1, _units.Count - digit - 1);
-        _units.AddRange(again.Units);
-        _pending.Clear();
-        _pending.Append(again.Pending);
+        ReplaceRunAfterNumber(digit, run, again.Units);
     }
 
     /// <summary>percent で始まる長い英単語 (長い順)。数字の後ろでも ％ にせず、英字の語のまま残す (要件 053)。</summary>

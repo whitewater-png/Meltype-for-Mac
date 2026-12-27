@@ -114,6 +114,33 @@ internal static class OneLetterUnit146Tests
             ("8Tama", "8Tama"), ("4Chan", "4Chan"), ("2Pac", "2Pac"), ("4KTV", "4KTV"), ("3DCGde", "3DCGで"));
     }
 
+    /// <summary>単位 + 英単語の後ろに長い文が続いても、例外にならず、英単語がかなに倒れない (査読で見つけた)。</summary>
+    [Test]
+    public static void Req146_LongSentenceAfterEnglish() => Check(
+        ("4Kanimewomitainarakonohousoukyokuga", "4Kあにめをみたいならこのほうそうきょくが"), ("3Danimenosaiseiniryouwotsukaunode", "3Dあにめのさいせいにりょうをつかうので"),
+        ("4Kgamewomiteiruhitogaooi", "4Kgameをみているひとがおおい"), ("4Kgamegamirenai", "4Kgameがみれない"), ("4Kmodewokiteiru", "4Kmodeをきている"), ("4Kaudiowokikutamenokiki", "4Kaudioをきくためのきき"));
+
+    /// <summary>min・sec を単位と決めた後に続きを打って、単位でなくなったら戻る (iPhone 13 mini から)。</summary>
+    [Test]
+    public static void Req146_MiniAfterNumber() => Check(
+        ("iPhone13minikara", "iPhone13みにから"), ("iPhone13minikatta", "iPhone13みにかった"), ("iPhone13minijouhou", "iPhone13みにじょうほう"), ("3minikamera", "3みにかめら"), ("5minikakugen", "5みにかくげん"),
+        ("5minijou", "5minいじょう"), ("5minikano", "5minいかの"));
+
+    /// <summary>F7・F8 で見せる字は、確定する字と同じ (5kmo は 5kmお と見えて 5kも で確定する)。</summary>
+    [Test]
+    public static void Req146_KatakanaKey_ShowsWhatIsCommitted()
+    {
+        foreach (var (typed, shown) in new[] { ("5kmo", "5kモ"), ("4Kgazou", "4Kガゾウ"), ("5kmoyogu", "5kmオヨグ") })
+        {
+            var text = new CompositionText(CompositionTests.Detector);
+            foreach (var c in typed) text.Append(c);
+            text.Mode = DisplayMode.Katakana;
+            Assert.Equal(shown, text.Display(final: true), typed);
+            text.FixTypos(correct: false);
+            Assert.Equal(shown, text.Display(final: true), typed);
+        }
+    }
+
     [Test]
     public static void Req146_ModelNamesAndUrls()
     {
@@ -163,7 +190,7 @@ internal static class OneLetterUnit146Tests
     public static void Req146_Retype_AfterSplit()
     {
         Check(("8kasanatte", "8かさなって"), ("2lionno", "2lionの"), ("8syoku", "8しょく"), ("4kyoku", "4きょく"), ("8kgageta", "8kgあげた"), ("5kga\botoshita", "5kgおとした"), ("5kma\boyogu", "5kmおよぐ"), ("4kgg\ba", "4kが"), ("4Kmp\bo", "4Kも"), ("4Kmo\bmo", "4Kも"), ("65Wh\bha", "65Wは"),
-            ("5chh\baku", "5ちゃく"), ("3dchizu", "3dちず"), ("4Kmo3dchizu", "4Kも3dちず"));
+            ("5chh\baku", "5ちゃく"), ("3dchizu", "3dちず"), ("4Kmo3dchizu", "4Kも3dちず"), ("2vchade", "2vcはで"));
         // 4k・8k は「8kが」と見えるので、が が消えて 8k (要件書の「受け入れる変化」)
         Check(("8kga\b", "8k"), ("4Kmo\b", "4K"), ("5kga\b", "5kg"), ("100mijou\b\b\b", "100m"));
     }
@@ -197,7 +224,7 @@ internal static class OneLetterUnit146Tests
     [Test]
     public static void Req146_SymbolOrDigitAfterRun_KeepsOrder() => Check(
         ("100mmade.", "100mまで。"), ("4Kmo,5Gmo", "4Kも、5Gも"), ("(4Kgazou)", "(4Kがぞう)"), ("100mhashirimasen.", "100mはしりません。"), ("4Kkara60p", "4Kから60p"), ("100mmade2kai", "100mまで2かい"), ("1080p60fpsde", "1080p60fpsで"), ("1.5kgto100MB", "1.5kgと100MB"),
-        ("kyouha4Kmonita-wokau", "きょうは4Kもにたーをかう"), ("5GtaiounoiPhone", "5GたいおうのiPhone"));
+        ("4KdePC", "4KでPC"), ("65WnoPC", "65WのPC"), ("kyouha4Kmonita-wokau", "きょうは4Kもにたーをかう"), ("5GtaiounoiPhone", "5GたいおうのiPhone"));
 
     [Test]
     public static void Req146_KanaInput_IsUnchanged()
@@ -267,7 +294,7 @@ internal static class OneLetterUnit146Tests
 
     private static string[] Words(string text) => text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 
-    /// <summary>数字 + 単位 + 語 を全部打って、変わったものを集める。allowed は、変わってよい形 (単位 + 語)。</summary>
+    /// <summary>数字 + 単位 + 語 を全部打って、変わったものを集める。allowed は、変わってよい形 (単位 + 語 か、数字 + 単位 + 語)。</summary>
     private static void CheckUnchanged(string name, IEnumerable<(string Number, string Unit)> heads, IReadOnlyList<string> words, HashSet<string>? allowed = null)
     {
         var bad = new List<string>();
@@ -281,7 +308,7 @@ internal static class OneLetterUnit146Tests
                 count++;
                 var typed = number + unit + spelling;
                 var expected = number + unit + word;
-                if (Units(typed) is var actual && actual != expected && allowed?.Contains(unit + word) != true) bad.Add($"{typed} → {actual}");
+                if (Units(typed) is var actual && actual != expected && allowed?.Contains(unit + word) != true && allowed?.Contains(number + unit + word) != true) bad.Add($"{typed} → {actual}");
             }
         }
         Assert.True(count > 0 && bad.Count == 0, $"{name}: {count} のうち {bad.Count} 件: {string.Join("、", bad.Take(20))}");
@@ -299,7 +326,7 @@ internal static class OneLetterUnit146Tests
     {
         string[] numbers = ["4", "5", "8", "10", "24", "30", "60", "100", "500"];
         // 要件書の「受け入れる変化」: 後ろがどちらとも読める形
-        HashSet<string> allowed = ["kmいる", "kmいた", "kmうすぎり", "mmうかい", "msいた", "msうえに", "msうすめ", "msうかい", "msあき", "ptおくに", "ptおなべ", "ptおさんぽした", "ptおもちかえり"];
+        HashSet<string> allowed = ["4kmいる", "4kmいた", "8kmいる", "8kmいた", "kmうすぎり", "mmうかい", "msいた", "msうえに", "msうすめ", "msうかい", "msあき", "ptおくに", "ptおなべ", "ptおさんぽした", "ptおもちかえり"];
         CheckUnchanged("2 文字以上の単位", from unit in new[] { "km", "kg", "mm", "cm", "ml", "mg", "ms", "GB", "MB", "pt" } from number in numbers select (number, unit), AfterLongUnits, allowed);
     }
 
@@ -327,6 +354,7 @@ internal static class OneLetterUnit146Tests
         つ こ にん めい かい ばん ど ほん ぼん ぽん まい さつ だい ひき びき ぴき わ とう けん げん そく ちゃく つう てん もん く じ じかん ふん ぷん びょう にち しゅう しゅうかん かげつ がつ ねん せいき さい ちょうめ ばんち ごう しつ せき せん ほ ぽ はく ぱく はつ ぱつ そう つい かいてん
         ばい はい ぱい たく ごうしつ さら ぜん きれ つぶ はこ くみ せっと ぺーじ ぎょう れつ だん しゅるい とおり かこく かしょ きょく さく まく しょう へん かん じょう こう もじ しゅ けた わり ぶ えん どる まん おく ちょう ひゃく ぽいんと しゃ きろ ぐらむ とん りっとる わっと めーとる せんち みり
         しょく ひょう ぱーせんと せい ぐみ ぐち ぐん げつ だて どおり どり ばこ ぶくろ びん ぞく べん たい きゃく びょうかん きょう けい ふくろ たば へや
+        がい ば まんにん だーす てき ぱこ ぺん ご ぶんのいち ぶんかつ りん びゃく ぴゃく めが ぎが てら ぼると いんち ぷく ひょうさ ぴょう がっき き ばしら ぞう ますめ
         """);
 
     /// <summary>数えることばと、その続き (3秒後・3個送った・2度来て) は、変わらない。</summary>
@@ -335,9 +363,9 @@ internal static class OneLetterUnit146Tests
     {
         string[] after = ["", .. Words("""
             め ご まえ あと さき かん ぶん いじょう いか いない いこう ずつ ごと だけ しか も は が を に で から まで くらい おくった おくる おいた おく おとした もらった もらう あげた かった かう たべた のんだ きた きて きてくれた いった ください とった とって した する
-            みた みて みる よんだ ならべた ある あった いる いらない たりない のこった でた だした うった ひいた はしった まわった まった おわった
+            みた みて みる よんだ ならべた ある あった いる いらない たりない のこった でた だした うった ひいた はしった まわった まった おわった くれた
             """)];
-        string[] numbers = ["2", "3", "5", "10", "24", "100"];
+        string[] numbers = ["2", "3", "5", "7", "10", "24", "100"];
         // 2 つの語をつないだ綴りで数える。変換の途中 (っ・ん) をまたぐ組は、後ろの語の頭だけで決まる
         var i = 0;
         var words = (from counter in Counters from tail in after select counter + tail).Where(w => !w.Contains("んん")).ToList();
@@ -348,7 +376,8 @@ internal static class OneLetterUnit146Tests
         {
             var number = numbers[i++ % numbers.Length];
             var typed = number + Romaji(word, table);
-            if (Units(typed) is var actual && actual != number + word) bad.Add($"{typed} → {actual}");
+            // 要件書の「受け入れる変化」: 2ほくれた は 2h遅れた とも読める
+            if (Units(typed) is var actual && actual != number + word && word != "ほくれた") bad.Add($"{typed} → {actual}");
         }
         Assert.True(words.Count > 8000 && bad.Count == 0, $"{words.Count * 2} のうち {bad.Count} 件: {string.Join("、", bad.Take(20))}");
         // っ の数えることば (1個・8歳・10分・3日目)。1ppiki (1匹) は、ppi が単位の一覧にあるので、前から 1ppiき になる
