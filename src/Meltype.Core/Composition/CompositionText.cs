@@ -267,6 +267,7 @@ public sealed class CompositionText
             _units.Add(new CompositionUnit(z.ToString(), raw));
             return;
         }
+        _hyphenFollows = c == '-';
         // 記号・数字の前で、途中の n は ん に、読めない子音は英字のまま確定させる。
         Normalize(final: true);
         // 数字の前では打ち間違いを直さない (rta2026・ps5・win11 の英字は略語)。数字の後ろの単位を英字のままにするのは FixTypos の中
@@ -284,6 +285,7 @@ public sealed class CompositionText
             // 数字の後ろの単位を分け直すと、続きの最後の n・子音が保留に戻る。記号を足す前に単位にする (10kmhashirimasen. が 10kmはしりませ。ん、100Mbps. が 100Mbp。s になっていた。要件 133)
             if (_pending.Length > 0) Normalize(final: true);
         }
+        _hyphenFollows = false;
         // 数字の後の . と , は小数点・桁区切り (GPL3.0、1,000)。ここでは句点・読点にしない。
         if (c is ',' or '.' && _units.Count > 0 && _units[^1].Raw is [var previous] && char.IsAsciiDigit(previous))
         {
@@ -663,6 +665,8 @@ public sealed class CompositionText
     {
         // 大文字の略語の後ろの小文字 (ED + cyau = ちゃう) は、略語の続きではない
         if (_units.Count > 0 && _units[^1].Raw is [.., var last] && char.IsAsciiLetterUpper(last) && extra.Any(char.IsAsciiLetterLower)) return false;
+        // 数字のすぐ後ろの 1 文字の単位 (3d|chizu の d) は、略語 (dc) の頭ではない (要件 146)
+        if (_units.Count > 1 && _units[^1].Raw is [var unit] && CompositionDetector.IsOneLetterUnit(unit) && _units[^2].Raw is [var number] && char.IsAsciiDigit(number)) return false;
         var letters = extra;
         for (var i = _units.Count - 1; i >= 0 && _units[i].Raw.Length > 0 && _units[i].Raw.All(char.IsAsciiLetter); i--)
         {
@@ -927,12 +931,38 @@ public sealed class CompositionText
         "ppm", "ppb", "cal", "pp", "cc", "mm", "cm", "km", "nm", "um", "mg", "kg", "ml", "dl", "ms", "ns", "hz", "kb", "mb", "gb", "tb", "px", "pt", "em", "wh",
     ];
 
-    /// <summary><see cref="UnitWords"/> のいちばん長い単位の文字数。</summary>
-    internal static readonly int MaxUnitWordLength = UnitWords.Max(u => u.Length);
+    // 要件 146 で足した単位。小文字で打っても、日本語とぶつからないもの
+    private static readonly string[] AddedUnitWords = ["mbps", "gbps", "kbps", "tbps", "psi"];
+
+    // 要件 146 で足した単位。小文字の綴りが日本語とぶつかる (500ma = 500ま、10kwo = 10くぉ) ので、大文字・小文字がこのとおりのときだけ
+    private static readonly HashSet<string> ExactUnitWords = new(["kW", "MW", "GW", "mW", "kV", "mV", "mA", "dB", "hPa", "kPa", "MPa", "kJ", "MJ", "PS", "MP", "PB"], StringComparer.Ordinal);
+
+    private static readonly HashSet<string> AllUnitWords = new(UnitWords.Concat(AddedUnitWords), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>いちばん長い単位の文字数。</summary>
+    internal static readonly int MaxUnitWordLength = AllUnitWords.Max(u => u.Length);
+
+    /// <summary>大文字・小文字がこのとおりのときだけの単位 (kW・mA・dB) か。</summary>
+    internal static bool IsExactUnit(string text) => ExactUnitWords.Contains(text);
+
+    /// <summary>数字の後ろの英字の並び run の先頭にある、一覧の単位の文字数を、長い順に全部 (kWh… なら 3 と 2)。</summary>
+    internal static IEnumerable<int> UnitLengths(string run)
+    {
+        for (var length = Math.Min(run.Length, MaxUnitWordLength); length >= 2; length--)
+        {
+            var unit = run[..length];
+            // 60psika は 60p + しか (要件 146)
+            if (IsExactUnit(unit) || AllUnitWords.Contains(unit) && !(unit == "psi" && run.StartsWith("psika", StringComparison.Ordinal))) yield return length;
+        }
+    }
+
+    // 今打った記号が - か (長音 もにたー の - かもしれない)。SplitUnitAfterNumber が見る
+    private bool _hyphenFollows;
 
     /// <summary>
     /// 数字の後ろに打った英字 (と打ちかけ) が単位で始まるなら、その単位を英字のままの単位 (1 文字ずつ) にする。
     /// 単位の後ろにまだ文字が続くとき (10mm + で) か、確定するとき (final) だけ。より長い単位の打ちかけ (mm + o → mmol) なら待つ。
+    /// どこまでを単位とみるかは、後ろの読みの自然さで決める (4K|も・5km|およぐ。要件 146、<see cref="CompositionDetector.UnitLengthAfterNumber"/>)。
     /// </summary>
     private void SplitUnitAfterNumber(bool final)
     {
@@ -944,30 +974,75 @@ public sealed class CompositionText
         while (digit >= 0 && IsLetters(_units[digit].Raw)) digit--;
         if (digit < 0 || _units[digit].Raw is not [var d] || !char.IsAsciiDigit(d)) return;
         var run = string.Concat(_units.Skip(digit + 1).Select(u => u.Raw)) + _pending;
+        if (run.Length == 0) return;
         var lower = run.ToLowerInvariant();
         if (SplitPercentAfterNumber(digit, run, lower, final)) return;
-        foreach (var unit in UnitWords)
+        if (ListedUnitLength(run, lower, final) is not { } length) return;
+        // カラーコード・タグ (#1ffa・#4Kmo) の数字の後ろは、一覧の単位だけ
+        var number = NumberEndingAt(digit);
+        if (digit - number.Length < 0 || _units[digit - number.Length].Raw != "#") length = _detector.UnitLengthAfterNumber(new(run, number, final, _hyphenFollows), length);
+        if (length == 0)
         {
-            if (!lower.StartsWith(unit, StringComparison.Ordinal)) continue;
-            // まだ続きを打つかもしれない。cc で始まる長い単位は無いので、打った時点で 50cc と見せる (50っc と出ていた。本家と同じ。要件 133)
-            if (lower.Length == unit.Length && !final && run != "cc") return;
-            // より長い単位の打ちかけなら待つ。小文字の 5mmo は 5mmol の打ちかけだが、5mmoo まで打つか確定すれば 5mm + お (要件 133。10M + も は今までどおり)
-            var millimetre = run.StartsWith("mm", StringComparison.Ordinal);
-            if (lower.Length > unit.Length && !(final && run == "mmo") &&
-                UnitWords.Any(u => u.Length > unit.Length && u.StartsWith(millimetre ? lower : lower[..(unit.Length + 1)], StringComparison.Ordinal))) return;
-            // 小文字の母音が続くなら、ローマ字の語の途中 (10mina → 10みな) かもしれないので単位にしない
-            // ただし単位の最後の文字の前までがローマ字として読めない (51km|ijou の k) なら、母音とつなげても読めないので単位 (51km以上)
-            // mAh と打ったもの (5000mAh|ijou) は、ローマ字 (まひ…) ではないので単位 (要件 133)
-            if (lower.Length > unit.Length && lower[unit.Length] is 'a' or 'i' or 'u' or 'e' or 'o' && !run.StartsWith("mAh", StringComparison.Ordinal) &&
-                _detector.Romaji.Analyze(lower[..(unit.Length - 1)]) is { IsValid: true, Partial: "" }) return;
-            // pp + 母音は っぷ (1ppun = 1っぷん)。小文字の cc + 母音は単位 (125ccijou = 125cc以上。本家と同じ。要件 133)
-            if (lower.Length > unit.Length && unit is "cc" or "pp" && lower[unit.Length] is 'a' or 'i' or 'u' or 'e' or 'o' && !run.StartsWith("cc", StringComparison.Ordinal)) return;
-            _units.RemoveRange(digit + 1, _units.Count - digit - 1);
-            foreach (var letter in run[..unit.Length]) _units.Add(new CompositionUnit(letter.ToString(), letter.ToString()));
-            _pending.Clear();
-            _pending.Append(run[unit.Length..]);
+            RejoinOneLetterUnit(digit, run, lower);
             return;
         }
+        _units.RemoveRange(digit + 1, _units.Count - digit - 1);
+        foreach (var letter in run[..length]) _units.Add(new CompositionUnit(letter.ToString(), letter.ToString()));
+        _pending.Clear();
+        _pending.Append(run[length..]);
+    }
+
+    /// <summary>単位 digit で終わる数字 (5.7 のような小数も)。</summary>
+    private string NumberEndingAt(int digit)
+    {
+        var start = digit;
+        while (start > 0 && _units[start - 1].Raw is [var c] && (char.IsAsciiDigit(c) || c == '.')) start--;
+        return string.Concat(_units.Skip(start).Take(digit - start + 1).Select(u => u.Raw));
+    }
+
+    /// <summary>
+    /// 数字の後ろの英字の並び run の先頭にある、一覧の単位の、いちばん長い綴りの文字数。単位が無ければ 0。
+    /// 続きしだいなので待つ (5m|m・5mm|o) なら null。
+    /// </summary>
+    private int? ListedUnitLength(string run, string lower, bool final)
+    {
+        foreach (var length in UnitLengths(run))
+        {
+            // まだ続きを打つかもしれない。cc で始まる長い単位は無いので、打った時点で 50cc と見せる (50っc と出ていた。本家と同じ。要件 133)
+            if (run.Length == length) return final || run == "cc" ? length : null;
+            // より長い単位の打ちかけなら待つ。小文字の 5mmo は 5mmol の打ちかけだが、5mmoo まで打つか確定すれば決める (要件 133。10M + も は今までどおり)
+            // 要件 146 で足した単位 (100Mbps) は、並び全体がその頭のときだけ待つ
+            var typed = run.StartsWith("mm", StringComparison.Ordinal) ? lower : lower[..(length + 1)];
+            if (!(final && run == "mmo") && UnitWords.Any(u => u.Length > length && u.StartsWith(typed, StringComparison.Ordinal)) ||
+                !final && AddedUnitWords.Any(u => u.Length > length && u.StartsWith(lower, StringComparison.Ordinal))) return null;
+            if (lower[length] is not ('a' or 'i' or 'u' or 'e' or 'o')) return length;
+            // 小文字の母音が続くなら、ローマ字の語の途中 (10mina → 10みな) かもしれないので単位にしない
+            // ただし単位の最後の文字の前までがローマ字として読めない (51km|ijou の k) なら、母音とつなげても読めないので単位 (51km以上)
+            // mAh・mA と打ったもの (5000mAh|ijou) は、ローマ字 (まひ…) ではないので単位 (要件 133・146)
+            if (!IsExactUnit(run[..length]) && !run.StartsWith("mAh", StringComparison.Ordinal) && _detector.Romaji.Analyze(lower[..(length - 1)]) is { IsValid: true, Partial: "" }) return 0;
+            // pp + 母音は っぷ (1ppun = 1っぷん)。小文字の cc + 母音は単位 (125ccijou = 125cc以上。本家と同じ。要件 133)
+            return lower.StartsWith("pp", StringComparison.Ordinal) && length == 2 || lower.StartsWith("cc", StringComparison.Ordinal) && !run.StartsWith("cc", StringComparison.Ordinal) ? 0 : length;
+        }
+        return 0;
+    }
+
+    /// <summary>
+    /// 前の打鍵で 1 文字の単位に分けた並びが、続きを打って単位でなくなった (8s|よ → 8しょく、2l|いお → 2lion) なら、はじめから打ち直した形に戻す (要件 146)。
+    /// </summary>
+    private void RejoinOneLetterUnit(int digit, string run, string lower)
+    {
+        static bool IsUnread(CompositionUnit unit) => unit.Raw is [var c] && char.IsAsciiLetter(c) && unit.Kana == unit.Raw;
+        // 分けてあるのは、数字のすぐ後ろの読めない英字 1 文字だけのとき (2 文字以上の単位 5min|おき は、一度分けたらそのまま)
+        if (run.Length < 2 || digit + 1 >= _units.Count || !IsUnread(_units[digit + 1]) || digit + 2 < _units.Count && IsUnread(_units[digit + 2])) return;
+        // ローマ字として次の字とつながらなければ (4k|no)、打ち直しても同じ
+        if (_detector.Romaji.AnalyzeFragmentForKana(lower) is not { Tokens: [var first, ..] } || first.Romaji.Length == 1 && first.Kana == _units[digit + 1].Raw) return;
+        // 1 文字ずつの決まり (英単語の最後の n の扱いなど) を通すために、打ち直す
+        var again = new CompositionText(_detector) { TypoCorrector = TypoCorrector };
+        foreach (var c in run) again.Append(c);
+        _units.RemoveRange(digit + 1, _units.Count - digit - 1);
+        _units.AddRange(again.Units);
+        _pending.Clear();
+        _pending.Append(again.Pending);
     }
 
     /// <summary>percent で始まる長い英単語 (長い順)。数字の後ろでも ％ にせず、英字の語のまま残す (要件 053)。</summary>

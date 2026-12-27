@@ -229,11 +229,12 @@ internal static class NumberUnit133Tests
         foreach (var (typed, expected) in new[]
         {
             ("5mmookii", "5mmおおきい"), ("3mmokure", "3mmおくれ"), ("5mmofusetto", "5mmおふせっと"),
-            ("5mmo", "5mmお"), ("2mmol", "2mmol"), ("2mmolno", "2mmolの"), ("5mmolijou", "5mmolいじょう"),
+            // 5mmo だけは、要件 146 で 5mも に変えた (リョウさんが 2026-12-27 に決めた)。続きを打てば (5mmookii) 今までどおり
+            ("5mmo", "5mも"), ("2mmol", "2mmol"), ("2mmolno", "2mmolの"), ("5mmolijou", "5mmolいじょう"),
             // 10M + m で始まる英単語と も は、ミリメートルにしない。大文字の MM は今までどおり
             ("10Mmodelkara", "10Mmodelから"), ("10Mmo", "10Mも"), ("10Mmo.", "10Mも。"), ("10Mmo-do", "10Mもーど"), ("5MMookii", "5MMおおきい"),
-            // 途中に大文字がある単位は、後ろが母音でも単位 (小文字の 5000mahijou は、まひじょう とも読めるので今までどおり)
-            ("5000mAhijou", "5000mAhいじょう"), ("5000mAhika", "5000mAhいか"), ("5000mahijou", "5000まひじょう"),
+            // 途中に大文字がある単位は、後ろが母音でも単位。小文字の 5000mahijou も、要件 146 で 5000mah以上 に変えた (まひじょう は日本語の語にならない。5000mahi は今までどおり)
+            ("5000mAhijou", "5000mAhいじょう"), ("5000mAhika", "5000mAhいか"), ("5000mahijou", "5000mahいじょう"), ("5000mahi", "5000まひ"),
             // mAh のほかの大文字の入った単位は、今までどおり
             ("5mOLEDireru", "5mOLEDいれる"), ("10MINOLED.", "10MINOLED。"), ("30SECinaiLUT.", "30SECいないLUT。"), ("5000MAHijou", "5000MAHいじょう"),
         })

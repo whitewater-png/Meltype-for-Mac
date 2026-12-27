@@ -14,11 +14,13 @@ public readonly record struct RomajiFix(string Wrong, string Right, string Kana)
 /// (隣のキーとの打ち間違い・入れ替わり・抜け・余計な 1 文字) のうち、よく使う語の読みでいちばん自然に区切れるものを選ぶ。
 /// 直したところが知っている語 (2 文字以上か、ます・です・て などの付属語) に入らなければ直さない。
 /// </summary>
-public sealed class RomajiTypoCorrector
+public sealed partial class RomajiTypoCorrector
 {
     private sealed class WordBank
     {
         public readonly HashSet<string> Words = new(StringComparer.Ordinal);
+        /// <summary>お を付けてよい語: 名詞 (活用の種類が無い語) と、動詞の連用形 (お|もちかえり・お|まち)。要件 146。</summary>
+        public readonly HashSet<string> Nouns = new(StringComparer.Ordinal);
         public readonly int MaxLength;
         // 読みの前方一致 (2 文字以上)。t + s を つ にまとめるか決めるとき、よく使う語の頭になるかを見る (#594)。
         // 使うときまで作らない (辞書アプリなど IsCommonJapanese だけを使うところで、約 3 MB の表を作らない)。
@@ -40,6 +42,8 @@ public sealed class RomajiTypoCorrector
                 var parts = line.Split('\t');
                 Add(parts[0]);
                 if (parts.Length > 1) AddConjugations(parts[0], parts[1], Add);
+                if (parts.Length == 1 && parts[0].Length >= 2) Nouns.Add(parts[0]);
+                else if (parts.Length > 1 && MasuStem(parts[0], parts[1]) is { } stem) Nouns.Add(stem);
             }
             MaxLength = maxLength;
             Prefixes = new Lazy<HashSet<string>>(() =>
@@ -90,6 +94,11 @@ public sealed class RomajiTypoCorrector
     ];
 
     private static readonly HashSet<string> Function = new(FunctionWords, StringComparer.Ordinal);
+
+    /// <summary>動詞の連用形 (もちかえる → もちかえり、とどける → とどけ)。動詞でないか、短すぎれば null。</summary>
+    private static string? MasuStem(string word, string kind) =>
+        kind.StartsWith("v5", StringComparison.Ordinal) && word.Length > 1 && Rows.TryGetValue(word[^1], out var row) ? word[..^1] + row[1] :
+        kind == "v1" && word.Length > 2 ? word[..^1] : null;
 
     /// <summary>活用する語の、付属語が続く形 (たべ、かき・かか・かい、はやく・はやかっ …)。</summary>
     private static void AddConjugations(string word, string kind, Action<string> add)
