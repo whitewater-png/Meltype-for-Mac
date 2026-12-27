@@ -121,7 +121,7 @@ scope: core
 
 - 元から覚えた変換が当たらない形 (`dai1kai` → 第1回、`3.0`、`v1`、`head -n 1 x`) も、そのまま。
 - 辞書のファイルに書いた、読みが数字だけの語 (`110` → 警察。画面からは登録できない) も、英字の後ろで今のまま (`file110` + Space → file警察)。
-- **学習が無い人の表示は、1 文字も変えない。** 実装した製品のコードを main と比べて、材料の 8,219 行と、製品の経路の 2,960 通り (候補の一覧まで) で違い 0。何行も続けて打つ乱数の打鍵 12,000 本 (約 21 万打鍵。1 打鍵ごとに学習を消す) でも、1 打鍵ごとの見え方と候補の違いは 0。覚えた変換で 1 番目が替わったときだけ、替わる前に戻す作りなので、覚えていない人には何も起きない。
+- **学習が無い人の表示は、1 文字も変えない。** 実装した製品のコードを main と比べて、材料の 8,219 行と、製品の経路の 2,960 通り (候補の一覧まで) で違い 0。何行も続けて打つ乱数の打鍵 12,000 本 (約 21 万打鍵。1 打鍵ごとに学習を消す) でも、1 打鍵ごとの見え方と候補の違いは 0。登録した語がある人 (辞書のファイルに書いた、数字だけの読みの語も) の乱数の打鍵 8,000 本でも 0 (同じ材料で、下書きの試作は 4,000 本のうち 143 本が違った)。覚えた変換で 1 番目が替わったときだけ、替わる前に戻す作りなので、覚えていない人には何も起きない。
 - 数字を全部覚えた人の乱数の打鍵では、打っている途中に「英字のすぐ後ろの丸数字」が見えたのは、main で 4,000 本のうち 129 本、実装で 12,000 本のうち 2 本 (番号キーで候補を選んだものは除く)。2 本は、変換中に Space で ① を選んだものと、「変換後も続けて入力」で固定した文節の後ろ (下の 1 で「見ない」と決めた形)。
 - かな入力では数字のキーがかなになるので、もともと起きない。カスタムローマ字表で数字を出すキーを作っていても (`la` → 1)、同じように直る。
 
@@ -156,16 +156,19 @@ scope: core
 - 確定した英字のすぐ後ろ (`file` を Enter で確定してから `1womiru` → file①を見る)。
 - `1on1`・`2in1`。on・in が日本語の読みと見なされ、数字は日本語とつながるものとして扱われる (案 C では直る)。
 - 数字の後ろにかなが付いた文節で覚えた変換。`1no` で「一の」を選んだことがあると、`day1no yotei` は「day一のよてい」になる。
+- 数字のすぐ後ろの かける・わる。覚えていないと `file1kakeru2` は file1×2 だが、`1` → ① を覚えていると file1書ける2 になる (直す前は file①書ける2)。`3kakeru4` → ③書ける4 も前からの動き。
+- 英字の後ろの数字を、自分で Shift+← で 2 つに割ったときの 2 つ目 (`file12` → file1②。直す前は file①②)。
 - 一般アプリで、引数の後ろの空白が消える件 (`port:1 x` → port:1x)。要件 139 で変えないと決めた。
 - 語ごとに覚える仕組み (STEP1 → STEP①)。
 
 ## 完成条件 (案 A。機械で判定できる形)
-- [x] テスト: `src/Meltype.Core.Tests/LearnedDigits141Tests.cs` (新規 18 件。赤 = 直す前のコードで落ちる、守り = 直す前も通る)。直す前のコードで赤 9・守り 9、実装で 18 / 18。変換エンジンは、数字の後ろの日本語を別の文節にし、`えくせるで` に「Excelで」を返すテスト用のもの
+- [x] テスト: `src/Meltype.Core.Tests/LearnedDigits141Tests.cs` (新規 19 件。赤 = 直す前のコードで落ちる、守り = 直す前も通る)。直す前のコードで赤 10・守り 9、実装で 19 / 19。変換エンジンは、数字の後ろの日本語を別の文節にし、`えくせるで` に「Excelで」を返すテスト用のもの
   - `DigitsAfterEnglish_StayAsTyped` (赤): `file1 wo`・`iphone15 wo`・`utf-8 no`・`port:1 no`・`A4 no`・`part1of3 no` を、一般アプリとコード系アプリで。カスタムローマ字表の `la` → 1 も
   - `TerminalArguments_KeepDigitsAndSpaces` (赤): `ssh web1 ls`・`echo file1 file2 file3`・`cp file1 file2`・`git log HEAD~3 x` が打ったまま
   - `LiveConversion_NeverShowsTheLearnedDigit` (赤): `file1womiru` を打つ途中も ① が出ない
   - `LiveConversion_CacheIsNotSharedWithStandaloneDigits` (赤): `1womiru` と `file1womiru` を、消しながら交互に打つ
   - `ResizedClause_StaysAsTyped` (赤): `file1wo` の文節を縮めた後。固定した文節の中を伸ばして縮めた後
+  - `AfterPartialCommit_StaysAsTyped` (赤): ATOK スタイルの ↓ で前の英字だけを確定した (部分確定) 後の、残った数字
   - `ReconvertedSelection_StaysAsTyped` (赤): 選んだ `file1 wo miru` と `file①を見る` の再変換。空白で離した `file 1 wo miru` は今のまま
   - `ContextRule_DoesNotReplaceDigitsAfterEnglish` (赤): 文脈の規則も同じ。規則が 2 回当たる形も
   - `LearnedConversion_IsSecond` (赤): 覚えた １ が 2 番目に出て、選べる
@@ -179,11 +182,11 @@ scope: core
   - `FixedClauses_LearnAndForgetAsBefore` (守り): 「変換後も続けて入力」ON で、固定した文節の横の数字の覚え方・忘れ方
   - `RegisteredDigits_KeepTheRegisteredWord` (守り): 辞書のファイルに書いた `110` → 警察 は、`file110` でも今のまま
   - `WithoutLearning_NothingChanges` (守り)
-- [x] 期待を変える今あるテストは 1 件だけ: `ArgumentSpace139Tests.Req139_OnlyWhenTheFirstCandidateIsAsTyped` の、`cat file10` が「file十」になる部分 (要件 139 のときは、今の動きとして固定した)。`cat file10 log` が打ったまま、に変えた。要件書 139 の minimum 1 の「(`file10` → file十)」にも追記した。Core のテストは 1877 / 1877 (main は 1859)
+- [x] 期待を変える今あるテストは 1 件だけ: `ArgumentSpace139Tests.Req139_OnlyWhenTheFirstCandidateIsAsTyped` の、`cat file10` が「file十」になる部分 (要件 139 のときは、今の動きとして固定した)。`cat file10 log` が打ったまま、に変えた。要件書 139 の minimum 1 の「(`file10` → file十)」にも追記した。Core のテストは 1878 / 1878 (main は 1859)
 - [x] 正解表: 足さない (覚えた変換を書く列が無い)。`tools/eval-compare.sh` は broken 0 / fixed 0 (1760 / 1861)
 - [x] 学習が無いとき、乱数の打鍵 12,000 本で、1 打鍵ごとの見え方と候補が main と同じ。main と実装の 2 つの木で同じ種を流し、出力を比べた (違い 0)。1 打鍵ごとに学習を消す (消さないと、3 の「覚えない」分が違いとして出る)
 - [x] 上の「どれくらい起きるか」を、実装した製品のコードで取り直した (試作の切り替えは使わず、main と実装の 2 つの木で)
-- [x] 条件を 1 つずつ外した写し 18 通りの全部で、上のテストのどれかが落ちる
+- [x] 条件を 1 つずつ外した写し 18 通りの全部で、上のテストのどれかが落ちる (外しても動きが変わらないのは、変換し終えた印を戻す 1 行だけ。毎回、変換の直前に入れ直すため。隣の `ConvertingBeforeMore` と同じ形にそろえた)
 - [x] 文書: `docs/KNOWN_LIMITS.md` に、残る形 (③D・②月・③pm・1on1・day一の・確定した英字の後ろ) を 1 行 (K123)
 
 ほかの案のときに変える所:
