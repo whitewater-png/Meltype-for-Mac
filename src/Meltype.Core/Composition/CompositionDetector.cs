@@ -1716,7 +1716,8 @@ public sealed partial class CompositionDetector
             var knownHead = EndsWithAcronym(head) || head.Length >= 3 && IsKnownCapitalizedWord(head) || head.Length >= 4 && IsSpellWord(head.ToLowerInvariant());
             if (knownHead && Detection.DictionaryDetector.StartsWithParticle(rest) is not null) return k;
             var analysis = _romaji.AnalyzeFragment(rest.Replace("-", ""));
-            if (!analysis.IsValid || (final && analysis.Partial.Length > 0 && analysis.Partial != "n")) continue;
+            // 日本語の後ろに英字の語が続く (AWS|sikaku|google、確定するときの AWS|sikaku|github) なら区切る (要件 151)。それ以外 (URL|param) は、読めなければ区切らない
+            if ((!analysis.IsValid || (final && analysis.Partial.Length > 0 && analysis.Partial != "n")) && !IsJapaneseThenWord(whole, head, rest, final)) continue;
             // 大文字で終わる略語 (OCR)、知っている語 (Tokyo)、スペルチェッカーの 4 文字以上の語 (English)
             if (EndsWithAcronym(head) || head.Length >= 3 && IsKnownCapitalizedWord(head) || head.Length >= 4 && IsSpellWord(head.ToLowerInvariant())) return k;
             // 大文字 1 文字 + 助詞で始まるローマ字 (A|nisiyouka → Aにしようか、B|noan → Bの案)。
