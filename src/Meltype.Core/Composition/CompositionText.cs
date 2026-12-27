@@ -215,6 +215,7 @@ public sealed class CompositionText
             Normalize(final: false);
             RereadSmallTsuAfterEnglishL();
             SplitEnglishBeforeApuri();
+            SplitAbbreviationBeforeJapanese();
             return;
         }
         // 大文字の Z は英字。Z. Z, Z/ Z- Z[ Z] を z の記号 (… ‥ ・ ～ 『 』) にしない (本家 #2725)。小文字の z は今までどおり。
@@ -443,6 +444,36 @@ public sealed class CompositionText
             return;
         }
     }
+
+    /// <summary>最後の子音が、後ろの日本語の頭 (わ・や・か) と 1 音にまとまるネットの略語 (要件 141)。</summary>
+    private static readonly string[] AbbreviationsBeforeJapanese = ["idk", "lol", "omg"];
+
+    /// <summary>
+    /// idk + wakaranai が id + くぁからない に、omg + yabai が om + ぎゃばい に、lol + kaita が ぉ + ゕいた になるのを、
+    /// その音を略語の最後の子音 + わ・や・か… に割り直して直す (要件 141)。
+    /// 略語の頭が単位の境目にあるときだけ。l + tu / tsu (ぉっ) は日本語の綴りなので割り直さない。
+    /// </summary>
+    private void SplitAbbreviationBeforeJapanese()
+    {
+        if (_pending.Length > 0 || EffectiveLevel == DetectionLevel.Manual || _units.Count < 2) return;
+        if (_units[^1].Raw is not [_, 'w' or 'y' or 'k', _, ..] raw) return;
+        var letters = raw[..1];
+        for (var i = _units.Count - 2; i >= 0 && letters.Length < 3; i--)
+        {
+            letters = _units[i].Raw + letters;
+            var word = letters.ToLowerInvariant();
+            // 日本語と覚えた語 (IsListedEnglishWord が false) は割り直さない
+            if (!AbbreviationsBeforeJapanese.Contains(word) || !_detector.IsListedEnglishWord(word)) continue;
+            _units[^1] = new CompositionUnit(raw[..1], raw[..1]);
+            _units.AddRange(SplitIntoUnits(raw[1..]));
+            return;
+        }
+    }
+
+    /// <summary>よく使う語の最後の o を隣の k に打ち間違えた綴りか (ta|idk = たいど。要件 141)。idk を英字と覚えた人は、いつも略語。</summary>
+    private bool IsMistypedWordEndingInIdo(string letters) =>
+        letters.Length > 3 && letters.EndsWith("idk", StringComparison.Ordinal) && _detector.Memory?.Get("idk") is not true &&
+        CompositionDetector.IsCommonReading(_detector.Romaji.AnalyzeFragment(letters[..^1] + "o").Kana);
 
     /// <summary>
     /// これより後ろは URL・ドメイン・ドライブ名の中と見る打った形 (:// 、www. 、.com/ 、:8080/ 、C:/)。打ったまま英字で確定できているので割り直さない (要件 125)。
@@ -2197,7 +2228,7 @@ public sealed class CompositionText
             var frozenRun = Enumerable.Range(runOffset, letters.Length).Any(i => i < frozenChars.Count && frozenChars[i]);
             if (!unitAfterNumber && !frozenRun && letters.All(char.IsAsciiLetterLower) && !_detector.IsKnownEnglishWord(letters) &&
                 corrector.FirstUnreadable(letters, final: true) is var first and > 0 &&
-                !(runOffset + first < shownEnglish.Count && shownEnglish[runOffset + first]) &&
+                (!(runOffset + first < shownEnglish.Count && shownEnglish[runOffset + first]) || IsMistypedWordEndingInIdo(letters)) &&
                 // 数字のすぐ前の短い英字 (kaibunsyo|rta|2026 の rta) は略語。打ち間違いとして直さない
                 !(end < _units.Count && _units[end].Raw is [var after] && char.IsAsciiDigit(after) && first >= letters.Length - 6) &&
                 !ContainsEnglishWord(letters, first) &&
@@ -2368,6 +2399,8 @@ public sealed class CompositionText
             for (var e = Math.Min(letters.Length, s + 16); e > first; e--)
             {
                 var word = letters[s..e];
+                // omg の後ろがすぐ母音なら、略語ではなく打ち間違い (omg|aku = おんがく。要件 141)。英字と覚えた語は今までどおり
+                if (e < letters.Length && letters[e] is 'a' or 'i' or 'u' or 'e' or 'o' && AbbreviationsBeforeJapanese.Contains(word) && _detector.Memory?.Get(word) is not true) continue;
                 if (s == 0 && word.Length >= 5 && _detector.IsKnownEnglishWord(word)) return true;
                 if ((s == 0 || word.Length >= 5) && _detector.IsListedEnglishWord(word)) return true;
             }
