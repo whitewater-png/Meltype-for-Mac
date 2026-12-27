@@ -40,7 +40,7 @@ internal static class AcronymJapaneseEnglish151Tests
     [Test]
     public static void Req151_UnreadableWord_KeepsJapanese() => ShowsAndCommits(
         ("AWSsikakugoogle", "AWSしかくgoogle"), ("AWSsikakuslack", "AWSしかくslack"), ("AWSsikakuiphone", "AWSしかくiphone"),
-        ("OBSsetteigamennslack", "OBSせっていがめんslack"), ("Zoomkaigislack", "Zoomかいぎslack"), ("AWSkaizengithub", "AWSかいぜんgithub"));
+        ("OBSsetteigamennslack", "OBSせっていがめんslack"), ("Zoomkaigislack", "Zoomかいぎslack"), ("AWSkaizengithub", "AWSかいぜんgithub"), ("AWSkaningithub", "AWSかにんgithub"));
 
     /// <summary>英字の語の後ろに日本語が続く。英字の語が 2 つ続いてもよい。</summary>
     [Test]
@@ -53,8 +53,19 @@ internal static class AcronymJapaneseEnglish151Tests
     [Test]
     public static void Req151_SentenceEndAfterWord_CommitsAsShown() => ShowsAndCommits(
         ("AWSsikakuslackda", "AWSしかくslackだ"), ("ITkaigizoomka", "ITかいぎzoomか"), ("AWSsikakuslackna", "AWSしかくslackな"), ("AWSsikakugoogleyo", "AWSしかくgoogleよ"), ("AWSsikakuslackne", "AWSしかくslackね"),
+        ("AWSsikakuslackja", "AWSしかくslackじゃ"), ("AWSsikakuslacksi", "AWSしかくslackし"), ("AWSsikakuslackshi", "AWSしかくslackし"), ("AWSsikakugoogleya", "AWSしかくgoogleや"), ("AWSsikakupythonyo", "AWSしかくpythonよ"),
         ("AWSsikakuslackdatta", "AWSしかくslackだった"), ("AWSsikakugithubjanai", "AWSしかくgithubじゃない"), ("AWSsikakugithubsinai", "AWSしかくgithubしない"), ("AWSsikakuslacktukatte", "AWSしかくslackつかって"),
+        ("AWSsikakuslacksita", "AWSしかくslackした"), ("AWSsikakuslackshita", "AWSしかくslackした"), ("AWSsikakuslacksimasu", "AWSしかくslackします"), ("AWSsikakuslackshimasu", "AWSしかくslackします"),
+        ("AWSsikakuslacktsukau", "AWSしかくslackつかう"), ("AWSsikakuslacktsukatte", "AWSしかくslackつかって"), ("AWSsikakuslackshinai", "AWSしかくslackしない"),
         ("AWSsikakuslackyo", "AWSsikakuslackyo")); // 子音 + よ は、区切ると崩れるので、いまのまま
+
+    /// <summary>じゃん は、確定するまで最後の n が打ちかけに見える (語の終わりの ん と同じ)。確定は じゃん。</summary>
+    [Test]
+    public static void Req151_Jan_CommitsJapanese()
+    {
+        Assert.Equal("AWSしかくslackじゃn", Showing("AWSsikakuslackjan"));
+        Assert.Equal("AWSしかくslackじゃん", Committed("AWSsikakuslackjan"));
+    }
 
     /// <summary>Space で確定しても、Enter と同じ (英字で終わる入力は Space でも確定する)。</summary>
     [Test]
@@ -88,22 +99,22 @@ internal static class AcronymJapaneseEnglish151Tests
                  {
                      "PDFdocument", "URLparam", "URLparams", "PCreboot", "APIrefetch", "NVIDIAgeforce", "AIunlearning", "APIdoc", "Unilever", "Unicharm", "Unicast", "Ideogram", "Smoking",
                      "PDFimageconverter", "Windowsasleep", "Zoomunavailable", "Emojicoding", "Idepalm", "Companynameanimepanel", "PDFComaflower", "NETFramework", "AWSSettings", "NETFrameworksample",
-                     "PConeseaweed", "UISeenpaste", "DBmaterially", "AIappointable", "PCantidynamic", "USBshoebinding", "Khakanship", "HTMLunsnipped",
+                     "PConeseaweed", "UISeenpaste", "DBmaterially", "AIappointable", "PCantidynamic", "USBshoebinding", "Khakanship", "HTMLunsnipped", "Storekeeping", "Themenameservice", "AWSxakaigithub", "AWSsikakugithubnamae",
                  })
         {
             Assert.Equal(typed, Committed(typed), typed);
         }
     }
 
-    /// <summary>一覧に無い英単語でも、macOS のスペルチェッカーが知っていれば英字のまま (全体・頭の後ろの全体)。</summary>
+    /// <summary>一覧に無い英単語でも、macOS のスペルチェッカーが知っていれば英字のまま。</summary>
     [Test]
     public static void Req151_WordKnownToSpellChecker_StaysEnglish()
     {
         var saved = CompositionTests.Detector.SpellChecker;
         try
         {
-            CompositionTests.Detector.SpellChecker = new Extra("stoichiometric", "isogonally");
-            foreach (var typed in new[] { "Stoichiometric", "HTMLisogonally" }) Assert.Equal(typed, Committed(typed), typed);
+            CompositionTests.Detector.SpellChecker = new Extra("stoichiometric");
+            Assert.Equal("Stoichiometric", Committed("Stoichiometric"));
         }
         finally { CompositionTests.Detector.SpellChecker = saved; }
     }
@@ -130,8 +141,14 @@ internal static class AcronymJapaneseEnglish151Tests
     {
         Assert.Equal("AWSしかくgoogl", Showing("AWSsikakugoogl"));
         Assert.Equal("AWSしかくinstagr", Showing("AWSsikakuinstagr"));
+        Assert.Equal("AWSしかくbarcelon", Showing("AWSsikakubarcelon")); // 固有名詞の一覧だけにある語
+        Assert.Equal("AWSしかくbranc", Showing("AWSsikakubranc")); // english.txt だけにある語
         // 1 文字だけ続けた所は、確定と同じ全部ローマ字 (次の文字で日本語に戻る)
         Assert.Equal("AWSsikakuslackw", Showing("AWSsikakuslackw"));
+        Assert.Equal("AWSsikakuslackk", Showing("AWSsikakuslackk"));
+        // 打ちかけで確定したときは、いまのまま全部ローマ字
+        Assert.Equal("AWSsikakugoogl", Committed("AWSsikakugoogl"));
+        Assert.Equal("AWSsikakuslackkar", Committed("AWSsikakuslackkar"));
         Assert.Equal("AWSしかくgoogleで", Showing("AWSsikakugooglede"));
         Assert.Equal("AWSしかくslackかr", Showing("AWSsikakuslackkar"));
     }

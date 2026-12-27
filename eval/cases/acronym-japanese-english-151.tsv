@@ -19,6 +19,7 @@ AWSsikakuslackdekyouyuugoogle	AWSしかくslackできょうゆうgoogle	full	要
 AWSsikakuiphonewotukattekaigi	AWSしかくiphoneをつかってかいぎ	full	要件 151 (前は全部ローマ字)
 AWSsikakuslackda	AWSしかくslackだ	full	要件 151 (前は全部ローマ字)
 ITkaigizoomka	ITかいぎzoomか	full	要件 151 (前は全部ローマ字)
+AWSsikakuslackjan	AWSしかくslackじゃん	full	要件 151 (前は全部ローマ字)
 # カテゴリ: 守る
 PDFdocument	PDFdocument	full	要件 151 (守る)
 URLparams	URLparams	full	要件 151 (守る)
@@ -47,3 +48,5 @@ AWSsa-ba-kousinngithub	AWSさーばーこうしんgithub	full	要件 151 (守る
 Nihonkaigigoogle	Nihonkaigigoogle	full	要件 151 (いまのまま。頭は略語と固有名詞だけ)
 Asikakugithub	Asikakugithub	full	要件 151 (いまのまま。大文字 1 文字の後ろは助詞だけ)
 AWSsikakugithubmitai	AWSsikakugithubmitai	full	要件 151 (いまのまま。決めた続き方だけ)
+AWSsikakugithubnamae	AWSsikakugithubnamae	full	要件 151 (いまのまま。な は、そこで終わるときだけ)
+Storekeeping	Storekeeping	full	要件 151 (守る)

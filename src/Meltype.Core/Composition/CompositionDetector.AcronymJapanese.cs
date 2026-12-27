@@ -20,10 +20,10 @@ public sealed partial class CompositionDetector
     /// (ParticlesAfterX は別のファイルにあり、静的な初期化の順番が決まっていないので、ここでは合わせずに使う所で両方を見る)
     /// </summary>
     private static readonly string[] JapaneseAfterWord =
-        ["suru", "sita", "shita", "simasu", "shimasu", "kana", "tte", "toka", "tukau", "tsukau", "tukatte", "tsukatte", "sinai", "shinai", "datta", "janai"];
+        ["suru", "sita", "shita", "simasu", "shimasu", "kana", "tte", "tukau", "tsukau", "tukatte", "tsukatte", "sinai", "shinai", "datta", "janai"];
 
-    /// <summary>英単語のすぐ後ろで文が終わるときの 1 音 (AWS|sikaku|slack|da)。続きがあると英単語の頭 (data・name) と紛れるので、ちょうど終わるときだけ。</summary>
-    private static readonly string[] SentenceEndAfterWord = ["da", "ka", "na", "ne", "yo", "ya"];
+    /// <summary>英単語のすぐ後ろで文が終わるときの形 (AWS|sikaku|slack|da、slack|jan)。打っている間は だけ・じゃない・した の打ちかけとして通るので、ここに無いと、確定でローマ字に戻る。続きがあると英単語の頭 (data・name) と紛れるので、ちょうど終わるときだけ。</summary>
+    private static readonly string[] SentenceEndAfterWord = ["da", "ka", "na", "ne", "yo", "ya", "ja", "jan", "si", "shi"];
 
     /// <summary>
     /// 頭 (AWS) の後ろの rest が、全体ではローマ字として読めなくても「日本語 + 英単語」(sikaku|google、sikaku|github|wo…) だから、頭の後ろで区切るか。
@@ -36,12 +36,11 @@ public sealed partial class CompositionDetector
         if (!(acronym || head.Length == 1 || head.Length >= 3 && _proper.Contains(head.ToLowerInvariant()))) return false;
         if (acronym || head.Length == 1)
         {
-            // 頭の最後の大文字から英単語が始まる (NET|Framework、Emoji|coding)。略語の後ろの 4 文字の語 (IT|anken の tank) は、残りも英単語のときだけ
+            // 頭の最後の大文字から英単語が始まる (NET|Framework、S|torekeeping)。4 文字の語 (IT|anken の tank) は、残りも英単語のときだけ
             var fromCapital = (head[^1] + rest).ToLowerInvariant();
             for (var e = 4; e <= Math.Min(fromCapital.Length, MaxEnglishSpanLength); e++)
             {
-                if (IsBundledEnglishWord(fromCapital[..e]) &&
-                    (e > 4 || !acronym || IsBundledEnglishWord(fromCapital[e..]))) return false;
+                if (IsBundledEnglishWord(fromCapital[..e]) && (e > 4 || IsBundledEnglishWord(fromCapital[e..]))) return false;
             }
         }
         // 英単語で始まる (PDF|image|converter)。日本語の語の頭にもなる綴り (AWS|kaizen|github) は除く
@@ -50,8 +49,8 @@ public sealed partial class CompositionDetector
             if (IsBundledEnglishWord(rest[..e]) && !_japanese.IsPrefix(rest[..e])) return false;
         }
         if (!HasJapaneseThenWord(rest, final, head.Length == 1 ? MinKanaAfterSingleCapital : MinKanaAfterAcronym)) return false;
-        // 一覧に無くても、スペルチェッカーが全体か頭の後ろの全体を 1 つの英単語と言うなら、区切らない (Stoichiometric、HTML|unretainable)
-        return !IsSpellWord(whole.ToLowerInvariant()) && !IsSpellWord(rest);
+        // 一覧に無くても、スペルチェッカーが全体を 1 つの英単語と言うなら、区切らない (Stoichiometric)
+        return !IsSpellWord(whole.ToLowerInvariant());
     }
 
     /// <summary>「minKana 文字以上のかなに読める日本語 + 英単語」で始まり、その後ろが終わりか日本語の始まりか。後ろの残りは、区切った後の判定に任せる (同じ所を何度も調べない)。</summary>
