@@ -19,7 +19,6 @@ internal static class NetAbbreviations141Tests
             ("idk lol", "idk lol"),
             ("idkwakaranai", "idkわからない"),
             ("idk wakaranai", "idk わからない"),
-            ("idkyabai", "idkやばい"),
             ("idkkedo", "idkけど"),
             ("sorehalol", "それはlol"),
             ("sorehaidkwakaranai", "それはidkわからない"),
@@ -48,6 +47,16 @@ internal static class NetAbbreviations141Tests
     public static void Req141_Guards_Unchanged() => Check(
         [
             ("imo", "いも"),
+            ("IDkyouyuu", "IDきょうゆう"),
+            ("idkyouyuu", "idきょうゆう"),
+            ("IDkyoka", "IDきょか"),
+            ("watashinoIDkyouyuushite", "わたしのIDきょうゆうして"),
+            ("androidkyouyuu", "androidきょうゆう"),
+            ("COVIDkyuuzou", "COVIDきゅうぞう"),
+            ("zoomgyoumu", "zoomぎょうむ"),
+            ("roomgyousha", "roomぎょうしゃ"),
+            ("ROMgyousha", "ROMぎょうしゃ"),
+            ("https://x.com/lolkara", "https://x.com/lolkara"),
             ("ido", "いど"),
             ("olive", "olive"),
             ("omoi", "おもい"),
@@ -96,6 +105,18 @@ internal static class NetAbbreviations141Tests
     /// <summary>英字と覚えた略語は、打ち間違いとして直さない。</summary>
     [Test]
     public static void Req141_LearnedEnglish_IsNotFixedAsTypo() => WithMemory("idk", true, [("taidk", "たidk")]);
+
+    [Test]
+    public static void Req141_LearnedOmg_IsNotFixedAsTypo() => WithMemory("omg", true, [("omgaku", "おmがく")]);
+
+    /// <summary>判定の強さが「手動」なら割り直さない。</summary>
+    [Test]
+    public static void Req141_ManualLevel_IsNotSplit()
+    {
+        var k = new CompositionTests.Keyboard { Level = Meltype.Config.DetectionLevel.Manual };
+        k.Type("lolya\n");
+        Assert.Equal("ぉゃ", k.Host.Document, "lolya");
+    }
 
     /// <summary>日本語と覚えた綴りは、割り直さない。</summary>
     [Test]
