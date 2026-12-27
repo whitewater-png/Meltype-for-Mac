@@ -40,6 +40,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         dictionary.setWordChecker(isEnglishWordCallback)
         let controller = MainWindowController(dictionary: dictionary)
         windowController = controller
+        applyLaunchCommand(CommandLine.arguments)
+        DistributedNotificationCenter.default().addObserver(
+            self,
+            selector: #selector(handleExternalCommand(_:)),
+            name: Notification.Name("io.github.yksr-melt.Meltype.dictionary.command"),
+            object: nil,
+            suspensionBehavior: .deliverImmediately
+        )
         showMainWindow()
         // IME (別のプロセス) が登録・分野の切り替えをしたら、一覧に反映する (本体は版を比べるだけなので軽い)。
         // 読み直すのは、窓が見えている間の、選んでいるタブだけ (MainWindowController.pollChanges。要件 100 O17)。
@@ -81,6 +89,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        DistributedNotificationCenter.default().removeObserver(self)
         pollTimer?.invalidate()
+    }
+
+    private func applyLaunchCommand(_ args: [String]) {
+        func value(after flag: String) -> String? {
+            guard let i = args.firstIndex(of: flag), i + 1 < args.count else { return nil }
+            return args[i + 1]
+        }
+        let tab = value(after: "--tab")
+        let word = value(after: "--word")
+        let before = value(after: "--before")
+        let after = value(after: "--after")
+        if tab != nil || word != nil {
+            windowController?.openExternal(tab: tab, word: word, before: before, after: after)
+        }
+    }
+
+    @objc private func handleExternalCommand(_ note: Notification) {
+        guard let str = note.userInfo?["json"] as? String,
+              let data = str.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.windowController?.openExternal(
+                tab: obj["tab"] as? String,
+                word: obj["word"] as? String,
+                before: obj["before"] as? String,
+                after: obj["after"] as? String
+            )
+            self?.showMainWindow()
+        }
     }
 }

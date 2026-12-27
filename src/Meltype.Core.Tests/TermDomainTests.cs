@@ -245,4 +245,29 @@ internal static class TermDomainTests
         }
         finally { restore(); }
     }
+
+    [Test]
+    public static void Domains_RuntimeExtra_OverridesWithoutMutatingConfig()
+    {
+        var path = Use(out var restore);
+        try
+        {
+            var dictionary = new UserDictionary(null);
+            Assert.Equal(0, dictionary.TermCount, "初期状態は全分野 OFF");
+            Assert.True(!File.Exists(path), "初期状態は config.json 未作成");
+
+            TermDomains.SetRuntimeExtraDomains(["civil"]);
+            Assert.Equal(2, dictionary.TermCount, "実行時一時追加で civil の語が即効く");
+            Assert.True(!File.Exists(path), "config.json を一切書き換えない");
+            Assert.Equal(1, TermDomains.RuntimeExtraDomains.Count, "一時追加一覧に保持される");
+
+            TermDomains.SetRuntimeExtraDomains(["unknown-id"]);
+            Assert.Equal(0, dictionary.TermCount, "未知の ID は無視される");
+
+            TermDomains.SetRuntimeExtraDomains([]);
+            Assert.Equal(0, dictionary.TermCount, "空で即座に元の状態へ戻る");
+            Assert.True(!File.Exists(path), "解除後も config.json 未作成のまま");
+        }
+        finally { restore(); }
+    }
 }

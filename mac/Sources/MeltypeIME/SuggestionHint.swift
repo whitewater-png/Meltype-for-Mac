@@ -122,6 +122,12 @@ final class SuggestionHint {
         baseFrame = nil
     }
 
+    /// 現在表示中ならそのフレーム (画面座標)。
+    var visibleFrame: NSRect? {
+        guard let panel, fader.isShown(panel) else { return nil }
+        return panel.frame
+    }
+
     /// 候補ウィンドウなどが出た・動いたあとに、避ける前の位置から置き直す (出していなければ何もしない)。
     func reposition() {
         guard let panel, fader.isShown(panel), let baseFrame else { return }

@@ -48,6 +48,7 @@ enum IMESelfTest {
             ("Zenzai の設定の見張り", checkZenzaiPollTiming),
             ("縦の候補一覧の見えている先頭", checkCandidateListTop),
             ("格子の置き場所", checkGridPlacement),
+            ("ローカル補助アプリ連携ブリッジ", checkCompanionBridge),
         ]
         for (name, body) in groups {
             let before = checks
@@ -761,5 +762,61 @@ enum IMESelfTest {
               && NativeCore.showCandidateMeanings(settingsJson: "{ 壊れた")
               && NativeCore.showCandidateMeanings(settingsJson: #"{"items":[{"key":"ShowCandidateMeanings","value":"no"}]}"#),
               "候補の意味: 項目が無い・壊れた・型が違うときは既定 (ON)")
+    }
+
+    // ---- 15. ローカル補助アプリ連携ブリッジ ----
+
+    private static func checkCompanionBridge(_ check: (Bool, String) -> Void) {
+        let t0 = Date(timeIntervalSince1970: 1_000_000)
+
+        // CompanionPresence: ping・TTL・終了即削除・capability 判定
+        var p = CompanionPresence()
+        check(!p.isAlive(now: t0), "初期状態は相手不在")
+        p.receivePing(pid: 1234, bundleID: "com.example.companion", capabilities: ["quickAdd", "bubbleHints"], now: t0)
+        check(p.isAlive(now: t0.addingTimeInterval(44)), "TTL 内は生存")
+        check(p.hasCapability("quickAdd", now: t0.addingTimeInterval(10)) && !p.hasCapability("unknown", now: t0), "capability 判定")
+        check(!p.isAlive(now: t0.addingTimeInterval(45)), "TTL 経過後は不在")
+        check(p.prune(now: t0.addingTimeInterval(46)) && p.peers.isEmpty, "prune で期限切れを掃除")
+        p.receivePing(pid: 9999, bundleID: "com.example.companion", capabilities: [], now: t0)
+        check(p.remove(pid: 9999) && !p.isAlive(now: t0), "終了した pid は即削除")
+
+        // RuntimeDomainOverrideState: 正規化・TTL 失効・clear
+        var rd = RuntimeDomainOverrideState()
+        check(rd.set(domains: [" video ", "it", "it", ""], ttl: 120, now: t0), "一時分野を設定")
+        check(rd.activeDomains(now: t0.addingTimeInterval(60)) == ["it", "video"], "重複・空白を除いてソート")
+        check(!rd.set(domains: ["it", "video"], ttl: 120, now: t0.addingTimeInterval(10)), "同じ内容なら変更なし (false)")
+        check(rd.activeDomains(now: t0.addingTimeInterval(131)).isEmpty, "TTL 切れで自動解除")
+        check(rd.expireIfNeeded(now: t0.addingTimeInterval(131)), "expireIfNeeded が失効を検知")
+        _ = rd.set(domains: ["ai"], ttl: 9999, now: t0)
+        check(rd.activeDomains(now: t0.addingTimeInterval(181)).isEmpty, "最大 TTL 180 秒でクランプ")
+        check(rd.clear() && rd.activeDomains(now: t0).isEmpty, "clear で即解除")
+
+        // WritingRhythmTracker: 文字内容を保持せず回数・文字数で flowing/paused 判定
+        var rh = WritingRhythmTracker()
+        let r1 = rh.recordCommit(chars: 4, now: t0)
+        check(r1.state == .idle, "1 回目 4 文字はまだ idle")
+        let r2 = rh.recordCommit(chars: 10, now: t0.addingTimeInterval(2))
+        check(r2.state == .flowing && r2.changed, "12 文字以上で flowing へ遷移")
+        let r3 = rh.tick(now: t0.addingTimeInterval(7))
+        check(r3.state == .flowing, "12 秒窓の合計が 12 文字以上の間は flowing")
+        let r4 = rh.tick(now: t0.addingTimeInterval(15))
+        check(r4.state == .paused && r4.changed, "窓外に出て 4 秒以上経過で paused へ遷移")
+
+        // PasteGuardState
+        var pg = PasteGuardState()
+        pg.arm(seconds: 2.0, now: t0)
+        check(pg.isSuppressed(now: t0.addingTimeInterval(1.5)) && !pg.isSuppressed(now: t0.addingTimeInterval(2.5)), "ペースト抑制ウィンドウ")
+        pg.arm(seconds: 99.0, now: t0)
+        check(!pg.isSuppressed(now: t0.addingTimeInterval(6.0)), "最大 5 秒でクランプ")
+
+        // CompanionBridgeLogic
+        check(CompanionBridgeLogic.encodeRect(NSRect(x: 10, y: 20, width: 1, height: 18)) == [10, 20, 1, 18], "矩形のエンコード")
+        check(CompanionBridgeLogic.encodeRect(NSRect(x: CGFloat.nan, y: 0, width: 10, height: 10)) == nil && CompanionBridgeLogic.encodeRect(.zero) == nil, "不正・空矩形は nil")
+        check(CompanionBridgeLogic.nextDetectionLevel(after: "Balanced") == "Conservative"
+              && CompanionBridgeLogic.nextDetectionLevel(after: "Manual") == "Aggressive", "判定レベル循環")
+        check(CompanionBridgeLogic.effectiveModeName(appKind: .code, currentMode: "roman", kanaInput: false, romanModeID: "roman") == "codeAutoRoman"
+              && CompanionBridgeLogic.effectiveModeName(appKind: .disabled, currentMode: "jp", kanaInput: false, romanModeID: "roman") == "disabled"
+              && CompanionBridgeLogic.effectiveModeName(appKind: .general, currentMode: "jp", kanaInput: true, romanModeID: "roman") == "kana",
+              "実効モード名の分類")
     }
 }

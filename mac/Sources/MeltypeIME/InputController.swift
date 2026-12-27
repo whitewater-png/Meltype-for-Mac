@@ -21,6 +21,8 @@ final class MeltypeInputController: IMKInputController {
     private var lastView: CompositionView?
     /// 登録ダイアログを開いている間 true (Ctrl+Shift+A・メニューの二重起動を防ぐ)。
     private var isRegisteringWord = false
+    /// 直前に確定した 1 文の揮発メモリ (最大 200 文字。秘匿入力・フォーカス喪失・クリックで即消去。保存・自動送信しない。利用者の明示要求時のみ使う)。
+    private var lastCommittedSentence = ""
 
     private static let japaneseModeID = InputSourceRegistration.modeID
     private static let romanModeID = InputSourceRegistration.romanModeID
@@ -139,6 +141,7 @@ final class MeltypeInputController: IMKInputController {
         // クリックでキャレットが別の場所へ移ったかもしれない。確定し直しの記録を捨てるだけ (変換中の文字の確定・取消はしない)。
         if event.type == .leftMouseDown || event.type == .rightMouseDown || event.type == .otherMouseDown {
             Self.trace("マウス押下: forgetLastCommit を呼ぶ type=\(event.type.rawValue)")
+            lastCommittedSentence = ""
             NativeCore.shared.forgetLastCommit(session)
             return false
         }
@@ -148,12 +151,19 @@ final class MeltypeInputController: IMKInputController {
         // 本体 (学習・提案・ログ) にも何も渡さず、周りの文字 (surroundingText) も読まない。未確定の文字が残っていれば先に確定する。
         // 注意: この判定はシステム全体の状態なので、ほかのアプリが秘匿入力を付けたままにしていると、そのあいだ Meltype はどこでも素通しになる。
         if IsSecureEventInputEnabled() {
+            lastCommittedSentence = ""
+            CompanionBridge.shared.emitSecureInput()
             if hasMarkedText { apply(NativeCore.shared.commit(session), to: client) }
             return false
         }
 
         // アプリ別設定で OFF・ゲームのアプリ (setApp の戻り値 .disabled) は、英数/かなキーも含めて全てアプリに素通しする。
         if appKind == .disabled { return false }
+
+        // ペースト衝突ガード中は直前確定記録を捨てて誤学習・誤修正を防ぐ
+        if CompanionBridge.shared.isPasteSuppressed {
+            NativeCore.shared.forgetLastCommit(session)
+        }
 
         // ここまで来たキーは利用者の操作 (秘匿入力・アプリ別 OFF は除く)。このあとの setValue でのモード変更を、利用者の選択として覚えてよい。
         userActedSinceActivation = true
@@ -170,12 +180,14 @@ final class MeltypeInputController: IMKInputController {
             client.selectMode(Self.romanModeID)
             currentMode = Self.romanModeID
             rememberMode(Self.romanModeID)
+            notifyCompanionMode()
             return true
         case kVK_JIS_Kana:
             NativeCore.shared.setDirect(session, false)
             client.selectMode(Self.japaneseModeID)
             currentMode = Self.japaneseModeID
             rememberMode(Self.japaneseModeID)
+            notifyCompanionMode()
             return true
         default:
             break
@@ -287,6 +299,7 @@ final class MeltypeInputController: IMKInputController {
             apply(NativeCore.shared.commit(session), to: client)
         }
         NativeCore.shared.setDirect(session, direct)
+        notifyCompanionMode()
     }
 
     /// 入力欄にフォーカスが来たとき。入力メニューで選ばれているモードに本体の状態を合わせる (別の入力欄で切り替えたあとなど)。
@@ -297,6 +310,8 @@ final class MeltypeInputController: IMKInputController {
         bundleID = (sender as? IMKTextInput)?.bundleIdentifier()
         appKind = NativeCore.shared.setApp(session, bundleIdentifier: bundleID)
         userActedSinceActivation = false
+        lastCommittedSentence = ""
+        CompanionBridge.shared.activeController = self
         // コード系アプリで前に利用者が選んだモードがあれば、英数から始める既定より優先する。
         // アプリ別 OFF・ゲーム (.disabled) はここに来ない。秘匿入力 (パスワード欄) はここに来うるが、handle の先頭で全キー素通しになる (R51-R1)。
         // 注意: ターミナルのパスワード入力 (sudo など) は、ターミナルが秘匿入力にしない限りふつうの入力。覚えた日本語のまま打つことがある (KNOWN_LIMITS)。
@@ -309,6 +324,8 @@ final class MeltypeInputController: IMKInputController {
             currentMode = Self.romanModeID
         }
         Self.trace("activateServer bundle=\(bundleID ?? "nil") kind=\(appKind) mode=\(currentMode ?? "nil")")
+        CompanionBridge.shared.emitSession(active: true, bundleID: bundleID, appKind: appKind)
+        notifyCompanionMode(force: true)
         super.activateServer(sender)
     }
 
@@ -323,6 +340,7 @@ final class MeltypeInputController: IMKInputController {
         // 入力欄を離れたら、利用者の操作の印も戻す。戻ってきたとき activateServer より前に来る setValue (システムの合わせ直し) を、
         // 前の入力欄で打ったキーのせいで利用者の選択と取り違えないため (R53 必須 1)。
         userActedSinceActivation = false
+        lastCommittedSentence = ""
         // 候補の意味の待ちと出した意味も捨てる。commit が表示を返さない・client が取れないときは hideComposition を通らないため (R61 任意 1)。
         meaningKey = nil
         Self.trace("deactivateServer bundle=\(bundleID ?? "nil")")
@@ -330,6 +348,11 @@ final class MeltypeInputController: IMKInputController {
         hideCandidateWindows()
         SuggestionHint.misspelling.hide()
         AnnotationPanel.shared.hide()
+        CompanionBridge.shared.emitHintClear()
+        CompanionBridge.shared.emitSession(active: false, bundleID: bundleID, appKind: appKind)
+        if CompanionBridge.shared.activeController === self {
+            CompanionBridge.shared.activeController = nil
+        }
         super.deactivateServer(sender)
     }
 
@@ -547,19 +570,20 @@ final class MeltypeInputController: IMKInputController {
                 }
             }
         }
-        // IME は背面専用のアプリ (LSBackgroundOnly) なので、自分のウィンドウは入力欄がキーボード入力を受けられない。
-        // そのため、入力は別プロセスの osascript のダイアログで受ける。
-        // 待っている間も、ダイアログへ打つキーをこの IME が処理する必要があるので、メインスレッドは止めない (非同期で順に聞く)。
-        isRegisteringWord = true
-        askText(prompt: "登録する単語を入力してください", defaultText: selected) { [weak self] word in
-            guard let self, let word, !word.isEmpty else { self?.isRegisteringWord = false; return }
-            self.askText(prompt: "「\(word)」の読み (ひらがな 1 文字以上) を入力してください", defaultText: defaultReading) { [weak self] reading in
-                guard let self else { return }
-                self.isRegisteringWord = false
-                guard let reading else { return }
-                // osascript のダイアログは、渡した文字の濁点を分けた形 (こ + U+3099) で返す (実機で確かめた)。登録の検証は合成した形だけを通すので、そろえてから登録する。
-                if let error = NativeCore.shared.addUserWord(self.session, reading: QuickAddWord.normalized(reading), word: QuickAddWord.normalized(word)) {
-                    self.showSelectionError(error)
+        // ローカル補助アプリが quickAdd 対応かつ応答可能ならネイティブ登録小窓へ委譲し、不在・タイムアウト時は従来の osascript ダイアログへ自動フォールバックする。
+        CompanionBridge.shared.offerQuickAdd(word: selected, reading: defaultReading) { [weak self] in
+            guard let self, !self.isRegisteringWord else { return }
+            self.isRegisteringWord = true
+            self.askText(prompt: "登録する単語を入力してください", defaultText: selected) { [weak self] word in
+                guard let self, let word, !word.isEmpty else { self?.isRegisteringWord = false; return }
+                self.askText(prompt: "「\(word)」の読み (ひらがな 1 文字以上) を入力してください", defaultText: defaultReading) { [weak self] reading in
+                    guard let self else { return }
+                    self.isRegisteringWord = false
+                    guard let reading else { return }
+                    // osascript のダイアログは、渡した文字の濁点を分けた形 (こ + U+3099) で返す (実機で確かめた)。登録の検証は合成した形だけを通すので、そろえてから登録する。
+                    if let error = NativeCore.shared.addUserWord(self.session, reading: QuickAddWord.normalized(reading), word: QuickAddWord.normalized(word)) {
+                        self.showSelectionError(error)
+                    }
                 }
             }
         }
@@ -704,13 +728,28 @@ final class MeltypeInputController: IMKInputController {
         }
         // 登録提案ができた直後の確定なら、1 行のヒントを出す (1 日 1 回まで。出すかどうかは本体が決める)。
         // 確定後の F10 で 1 回目の学習が効かなかったときの案内も、同じ場所に出る (本体が先に返す)。
-        if !result.commits.isEmpty, let hint = NativeCore.shared.suggestionHint(session) {
-            SuggestionHint.shared.show(hint, near: client)
+        if !result.commits.isEmpty {
+            let committedChars = result.commits.reduce(0) { $0 + $1.text.count }
+            if !IsSecureEventInputEnabled() {
+                updateRecentCommitted(edits: result.commits)
+                CompanionBridge.shared.noteCommitted(charCount: committedChars)
+                if let recommit = result.commits.first(where: { $0.deleteBefore > 0 && result.toggle != true }) {
+                    CompanionBridge.shared.emitRecommit(fromLength: recommit.deleteBefore, toLength: recommit.text.count, bundleID: bundleID)
+                }
+                let suggestions = currentSuggestionItems()
+                if !suggestions.isEmpty {
+                    CompanionBridge.shared.emitSuggestionsIfChanged(suggestions)
+                }
+            }
+            if let hint = NativeCore.shared.suggestionHint(session) {
+                SuggestionHint.shared.show(hint, near: client)
+            }
         }
         if let view = result.view {
             showComposition(view, client: client, replacing: pendingReplacement)
         } else {
             hideComposition(client: client)
+            emitCompanionCaret(client: client, typing: !result.commits.isEmpty, composing: false, force: true)
         }
         return false
     }
@@ -745,6 +784,11 @@ final class MeltypeInputController: IMKInputController {
         hasMarkedText = length > 0
         updateCandidates(view)
         updateMisspellingHint(view, client: client)
+        emitCompanionCaret(client: client, typing: true, composing: hasMarkedText)
+        DispatchQueue.main.async { [weak self, weak clientObj = client as AnyObject] in
+            guard let self, let c = clientObj as? IMKTextInput, self.hasMarkedText else { return }
+            self.emitCompanionCaret(client: c, typing: true, composing: true, force: true)
+        }
     }
 
     /// 「もしかして」の案内を、書き間違いがある間だけ入力位置の行の上に出す。変換中も出す (本体は変換中も案内を返し、
@@ -753,18 +797,23 @@ final class MeltypeInputController: IMKInputController {
     /// IMK の候補ウィンドウは show の後で位置が決まることがあるので、次の回り (と少し後) にもう一度置き直す。
     private func updateMisspellingHint(_ view: CompositionView, client: IMKTextInput) {
         if let suggestion = view.suggestion, !suggestion.isEmpty {
-            let hint = SuggestionHint.misspelling
-            // 入力欄ごとに InputController が違うので、毎回いまの格子を見るように付け直す。
-            hint.obstacles = { [weak self] in
-                [Self.visibleCandidateBarFrame(),
-                 (self?.gridPanel?.isVisible == true) ? self?.gridPanel?.frame : nil,
-                 AnnotationPanel.shared.visibleFrame].compactMap { $0 }
+            let showNative = { [weak self, weak clientObj = client as AnyObject] in
+                guard let self, let client = clientObj as? IMKTextInput, self.lastView?.suggestion == suggestion else { return }
+                let hint = SuggestionHint.misspelling
+                // 入力欄ごとに InputController が違うので、毎回いまの格子を見るように付け直す。
+                hint.obstacles = { [weak self] in
+                    [Self.visibleCandidateBarFrame(),
+                     (self?.gridPanel?.isVisible == true) ? self?.gridPanel?.frame : nil,
+                     AnnotationPanel.shared.visibleFrame].compactMap { $0 }
+                }
+                hint.show(suggestion, near: client, duration: nil, characterIndex: self.hasMarkedText ? 0 : nil)
+                DispatchQueue.main.async { hint.reposition() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { hint.reposition() }
             }
-            hint.show(suggestion, near: client, duration: nil, characterIndex: hasMarkedText ? 0 : nil)
-            DispatchQueue.main.async { hint.reposition() }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { hint.reposition() }
+            CompanionBridge.shared.offerMisspelling(suggestion, fallback: showNative)
         } else {
             SuggestionHint.misspelling.hide()
+            CompanionBridge.shared.emitHintClear()
         }
     }
 
@@ -785,6 +834,7 @@ final class MeltypeInputController: IMKInputController {
         lastView = nil
         SuggestionHint.misspelling.hide()
         AnnotationPanel.shared.hide()
+        CompanionBridge.shared.emitHintClear()
         hideCandidateWindows()
     }
 
@@ -843,11 +893,15 @@ final class MeltypeInputController: IMKInputController {
     /// 何も出ない (実機のトレースで確認) ので使わない。入力モード (「あ」) の表示もやめた。語・意味はログに書かない。
     private func presentMeaning(_ text: String) {
         guard !IsSecureEventInputEnabled() else { return }
-        switch AnnotationPanel.shared.show(text) {
-        case .shown: break
-        case .empty: Self.trace("意味のパネル: 文字が空")
-        case .noCandidateWindow: Self.trace("意味のパネル: 候補ウィンドウが見つからない")
-        case .noRoom: Self.trace("意味のパネル: 候補ウィンドウの左右どちらにも置けない")
+        let generation = meaningGeneration
+        CompanionBridge.shared.offerMeaning(text) { [weak self] in
+            guard let self, self.meaningGeneration == generation, !IsSecureEventInputEnabled() else { return }
+            switch AnnotationPanel.shared.show(text) {
+            case .shown: break
+            case .empty: Self.trace("意味のパネル: 文字が空")
+            case .noCandidateWindow: Self.trace("意味のパネル: 候補ウィンドウが見つからない")
+            case .noRoom: Self.trace("意味のパネル: 候補ウィンドウの左右どちらにも置けない")
+            }
         }
     }
 
@@ -1033,5 +1087,173 @@ final class MeltypeInputController: IMKInputController {
         let before = client.attributedSubstring(from: NSRange(location: start, length: selection.location - start))?.string
         let after = client.attributedSubstring(from: NSRange(location: selection.location + selection.length, length: 20))?.string
         return (before, after)
+    }
+
+    // ---- 汎用ローカル補助アプリ連携ブリッジ向けヘルパー ----
+
+    private func notifyCompanionMode(force: Bool = false) {
+        let mode = CompanionBridgeLogic.effectiveModeName(
+            appKind: appKind,
+            currentMode: currentMode,
+            kanaInput: NativeCore.shared.kanaInput && KeyMapping.isJISKeyboard,
+            romanModeID: Self.romanModeID
+        )
+        CompanionBridge.shared.emitMode(effectiveMode: mode, bundleID: bundleID, force: force)
+    }
+
+    private func currentObstacleFrames() -> [NSRect] {
+        [
+            Self.visibleCandidateBarFrame(),
+            (gridPanel?.isVisible == true) ? gridPanel?.frame : nil,
+            AnnotationPanel.shared.visibleFrame,
+            SuggestionHint.misspelling.visibleFrame,
+            SuggestionHint.shared.visibleFrame,
+        ].compactMap { $0 }
+    }
+
+    private func emitCompanionCaret(client: IMKTextInput, typing: Bool, composing: Bool, force: Bool = false) {
+        guard CompanionBridge.shared.isPeerAlive, !IsSecureEventInputEnabled() else { return }
+        var rect = NSRect.zero
+        let sel = client.selectedRange()
+        let idx = hasMarkedText ? 0 : (sel.location == NSNotFound ? 0 : sel.location)
+        _ = client.attributes(forCharacterIndex: idx, lineHeightRectangle: &rect)
+        let validRect: NSRect? = (rect.width > 0 || rect.height > 0) ? rect : nil
+        CompanionBridge.shared.emitCaret(
+            rect: validRect,
+            typing: typing,
+            composing: composing,
+            obstacles: currentObstacleFrames(),
+            bundleID: bundleID,
+            force: force
+        )
+    }
+
+    private func updateRecentCommitted(edits: [TextEdit]) {
+        for edit in edits {
+            if edit.deleteBefore > 0 {
+                let dropCount = min(edit.deleteBefore, lastCommittedSentence.count)
+                lastCommittedSentence.removeLast(dropCount)
+            }
+            if edit.text.contains(where: { $0.isNewline }) {
+                lastCommittedSentence = ""
+            } else {
+                lastCommittedSentence.append(edit.text)
+                if lastCommittedSentence.count > Self.maxReconvertLength {
+                    lastCommittedSentence = String(lastCommittedSentence.suffix(Self.maxReconvertLength))
+                }
+            }
+        }
+    }
+
+    func handleBridgeAddUserWord(reading: String, word: String) -> String? {
+        NativeCore.shared.addUserWord(session, reading: reading, word: word)
+    }
+
+    func handleBridgeAcceptSuggestion(reading: String, word: String) -> String? {
+        NativeCore.shared.acceptSuggestion(session, reading: reading, word: word)
+    }
+
+    func handleBridgeRejectSuggestion(reading: String, word: String) {
+        NativeCore.shared.rejectSuggestion(session, reading: reading, word: word)
+    }
+
+    func handleBridgeSuggestionsCount() -> Int {
+        NativeCore.shared.suggestions(session).count
+    }
+
+    func handleBridgeOpenSuggestions() {
+        openSuggestionPanel(nil)
+    }
+
+    func handleBridgeQuickAddTrigger() {
+        guard !IsSecureEventInputEnabled() else { return }
+        if hasMarkedText, let client = client() as? IMKTextInput {
+            let initialReading = QuickAddWord.defaultReading(
+                viewReading: lastView?.reading,
+                viewText: lastView?.text ?? "",
+                converting: lastView?.converting ?? false,
+                estimate: { reading(of: $0) }
+            )
+            let initialWord = QuickAddWord.defaultWord(viewText: lastView?.text ?? "", maxLength: Self.maxWordLength)
+            discardComposition(client)
+            registerWord(defaultWord: initialWord, defaultReading: initialReading)
+        } else {
+            registerWord(defaultWord: nil, defaultReading: "")
+        }
+    }
+
+    func handleBridgePreparePaste() {
+        guard let client = client() as? IMKTextInput else { return }
+        if hasMarkedText {
+            apply(NativeCore.shared.commit(session), to: client)
+        }
+        NativeCore.shared.forgetLastCommit(session)
+        lastCommittedSentence = ""
+    }
+
+    func handleBridgeRecentText() -> (text: String, source: String)? {
+        guard !IsSecureEventInputEnabled() else { return nil }
+        if hasMarkedText, let text = lastView?.text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return (String(text.prefix(Self.maxReconvertLength)), "marked")
+        }
+        let committed = lastCommittedSentence.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !committed.isEmpty {
+            return (String(committed.prefix(Self.maxReconvertLength)), "committed")
+        }
+        return nil
+    }
+
+    func handleBridgeReplaceRecentText(original: String, replacement: String, source: String) -> Bool {
+        guard !IsSecureEventInputEnabled(), let client = client() as? IMKTextInput else { return false }
+        if source == "marked", hasMarkedText, let shown = lastView?.text, Self.sameText(shown, original) {
+            discardComposition(client)
+            client.insertText(replacement, replacementRange: NSRange(location: NSNotFound, length: NSNotFound))
+            lastCommittedSentence = String(replacement.prefix(Self.maxReconvertLength))
+            NativeCore.shared.forgetLastCommit(session)
+            return true
+        }
+        if hasMarkedText {
+            apply(NativeCore.shared.commit(session), to: client)
+        }
+        let sel = client.selectedRange()
+        guard sel.location != NSNotFound, sel.length == 0 else { return false }
+        let origLen = (original as NSString).length
+        guard origLen > 0, sel.location >= origLen else { return false }
+        let range = NSRange(location: sel.location - origLen, length: origLen)
+        guard Self.sameText(client.attributedSubstring(from: range)?.string, original) else { return false }
+        client.insertText(replacement, replacementRange: range)
+        lastCommittedSentence = String(replacement.prefix(Self.maxReconvertLength))
+        NativeCore.shared.forgetLastCommit(session)
+        return true
+    }
+
+    func handleBridgeUndoRecommit() -> Bool {
+        guard !IsSecureEventInputEnabled(), let client = client() as? IMKTextInput else { return false }
+        // F10 (0x79) 相当の直前確定トグルを本体へ送って英⇔日を差し戻す
+        guard let result = NativeCore.shared.handleKey(session, vk: 0x79, character: 0, modifiers: 0, before: nil, after: nil),
+              result.consumed else { return false }
+        let cancelled = apply(result, to: client)
+        return !cancelled
+    }
+
+    func handleBridgeAcceptMisspelling() -> Bool {
+        guard !IsSecureEventInputEnabled(), hasMarkedText, lastView?.suggestion != nil,
+              let client = client() as? IMKTextInput else { return false }
+        // Tab (0x09) で書き間違い修正を確定
+        guard let result = NativeCore.shared.handleKey(session, vk: 0x09, character: 0x09, modifiers: 0, before: nil, after: nil),
+              result.consumed else { return false }
+        apply(result, to: client)
+        return true
+    }
+
+    func handleBridgeReconvert() -> Bool {
+        guard !IsSecureEventInputEnabled(), !hasMarkedText, let client = client() as? IMKTextInput else { return false }
+        let selection = client.selectedRange()
+        guard selection.location != NSNotFound, selection.length > 0, selection.length <= Self.maxReconvertLength,
+              let selected = client.attributedSubstring(from: selection)?.string,
+              (selected as NSString).length == selection.length,
+              let result = NativeCore.shared.reconvert(session, text: selected), result.consumed else { return false }
+        apply(result, to: client, replacing: selection)
+        return true
     }
 }

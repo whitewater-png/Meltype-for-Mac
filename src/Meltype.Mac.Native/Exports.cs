@@ -169,6 +169,29 @@ public static unsafe class Exports
     }
 
     /// <summary>
+    /// 実行時のみの一時追加分野 (改行区切りの ID 列。NULL または空文字列で全解除) を設定する。config.json は書き換えない。
+    /// ABI 版数は上げない (古い本体には無く、Swift 側は nil ならスキップする)。設定できたら 1、失敗したら 0。
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_set_runtime_term_domains")]
+    public static int SetRuntimeTermDomains(byte* lines)
+    {
+        try
+        {
+            var raw = FromUtf8(lines);
+            var ids = string.IsNullOrWhiteSpace(raw)
+                ? []
+                : raw.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            TermDomains.SetRuntimeExtraDomains(ids);
+            return 1;
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log.Error($"Mac: 実行時の専門用語集設定を変えられませんでした: {ex}");
+            return 0;
+        }
+    }
+
+    /// <summary>
     /// 学習データ (変換・登録提案・英語/日本語・英訳・ユーザーモデル) をすべて消す。ユーザー辞書と設定は消さない。
     /// メモリ上の共有インスタンスも空にする。全部消せたら 1、一部でも失敗したら 0 (失敗はログに残る)。
     /// </summary>

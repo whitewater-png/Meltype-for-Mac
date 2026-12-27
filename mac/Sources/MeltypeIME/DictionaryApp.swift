@@ -15,7 +15,8 @@ enum DictionaryApp {
     }
 
     /// 開く。開けなければ理由を completion に渡す (メインスレッド)。
-    static func open(completion: @escaping (String?) -> Void) {
+    /// tab / word / before / after を指定すると、指定タブ（例: "judge"）へ切り替えて初期値を入れる。
+    static func open(tab: String? = nil, word: String? = nil, before: String? = nil, after: String? = nil, completion: @escaping (String?) -> Void) {
         let url = self.url
         guard FileManager.default.fileExists(atPath: url.appendingPathComponent("Contents/Info.plist").path) else {
             completion("辞書の管理画面 (MeltypeDictionary.app) が見つかりません。Meltype を入れ直してください。")
@@ -25,6 +26,12 @@ enum DictionaryApp {
         configuration.activates = true
         configuration.addsToRecentItems = false
         configuration.createsNewApplicationInstance = false
+        var arguments: [String] = []
+        if let tab, !tab.isEmpty { arguments += ["--tab", tab] }
+        if let word, !word.isEmpty { arguments += ["--word", word] }
+        if let before, !before.isEmpty { arguments += ["--before", before] }
+        if let after, !after.isEmpty { arguments += ["--after", after] }
+        configuration.arguments = arguments
         // 動作確認で IME を別の保存場所 (MELTYPE_DATA_DIR) で動かしているときは、画面も同じ場所を使う。
         if let directory = ProcessInfo.processInfo.environment["MELTYPE_DATA_DIR"], !directory.isEmpty {
             configuration.environment = ["MELTYPE_DATA_DIR": directory]
@@ -38,6 +45,23 @@ enum DictionaryApp {
                 }
                 // 前に出す (すでに開いていて、ほかのウインドウの後ろにあるときも)
                 application?.activate(options: [.activateAllWindows])
+                // すでに起動済みだった場合は引数が渡らないため、分散通知でタブ切替・初期語を伝える
+                if tab != nil || word != nil {
+                    var payload: [String: Any] = [:]
+                    if let tab { payload["tab"] = tab }
+                    if let word { payload["word"] = word }
+                    if let before { payload["before"] = before }
+                    if let after { payload["after"] = after }
+                    if let data = try? JSONSerialization.data(withJSONObject: payload),
+                       let json = String(data: data, encoding: .utf8) {
+                        DistributedNotificationCenter.default().postNotificationName(
+                            CompanionProtocol.dictionaryCommandNotification,
+                            object: nil,
+                            userInfo: ["json": json],
+                            deliverImmediately: true
+                        )
+                    }
+                }
                 completion(nil)
             }
         }

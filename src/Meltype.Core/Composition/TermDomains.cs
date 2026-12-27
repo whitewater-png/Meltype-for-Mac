@@ -53,6 +53,8 @@ internal static partial class TermDomains
 
     // 設定に保存されている ID (未知のものも含む。保存し直すときに失わないよう、そのまま持つ)。null = まだ読んでいない
     private static List<string>? s_stored;
+    // 実行時のみの一時追加分野 (外部ローカル連携のアプリ別切替用。config.json は書き換えない)
+    private static HashSet<string> s_runtimeExtra = new(StringComparer.Ordinal);
     // s_stored を読んだ (書いた) ときの config.json の版
     private static FileStamp s_configStamp = FileStamp.Missing;
     // 除外した語 (正規化した読み・語)。null = まだ読んでいない
@@ -238,12 +240,39 @@ internal static partial class TermDomains
     internal static string FormatForFfi(IEnumerable<TermDomain> domains) =>
         string.Join('\n', domains.Select(d => $"{d.Id}\t{d.Name.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ')}\t{d.Count}\t{(d.Enabled ? 1 : 0)}\t{(d.IsUser ? 1 : 0)}"));
 
+    /// <summary>
+    /// 実行時のみの一時追加分野を差し替える (config.json は一切書き換えない)。
+    /// 空または null で一時追加をすべて解除し、config.json の元の設定へ戻す。
+    /// </summary>
+    internal static void SetRuntimeExtraDomains(IEnumerable<string>? ids)
+    {
+        lock (Lock)
+        {
+            var next = new HashSet<string>(
+                (ids ?? []).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()),
+                StringComparer.Ordinal);
+            if (next.SetEquals(s_runtimeExtra)) return;
+            s_runtimeExtra = next;
+            s_revision++;
+        }
+    }
+
+    /// <summary>現在の一時追加分野 ID 一覧 (読み取り専用のスナップショット)。</summary>
+    internal static IReadOnlyList<string> RuntimeExtraDomains
+    {
+        get
+        {
+            lock (Lock) return [.. s_runtimeExtra.Order(StringComparer.Ordinal)];
+        }
+    }
+
     /// <summary>覚えた状態を捨てて、次に使うときに読み直す (テスト用)。</summary>
     internal static void Reset()
     {
         lock (Lock)
         {
             s_stored = null;
+            s_runtimeExtra = new(StringComparer.Ordinal);
             s_configStamp = FileStamp.Missing;
             s_excluded = null;
             s_exclusionStamp = FileStamp.Missing;
@@ -417,7 +446,10 @@ internal static partial class TermDomains
             }
         }
         var known = AllSource().Select(d => d.Id).ToHashSet(StringComparer.Ordinal);
-        return s_stored.Where(known.Contains).ToHashSet(StringComparer.Ordinal);
+        var enabled = s_stored.Where(known.Contains).ToHashSet(StringComparer.Ordinal);
+        foreach (var id in s_runtimeExtra)
+            if (known.Contains(id)) enabled.Add(id);
+        return enabled;
     }
 
     private static List<(string Id, string Name, int Count, bool User)> Meta()
