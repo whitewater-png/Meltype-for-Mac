@@ -19,7 +19,8 @@ public sealed partial class CompositionDetector
     /// <param name="Number">すぐ前の数字 (5.7 のような小数も)。</param>
     /// <param name="Final">確定するか、後ろに記号・数字が来たか。false なら打っている途中。</param>
     /// <param name="LongVowel">今打った - で終わるか (monita- の もにたー)。</param>
-    internal readonly record struct UnitRun(string Text, string Number, bool Final, bool LongVowel)
+    /// <param name="AfterName">数字の前が英字の名前か (iPhone16・M4・PS5)。</param>
+    internal readonly record struct UnitRun(string Text, string Number, bool Final, bool LongVowel, bool AfterName = false)
     {
         public bool Upper => char.IsAsciiLetterUpper(Text[0]);
         public char Letter => char.ToLowerInvariant(Text[0]);
@@ -54,9 +55,34 @@ public sealed partial class CompositionDetector
         if (text.Length < 2 || char.IsAsciiLetterUpper(text[1]) && listed == 0) return listed;
         // 60Hz は正しい書き方。cc は同じ字の重なり (50cc|hai を 50c|chai にしない)。RTX4070Ti のような 3 桁以上の数 + Ti は製品名
         if (text.StartsWith("Hz", StringComparison.Ordinal) || text.StartsWith("cc", StringComparison.OrdinalIgnoreCase) || run.Number.Length > 2 && text.StartsWith("Ti", StringComparison.Ordinal)) return listed;
+        // iPhone16|Pro|かな・M2|Studio: 名前 + 数字の後ろの英単語は、型番の続き
+        if (StartsWithNameWord(text, run.AfterName)) return listed;
         if (listed > 0) return ShorterUnitLength(run, listed);
         if (LongUnitBeforeSuffix(run) is var length and > 0) return length;
         return IsOneLetterUnit(text[0]) && text[0] != 'X' && IsLoneUnit(run) ? 1 : 0;
+    }
+
+    /// <summary>単位 last で終わる英字の並びが、英字の名前か (iPhone|16・PS|5・web|3)。日本語で終わるもの (きょうは|4K・PCの|30W) は違う。</summary>
+    internal bool IsNameBefore(IReadOnlyList<CompositionUnit> units, int last)
+    {
+        if (last < 0 || units[last].Raw.Length == 0 || !units[last].Raw.All(char.IsAsciiLetter)) return false;
+        if (units[last].Kana == units[last].Raw) return true;
+        var letters = "";
+        for (var i = last; i >= 0 && units[i].Raw.Length > 0 && units[i].Raw.All(char.IsAsciiLetter); i--) letters = units[i].Raw + letters;
+        return ProperNouns.Contains(letters.ToLowerInvariant()) || IsKnownEnglishWord(letters);
+    }
+
+    /// <summary>型番の続きの語から始まるか。名前 + 数字の後ろ (afterName) なら、一覧の 3 文字以上の英単語。数字だけの後ろなら、決まった語 (5Mini・2Studio) だけ。</summary>
+    private bool StartsWithNameWord(string text, bool afterName)
+    {
+        if (UnitWordLists.NameWords.Any(w => text.StartsWith(w, afterName ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))) return true;
+        if (!afterName) return false;
+        var word = text[..1] + LowerLetters(text[1..]);
+        for (var length = Math.Min(word.Length, 20); length >= 3; length--)
+        {
+            if (IsBundledEnglishWord(word[..length].ToLowerInvariant())) return true;
+        }
+        return false;
     }
 
     /// <summary>
@@ -146,8 +172,6 @@ public sealed partial class CompositionDetector
     private bool IsLoneCapitalUnit(UnitRun run, UnitFollow follow, bool vowel, bool same)
     {
         var (text, letter, next) = (run.Text, run.Letter, run.Text[1]);
-        // iPhone13Mini・PS5Vita のような型番の続きは、後ろが何でも英語
-        if (UnitWordLists.NameWords.Any(w => text.StartsWith(w, StringComparison.Ordinal))) return false;
         // 大文字の後ろの同じ子音 (4Kkara) は っ ではない。L|kan・L|to も ゕ・っ ではない
         if (same || letter == 'l' && next is 'k' or 't' && !follow.Broken) return true;
         var listed = ListedWordCost(text);

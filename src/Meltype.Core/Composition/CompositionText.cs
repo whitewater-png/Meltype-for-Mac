@@ -1019,7 +1019,7 @@ public sealed class CompositionText
         if (ListedUnitLength(run, lower, final) is not { } length) return;
         // カラーコード・タグ (#1ffa・#4Kmo) の数字の後ろは、一覧の単位だけ
         var number = NumberEndingAt(digit);
-        if (digit - number.Length < 0 || _units[digit - number.Length].Raw != "#") length = _detector.UnitLengthAfterNumber(new(run, number, final, _hyphenFollows), length);
+        if (digit - number.Length < 0 || _units[digit - number.Length].Raw != "#") length = _detector.UnitLengthAfterNumber(new(run, number, final, _hyphenFollows, _detector.IsNameBefore(_units, digit - number.Length)), length);
         if (length == 0)
         {
             RejoinUnit(digit, run, lower);

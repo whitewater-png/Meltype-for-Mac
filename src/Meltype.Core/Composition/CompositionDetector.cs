@@ -1345,6 +1345,13 @@ public sealed partial class CompositionDetector
         {
             if (length > i - start) return (start, start + length);
         }
+        // 名前 + 数字の後ろの英単語 (iPhone16|Pro) は、型番の続きで、単位ではない
+        if (i == start && IsOneLetterUnit(letters[0]))
+        {
+            var number = start - 1;
+            while (number >= 0 && units[number].Raw is [var c] && (char.IsAsciiDigit(c) || c == '.')) number--;
+            if (StartsWithNameWord(string.Concat(units.Skip(start).TakeWhile(u => u.Raw.Length > 0 && u.Raw.All(char.IsAsciiLetter)).Select(u => u.Raw)), IsNameBefore(units, number))) return (-1, -1);
+        }
         // 1 文字の単位 (4|K、100|m。要件 146)。すぐ後ろに大文字か読めない英字が続くなら略語 (3|DCG・4|kvm) なので、一覧の英単語 (4|K|stream) のときだけ
         return i == start && IsOneLetterUnit(letters[0]) && (letters.Length == 1 || StartsBundledWord(units, start + 1)) ? (start, start + 1) : (-1, -1);
     }

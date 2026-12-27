@@ -165,6 +165,16 @@ internal static class OneLetterUnit146Tests
         {
             foreach (var (typed, expected) in new[] { ("iPhone13Minide", "iPhone13Miniで"), ("M4Minito", "M4Miniと"), ("RS3Minitaiou", "RS3Miniたいおう") }) Assert.Equal(expected, Commit(typed), typed);
         });
+        // 名前 + 数字の後ろの英単語は、後ろに かな・だし・買った が続いても英字 (要件 147 と重なる形)
+        foreach (var (typed, expected) in new[]
+        {
+            ("iPhone16Prokana", "iPhone16Proかな"), ("iPhone16prokana", "iPhone16proかな"), ("M4Prodatte", "M4Proだって"), ("PS5Prokana", "PS5Proかな"), ("M2Studiokana", "M2Studioかな"), ("S23Penkana", "S23Penかな"),
+            ("4Kmodekana", "4Kmodeかな"), ("4Kmodedashi", "4Kmodeだし"), ("4Kkana", "4Kかな"), ("GH5Skara", "GH5Sから"), ("kyouha4Kgamewo", "きょうは4Kgameを"),
+        }) Assert.Equal(expected, Commit(typed), typed);
+        WithMacSpellChecker(() =>
+        {
+            foreach (var (typed, expected) in new[] { ("iPhone16Prokatta", "iPhone16Proかった"), ("iPhone16Minikana", "iPhone16Miniかな") }) Assert.Equal(expected, Commit(typed), typed);
+        });
         // カラーコード・タグは単位ではない
         Assert.Equal("#1っふぁ", Commit("#1ffa"));
         Assert.Equal("#4Kmお", Commit("#4Kmo"));

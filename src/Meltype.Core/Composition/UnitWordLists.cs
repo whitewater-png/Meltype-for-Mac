@@ -16,7 +16,7 @@ internal static class UnitWordLists
     // どの単位の後ろにも来る語
     private static readonly string[] AfterAnyUnit =
     [
-        "じゃ", "ばかり", "のみ", "みたい", "っぽい", "では", "でも", "での", "には", "にも", "とは", "との", "への", "からの", "までの", "よりも", "とか", "だと", "ならでは", "なのに", "なので", "だけど", "という", "がいい", "もいい", "でいい",
+        "じゃ", "ばかり", "のみ", "みたい", "っぽい", "では", "でも", "での", "には", "にも", "とは", "との", "への", "からの", "までの", "よりも", "とか", "だと", "ならでは", "なのに", "なので", "だけど", "という", "かな", "かなあ", "かも", "ごとに", "だし", "だって", "だろう", "がいい", "もいい", "でいい",
         "あれば", "いじょう", "いか", "いない", "いがい", "いこう", "いぜん", "みまん", "ぜんご", "あたり", "あまり", "ちょう", "じゃく", "ていど", "ぶん", "まえ", "よう", "たいおう", "ほしい", "いらない", "いらん",
     ];
 
@@ -105,8 +105,8 @@ internal static class UnitWordLists
     /// <summary>かなで書く単位 (5ギガ・3キロ)。続きが何でも、数字のすぐ後ろでは日本語。</summary>
     public static readonly string[] SpelledUnits = ["ぎが", "めが", "てら", "きろ", "ぺいじ"];
 
-    /// <summary>数字の後ろに続く、型番の語 (iPhone13Mini・PS5Vita)。単位の M・V + 日本語 とも読めるもの。</summary>
-    public static readonly string[] NameWords = ["Mini", "Vita", "Tele"];
+    /// <summary>数字の後ろに続く、型番の語 (iPhone13Mini・5Studio)。Pro は 60P|ろくが とぶつかるので、名前 + 数字の後ろだけ (一覧の英単語として) 見る。</summary>
+    public static readonly string[] NameWords = ["Mini", "Vita", "Tele", "Studio"];
 
     /// <summary>数えることばの後ろに来る、よく使う語の一覧に無いか、短い続き (3秒後・3回目・2度来て・3個した)。</summary>
     public static readonly string[] AfterCounter =
