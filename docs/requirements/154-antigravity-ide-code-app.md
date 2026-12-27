@@ -48,12 +48,12 @@ scope: core
 - 元に戻すには、`config.json` の `AppRules` に、`com.google.antigravity-ide` を「一般」(`General`) とする行を足す。Mac の設定画面には、アプリ別設定が無い。
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [ ] テスト: `SessionFacadeTests.SetApp_AddedMacCodeAppsAreCode` に `com.google.antigravity-ide` を足す (実装の前は赤)。同じテストに、`com.google.antigravity` は一般で日本語から、の守りを足す
-- [ ] 正解表: 足さない (アプリの種類は表ごとに決めていて、bundle ID は通らない)
-- [ ] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過
-- [ ] 前後の比較: 製品の経路 (Mac の本体。入力欄は通さない) で、`com.google.antigravity-ide` として同じ打鍵を main と比べる
-- [ ] Mac のビルドと自己検査
-- [ ] 文書: `docs/USAGE.md` のコード系アプリの一覧
+- [x] テスト: `SessionFacadeTests.SetApp_AddedMacCodeAppsAreCode` に `com.google.antigravity-ide` を足す (実装の前は赤、後は緑)。同じテストに、`com.google.antigravity` は一般で日本語から、の守りを足す
+- [x] 正解表: 足さない (アプリの種類は表ごとに決めていて、bundle ID は通らない)
+- [x] 回帰なし: `tools/eval-compare.sh` は broken 0 / fixed 0 (1892/1993)。品質テストの出力は main と同じ。Core のテストは 1933/1933 (main 4dc98a37 を取り込んだ後)
+- [x] 前後の比較: 製品の経路 (Mac の本体。入力欄は通さない) で、`com.google.antigravity-ide` として同じ打鍵を main と比べる (上の表。直した後は、同じ打鍵の Cursor と全部一致)
+- [x] Mac のビルドと自己検査: `mac/build.sh --no-install` 成功。`Meltype --self-test` 293 件・`MeltypeDictionary --self-test` 449 件 PASS、`tools/check-mac-aot-settings.py` は FAIL 0
+- [x] 文書: `docs/USAGE.md` のコード系アプリの一覧
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 Antigravity IDE (名前の似た Antigravity ではない) の、新しい無題のファイルで打つ。
@@ -67,3 +67,7 @@ Antigravity IDE (名前の似た Antigravity ではない) の、新しい無題
 - `mac/` (Swift) を変えないと成り立たない。
 
 ## 記録 (ループが書く)
+- 2026-12-27 要件書を書いてから、テスト (赤) → 一覧に 1 つ。上位のモデル。1 周。変えたコードは `MeltypeSession.cs` の 1 行だけ。
+- 査読 (別のエージェント、下位のモデル) 1 周目: 止める 0・直す 1・任意 3。直すは、Space の後で候補の窓が開かなくなることが「受け入れる変化」に無かったこと。任意も全部入れた (元に戻す方法は、Mac の設定画面に無いので `config.json`。英数の間は再変換が働かない)。2 周目は指摘なし。
+- main が 2 回進んだ (要件 153、PR #163) ので取り込んだ。ぶつかったのは文書の表の行だけで、両方を残した。
+- PR: https://github.com/whitewater-png/Meltype-for-Mac/pull/164 。main へのマージ: リョウさん「PRができて、通ったらマージ」(2026-12-27)。実機は「マージできたら2回目とまとめて実機で確認して」。
