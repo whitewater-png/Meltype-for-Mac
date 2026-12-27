@@ -14,7 +14,7 @@ namespace Meltype.Tests;
 /// </summary>
 internal static class LearnedDigits141Tests
 {
-    /// <summary>本物の変換エンジンと同じく、数字の後ろの日本語を別の文節にする (1をみる → 1|を見る、1がつ → 1|月)。</summary>
+    /// <summary>本物の変換エンジンと同じく、数字と日本語を別の文節にする (1をみる → 1|を見る、1がつ → 1|月、の1 → の|1)。</summary>
     private sealed class SplittingConverter : IKanjiConverter
     {
         private static readonly Dictionary<string, string> Words = new(StringComparer.Ordinal)
@@ -28,6 +28,7 @@ internal static class LearnedDigits141Tests
         {
             var digits = hiragana.TakeWhile(char.IsAsciiDigit).Count();
             if (digits > 0 && Words.TryGetValue(hiragana[digits..], out var word)) return [new(hiragana[..digits], hiragana[..digits]), new(hiragana[digits..], word)];
+            if (hiragana.Length > 1 && hiragana[0] == 'の' && hiragana.Skip(1).All(char.IsAsciiDigit)) return [new("の", "の"), new(hiragana[1..], hiragana[1..])];
             return Words.TryGetValue(hiragana, out var whole) ? [new(hiragana, whole)] : null;
         }
     }
@@ -160,6 +161,17 @@ internal static class LearnedDigits141Tests
             k.Type("1womiru ");
             Assert.Equal("①を見る", k.Showing, "数字だけなら、今までどおり");
         }
+        // 登録語で読みが割れると、同じ文節に規則が 2 回当たる
+        var words = new UserDictionary(null, builtIn: false);
+        Assert.True(words.Add("をみる", "を観る") is null, "登録できる");
+        rules.AddText("1 ① : 手順\n");
+        foreach (var (typed, expected) in new[] { ("file1womiru ", "file1を観る"), ("1womiru ", "①を観る") })
+        {
+            var k = Keyboard(new ConversionHistory(null), dictionary: words, rules: rules);
+            k.Host.PrecedingText = "手順";
+            k.Type(typed);
+            Assert.Equal(expected, k.Showing, "登録語と手がかり: " + typed);
+        }
     }
 
     [Test]
@@ -255,6 +267,7 @@ internal static class LearnedDigits141Tests
     public static void Req141_DigitsWithJapanese_KeepTheLearnedConversion()
     {
         foreach (var (typed, expected) in new[] { ("1gatuni", "①月に"), ("2kaimeni", "②回目に"), ("kyou1gatu", "きょう1がつ") }) Assert.Equal(expected, Type(typed, live: true), typed);
+        Assert.Equal("APIの①", Type("APIno1 "), "英字の後ろの日本語につながる数字も、日本語とつながる数字");
     }
 
     /// <summary>かなで打った語の変換結果が英字で始まっても (えくせる → Excel)、英語の区間ではない (①Excel)。</summary>
