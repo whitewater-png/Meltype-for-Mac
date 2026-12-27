@@ -2728,6 +2728,8 @@ public sealed partial class CompositionController
         // 単位・英単語・登録した語のすぐ後ろの助詞は、前に語があると伝えて頼み直した答えを使う (5kg竹 → 5kgだけ。要件 144)
         TypedWordFollower? follower = null;
         if (!failed) parts = ConvertAfterTypedWord(kana, parts, _typedBefore, out follower) ?? parts;
+        // 数字のすぐ後ろの 円・人・個 も、同じように頼み直す (1,980塩 → 1,980円。要件 149)
+        if (!failed && follower is null) parts = ConvertAfterNumber(kana, parts, context) ?? parts;
         // 読み全体が補助辞書・絵文字の辞書の語 (かんがえるかお → 🤔) なら、文節に分けずに 1 つの文節にして候補を出す。
         if (parts.Count > 1 && _options.Candidates?.Contains(kana) == true)
         {
@@ -2829,6 +2831,23 @@ public sealed partial class CompositionController
         if (first.Reading.Length == head.Length) return text.Length == headText.Length ? [.. clauses.Skip(1)] : null;
         return [new ConversionClause(first.Reading[head.Length..], text[headText.Length..]), .. clauses.Skip(1)];
     }
+
+    /// <summary>
+    /// 数字のすぐ後ろの数えることば (1,980|えん) の答え (要件 149)。parts (今の答え) のままでよければ null。
+    /// <see cref="ConvertAfterTypedWord"/> と同じ考えで、読みの頭に数字を付けて頼み直し、数えることばとして読めるときだけ使う。決まりは <see cref="CounterAfterNumber"/>。
+    /// Zenzai が ON でも、1,980えん・1,000兼 のような誤りが残るので、頼み直す。
+    /// </summary>
+    /// <param name="context">parts を頼んだときの文脈。</param>
+    private IReadOnlyList<ConversionClause>? ConvertAfterNumber(string kana, IReadOnlyList<ConversionClause> parts, string? context)
+    {
+        var kind = CounterBefore(_typedBefore);
+        if (!CounterAfterNumber.Asks(kana, parts, kind, _options.WideConversionContext())) return null;
+        var asked = context is null ? EngineClauses(CounterAfterNumber.Head + kana, null) : ConvertWithContext(CounterAfterNumber.Head + kana, context);
+        return asked is not null && WithoutHead(asked, CounterAfterNumber.Head) is { Count: > 0 } answer && CounterAfterNumber.Accepts(parts, answer, kind) ? answer : null;
+    }
+
+    /// <summary>すぐ前の文字 (before) の、終わりの数字の種類。すべて確定済みの文字なら、量とは限らない (iOS 18 この問題)。</summary>
+    private NumberKind CounterBefore(string before) => CounterAfterNumber.Before(before, committed: before == PrecedingWordText);
 
     /// <summary>
     /// 計算の言葉 (かける・わる …) で始まる文節の読み。前に数字が付いていてもよい (3かける)。後ろには何が続いてもよい
@@ -3700,12 +3719,23 @@ public sealed partial class CompositionController
         return converted;
     }
 
-    /// <summary>英字で終わる入力 (100mldake200ml) を Space で確定するときの、日本語の区間の変換。<see cref="Convert"/> の答えのうち、前の語のすぐ後ろの助詞だけを直す (要件 144)。</summary>
+    /// <summary>英字で終わる入力 (100mldake200ml) を Space で確定するときの、日本語の区間の変換。<see cref="Convert"/> の答えのうち、前の語のすぐ後ろの助詞 (要件 144) と、数字のすぐ後ろの 円・人・個 (要件 149) だけを直す。</summary>
     private string ConvertBeforeEnglish(string kana)
     {
         var converted = Convert(kana);
-        var parts = ConvertAfterTypedWord(kana, [new ConversionClause(kana, converted)], TextBeforeConverting, out _);
-        return parts is null ? converted : string.Concat(parts.Select(p => NormalizeHalfWidth(p.Text, p.Reading)));
+        var before = TextBeforeConverting;
+        var parts = ConvertAfterTypedWord(kana, [new ConversionClause(kana, converted)], before, out var follower);
+        if (parts is not null || follower is not null) return Text(parts) ?? converted;
+        // 記号つきの数字 (きょうは1/2こを) は読みの中に入っているので、最後の数字の後ろ (こを) だけを見る。表示も、そこで分けて変換している
+        var end = kana.Length;
+        while (end > 0 && kana[end - 1] is not (>= '!' and <= '~')) end--;
+        var counted = kana[end..];
+        if (counted.Length == 0 || CounterBefore(before + kana[..end]) == NumberKind.None || EngineClauses(counted, null) is not { } clauses) return converted;
+        if (Text(clauses) is not { } shown || end > 0 && !converted.EndsWith(shown, StringComparison.Ordinal)) return converted;
+        if (Text(WithTypedBefore(before + kana[..end], () => ConvertAfterNumber(counted, clauses, null))) is not { } answer) return converted;
+        return end == 0 ? answer : converted[..^shown.Length] + answer;
+
+        static string? Text(IReadOnlyList<ConversionClause>? clauses) => clauses is null ? null : string.Concat(clauses.Select(c => NormalizeHalfWidth(c.Text, c.Reading)));
     }
 
     /// <summary>
@@ -3730,9 +3760,10 @@ public sealed partial class CompositionController
         if (LengthForLiveConversion(kana) < LiveConversionMinLength) return kana;
         DropCachesIfLearned();
         // 英語の区間のすぐ後ろかも鍵に入れる: 同じ読みでも、1womiru (①を見る) と file1womiru (file1を見る) で答えが違う (要件 141)
-        // すぐ前の語も鍵に入れる: 同じ英語の区間の後ろでも、iphonekuraidesu (iphone暗いです) と 100mlkuraidesu (100mlくらいです) で答えが違う (要件 144)
+        // すぐ前の文字も鍵に入れる: 同じ英語の区間の後ろでも、iphonekuraidesu (iphone暗いです) と 100mlkuraidesu (100mlくらいです)、
+        // PDF#3.5ko (番号) と PDF(3.5ko (3.5個) で答えが違う (要件 144・149)
         var before = TextBeforeConverting;
-        var key = string.Join("\u0001", kana, PrecedingForConversion, _followingText, _options.History?.Version, _options.UserDictionary?.Version, _text.ConvertingAfterEnglish, TypedWordFollower.Tail(before));
+        var key = string.Join("\u0001", kana, PrecedingForConversion, _followingText, _options.History?.Version, _options.UserDictionary?.Version, _text.ConvertingAfterEnglish, before);
         if (_liveCache.TryGetValue(key, out var cached))
         {
             _liveClauseSink?.AddRange(cached.Clauses);
