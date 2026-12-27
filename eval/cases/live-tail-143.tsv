@@ -1,0 +1,20 @@
+# 要件 143: 英単語のすぐ後ろの での (Deno) が、Enter でも英字のまま確定するのを直す。表示の崩れ (こんdoha) は、この表では測れない (Enter の後だけを見る) ので LiveTail143Tests で見る
+Zoomdeno	Zoomでの	full	要件 143 (直す: 英単語 + での)
+iphonedeno	iphoneでの	full	要件 143 (直す: 英単語 + での)
+Windowsdeno	Windowsでの	full	要件 143 (直す: 英単語 + での)
+PDFdeno	PDFでの	full	要件 143 (直す: 英単語 + での)
+githubdeno	githubでの	full	要件 143 (直す: 英単語 + での)
+readme.mddeno	readme.mdでの	full	要件 143 (直す: 英単語 + での)
+deno	deno	full	要件 143 (守る)
+deno.json	deno.json	full	要件 143 (守る)
+Zoomdenokaigi	Zoomでのかいぎ	full	要件 143 (守る)
+win11deno	win11での	full	要件 143 (守る)
+nihondeno	にほんでの	full	要件 143 (守る)
+konndoha	こんどは	full	要件 143 (守る)
+kyouhaamazonde	きょうはamazonで	full	要件 143 (守る)
+kyouhayoutubewo	きょうはyoutubeを	full	要件 143 (守る)
+doha	doha	full	要件 143 (守る)
+deno	での	full	要件 143 (直す: 英単語を確定した、すぐ後ろ)	"Zoom"
+deno	deno	full	要件 143 (守る: 空白の後ろ)	"I use "
+GitHub/deno	GitHub/deno	full	要件 143 (守る: 記号の後ろ)
+npm:deno	npm:deno	full	要件 143 (守る: 記号の後ろ)
