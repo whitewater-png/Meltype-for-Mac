@@ -55,7 +55,7 @@ public sealed partial class CompositionDetector
         if (text.Length < 2 || char.IsAsciiLetterUpper(text[1]) && listed == 0) return listed;
         // 60Hz は正しい書き方。cc は同じ字の重なり (50cc|hai を 50c|chai にしない)。RTX4070Ti のような 3 桁以上の数 + Ti は製品名
         if (text.StartsWith("Hz", StringComparison.Ordinal) || text.StartsWith("cc", StringComparison.OrdinalIgnoreCase) || run.Number.Length > 2 && text.StartsWith("Ti", StringComparison.Ordinal)) return listed;
-        // iPhone16|Pro|かな・M2|Studio: 名前 + 数字の後ろの英単語は、型番の続き
+        // iPhone16|Pro|かな・M2|Studio: 名前 + 数字の後ろの決まった英単語は、型番の続き
         if (StartsWithNameWord(text, run.AfterName)) return listed;
         if (listed > 0) return ShorterUnitLength(run, listed);
         if (LongUnitBeforeSuffix(run) is var length and > 0) return length;
@@ -72,18 +72,10 @@ public sealed partial class CompositionDetector
         return ProperNouns.Contains(letters.ToLowerInvariant()) || IsKnownEnglishWord(letters);
     }
 
-    /// <summary>型番の続きの語から始まるか。名前 + 数字の後ろ (afterName) なら、一覧の 3 文字以上の英単語。数字だけの後ろなら、決まった語 (5Mini・2Studio) だけ。</summary>
-    private bool StartsWithNameWord(string text, bool afterName)
-    {
-        if (UnitWordLists.NameWords.Any(w => text.StartsWith(w, afterName ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))) return true;
-        if (!afterName) return false;
-        var word = text[..1] + LowerLetters(text[1..]);
-        for (var length = Math.Min(word.Length, 20); length >= 3; length--)
-        {
-            if (IsBundledEnglishWord(word[..length].ToLowerInvariant())) return true;
-        }
-        return false;
-    }
+    /// <summary>型番の続きの語 (iPhone16|Pro・5|Mini) から始まるか。afterName は、数字の前が英字の名前か。</summary>
+    private static bool StartsWithNameWord(string text, bool afterName) =>
+        UnitWordLists.NameWords.Any(w => text.StartsWith(w, StringComparison.Ordinal)) ||
+        afterName && UnitWordLists.NameWordsAfterName.Any(w => text.StartsWith(w, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// ローマ字としても読める単位 (min・sec・mol) の後ろに、以上・以下・以内 などが続く形 (5min|ijou)。

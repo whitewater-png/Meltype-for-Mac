@@ -169,7 +169,7 @@ internal static class OneLetterUnit146Tests
         foreach (var (typed, expected) in new[]
         {
             ("iPhone16Prokana", "iPhone16Proかな"), ("iPhone16prokana", "iPhone16proかな"), ("M4Prodatte", "M4Proだって"), ("PS5Prokana", "PS5Proかな"), ("M2Studiokana", "M2Studioかな"), ("S23Penkana", "S23Penかな"),
-            ("4Kmodekana", "4Kmodeかな"), ("4Kmodedashi", "4Kmodeだし"), ("4Kkana", "4Kかな"), ("GH5Skara", "GH5Sから"), ("kyouha4Kgamewo", "きょうは4Kgameを"),
+            ("4Kmodekana", "4Kmodeかな"), ("4Kmodedashi", "4Kmodeだし"), ("4Kkana", "4Kかな"), ("GH5Skara", "GH5Sから"), ("GH5Shatakai", "GH5Sはたかい"), ("GH5Sshika", "GH5Sしか"), ("LTE4Gpurann", "LTE4Gぷらん"), ("R5Careba", "R5Cあれば"), ("demo3Danime", "でも3Dあにめ"), ("demo100mareba", "でも100mあれば"), ("kyouha4Kgamewo", "きょうは4Kgameを"),
         }) Assert.Equal(expected, Commit(typed), typed);
         WithMacSpellChecker(() =>
         {

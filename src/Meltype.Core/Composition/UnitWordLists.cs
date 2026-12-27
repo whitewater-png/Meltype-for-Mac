@@ -105,8 +105,14 @@ internal static class UnitWordLists
     /// <summary>かなで書く単位 (5ギガ・3キロ)。続きが何でも、数字のすぐ後ろでは日本語。</summary>
     public static readonly string[] SpelledUnits = ["ぎが", "めが", "てら", "きろ", "ぺいじ"];
 
-    /// <summary>数字の後ろに続く、型番の語 (iPhone13Mini・5Studio)。Pro は 60P|ろくが とぶつかるので、名前 + 数字の後ろだけ (一覧の英単語として) 見る。</summary>
+    /// <summary>数字の後ろに続く、型番の語 (iPhone13Mini・5Studio)。</summary>
     public static readonly string[] NameWords = ["Mini", "Vita", "Tele", "Studio"];
+
+    /// <summary>
+    /// 名前 + 数字の後ろ (iPhone16・M4・PS5) だけで、型番の続きとみる語。Pro は、数字だけの後ろでは 60P|ろくが とぶつかる。
+    /// 英単語の一覧全部にはしない (GH5S|はたかい の sha、LTE4G|ぷらん の gpu、Mac3D|あにめ の dan も英単語になる)。
+    /// </summary>
+    public static readonly string[] NameWordsAfterName = ["Pro", "Max", "Mini", "Studio", "Pen", "Phone", "Plus", "Slim", "Vita", "Tele", "Power", "Color", "Classic", "Compact", "Series", "Special", "Print", "Screen", "Server", "Mobile", "Tab", "Fold", "Flip", "Green"];
 
     /// <summary>数えることばの後ろに来る、よく使う語の一覧に無いか、短い続き (3秒後・3回目・2度来て・3個した)。</summary>
     public static readonly string[] AfterCounter =
