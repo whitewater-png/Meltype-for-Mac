@@ -38,7 +38,7 @@ scope: core
   - 損: 分数と日付は見分けが付かない。3 月 5 日のつもりの `3/5kowookosu` は、3/5子を起こす → 3/5個を起こす になる。
 - **案 C (おすすめ): 案 B に加えて、先に確定した数字の後ろも** (記号の無い 10・2026 も)。「10円」の 円 を消して打ち直すときも、これに当たるはず (計測の道具では確かめられなかった。実機チェックリストの 5)。
   - 確定した数字は、量とは限らない (iOS 18 この問題)。同じ読みの 1 字の取り違えだけを直すので、`10` Enter `ennde` は 10エンデ のまま残る。
-  - 損: 1〜2 文字の名詞が、数えることばに寄ることがある (第2 を確定してから 党の会議 → 等の会議、門の前 → 問の前)。続けて打つ形 (`2tounokaigi`) でも同じ字になる。西暦らしい 4 けた (1980・2026) の後ろは 年・円・人 だけにしたので、2026規制の見直し・2026県の予算 は今のまま。ただし 縁の下 は 円の下、塩分 は 円分 になる。
+  - 損: 1〜2 文字の名詞が、数えることばに寄ることがある (第2 を確定してから 党の会議 → 等の会議、門の前 → 問の前)。続けて打つ形 (`2tounokaigi`) でも同じ字になる。西暦らしい 4 けた (1980・2026) の後ろは 年・円・人 だけにしたので、2026規制の見直し・2026県の予算 は今のまま。ただし、人・円 と同じ読みの語は寄る (縁の下 → 円の下、塩分 → 円分、園の行事 → 円の行事。Zenzai ON で多い)。
   - 前の文字を読めないアプリでも、Meltype が自分で確定した数字の後ろなら効くはず (コードを読んだだけ。打って確かめていない)。
 - **案 D: 直さない。** 選び直せば覚えるが、覚えるのは打った形だけ (「円の」を選び直しても、「円で」「円が」「円」はまた エンデ・塩が・塩)。
 
@@ -83,7 +83,7 @@ scope: core
 | 自然な文: `,` `.` の数字 (1,980円の本を買いました など) | 55 | 11 | 50 | 50 | 50 | 測っていない |
 | 自然な文: 括弧・範囲・分数・コロン ((3人)・5-10分くらい など) | 21 | 1 | 3 | 19 | 19 | 測っていない |
 | 数字がいくつも入った長い文 (1,980円の本と2,500円の服を買った など) | 30 | 13 | 26 | 27 | 27 | 測っていない |
-| Zenzai ON で、`1,000` + 数えることばと続き | 1,100 | 663 | 933 | 933 | 933 | 測っていない |
+| Zenzai ON で、`1,000` + 数えることばと続き | 1,100 | 663 | 910 | 910 | 910 | 測っていない |
 
 ### 変えたくない形
 | 何を打ったか | 件数 | 案 C で悪くなったもの |
@@ -172,8 +172,8 @@ scope: core
 
 ## 完成条件 (先に決める。機械で判定できる形。案 C の場合)
 - [ ] テスト: `src/Meltype.Core.Tests/CounterAfterNumber149Tests.cs` (新規)。変換エンジンの答えは、本物の azooKey が返した文節を写した偽のエンジンで返す (手で書かない)
-  - 直す形 (実装前は落ちる): `Req149_AfterCommaOrDecimal` (円・人・個・度上がった・円で・円分)・`Req149_AfterBracketAndColon`・`Req149_AfterRangeAndFraction` (2-3人・5-10分・1/2個)・`Req149_AfterCommittedNumber`・`Req149_LongVowelInTheRest` (人のチーム)・`Req149_LiveConversion_AndCommitWithoutConverting`・`Req149_ZenzaiOn`
-  - 守り (実装前から通る): `Req149_AfterDateTimeAndSchedule_IsUnchanged` (12/25県に提出・10:30門の前・10-12買い物)・`Req149_OrdinaryWordsAfterAmounts` (解散・再放送・初公開・検査・父さんの・本文)・`Req149_VersionAndHeadingNumbers` (17.2この不具合・2.1表の作成・2.1本文・2.1規制の目的・3.2県の条例)・`Req149_MatchResults` (2-1引き分け・1-0ホンダ・0-1引き離された・1-3この試合)・`Req149_AfterCommittedName` (iOS 18 この問題・2026規制の見直し。直す側の `1980` Enter `enn` も)・`Req149_CommonWordsWithTheSameReading` (さらに・急に・念のため・書いて と、直す側の 回程度・台分・度のため)・`Req149_PlainDigits_AreUnchanged`・`Req149_ZenzaiOn_KeepsOrdinaryWords` (1,000字以内)・`Req149_AfterLetters_IsUnchanged` (v3.5・A4)・`Req149_LearnedAndRegisteredWords_ComeFirst`・`Req149_OldAnswer_StaysInTheList`・`Req149_AsksOnceMore_OnlyForListedReadings`・`Req149_LaterChunkOfALongReading_IsUnchanged`
+  - 直す形 (実装前は落ちる): `Req149_AfterCommaOrDecimal` (円・人・個・度上がった・円で・円分)・`Req149_AfterBracketAndColon`・`Req149_AfterRangeAndFraction` (2-3人・5-10分・1/2個)・`Req149_AfterCommittedNumber` (10円・1980円)・`Req149_CountersThatStartLikeCommonWords` (回程度・回食べた・台分・度のため)・`Req149_LongVowelInTheRest` (人のチーム)・`Req149_LiveConversion_AndCommitWithoutConverting`・`Req149_ZenzaiOn`
+  - 守り (実装前から通る): `Req149_AfterDateTimeAndSchedule_IsUnchanged` (12/25県に提出・10:30門の前・10-12買い物)・`Req149_OrdinaryWordsAfterAmounts` (解散・再放送・初公開・検査・父さんの・本文)・`Req149_VersionAndHeadingNumbers` (17.2この不具合・2.1表の作成・2.1本文・2.1規制の目的・3.2県の条例)・`Req149_MatchResults` (2-1引き分け・1-0ホンダ・0-1引き離された・1-3この試合)・`Req149_AfterCommittedName` (iOS 18 この問題・2026規制の見直し)・`Req149_CommonWordsWithTheSameReading` (さらに・急に・念のため・書いて)・`Req149_PlainDigits_AreUnchanged`・`Req149_ZenzaiOn_KeepsOrdinaryWords` (1,000字以内)・`Req149_AfterLetters_IsUnchanged` (v3.5・A4)・`Req149_LearnedAndRegisteredWords_ComeFirst`・`Req149_OldAnswer_StaysInTheList`・`Req149_AsksOnceMore_OnlyForListedReadings`・`Req149_LaterChunkOfALongReading_IsUnchanged`
 - [ ] 上の 1〜5 の条件を 1 つずつ外すと、どれも上のテストのどれかが落ちる
 - [ ] 正解表: 足さない (Core の偽のエンジンでは漢字にならない)
 - [ ] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過、`mac/build.sh --no-install` と自己テストの成功
@@ -206,7 +206,8 @@ scope: core
 - 査読 1 周目 (別のエージェント。自作の約 2 万打鍵を、ひとつ前の形の試作と main で打ち比べた): 止める 1・直す 9・任意 4。止める 1 つは、日付・時刻の後ろまで触っていたこと (10:30門の前 → 問の前)。これを受けて、日付・時刻・時間帯・得点・版の番号の後ろは何もしない形に作り直し、よく使う語の一覧と、数えることばごとの使う場所を足した。止める・直すは全部入れた。直した試作で同じ打鍵を打つと、査読員が悪化とした 516 のうち、最後の直しの後でも変わるのは 44。
 - 査読 2 周目 (同じ査読員。新しく作った約 3,600 打鍵): 止める 2・直す 6・任意 5。止める 2 つは、どちらも「今と同じ」と書いた形が実際には変わっていたこと: 見出しの番号 (2.1規制 → 期生、3.2県 → 件) と、時間帯・得点のうち量の範囲と同じ形 (10-15県 → 件)。前の方は、小数に付かない語を小数から外して 51 → 20 に減らし、残りを損に書いた。後の方は見分けられないので、損に書いた (0 から始まるものだけ外した)。ほかに、よく使う語の一覧が 2-3回程度・1,000台分 まで止めていたのを直し、西暦らしい 4 けたの後ろを 年 だけにした。
 - 査読 3 周目 (別の査読員。直した分だけ、約 400 打鍵): 止める 1・直す 3・任意 3。止める 1 つは、西暦の決まりの副作用で `1980` Enter `enn` が直らなくなっていたこと。円・人 も足した。2 周目の後に足した 時 は、Zenzai ON で 1,000字以内 を 時以内 にするので外した。「円 を消して打ち直す」は、確かめていないと書き直した。
-- 直した試作で、上の表を全部測り直した。144 の実装 (枝の `6933d4db`) の写しに重ねて、Core のテスト 1,912 件が全部通り、`tools/eval-compare.sh` は broken 0。
+- 査読 4 周目 (3 周目と同じ査読員。約 90 打鍵): 止める 0・直す 1 (完成条件のテストの分け方)・任意 2。どれも直した。
+- 上の表は、最後の形の試作で全部測り直した (Zenzai ON の行は、ほかの計測と重ならないように 1 つずつ)。最後の形の試作を、144 の実装 (枝の `6933d4db`) の写しに重ねて、Core のテスト 1,912 件が全部通り、`tools/eval-compare.sh` は broken 0。
 - 計測の後に main に入った要件 145 (`62c60a41`) は、この要件で変える所に触れていない (差分を見て確かめた。打ち直してはいない)。
 - 計測の道具・試作・打鍵の材料は、リポジトリの外の共有メモ `local_ffa62db4-1442-4914-b5f3-ac9c112e57e6/149-tools/` に置いた。計測には、空のデータ・既定の設定だけを使った (普段のデータと通信は塞いだ)。
 - 計測でしていないこと: 実機の入力欄、かな入力、カスタムローマ字表。
