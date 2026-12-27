@@ -288,7 +288,7 @@ internal static class CompositionTests
             Func<string, IReadOnlyList<string>>? moreCandidates = null, UserDictionary? userDictionary = null, LanguageMemory? languages = null,
             TranslationDictionary? translations = null, TranslationHistory? translationHistory = null,
             Func<string, IReadOnlyList<string>>? predictions = null, DictionarySuggestions? suggestions = null, int suggestThreshold = 3,
-            Func<DateTime>? now = null, HiddenConversions? hidden = null)
+            Func<DateTime>? now = null, HiddenConversions? hidden = null, ContextRules? contextRules = null)
         {
             Direct = direct;
             Controller = new CompositionController(Gate, Detector, converter ?? Converter, Host, new CompositionOptions
@@ -307,7 +307,7 @@ internal static class CompositionTests
                 ClassifyDirect = (letters, final) => DirectEngine.Evaluate(new Detection.DetectionInput(letters, letters.Select(c => (int)char.ToUpperInvariant(c)).ToArray(), final)).Verdict,
                 DirectDecided = japanese => { if (japanese) Direct = false; else _directEnglishWord = true; },
                 Candidates = Candidates,
-                ContextRules = Rules,
+                ContextRules = contextRules ?? Rules,
                 History = history ?? new ConversionHistory(null),
                 MoreCandidates = moreCandidates,
                 Predictions = predictions,
