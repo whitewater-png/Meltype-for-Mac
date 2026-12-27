@@ -451,10 +451,19 @@ public sealed partial class CompositionController
         public (string Reading, string Text)? Longer { get; set; }
 
         /// <summary>
-        /// 「2 番目に出す」決まりで足した候補を、前に並べる順に (要件 134): 計算の記号 (1たす1 → 1+1)、2 回以上選んだ英訳。
+        /// 「2 番目に出す」決まりで足した候補を、前に並べる順に (要件 134): 計算の記号 (1たす1 → 1+1)、2 回以上選んだ英訳、英字の後ろの数字の覚えた変換 (要件 141)。
         /// <see cref="CompositionController.Expand"/> が、変換エンジンの一覧の後ろに回さないために使う。読みから候補を作り直すときは捨てる。null は「なし」。
         /// </summary>
         public List<string>? Raised { get; set; }
+
+        /// <summary>覚えた変換・文脈の規則などで 1 番目を替える (<see cref="CompositionController.Prefer"/>) 前の、1 番目の候補。替えていなければ null。</summary>
+        public string? BeforePreferred { get; set; }
+
+        /// <summary>英語の区間のすぐ後ろから始まる文節か (file1 の 1)。変換したときに決める。伸ばしても縮めても左の端は動かないので、確定まで変わらない (要件 141)。</summary>
+        public bool AfterEnglish { get; set; }
+
+        /// <summary>英語の区間のすぐ後ろの、数字だけの文節か。覚えた変換 (1 → ①) を 1 番目にせず (<see cref="CompositionController.KeepDigitsAfterEnglish"/>)、選び直しても覚えない・忘れない (要件 141)。</summary>
+        public bool IsDigitsAfterEnglish => AfterEnglish && Reading.All(char.IsAsciiDigit);
 
         /// <summary>この文節の読みを打ったときの英字 (あぴ → api)。分からなければ null。</summary>
         public string? Raw { get; set; }
@@ -785,7 +794,7 @@ public sealed partial class CompositionController
         // 選んだ文字の前後の空白・改行・タブは、置き換えても残す
         var converted = lead
             // 再変換は、選んだ文字の後ろの文字を右文脈にしない (要件 051 の範囲外。今までどおり)
-            + JoinRomajiParts(parts, kana => DigitHyphens(string.Concat(WithoutRightContext(true, () => ConvertJapaneseCore(kana, fullCandidates: false)).Select(c => c.Text))))
+            + JoinRomajiParts(parts, (kana, afterEnglish) => DigitHyphens(string.Concat(MarkAfterEnglish(WithoutRightContext(true, () => ConvertJapaneseCore(kana, fullCandidates: false)), afterEnglish).Select(c => c.Text))))
             + trail;
         if (converted.Trim().Length == 0 || converted == text)
         {
@@ -959,7 +968,7 @@ public sealed partial class CompositionController
     /// (半角の - のままだと、- oh no の oh の手前で「日本語より後ろ」の走査が止まらず、感動詞の後ろの no が の になる)。
     /// </summary>
     private static string JoinForJudgment(List<RomajiPart> parts) =>
-        JoinRomajiParts(parts.Select(p => p.Literal ? p with { English = false, Text = p.Text.Replace('-', 'ー') } : p).ToList(), kana => kana);
+        JoinRomajiParts(parts.Select(p => p.Literal ? p with { English = false, Text = p.Text.Replace('-', 'ー') } : p).ToList(), (kana, _) => kana);
 
     /// <summary>文 (ここまでの区間をつないだもの) の最後の日本語より後ろが、英語 1 語だけか (oh、hey)。</summary>
     private static bool AfterSingleEnglishWord(string text)
@@ -992,17 +1001,17 @@ public sealed partial class CompositionController
     }
 
     /// <summary>
-    /// SplitRomajiText の結果を 1 つの文にする。日本語の区間は続くものをつなげて convert (かな → 変換結果) にかけ、
+    /// SplitRomajiText の結果を 1 つの文にする。日本語の区間は続くものをつなげて convert (かな・英語のすぐ後ろか → 変換結果) にかけ、
     /// 空白で区切って打った語の境目の、英語の前後には空白を残す (asita no meeting de review shimasu → 明日の meeting で review します)。
     /// 空白なしで打った語の中 (kyouhagoogledekensaku) では空白を足さない。
     /// </summary>
-    private static string JoinRomajiParts(List<RomajiPart> parts, Func<string, string> convert)
+    private static string JoinRomajiParts(List<RomajiPart> parts, Func<string, bool, string> convert)
     {
         var output = new StringBuilder();
         var kana = new StringBuilder();
         void FlushKana()
         {
-            if (kana.Length > 0) output.Append(convert(kana.ToString()));
+            if (kana.Length > 0) output.Append(convert(kana.ToString(), output.Length > 0 && output[^1] != ' '));
             kana.Clear();
         }
         foreach (var (english, part, newWord, _, _, _) in parts)
@@ -2180,6 +2189,8 @@ public sealed partial class CompositionController
             var more = segments.Skip(s + 1).Any(x => x.IsEnglish ? x.Raw.Length > 0 : x.Kana.Length > 0);
             try { japanese = WithoutRightContext(more, () => ConvertJapanese(segment.Kana)); }
             finally { _offerEngineClause = false; }
+            // 英語の区間のすぐ後ろの数字 (file1) には、数字だけで覚えた変換 (1 → ①) を使わない (要件 141)
+            MarkAfterEnglish(japanese, s > 0 && segments[s - 1].IsEnglish);
             // 数字のすぐ後ろの , (きょうは100,) は、変換エンジンに渡さず , のまま残した文節を、表示と同じ読点にする (要件 081)
             if (s == segments.Count - 1 && japanese.Count > 0) ApplyTrailingNumberCommaMark(japanese[^1]);
             // 英単語 + する (push|した、deploy|しよう): 変換エンジンは英語の後ろの「した」だけを見て 下・死体・使用 にしてしまう。かなのまま
@@ -2882,9 +2893,33 @@ public sealed partial class CompositionController
     {
         // 変換中の Delete で外した語は、文脈ルール・履歴・エンジンの元の区切りが選んでも、先頭に戻さない (要件 072)
         if (_hiddenConversions.Contains(clause.Reading, text)) return;
+        clause.BeforePreferred ??= clause.Candidates.FirstOrDefault();
         clause.Candidates.Remove(text);
         clause.Candidates.Insert(0, text);
         clause.Index = 0;
+    }
+
+    /// <summary>英語の区間のすぐ後ろの読みを変換した文節なら (afterEnglish)、最初の文節に印を付ける (<see cref="Clause.AfterEnglish"/>)。渡した一覧をそのまま返す。</summary>
+    private static List<Clause> MarkAfterEnglish(List<Clause> clauses, bool afterEnglish)
+    {
+        if (!afterEnglish || clauses.Count == 0) return clauses;
+        clauses[0].AfterEnglish = true;
+        KeepDigitsAfterEnglish(clauses[0]);
+        return clauses;
+    }
+
+    /// <summary>
+    /// 英語の区間のすぐ後ろの数字 (file1 の 1) は、数字だけを変換して覚えた字 (1 → ①) と文脈の規則で、1 番目を替えない (要件 141)。
+    /// 替える前の 1 番目 (打ったままの数字) に戻し、覚えた字は 2 番目にする。替えていないとき (覚えていない人) は、何もしない。
+    /// 損: STEP① のように、英字の後ろにわざと丸数字を付ける人は、毎回選ぶことになる。
+    /// 見えている英字では決めない: かなで打った語の変換結果 (①|Excelで) や、確定済みの英字・固定した文節の後ろまで広げると、箇条書きの ① が 1 になる。
+    /// </summary>
+    private static void KeepDigitsAfterEnglish(Clause clause)
+    {
+        if (!clause.IsDigitsAfterEnglish || clause.BeforePreferred is not { } first) return;
+        (clause.Raised ??= []).Add(clause.Text);
+        clause.Candidates.Remove(first);
+        clause.Candidates.Insert(0, first);
     }
 
     /// <summary>
@@ -3457,6 +3492,7 @@ public sealed partial class CompositionController
         clause.DateTimeTexts = dateTexts;
         clause.Longer = null;
         clause.Raised = null;
+        clause.BeforePreferred = null;
         // 読みが変わったので候補一覧は引き直す。選択中の文節は伸縮前に開いた印 (Expanded) が残っていて、
         // 以後 Expand が呼ばれず作り直した 3〜4 件に固定されていた (Q26)。
         clause.Expanded = false;
@@ -3465,6 +3501,7 @@ public sealed partial class CompositionController
         clause.ClipboardText = null;
         MarkClipboardChoice(clause);
         if (_options.History?.Get(clause.Reading) is { } learned) Prefer(clause, learned);
+        KeepDigitsAfterEnglish(clause);
         if (_clauses.Count > 0 && ReferenceEquals(clause, _clauses[^1])) ApplyTrailingNumberCommaMark(clause);
     }
 
@@ -3541,14 +3578,15 @@ public sealed partial class CompositionController
         // な～～～ など、記号だけで文字数が 4 に達しても漢字にしない (本家 PR #632 / #505)。ー・数字・英字は数える (らーめん・12がつ を止めない)。
         if (LengthForLiveConversion(kana) < LiveConversionMinLength) return kana;
         DropCachesIfLearned();
-        var key = string.Join("\u0001", kana, PrecedingForConversion, _followingText, _options.History?.Version, _options.UserDictionary?.Version);
+        // 英語の区間のすぐ後ろかも鍵に入れる: 同じ読みでも、1womiru (①を見る) と file1womiru (file1を見る) で答えが違う (要件 141)
+        var key = string.Join("\u0001", kana, PrecedingForConversion, _followingText, _options.History?.Version, _options.UserDictionary?.Version, _text.ConvertingAfterEnglish);
         if (_liveCache.TryGetValue(key, out var cached))
         {
             _liveClauseSink?.AddRange(cached.Clauses);
             return cached.Text;
         }
         // ライブ変換の表示では第 1 候補だけを使う。文節ごとの候補一覧 (JapaneseCandidates / 単独の Convert) は Space で変換に入るときに作る。
-        var clauses = ConvertJapaneseCore(kana, fullCandidates: false);
+        var clauses = MarkAfterEnglish(ConvertJapaneseCore(kana, fullCandidates: false), _text.ConvertingAfterEnglish);
         var converted = string.Concat(clauses.Select(c => c.Text));
         if (_liveCache.Count > 256) _liveCache.Clear();
         _liveCache[key] = (converted, clauses);
@@ -4526,6 +4564,8 @@ public sealed partial class CompositionController
         // 覚える読みの条件は ConversionHistory.IsLearnableReading (読み込みと同じ。1 文字のかな・英字は覚えない)。
         foreach (var clause in _clauses.Where(c => !IsClipboardChoice(c) && !c.IsEnglish && c.Changed && ConversionHistory.IsLearnableReading(c.Reading)))
         {
+            // 英字の後ろの数字 (file1 の 1) で選び直した字は、その場だけ。数字だけを変換したときの学習は、増やしも消しもしない (要件 141)
+            if (clause.IsDigitsAfterEnglish) continue;
             // かな・カタカナのまま確定したのは、その場限りのことが多いので覚えない。
             // ただし候補を選び直して (Changed) かなにしたなら、その読みで前に覚えた語は忘れる (本家 #2213。
             // 覚えた語が最初の候補に出続け、かなを選んで確定しても直らなかった)。変換せず Enter で確定しただけ (Changed でない) では忘れない。

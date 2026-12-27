@@ -1988,8 +1988,9 @@ public sealed class CompositionText
             {
                 // 後ろに別の区間 (英字など) が続くなら、変換する区間の右は入力欄の後ろの文字ではない (要件 051: 右文脈を渡さない)
                 ConvertingBeforeMore = segments.Skip(i + 1).Any(s => s.IsEnglish ? s.Raw.Length > 0 : s.Kana.Length > 0);
+                ConvertingAfterEnglish = i > 0 && segments[i - 1].IsEnglish;
                 try { builder.Append(convert(kana)); }
-                finally { ConvertingBeforeMore = false; }
+                finally { ConvertingBeforeMore = ConvertingAfterEnglish = false; }
             }
             else builder.Append(kana);
             builder.Append(pending);
@@ -1999,6 +2000,9 @@ public sealed class CompositionText
 
     /// <summary><see cref="RenderSegments"/> が区間を変換している最中で、その区間の後ろにまだ区間が続くとき true。</summary>
     internal bool ConvertingBeforeMore { get; private set; }
+
+    /// <summary><see cref="RenderSegments"/> が区間を変換している最中で、その区間のすぐ前が英語の区間のとき true (要件 141)。</summary>
+    internal bool ConvertingAfterEnglish { get; private set; }
 
     /// <summary>
     /// 確定のときの区間分け (RenderSegments と同じ): 区間と、確定したときのかな (日本語の区間のみ。語末の n は ん にし、読み切れない子音は英字のまま後ろに付ける)。

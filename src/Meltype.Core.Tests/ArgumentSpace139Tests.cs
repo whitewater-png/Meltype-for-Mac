@@ -357,13 +357,14 @@ internal static class ArgumentSpace139Tests
     [Test]
     public static void Req139_OnlyWhenTheFirstCandidateIsAsTyped()
     {
+        // 数字だけを変換して選んだ候補 (10 → 十) は、英字の後ろの数字の 1 番目に出ない (要件 141) ので、打ったまま
         var history = new ConversionHistory(null);
         history.Remember("10", "十");
         var k = new CompositionTests.Keyboard(history: history) { CodeApp = true };
         k.Type("cat file10 ");
-        Assert.Equal("file十", k.Showing, "前に選んだ候補が 1 番目に出る");
+        Assert.Equal("file10", k.Showing, "10 → 十 を選んだことがある");
         k.Type("log\n");
-        Assert.Equal("cat file十log", k.Host.Document);
+        Assert.Equal("cat file10 log", k.Host.Document);
         // かながある語は、前に英字を選んでいて 1 番目に出ても、今までどおり
         foreach (var (reading, chosen, typed, expected) in new[] { ("で", "de", "Claude Code de kaku", "Claude Code deかく"), ("けっか", "kekka", "cat kekka log", "cat kekkalog") })
         {
