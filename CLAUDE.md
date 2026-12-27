@@ -13,7 +13,7 @@
 - `exp/zenzai-eval` ブランチと、他のセッションの未コミットの変更には触らない。要件ごとに自分のブランチで作業する。
 - トレースログ (`MeltypeTraceIMK`) は打った文字が残る。**取る前に毎回同意を得る。** 他人のトレースの退避には触らない。
 - 打った文字をネットワークに送る機能は作らない (判定・変換・学習は Mac の中だけ)。
-- ライセンスは GPL-3.0-or-later。本家 (yksr-melt/Meltype、GPL) 以外のコードを写さない。AI の出力が他プロジェクトのコードをそのまま含んでいないか、査読で見る。
+- ライセンスは GPL-3.0-or-later。本家 (meltype/Meltype、GPL) 以外のコードを写さない。AI の出力が他プロジェクトのコードをそのまま含んでいないか、査読で見る。
 - 文書・コード・エージェント定義に AI のモデル名を書かない (コミットの `Co-Authored-By` は除く)。
 - 利用者向けの文書 (`README.md`・`CONTRIBUTING.md`・`docs/USAGE.md`) は、内部の仕組みの話で膨らませない。
 
@@ -21,7 +21,7 @@
 - `src/Meltype.Core` (C#) と `src/Meltype.Core.Tests` は Mac・Linux で動く。NuGet は使わない (`nuget.config` でソース 0)。.NET 10 SDK (`global.json`: 10.0.401 以上) だけあればオフラインでビルドできる。
 - Swift の IME (`mac/`) と NativeAOT (`src/Meltype.Mac.Native`) は **Mac でしかビルドできない** (`mac/build.sh`)。
 - クラウド セッションでは `.claude/hooks/session-start.sh` が `~/.dotnet` に SDK を入れる。手元の Mac では `~/.dotnet` の dotnet を使い、`bash --noprofile --norc -c '...'` で流す (対話プロンプトが混ざるため)。
-- **クラウドからは本家 `github.com/yksr-melt/Meltype` に届かない** (403)。本家との比較と `tools/upstream_watch.py` は Mac 側で行う。
+- **クラウドからは本家 `github.com/meltype/Meltype` に届かない** (403)。本家との比較と `tools/upstream_watch.py` は Mac 側で行う。
 - 実行ユーザーが root の環境 (クラウド) では、権限で失敗させるテストはスキップになる (出力に「スキップ」と出る。失敗ではない)。
 
 ## 3. コマンド (2026-10-24 にクラウドで実測)

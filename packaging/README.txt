@@ -4,7 +4,7 @@
 雪解けのように、半角/全角の壁を溶かす日本語入力。
 
 半角/全角 キーを押さなくても、日本語と英語を打ち分けられるようにする Windows 用のツールです。
-詳しい使い方: https://github.com/yksr-melt/Meltype/blob/main/docs/USAGE.md
+詳しい使い方: https://github.com/meltype/Meltype/blob/main/docs/USAGE.md
 
 ※ 以前「AutoIME」という名前のテスト版を使っていた方: Install.cmd を実行すると古い AutoIME は自動で片付けられ、
    設定と学習データは引き継がれます。
@@ -94,5 +94,5 @@ Windows の「設定」→「アプリ」→「インストールされている
 
 ■ ライセンス
 Meltype は GNU GPL v3 (LICENSE.txt) で配布しています。無保証です。
-ソースコード: https://github.com/yksr-melt/Meltype
+ソースコード: https://github.com/meltype/Meltype
 同梱の .NET ランタイム (app\dotnet) は MIT ライセンスです。

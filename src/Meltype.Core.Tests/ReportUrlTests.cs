@@ -12,7 +12,7 @@ internal static class ReportUrlTests
     {
         // 報告の URL を作れなかったときも、Mac 版の報告を本家へ誘導しない
         var mac = ProjectInfo.FallbackReportUrl("Mac");
-        Assert.True(mac.StartsWith(ProjectInfo.MacSourceUrl, StringComparison.Ordinal) && !mac.Contains("yksr-melt"), "Mac 版は Mac 版のリポジトリへ");
+        Assert.True(mac.StartsWith(ProjectInfo.MacSourceUrl, StringComparison.Ordinal) && !mac.Contains(ProjectInfo.SourceUrl, StringComparison.Ordinal), "Mac 版は Mac 版のリポジトリへ");
         Assert.True(ProjectInfo.FallbackReportUrl("Linux").StartsWith(ProjectInfo.SourceUrl, StringComparison.Ordinal), "Linux は今までどおり");
     }
 
@@ -21,7 +21,7 @@ internal static class ReportUrlTests
     {
         var url = ProjectInfo.ReportUrl("Mac", "1.0.1", "OS: macOS");
         Assert.True(url.StartsWith(ProjectInfo.MacSourceUrl + "/issues/new?template=1-bug.yml", StringComparison.Ordinal), "Mac の報告は Mac 版のリポジトリを開く: " + url);
-        Assert.True(!url.Contains("yksr-melt", StringComparison.Ordinal), "本家のリポジトリは開かない: " + url);
+        Assert.True(!url.Contains(ProjectInfo.SourceUrl, StringComparison.Ordinal), "本家のリポジトリは開かない: " + url);
         Assert.True(url.Contains("version=1.0.1", StringComparison.Ordinal), "版が入る: " + url);
         Assert.True(!url.Contains("プレビュー", StringComparison.Ordinal), "Mac 版の URL にプレビュー版を含めない: " + url);
     }

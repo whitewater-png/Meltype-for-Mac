@@ -2,7 +2,7 @@
 
 ## このリポジトリに含まれる他者の著作物
 
-このリポジトリは、雪代 / Yukishiro さんの [Meltype](https://github.com/yksr-melt/Meltype) (GPL-3.0-or-later。Windows 版が本家) をもとにした Mac 版です。判定・変換の中核 (`src/Meltype.Core`)・Windows 版・Linux 版のソースは本家の著作物で、本家の著作権表示 (Copyright (C) 2026 雪代 / Yukishiro) とライセンス ([LICENSE](LICENSE)、GPL-3.0-or-later) をそのまま引き継ぎます。Mac 版で足した部分も同じ GPL-3.0-or-later で提供します。
+このリポジトリは、雪代 / Yukishiro さんの [Meltype](https://github.com/meltype/Meltype) (GPL-3.0-or-later。Windows 版が本家) をもとにした Mac 版です。判定・変換の中核 (`src/Meltype.Core`)・Windows 版・Linux 版のソースは本家の著作物で、本家の著作権表示 (Copyright (C) 2026 雪代 / Yukishiro) とライセンス ([LICENSE](LICENSE)、GPL-3.0-or-later) をそのまま引き継ぎます。Mac 版で足した部分も同じ GPL-3.0-or-later で提供します。
 
 このほか、次のものを含みます (詳しくは下の各節)。
 
@@ -64,7 +64,7 @@ Meltype.app を配布するときは、これらのライセンス全文 (MIT / 
 
 | 出典 | ライセンス | 使い方 |
 | --- | --- | --- |
-| [yksr-melt/Meltype](https://github.com/yksr-melt/Meltype) の `tools/mozc-compare-cases.tsv` (main 01672c87。Copyright (C) 2026 雪代 / Yukishiro。リポジトリの README の表記) | GPL-3.0-or-later (README と LICENSE) | `eval/kanji/bench-mixed.tsv` (日英混在 60 文の日本語の部分 73 行) |
+| [meltype/Meltype](https://github.com/meltype/Meltype) の `tools/mozc-compare-cases.tsv` (main 01672c87。Copyright (C) 2026 雪代 / Yukishiro。リポジトリの README の表記) | GPL-3.0-or-later (README と LICENSE) | `eval/kanji/bench-mixed.tsv` (日英混在 60 文の日本語の部分 73 行) |
 | [Serugu/Meltype-Zenzai-Vulkan](https://github.com/Serugu/Meltype-Zenzai-Vulkan) の `tools/zenzai-cases.txt`・`tools/zenzai-holdout.txt` (6973b307。追加者は Serugu。フォークの README の表記は本家のまま Copyright (C) 2026 雪代 / Yukishiro。ファイル自体に著作権の行は無い) | GPL-3.0 (LICENSE の全文。README は「GPL-3.0-or-later」と読める表記を引き継いでいる) | `eval/kanji/bench-homophones.tsv` (かな漢字 120 文) |
 
 ## 実行時に使う Windows の機能 (同梱しない)

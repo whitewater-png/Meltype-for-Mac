@@ -76,7 +76,7 @@ Zenzai (ニューラル変換) の計測用の、かな → 漢字の正解表�
 
 ## 比較ベンチの正解表 (`eval/kanji/bench-*.tsv`、要件 034)
 
-外部の比較ベンチ (xlsx) の 180 文を、出典 (本家 `yksr-melt/Meltype` と `Serugu/Meltype-Zenzai-Vulkan`。どちらも GPL-3.0) の原文と照合して入れた表です。`MeltypeIME --convert-eval` が読む 4 列 (id / 読み / 正解 (`|` 区切りで複数許容) / 左文脈) で、表の頭に出典・コミット・変えたことを書いてあります。
+外部の比較ベンチ (xlsx) の 180 文を、出典 (本家 `meltype/Meltype` と `Serugu/Meltype-Zenzai-Vulkan`。どちらも GPL-3.0) の原文と照合して入れた表です。`MeltypeIME --convert-eval` が読む 4 列 (id / 読み / 正解 (`|` 区切りで複数許容) / 左文脈) で、表の頭に出典・コミット・変えたことを書いてあります。
 
 - `bench-mixed.tsv`: 日英混在の 60 文を英単語の所で切った、日本語の部分 73 行 (左文脈 = その前の期待)。英単語は測らない。
 - `bench-homophones.tsv`: かな漢字 120 文。**Zenzai の評価用で、同音異義語に偏っている。この表に合わせて辞書を足すと過学習になる**ので、`kanji-cases.tsv`・AJIMEE-Bench など表の外の文でも確かめる。

@@ -8,7 +8,7 @@
 //
 // スクリプト プロパティ (プロジェクトの設定 → スクリプト プロパティ) に次を登録する:
 //   GITHUB_TOKEN  … Meltype のリポジトリの Issues だけ書き込める Fine-grained personal access token
-//   GITHUB_REPO   … yksr-melt/Meltype
+//   GITHUB_REPO   … meltype/Meltype
 
 /** フォームの質問のタイトル (README.md の表と同じにする)。 */
 const Q = {
@@ -79,7 +79,7 @@ function onFormSubmit(e) {
 function createIssue(title, body, labels) {
   const props = PropertiesService.getScriptProperties();
   const token = props.getProperty('GITHUB_TOKEN');
-  const repo = props.getProperty('GITHUB_REPO') || 'yksr-melt/Meltype';
+  const repo = props.getProperty('GITHUB_REPO') || 'meltype/Meltype';
   const response = UrlFetchApp.fetch(`https://api.github.com/repos/${repo}/issues`, {
     method: 'post',
     contentType: 'application/json',

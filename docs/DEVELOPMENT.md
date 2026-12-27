@@ -134,7 +134,7 @@ dotnet run -c Release -- --expect-all ../../eval/cases /tmp/eval.json
 ### 本家との比較と回帰ゲート
 
 ```bash
-git clone --depth 1 https://github.com/yksr-melt/Meltype.git /tmp/meltype-upstream
+git clone --depth 1 https://github.com/meltype/Meltype.git /tmp/meltype-upstream
 tools/eval-compare.sh /tmp/meltype-upstream . eval/cases /tmp/eval-out
 ```
 
@@ -191,7 +191,7 @@ tools/boundary-sweep.sh /tmp/meltype-base . /tmp/sweep-out2        # 全件 (約
 本家 Meltype の新しいコミットを PR 単位で拾い、Mac 版に取り込み済みか・そのまま当たるか・新しい正解ケースがあるかを [docs/UPSTREAM_WATCH.md](UPSTREAM_WATCH.md) の候補表にまとめます。
 
 ```bash
-git clone https://github.com/yksr-melt/Meltype.git ~/meltype-upstream   # 初回だけ。完全な履歴が要ります (--depth 1 は不可)
+git clone https://github.com/meltype/Meltype.git ~/meltype-upstream   # 初回だけ。完全な履歴が要ります (--depth 1 は不可)
 export MELTYPE_UPSTREAM=~/meltype-upstream
 python3 tools/upstream_watch.py --since <hash>   # 初回だけ --since。2 回目からは UPSTREAM_WATCH.md 先頭の seen から
 python3 tools/upstream_watch.py                  # 以降

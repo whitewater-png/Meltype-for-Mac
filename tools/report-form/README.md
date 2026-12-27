@@ -43,7 +43,8 @@ Google フォームを新しく作り、次の質問を **このタイトルの�
 
 GitHub → Settings → Developer settings → Fine-grained personal access tokens → Generate new token
 
-- Repository access: Only select repositories → **yksr-melt/Meltype だけ**
+- Resource owner: **meltype** (本家のリポジトリは Organization にある)
+- Repository access: Only select repositories → **meltype/Meltype だけ**
 - Permissions: **Issues: Read and write だけ** (ほかは No access)
 - 有効期限は 1 年など。切れたら作り直してスクリプト プロパティを書き換えます。
 
@@ -55,7 +56,7 @@ GitHub → Settings → Developer settings → Fine-grained personal access toke
 2. `Code.gs` の中身を、このフォルダーの [Code.gs](Code.gs) で置き換えて保存
 3. 左の歯車 (プロジェクトの設定) → スクリプト プロパティに追加
    - `GITHUB_TOKEN` = 3 で作ったトークン
-   - `GITHUB_REPO` = `yksr-melt/Meltype`
+   - `GITHUB_REPO` = `meltype/Meltype`
 4. 左の時計 (トリガー) → トリガーを追加
    - 実行する関数: `onFormSubmit` / イベントのソース: スプレッドシートから / イベントの種類: フォーム送信時
    - 権限の確認が出たら、自分のアカウントで許可
