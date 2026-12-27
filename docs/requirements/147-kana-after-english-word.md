@@ -125,6 +125,7 @@ macOS のスペルチェッカーの本物の答えを、Core のテスト用キ
 | 同じく、頭が大文字 (`cd Livedemo`) | 139 | 132 | 132 | 130 |
 | 後ろに を を続ける (`livedemowo`) | 5 | 4 | 4 | 4 |
 
+- 実装のときに足して数えた場面 (いま → 案 A): 点でつないだ名前 (`com.example.livedemo`) 144 → 133、文の区切りの後ろ (`I love Google. Livedemo is ready`) 139 → 132、数字や記号の入った英文 (`In 2026, livedemo is ready`) 99 → 46。
 - 「英文の途中」は、英単語が 2 つ以上続いた後か、the・a・my などの後ろ。`go to`・`no`・`new` の後ろは、いまの Meltype が英文と見ないので (to は「と」になる)、英単語 1 つの後ろと同じに崩れる。
 - 案 A で失う 53 の例: custommade・tailormade・selfmade・livedemo・webdemo・pythondemo・chatdemo。
 - `handmade`・`Handmade`・`Homemade` のように、つなげて 1 語の英単語になるものは残る (同梱の一覧か、macOS のスペルチェッカーが知っている語)。小文字の `homemade` は、別の原因で今も「ほめまで」になる。
@@ -175,6 +176,7 @@ macOS のスペルチェッカーの本物の答えを、Core のテスト用キ
 - F10 で英字に戻しても覚えないので、同じ綴りは毎回 F10 が要る。
 - くっつけた綴りを途中で確定すると、次に英単語を確定しても英字に戻らない: `live` Enter `demo` Enter `Google` → liveでもGoogle (いまは livedemoGoogle)。
 - 数字や記号の語をはさんだ英文は、英文の途中と見ない (前からの限界): `In 2026, livedemo is ready` → In 2026, liveでもis ready。
+- 長い URL を途中で確定して、すぐ続けて打つ形: 自分の確定の記録は最後の 20 文字だけなので、URL と分からなくなる。`https://github.com/whitewater/iPhone` Enter `demo` → …iPhoneでも (名前とはっきり分かる語の後ろだけ)。
 - 打っている途中で、`webdemon` のような綴りが一瞬「webでも」と見える。
 - かなで見えるので、BackSpace は 1 文字でなく 1 音ずつ消える (から・だけ と同じ)。
 - 要件 133 で崩れるのを受け入れた `1tbramdemo`・`3dlistmade` は、1tbramでも・3dlistまで に戻る。非目標にした `16gbramdemo`・`RAM16GBmade` も、16gbramでも・RAM16GBまで になる。
