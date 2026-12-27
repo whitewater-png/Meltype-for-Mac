@@ -139,24 +139,33 @@ internal static class LiveTail143Tests
     }
 
     /// <summary>
-    /// 一緒に変わる動き: 見えている文字を基準に働くキーも、ふつうの日本語の語 (nihon) と同じになる。今日は を確定した後の fuji は、矢印で変換が始まり (確定して矢印がアプリに渡っていた)、
-    /// 設定「Esc で一段ずつ戻す」の Esc で、打ったローマ字に戻る (入力ごと消えていた)。判定の強さ「手動」では、英字に直す提案 (Tab → doha) が出ない。
+    /// 一緒に変わる動き: 見えている文字を基準に働くキーも、ふつうの日本語の語 (nihon) と同じになる。英字に見えていたときは、
+    /// Tab と矢印は確定してアプリに渡り (予測が出ず、変換も始まらない)、設定「Esc で一段ずつ戻す」の Esc は入力ごと消していた。
     /// </summary>
     [Test]
     public static void Req143_KeysActOnWhatIsShown()
     {
-        foreach (var word in new[] { "nihon", "fuji" })
+        static CompositionTests.Keyboard Press(string typed, string? before, int key, Action<CompositionTests.Keyboard>? setup = null)
         {
+            var k = new CompositionTests.Keyboard(predictions: reading => [reading + "の続き"]);
+            k.Host.PrecedingText = before;
+            setup?.Invoke(k);
+            k.Type(typed);
+            k.Press(key);
+            Assert.Equal("", k.Host.Document, $"[{before}] {typed} + {key:X2} は、確定しない");
+            return k;
+        }
+        foreach (var (word, before) in new[] { ("nihon", null), ("anata", null), ("konndoha", null), ("nihon", "今日は"), ("fuji", "今日は") })
+        {
+            Assert.Equal(0, Press(word, before, VirtualKeys.Tab).Host.View!.SelectedPrediction, word + " + Tab で、予測を選ぶ");
+            Assert.Equal(0, Press(word, before, VirtualKeys.Down, k => k.DownSelectsPrediction = true).Host.View!.SelectedPrediction, word + " + ↓ で、予測を選ぶ (設定「↓ で予測候補を選ぶ」)");
+            Assert.Equal(word, Press(word, before, VirtualKeys.Escape, k => k.EscStepsBack = true).Showing, word + " + Esc で、打ったローマ字に戻る");
             foreach (var arrow in new[] { VirtualKeys.Left, VirtualKeys.Right, VirtualKeys.Up, VirtualKeys.Down })
             {
-                var k = Typed(word, "今日は");
-                k.Press(arrow);
-                Assert.True(k.Host.Document.Length == 0 && k.Host.View is { Converting: true }, $"{word} + 矢印 {arrow:X2} で変換を始める: 「{k.Host.Document}」");
+                Assert.True(Press(word, before, arrow).Host.View!.Converting, $"{word} + 矢印 {arrow:X2} で、変換を始める");
             }
-            var escape = Typed(word, "今日は", k => k.EscStepsBack = true);
-            escape.Press(VirtualKeys.Escape);
-            Assert.Equal(word, escape.Showing, $"{word} + Esc で、打ったローマ字に戻る");
         }
+        // 判定の強さ「手動」で、英字に直す提案 (Tab → doha) は、日本語としても読める綴りでは出さない (選んでも、Enter で日本語に戻っていた)
         foreach (var (typed, offer) in new[] { ("ko-doha", null), ("kyouhajira", null), ("kyouhanoti", null), ("kyouhanotio", "notio"), ("kyouhanotion", "notion") })
         {
             var hint = Typed(typed, setup: k => k.Level = Meltype.Config.DetectionLevel.Manual).Host.View!.Hint;
