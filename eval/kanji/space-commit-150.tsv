@@ -1,0 +1,834 @@
+# space-commit-150.tsv: 日本語の後ろに英字を続けて Space で確定する形 (香坂のiphone)。要件 150 (docs/requirements/150-space-commit-as-shown.md)
+# 打鍵と正解は、要件 150 のために作ったもの。「漢字変換の正解表の文」だけは、kanji-cases.tsv・bench-homophones.tsv・bench-mixed.tsv の文 (出典は各ファイルの頭) の後ろに英字を付けた。打った文字・利用者の辞書は使っていない。
+# 列: 組 / 打鍵 (この後に Space を 1 つ打つ) / 正解 (| 区切りで複数許容。末尾の空白は書かない) / 前の答え / 今の答え / 条件。前の答えと今の答えは、正解と同じなら空。
+#   前の答え = main f579d2fc (要件 150 の前)、今の答え = 要件 150 の実装。どちらも 2026-12-27 に、製品の本体と azooKey を入力欄なしで動かし、打って Space を押して確定した字 (Zenzai OFF・既定の設定)。
+#   条件: 空 = 既定のまま。登録 = 次を登録: こうさか→香坂、たなか→田仲、わたなべ→渡邉、りょう→リョウ、めるたいぷ→Meltype、ゆーちゅーぶ→YouTube、うぃんどうず→Windows。
+#   「記号の入った数字+円・人など」の正解は、前の答えをそのまま写したもの (いま正しい形が、悪くならないかを見る)。
+# 使い方: 確定の決まり (CommitBeforeEnglish) やライブ変換を変えたら全部打ち、下の数を下回らないことを見る。
+# 正解の数 (前 → 今): 登録した語+助詞 70 行 18 → 49、短い読み (3 文字まで) 252 行 198 → 200、漢字変換の正解表の文 372 行 283 → 293、登録した語+さん・版など 78 行 22 → 67、記号の入った数字+円・人など 54 行 54 → 50
+登録した語+助詞	merutaipunoiphone	Meltypeのiphone	メルタイプのiphone		登録
+登録した語+助詞	merutaipuhagithub	Meltypeはgithub	メルタイプはgithub		登録
+登録した語+助詞	merutaipuga200ml	Meltypeが200ml	メルタイプが200ml		登録
+登録した語+助詞	merutaipuwoiphone	Meltypeをiphone	メルタイプをiphone		登録
+登録した語+助詞	merutaipunigithub	Meltypeにgithub	メルタイプにgithub		登録
+登録した語+助詞	merutaipude200ml	Meltypeで200ml	メルタイプで200ml		登録
+登録した語+助詞	merutaiputoiphone	Meltypeとiphone	メルタイプとiphone		登録
+登録した語+助詞	merutaipumogithub	Meltypeもgithub	メルタイプもgithub		登録
+登録した語+助詞	merutaipunosaito200ml	Meltypeのサイト200ml	メルタイプのサイト200ml		登録
+登録した語+助詞	merutaipuwotukatteiphone	Meltypeを使ってiphone	メルタイプを使ってiphone		登録
+登録した語+助詞	merutaipugahosiigithub	Meltypeが欲しいgithub|Meltypeがほしいgithub	メルタイプが欲しいgithub		登録
+登録した語+助詞	merutaipukara200ml	Meltypeから200ml	メルタイプから200ml		登録
+登録した語+助詞	merutaipusannoiphone	Meltypeさんのiphone	メルタイプさんおiphone	Meltypeさんおiphone	登録
+登録した語+助詞	merutaipuiphone	Meltypeiphone	メルタイプiphone		登録
+登録した語+助詞	windouzunoiphone	Windowsのiphone	win同ズのiphone	win同ズのiphone	登録
+登録した語+助詞	windouzuhagithub	Windowsはgithub	win同図はgithub	win同図はgithub	登録
+登録した語+助詞	windouzuga200ml	Windowsが200ml	win同ズが200ml	win同ズが200ml	登録
+登録した語+助詞	windouzuwoiphone	Windowsをiphone	win同図をiphone	win同図をiphone	登録
+登録した語+助詞	windouzunigithub	Windowsにgithub	win同図にgithub	win同図にgithub	登録
+登録した語+助詞	windouzude200ml	Windowsで200ml	win同ズで200ml	win同ズで200ml	登録
+登録した語+助詞	windouzutoiphone	Windowsとiphone	win同苞iphone	win同苞iphone	登録
+登録した語+助詞	windouzumogithub	Windowsもgithub	win同図もgithub	win同図もgithub	登録
+登録した語+助詞	windouzunosaito200ml	Windowsのサイト200ml	win同図のサイト200ml	win同図のサイト200ml	登録
+登録した語+助詞	windouzuwotukatteiphone	Windowsを使ってiphone	win同図を使ってiphone	win同図を使ってiphone	登録
+登録した語+助詞	windouzugahosiigithub	Windowsが欲しいgithub|Windowsがほしいgithub	win同図が欲しいgithub	win同図が欲しいgithub	登録
+登録した語+助詞	windouzukara200ml	Windowsから200ml	win同ズから200ml	win同ズから200ml	登録
+登録した語+助詞	windouzusannoiphone	Windowsさんのiphone	win同ずさんおiphone	win同ずさんおiphone	登録
+登録した語+助詞	windouzuiphone	Windowsiphone	win同図iphone	win同図iphone	登録
+登録した語+助詞	ryounoiphone	リョウのiphone	量のiphone		登録
+登録した語+助詞	ryouhagithub	リョウはgithub	量はgithub		登録
+登録した語+助詞	ryouga200ml	リョウが200ml	量が200ml	量が200ml	登録
+登録した語+助詞	ryouwoiphone	リョウをiphone	量をiphone		登録
+登録した語+助詞	ryounigithub	リョウにgithub	糧にgithub		登録
+登録した語+助詞	ryoude200ml	リョウで200ml	量で200ml	量で200ml	登録
+登録した語+助詞	ryoutoiphone	リョウとiphone	量とiphone		登録
+登録した語+助詞	ryoumogithub	リョウもgithub	量もgithub		登録
+登録した語+助詞	ryounosaito200ml	リョウのサイト200ml	量のサイト200ml		登録
+登録した語+助詞	ryouwotukatteiphone	リョウを使ってiphone	量を使ってiphone		登録
+登録した語+助詞	ryougahosiigithub	リョウが欲しいgithub|リョウがほしいgithub	量が欲しいgithub		登録
+登録した語+助詞	ryoukara200ml	リョウから200ml	量から200ml	量から200ml	登録
+登録した語+助詞	ryousannoiphone	リョウさんのiphone	りょうさんおiphone	りょうさんおiphone	登録
+登録した語+助詞	ryouiphone	リョウiphone	量iphone		登録
+登録した語+助詞	kousakanoiphone	香坂のiphone	高坂のiphone		登録
+登録した語+助詞	kousakahagithub	香坂はgithub			登録
+登録した語+助詞	kousakaga200ml	香坂が200ml	上坂が200ml		登録
+登録した語+助詞	kousakawoiphone	香坂をiphone	高坂をiphone		登録
+登録した語+助詞	kousakanigithub	香坂にgithub	高坂にgithub		登録
+登録した語+助詞	kousakade200ml	香坂で200ml	高坂で200ml		登録
+登録した語+助詞	kousakatoiphone	香坂とiphone			登録
+登録した語+助詞	kousakamogithub	香坂もgithub			登録
+登録した語+助詞	kousakanosaito200ml	香坂のサイト200ml	高坂のサイト200ml		登録
+登録した語+助詞	kousakawotukatteiphone	香坂を使ってiphone	高坂を使ってiphone		登録
+登録した語+助詞	kousakagahosiigithub	香坂が欲しいgithub|香坂がほしいgithub			登録
+登録した語+助詞	kousakakara200ml	香坂から200ml	高坂から200ml		登録
+登録した語+助詞	kousakasannoiphone	香坂さんのiphone	香坂さんおiphone	香坂さんおiphone	登録
+登録した語+助詞	kousakaiphone	香坂iphone			登録
+登録した語+助詞	yu-tyu-bunoiphone	YouTubeのiphone			登録
+登録した語+助詞	yu-tyu-buhagithub	YouTubeはgithub			登録
+登録した語+助詞	yu-tyu-buga200ml	YouTubeが200ml			登録
+登録した語+助詞	yu-tyu-buwoiphone	YouTubeをiphone			登録
+登録した語+助詞	yu-tyu-bunigithub	YouTubeにgithub			登録
+登録した語+助詞	yu-tyu-bude200ml	YouTubeで200ml			登録
+登録した語+助詞	yu-tyu-butoiphone	YouTubeとiphone			登録
+登録した語+助詞	yu-tyu-bumogithub	YouTubeもgithub			登録
+登録した語+助詞	yu-tyu-bunosaito200ml	YouTubeのサイト200ml			登録
+登録した語+助詞	yu-tyu-buwotukatteiphone	YouTubeを使ってiphone			登録
+登録した語+助詞	yu-tyu-bugahosiigithub	YouTubeが欲しいgithub|YouTubeがほしいgithub			登録
+登録した語+助詞	yu-tyu-bukara200ml	YouTubeから200ml			登録
+登録した語+助詞	yu-tyu-busannoiphone	YouTubeさんのiphone	YouTubeさんおiphone	YouTubeさんおiphone	登録
+登録した語+助詞	yu-tyu-buiphone	YouTubeiphone			登録
+短い読み (3 文字まで)	kyouiphone	今日iphone			
+短い読み (3 文字まで)	kinougithub	昨日github			
+短い読み (3 文字まで)	asitagoogle	明日google|あしたgoogle			
+短い読み (3 文字まで)	imaiphone	今iphone			
+短い読み (3 文字まで)	maegithub	前github			
+短い読み (3 文字まで)	tugigoogle	次google			
+短い読み (3 文字まで)	atoiphone	後iphone|あとiphone			
+短い読み (3 文字まで)	bokugithub	僕github|ぼくgithub			
+短い読み (3 文字まで)	karegoogle	彼google			
+短い読み (3 文字まで)	ieiphone	家iphone			
+短い読み (3 文字まで)	ekigithub	駅github			
+短い読み (3 文字まで)	kurumagoogle	車google			
+短い読み (3 文字まで)	honniphone	本iphone			
+短い読み (3 文字まで)	mizugithub	水github			
+短い読み (3 文字まで)	asagoogle	朝google			
+短い読み (3 文字まで)	hiruiphone	昼iphone			
+短い読み (3 文字まで)	yorugithub	夜github			
+短い読み (3 文字まで)	harugoogle	春google			
+短い読み (3 文字まで)	natuiphone	夏iphone			
+短い読み (3 文字まで)	akigithub	秋github			
+短い読み (3 文字まで)	huyugoogle	冬google			
+短い読み (3 文字まで)	ameiphone	雨iphone			
+短い読み (3 文字まで)	yukigithub	雪github			
+短い読み (3 文字まで)	hitogoogle	人google			
+短い読み (3 文字まで)	koeiphone	声iphone			
+短い読み (3 文字まで)	irogithub	色github			
+短い読み (3 文字まで)	misegoogle	店google			
+短い読み (3 文字まで)	kaneiphone	金iphone			
+短い読み (3 文字まで)	tosigithub	年github			
+短い読み (3 文字まで)	tukigoogle	月google			
+短い読み (3 文字まで)	hiiphone	日iphone	非iphone	非iphone	
+短い読み (3 文字まで)	umigithub	海github			
+短い読み (3 文字まで)	yamagoogle	山google			
+短い読み (3 文字まで)	kawaiphone	川iphone			
+短い読み (3 文字まで)	soragithub	空github			
+短い読み (3 文字まで)	hanagoogle	花google			
+短い読み (3 文字まで)	inuiphone	犬iphone			
+短い読み (3 文字まで)	nekogithub	猫github			
+短い読み (3 文字まで)	sakanagoogle	魚google			
+短い読み (3 文字まで)	nikuiphone	肉iphone			
+短い読み (3 文字まで)	komegithub	米github	コメgithub	コメgithub	
+短い読み (3 文字まで)	tyagoogle	茶google			
+短い読み (3 文字まで)	kutuiphone	靴iphone			
+短い読み (3 文字まで)	hukugithub	服github			
+短い読み (3 文字まで)	kabangoogle	鞄google|かばんgoogle	カバンgoogle	カバンgoogle	
+短い読み (3 文字まで)	heyaiphone	部屋iphone			
+短い読み (3 文字まで)	madogithub	窓github			
+短い読み (3 文字まで)	tukuegoogle	机google			
+短い読み (3 文字まで)	isuiphone	椅子iphone|いすiphone			
+短い読み (3 文字まで)	tegithub	手github			
+短い読み (3 文字まで)	asigoogle	足google			
+短い読み (3 文字まで)	atamaiphone	頭iphone			
+短い読み (3 文字まで)	megithub	目github			
+短い読み (3 文字まで)	mimigoogle	耳google			
+短い読み (3 文字まで)	kutiiphone	口iphone			
+短い読み (3 文字まで)	kaogithub	顔github			
+短い読み (3 文字まで)	hahagoogle	母google			
+短い読み (3 文字まで)	titiiphone	父iphone			
+短い読み (3 文字まで)	anigithub	兄github			
+短い読み (3 文字まで)	anegoogle	姉google			
+短い読み (3 文字まで)	kodomoiphone	子供iphone|子どもiphone			
+短い読み (3 文字まで)	tomogithub	友github			
+短い読み (3 文字まで)	sigotogoogle	仕事google			
+短い読み (3 文字まで)	kaisyaiphone	会社iphone			
+短い読み (3 文字まで)	gakkougithub	学校github			
+短い読み (3 文字まで)	iryougoogle	医療google			
+短い読み (3 文字まで)	syasinniphone	写真iphone			
+短い読み (3 文字まで)	onngakugithub	音楽github			
+短い読み (3 文字まで)	eigagoogle	映画google			
+短い読み (3 文字まで)	dougaiphone	動画iphone			
+短い読み (3 文字まで)	gazougithub	画像github			
+短い読み (3 文字まで)	ongakugoogle	音楽google			
+短い読み (3 文字まで)	kopi-iphone	コピーiphone|こぴーiphone			
+短い読み (3 文字まで)	memogithub	メモgithub			
+短い読み (3 文字まで)	detagoogle	データgoogle|出たgoogle			
+短い読み (3 文字まで)	setoiphone	セットiphone	セトiphone	セトiphone	
+短い読み (3 文字まで)	hyougithub	表github			
+短い読み (3 文字まで)	zugoogle	図google			
+短い読み (3 文字まで)	hakoiphone	箱iphone			
+短い読み (3 文字まで)	kagigithub	鍵github			
+短い読み (3 文字まで)	kamigoogle	紙google	神google	神google	
+短い読み (3 文字まで)	pennniphone	ペンiphone	ペンにphone	ペンにphone	
+短い読み (3 文字まで)	sinngithub	新github			
+短い読み (3 文字まで)	kyuugoogle	旧google			
+短い読み (3 文字まで)	zenniphone	全iphone			
+短い読み (3 文字まで)	kakugithub	各github			
+短い読み (3 文字まで)	hokagoogle	他google|ほかgoogle			
+短い読み (3 文字まで)	konoiphone	このiphone			
+短い読み (3 文字まで)	sonogithub	そのgithub			
+短い読み (3 文字まで)	anogoogle	あのgoogle			
+短い読み (3 文字まで)	donoiphone	どのiphone			
+短い読み (3 文字まで)	koregithub	これgithub			
+短い読み (3 文字まで)	soregoogle	それgoogle			
+短い読み (3 文字まで)	areiphone	あれiphone			
+短い読み (3 文字まで)	doregithub	どれgithub			
+短い読み (3 文字まで)	nanigoogle	何google|なにgoogle			
+短い読み (3 文字まで)	dareiphone	誰iphone|だれiphone			
+短い読み (3 文字まで)	dokogithub	どこgithub			
+短い読み (3 文字まで)	itugoogle	いつgoogle			
+短い読み (3 文字まで)	madaiphone	まだiphone			
+短い読み (3 文字まで)	mougithub	もうgithub			
+短い読み (3 文字まで)	tadagoogle	ただgoogle			
+短い読み (3 文字まで)	zuttoiphone	ずっとiphone			
+短い読み (3 文字まで)	demogithub	でもgithub			
+短い読み (3 文字まで)	matagoogle	またgoogle			
+短い読み (3 文字まで)	mazuiphone	まずiphone			
+短い読み (3 文字まで)	sugugithub	すぐgithub			
+短い読み (3 文字まで)	mottogoogle	もっとgoogle			
+短い読み (3 文字まで)	tyottoiphone	ちょっとiphone			
+短い読み (3 文字まで)	kittogithub	きっとgithub			
+短い読み (3 文字まで)	yaharigoogle	やはりgoogle			
+短い読み (3 文字まで)	tabunniphone	たぶんiphone|多分iphone			
+短い読み (3 文字まで)	surugithub	するgithub			
+短い読み (3 文字まで)	sitagoogle	したgoogle	下google	下google	
+短い読み (3 文字まで)	siteiphone	してiphone			
+短い読み (3 文字まで)	irugithub	いるgithub			
+短い読み (3 文字まで)	arugoogle	あるgoogle			
+短い読み (3 文字まで)	naiiphone	ないiphone			
+短い読み (3 文字まで)	narugithub	なるgithub			
+短い読み (3 文字まで)	nattagoogle	なったgoogle			
+短い読み (3 文字まで)	yattaiphone	やったiphone			
+短い読み (3 文字まで)	kaugithub	買うgithub			
+短い読み (3 文字まで)	kattagoogle	買ったgoogle	かったgoogle	かったgoogle	
+短い読み (3 文字まで)	miruiphone	見るiphone			
+短い読み (3 文字まで)	mitagithub	見たgithub			
+短い読み (3 文字まで)	mitegoogle	見てgoogle			
+短い読み (3 文字まで)	tukauiphone	使うiphone			
+短い読み (3 文字まで)	kikugithub	聞くgithub			
+短い読み (3 文字まで)	ikugoogle	行くgoogle	良くgoogle	良くgoogle	
+短い読み (3 文字まで)	ittaiphone	行ったiphone|言ったiphone	いったiphone	いったiphone	
+短い読み (3 文字まで)	irerugithub	入れるgithub			
+短い読み (3 文字まで)	dasugoogle	出すgoogle			
+短い読み (3 文字まで)	tukuruiphone	作るiphone			
+短い読み (3 文字まで)	yarugithub	やるgithub			
+短い読み (3 文字まで)	yomugoogle	読むgoogle			
+短い読み (3 文字まで)	kakuiphone	書くiphone|各iphone			
+短い読み (3 文字まで)	osugithub	押すgithub	オスgithub	オスgithub	
+短い読み (3 文字まで)	kesugoogle	消すgoogle			
+短い読み (3 文字まで)	hirakuiphone	開くiphone			
+短い読み (3 文字まで)	sagasugithub	探すgithub			
+短い読み (3 文字まで)	okurugoogle	送るgoogle			
+短い読み (3 文字まで)	githubnoiphone	githubのiphone			
+短い読み (3 文字まで)	githubniiphone	githubにiphone			
+短い読み (3 文字まで)	githubwoiphone	githubをiphone			
+短い読み (3 文字まで)	githubhaiphone	githubはiphone			
+短い読み (3 文字まで)	githubgaiphone	githubがiphone			
+短い読み (3 文字まで)	githubdeiphone	githubでiphone			
+短い読み (3 文字まで)	githubtoiphone	githubとiphone			
+短い読み (3 文字まで)	githubmoiphone	githubもiphone			
+短い読み (3 文字まで)	githubyaiphone	githubやiphone	githubyaiphone	githubyaiphone	
+短い読み (3 文字まで)	githubkaraiphone	githubからiphone			
+短い読み (3 文字まで)	githubmadeiphone	githubまでiphone	github間でiphone		
+短い読み (3 文字まで)	githubyoriiphone	githubよりiphone	githubyoriiphone	githubyoriiphone	
+短い読み (3 文字まで)	githubhenoiphone	githubへのiphone			
+短い読み (3 文字まで)	githubdehaiphone	githubではiphone			
+短い読み (3 文字まで)	githubnihaiphone	githubにはiphone			
+短い読み (3 文字まで)	githubtokaiphone	githubとかiphone			
+短い読み (3 文字まで)	githubnadoiphone	githubなどiphone			
+短い読み (3 文字まで)	githubnodeiphone	githubのでiphone			
+短い読み (3 文字まで)	githubnoniiphone	githubのにiphone			
+短い読み (3 文字まで)	githubdatoiphone	githubだとiphone			
+短い読み (3 文字まで)	githubtteiphone	githubってiphone			
+短い読み (3 文字まで)	githubdenoiphone	githubでのiphone			
+短い読み (3 文字まで)	githubtonoiphone	githubとのiphone			
+短い読み (3 文字まで)	githubkanaiphone	githubかなiphone			
+短い読み (3 文字まで)	githubnaraiphone	githubならiphone			
+短い読み (3 文字まで)	githubwotukauiphone	githubを使うiphone			
+短い読み (3 文字まで)	githubnomiseiphone	githubの店iphone			
+短い読み (3 文字まで)	githubdeyomuiphone	githubで読むiphone			
+短い読み (3 文字まで)	githubnohonniphone	githubの本iphone			
+短い読み (3 文字まで)	githubdeauiphone	githubで会うiphone	github出会うiphone	github出会うiphone	
+短い読み (3 文字まで)	githubwomiruiphone	githubを見るiphone			
+短い読み (3 文字まで)	githubnihaittaiphone	githubに入ったiphone			
+短い読み (3 文字まで)	githubtositeiphone	githubとしてiphone			
+短い読み (3 文字まで)	githubgaaruiphone	githubがあるiphone			
+短い読み (3 文字まで)	githubnoatoiphone	githubの後iphone|githubのあとiphone			
+短い読み (3 文字まで)	githubnomaeiphone	githubの前iphone			
+短い読み (3 文字まで)	githubnonakaiphone	githubの中iphone			
+短い読み (3 文字まで)	googlenoyoutube	googleのyoutube			
+短い読み (3 文字まで)	googleniyoutube	googleにyoutube			
+短い読み (3 文字まで)	googlewoyoutube	googleをyoutube			
+短い読み (3 文字まで)	googlehayoutube	googleはyoutube			
+短い読み (3 文字まで)	googlegayoutube	googleがyoutube			
+短い読み (3 文字まで)	googledeyoutube	googleでyoutube			
+短い読み (3 文字まで)	googletoyoutube	googleとyoutube			
+短い読み (3 文字まで)	googlemoyoutube	googleもyoutube			
+短い読み (3 文字まで)	googleyayoutube	googleやyoutube			
+短い読み (3 文字まで)	googlekarayoutube	googleからyoutube			
+短い読み (3 文字まで)	googlemadeyoutube	googleまでyoutube	google間でyoutube		
+短い読み (3 文字まで)	googleyoriyoutube	googleよりyoutube			
+短い読み (3 文字まで)	googlehenoyoutube	googleへのyoutube			
+短い読み (3 文字まで)	googledehayoutube	googleではyoutube			
+短い読み (3 文字まで)	googlenihayoutube	googleにはyoutube			
+短い読み (3 文字まで)	googletokayoutube	googleとかyoutube			
+短い読み (3 文字まで)	googlenadoyoutube	googleなどyoutube			
+短い読み (3 文字まで)	googlenodeyoutube	googleのでyoutube			
+短い読み (3 文字まで)	googlenoniyoutube	googleのにyoutube			
+短い読み (3 文字まで)	googledatoyoutube	googleだとyoutube			
+短い読み (3 文字まで)	googletteyoutube	googleってyoutube			
+短い読み (3 文字まで)	googledenoyoutube	googleでのyoutube			
+短い読み (3 文字まで)	googletonoyoutube	googleとのyoutube			
+短い読み (3 文字まで)	googlekanayoutube	googleかなyoutube			
+短い読み (3 文字まで)	googlenarayoutube	googleならyoutube			
+短い読み (3 文字まで)	googlewotukauyoutube	googleを使うyoutube			
+短い読み (3 文字まで)	googlenomiseyoutube	googleの店youtube			
+短い読み (3 文字まで)	googledeyomuyoutube	googleで読むyoutube			
+短い読み (3 文字まで)	googlenohonnyoutube	googleの本youtube			
+短い読み (3 文字まで)	googledeauyoutube	googleで会うyoutube	google出会うyoutube	google出会うyoutube	
+短い読み (3 文字まで)	googlewomiruyoutube	googleを見るyoutube			
+短い読み (3 文字まで)	googlenihaittayoutube	googleに入ったyoutube			
+短い読み (3 文字まで)	googletositeyoutube	googleとしてyoutube			
+短い読み (3 文字まで)	googlegaaruyoutube	googleがあるyoutube			
+短い読み (3 文字まで)	googlenoatoyoutube	googleの後youtube|googleのあとyoutube			
+短い読み (3 文字まで)	googlenomaeyoutube	googleの前youtube			
+短い読み (3 文字まで)	googlenonakayoutube	googleの中youtube			
+短い読み (3 文字まで)	obsnowindows	obsのwindows	祖母のwindows	祖母のwindows	
+短い読み (3 文字まで)	obsniwindows	obsにwindows	祖母にwindows	祖母にwindows	
+短い読み (3 文字まで)	obswowindows	obsをwindows	祖母をwindows	祖母をwindows	
+短い読み (3 文字まで)	obshawindows	obsはwindows	恩赦windows	恩赦windows	
+短い読み (3 文字まで)	obsgawindows	obsがwindows	祖母がwindows	祖母がwindows	
+短い読み (3 文字まで)	obsdewindows	obsでwindows	祖母でwindows	祖母でwindows	
+短い読み (3 文字まで)	obstowindows	obsとwindows	祖母とwindows	祖母とwindows	
+短い読み (3 文字まで)	obsmowindows	obsもwindows	祖母もwindows	祖母もwindows	
+短い読み (3 文字まで)	obsyawindows	obsやwindows	恩赦windows	恩赦windows	
+短い読み (3 文字まで)	obskarawindows	obsからwindows	祖母からwindows	祖母からwindows	
+短い読み (3 文字まで)	obsmadewindows	obsまでwindows	obamaでwindows	obamaでwindows	
+短い読み (3 文字まで)	obsyoriwindows	obsよりwindows	祖母よりwindows	祖母よりwindows	
+短い読み (3 文字まで)	obshenowindows	obsへのwindows	祖母へのwindows	祖母へのwindows	
+短い読み (3 文字まで)	obsdehawindows	obsではwindows	祖母ではwindows	祖母ではwindows	
+短い読み (3 文字まで)	obsnihawindows	obsにはwindows	祖母にはwindows	祖母にはwindows	
+短い読み (3 文字まで)	obstokawindows	obsとかwindows	祖母とかwindows	祖母とかwindows	
+短い読み (3 文字まで)	obsnadowindows	obsなどwindows	祖母などwindows	祖母などwindows	
+短い読み (3 文字まで)	obsnodewindows	obsのでwindows	祖母のでwindows	祖母のでwindows	
+短い読み (3 文字まで)	obsnoniwindows	obsのにwindows	祖母の二windows	祖母の二windows	
+短い読み (3 文字まで)	obsdatowindows	obsだとwindows	祖母だとwindows	祖母だとwindows	
+短い読み (3 文字まで)	obsttewindows	obsってwindows	祖母ってwindows	祖母ってwindows	
+短い読み (3 文字まで)	obsdenowindows	obsでのwindows	祖母でのwindows	祖母でのwindows	
+短い読み (3 文字まで)	obstonowindows	obsとのwindows	祖母とのwindows	祖母とのwindows	
+短い読み (3 文字まで)	obskanawindows	obsかなwindows	おバカなwindows	おバカなwindows	
+短い読み (3 文字まで)	obsnarawindows	obsならwindows	祖母ならwindows	祖母ならwindows	
+短い読み (3 文字まで)	obswotukauwindows	obsを使うwindows	祖母を使うwindows	祖母を使うwindows	
+短い読み (3 文字まで)	obsnomisewindows	obsの店windows	祖母の店windows	祖母の店windows	
+短い読み (3 文字まで)	obsdeyomuwindows	obsで読むwindows	祖母で読むwindows	祖母で読むwindows	
+短い読み (3 文字まで)	obsnohonnwindows	obsの本windows	祖母の本windows	祖母の本windows	
+短い読み (3 文字まで)	obsdeauwindows	obsで会うwindows	祖母で会うwindows	祖母で会うwindows	
+短い読み (3 文字まで)	obswomiruwindows	obsを見るwindows	祖母を見るwindows	祖母を見るwindows	
+短い読み (3 文字まで)	obsnihaittawindows	obsに入ったwindows	祖母に入ったwindows	祖母に入ったwindows	
+短い読み (3 文字まで)	obstositewindows	obsとしてwindows	祖母としてwindows	祖母としてwindows	
+短い読み (3 文字まで)	obsgaaruwindows	obsがあるwindows	祖母があるwindows	祖母があるwindows	
+短い読み (3 文字まで)	obsnoatowindows	obsの後windows|obsのあとwindows	祖母の後windows	祖母の後windows	
+短い読み (3 文字まで)	obsnomaewindows	obsの前windows	祖母の前windows	祖母の前windows	
+短い読み (3 文字まで)	obsnonakawindows	obsの中windows	祖母の中windows	祖母の中windows	
+漢字変換の正解表の文	sinnbunnwoyonndekannsinnsitaiphone	新聞を読んで感心したiphone			
+漢字変換の正解表の文	kannsinnnoarubunnyawosiraberugithub	関心のある分野を調べるgithub			
+漢字変換の正解表の文	dennsyanosyasoukarakesikiwomiru200ml	電車の車窓から景色を見る200ml			
+漢字変換の正解表の文	jikoniawanaiyounityuuisuruiphone	事故に遭わないように注意するiphone	自己に合わないように注意するiphone	自己に合わないように注意するiphone	
+漢字変換の正解表の文	taisyouwoeranndetyousasurugithub	対象を選んで調査するgithub			
+漢字変換の正解表の文	karehakoukoudekousiwotutometa200ml	彼は高校で講師を務めた200ml			
+漢字変換の正解表の文	sikakuwotorutamenibennkyousuruiphone	資格を取るために勉強するiphone			
+漢字変換の正解表の文	sikakunokatatiwokaitagithub	四角の形を書いたgithub|四角の形を描いたgithub	資格の形を書いたgithub	資格の形を書いたgithub	
+漢字変換の正解表の文	hayasinonakawosannposita200ml	林の中を散歩した200ml			
+漢字変換の正解表の文	kamiwokittekaminikaitaiphone	髪を切って紙に書いたiphone	神を切って神に書いたiphone	髪を切って髪に書いたiphone	
+漢字変換の正解表の文	konokawahatotemokireidagithub	この川はとてもきれいだgithub|この川はとても綺麗だgithub			
+漢字変換の正解表の文	kawanokabannwokatta200ml	革のかばんを買った200ml|革の鞄を買った200ml|革のカバンを買った200ml			
+漢字変換の正解表の文	sorawotobutoriwomitaiphone	空を飛ぶ鳥を見たiphone			
+漢字変換の正解表の文	ikennwonobetehannronnsitagithub	意見を述べて反論したgithub			
+漢字変換の正解表の文	seihugaatarasiihouannwohappyousita200ml	政府が新しい法案を発表した200ml			
+漢字変換の正解表の文	bunnsyounokouseiwominaosuiphone	文章の構成を見直すiphone			
+漢字変換の正解表の文	byouinndeisinisoudannsitagithub	病院で医師に相談したgithub			
+漢字変換の正解表の文	kinoukaranodogaitai200ml	昨日から喉が痛い200ml|きのうから喉が痛い200ml			
+漢字変換の正解表の文	hawomigaiteneruiphone	歯を磨いて寝るiphone			
+漢字変換の正解表の文	anohasiwowatarutoekigaarugithub	あの橋を渡ると駅があるgithub			
+漢字変換の正解表の文	kisyanokisyagakisyadekisyasita200ml	貴社の記者が汽車で帰社した200ml	記者の記者が記者で記者した200ml	記者の記者が記者で記者した200ml	
+漢字変換の正解表の文	kouenndekouennkaigahirakaretaiphone	公園で講演会が開かれたiphone			
+漢字変換の正解表の文	atuiotyawononndekaraatuinatuwosugosugithub	熱いお茶を飲んでから暑い夏を過ごすgithub	熱いお茶を飲んでからアツい夏を過ごすgithub	暑いおちゃを飲んでから暑い夏を過ごすgithub	
+漢字変換の正解表の文	karehaisigatuyoihitoda200ml	彼は意志が強い人だ200ml	彼は医師が強い人だ200ml		
+漢字変換の正解表の文	hanawokattehanawominiikuiphone	花を買って花を見に行くiphone	花を勝手花を見に行くiphone	花を勝手花を見に行くiphone	
+漢字変換の正解表の文	amegahurumaeniamewonametagithub	雨が降る前に飴を舐めたgithub|雨が降る前に飴をなめたgithub	雨が振る舞えに雨を舐めたgithub	雨が振る舞えに雨を舐めたgithub	
+漢字変換の正解表の文	kikaiwonyuusyusitekikaiwokaizennsuru200ml	機械を入手して機会を改善する200ml	機会を入手して機会を改善する200ml	機会を入手して機会を改善する200ml	
+漢字変換の正解表の文	hourituwomamorugimugaaruiphone	法律を守る義務があるiphone			
+漢字変換の正解表の文	seikakunajouhouwosyuusyuusurugithub	正確な情報を収集するgithub			
+漢字変換の正解表の文	saisyonikakuninnsitanohakouseinotennda200ml	最初に確認したのは校正の点だ200ml	最初に確認したのは構成の点だ200ml	最初に確認したのは構成の点だ200ml	
+漢字変換の正解表の文	kinounoasahayakuokitaiphone	昨日の朝早く起きたiphone|きのうの朝早く起きたiphone	昨日の朝は約沖田iphone	昨日の朝は約沖田iphone	
+漢字変換の正解表の文	hiroisikitiniiewotatetagithub	広い敷地に家を建てたgithub	広い敷地に家を立てたgithub	広い敷地に家を立てたgithub	
+漢字変換の正解表の文	muzukasiimonndaiwotokuhouhouwoosietekudasai200ml	難しい問題を解く方法を教えてください200ml			
+漢字変換の正解表の文	konohasihasannjuunennmaenitukuraretaiphone	この橋は三十年前に作られたiphone|この橋は30年前に作られたiphone			
+漢字変換の正解表の文	kaigisitudekaigiwookonaugithub	会議室で会議を行うgithub|会議室で会議を行なうgithub			
+漢字変換の正解表の文	taihuunoeikyoudedennsyagatomatta200ml	台風の影響で電車が止まった200ml			
+漢字変換の正解表の文	sikennnokekkawohoukokusuruiphone	試験の結果を報告するiphone			
+漢字変換の正解表の文	konosiryouwokakuninnsitekudasaigithub	この資料を確認してくださいgithub			
+漢字変換の正解表の文	kanngaewokaizennsuruhouhouwokenntousuru200ml	考えを改善する方法を検討する200ml			
+漢字変換の正解表の文	tomodatitoeigawominiikuyakusokuwositaiphone	友達と映画を見に行く約束をしたiphone|友達と映画を観に行く約束をしたiphone			
+漢字変換の正解表の文	asitahaasakaraamegahurusoudagithub	明日は朝から雨が降るそうだgithub	明日は朝から雨が古そうだgithub	明日は朝から雨が古そうだgithub	
+漢字変換の正解表の文	karehamainititosyokanndebennkyousiteiru200ml	彼は毎日図書館で勉強している200ml			
+漢字変換の正解表の文	mitinimayotteyakusokuniokuretaiphone	道に迷って約束に遅れたiphone			
+漢字変換の正解表の文	omoinimotuwohakonndekosigaitakunattagithub	重い荷物を運んで腰が痛くなったgithub	思い荷物を運んで腰が痛くなったgithub	思い荷物を運んで腰が痛くなったgithub	
+漢字変換の正解表の文	saihuwootositekeisatunitodoketa200ml	財布を落として警察に届けた200ml			
+漢字変換の正解表の文	madowoaketekuukiwoirekaetaiphone	窓を開けて空気を入れ替えたiphone|窓を開けて空気を入れかえたiphone			
+漢字変換の正解表の文	kagiwokakewasuretehikikaesitagithub	鍵をかけ忘れて引き返したgithub|鍵を掛け忘れて引き返したgithub			
+漢字変換の正解表の文	tegamiwokaiteyuubinnkyokudedasita200ml	手紙を書いて郵便局で出した200ml			
+漢字変換の正解表の文	kotosinonatuhatokuniatukattaiphone	今年の夏は特に暑かったiphone	今年の夏は特に扱ったiphone	今年の夏は特に扱ったiphone	
+漢字変換の正解表の文	okuretemousiwakegozaimasenngithub	遅れて申し訳ございませんgithub			
+漢字変換の正解表の文	gokakuninnnohodoyorosikuonegaiitasimasu200ml	ご確認のほどよろしくお願いいたします200ml|ご確認のほどよろしくお願い致します200ml|ご確認の程よろしくお願いいたします200ml|ご確認の程よろしくお願い致します200ml			
+漢字変換の正解表の文	raisyuunoutiawasenonitteiwotyouseisitaiiphone	来週の打ち合わせの日程を調整したいiphone|来週の打合せの日程を調整したいiphone			
+漢字変換の正解表の文	houkokusyowokyoujuuniteisyutusitekudasaigithub	報告書を今日中に提出してくださいgithub			
+漢字変換の正解表の文	minasamanihaitumotaihennosewaninatteorimasu200ml	皆様にはいつも大変お世話になっております200ml|みなさまにはいつも大変お世話になっております200ml			
+漢字変換の正解表の文	atarasiisyouhinnnohatubaibigakimarimasitaiphone	新しい商品の発売日が決まりましたiphone|新しい商品の発売日が決まりましたiphone			
+漢字変換の正解表の文	itadaitagoikennwohumaetekeikakuwominaosimasugithub	いただいたご意見を踏まえて計画を見直しますgithub|頂いたご意見を踏まえて計画を見直しますgithub			
+漢字変換の正解表の文	gotyuumonnitadaitasinamonohahonnjituhassouitasimasita200ml	ご注文いただいた品物は本日発送いたしました200ml|ご注文頂いた品物は本日発送致しました200ml	ご注文いただいた品物は本日発想いたしました200ml	ご注文いただいた品物は本日発想いたしました200ml	
+漢字変換の正解表の文	sigatukaraatarasiitaiseidegyoumuwosusumeteikimasuiphone	四月から新しい体制で業務を進めていきますiphone|4月から新しい体制で業務を進めていきますiphone	4月から新しい大声で業務を進めていきますiphone	4月から新しい大声で業務を進めていきますiphone	
+漢字変換の正解表の文	hiyoutaikoukawohumaetedounyuuwokenntousurugithub	費用対効果を踏まえて導入を検討するgithub			
+漢字変換の正解表の文	zenninnnosannseiwoetehousinnwoketteisita200ml	全員の賛成を得て方針を決定した200ml			
+漢字変換の正解表の文	uriagegazennnennnikurabetegowarizoukasitaiphone	売上が前年に比べて5割増加したiphone|売り上げが前年に比べて5割増加したiphone|売上が前年に比べて五割増加したiphone|売り上げが前年に比べて五割増加したiphone			
+漢字変換の正解表の文	keiyakunokousinntetudukiwookonattekudasaigithub	契約の更新手続きを行ってくださいgithub|契約の更新手続きを行なってくださいgithub			
+漢字変換の正解表の文	kaiginogijirokuwosakuseisitekyouyuusuru200ml	会議の議事録を作成して共有する200ml			
+漢字変換の正解表の文	gijututekinasyuuseiwookonattaiphone	技術的な修正を行ったiphone|技術的な修正を行なったiphone			
+漢字変換の正解表の文	dennwawokakenaosunodesibarakuomatikudasaigithub	電話をかけ直すのでしばらくお待ちくださいgithub|電話を掛け直すのでしばらくお待ちくださいgithub			
+漢字変換の正解表の文	sennjituhaoisogasiinakaojikannwoitadakiarigatougozaimasita200ml	先日はお忙しい中お時間をいただきありがとうございました200ml|先日はお忙しい中お時間を頂きありがとうございました200ml	先日はお忙しいな顔時間をいただきありがとうございました200ml	先日はお忙しいな顔時間をいただきありがとうございました200ml	
+漢字変換の正解表の文	nimotuharaisyuunosuiyoubinitodokusoudesuiphone	荷物は来週の水曜日に届くそうですiphone			
+漢字変換の正解表の文	hasidegohannwotabetagithub	箸でご飯を食べたgithub	はしでご飯を食べたgithub		
+漢字変換の正解表の文	kisyougahayainodenebusokuda200ml	起床が早いので寝不足だ200ml	気象が早いので寝不足だ200ml	気象が早いので寝不足だ200ml	
+漢字変換の正解表の文	hinannwoabitesyazaisitaiphone	非難を浴びて謝罪したiphone			
+漢字変換の正解表の文	ikennnotairitugakaisyousaretagithub	意見の対立が解消されたgithub	意見の対立が改称されたgithub	意見の対立が改称されたgithub	
+漢字変換の正解表の文	netugasagattetaityougakaihukusita200ml	熱が下がって体調が回復した200ml|熱が下がって体調が快復した200ml			
+漢字変換の正解表の文	sinnzounootowokiiteannsinnsitaiphone	心臓の音を聞いて安心したiphone|心臓の音を聴いて安心したiphone			
+漢字変換の正解表の文	hunedekawawowatattagithub	船で川を渡ったgithub|舟で川を渡ったgithub	舟で皮を渡ったgithub		
+漢字変換の正解表の文	hokennsitudenetuwohakatta200ml	保健室で熱を測った200ml|保健室で熱を計った200ml	保健室で熱を図った200ml	保健室で熱を図った200ml	
+漢字変換の正解表の文	huutounikittewohattaiphone	封筒に切手を貼ったiphone	封筒に切ってを貼ったiphone	封筒に切ってを貼ったiphone	
+漢字変換の正解表の文	keikennwoikasitesigotowosagasugithub	経験を生かして仕事を探すgithub|経験を活かして仕事を探すgithub			
+漢字変換の正解表の文	konnbannhayakukaeresoudesu200ml	今晩早く帰れそうです200ml	こんばんは役変えれそうです200ml	こんばんは役変えれそうです200ml	
+漢字変換の正解表の文	asitanokaigihagogonihennkouninarimasitaiphone	明日の会議は午後に変更になりましたiphone			
+漢字変換の正解表の文	kesanodennsyagaokuretekomattagithub	今朝の電車が遅れて困ったgithub			
+漢字変換の正解表の文	okasiwokatteokunowowasureta200ml	お菓子を買っておくのを忘れた200ml			
+漢字変換の正解表の文	konnsyuunodoyoubihayoteigaaiteiruiphone	今週の土曜日は予定が空いているiphone	今週の土曜日は予定が開いているiphone	今週の土曜日は予定が開いているiphone	
+漢字変換の正解表の文	kaimononiikumaenireizoukowokakuninnsurugithub	買い物に行く前に冷蔵庫を確認するgithub			
+漢字変換の正解表の文	osokunattegomennne,imamukatteiruyo200ml	遅くなってごめんね、今向かっているよ200ml			
+漢字変換の正解表の文	konohonnhaomosirokattanodekasiteageruiphone	この本は面白かったので貸してあげるiphone	この本は面白かったので化してあげるiphone	この本は面白かったので化してあげるiphone	
+漢字変換の正解表の文	heyanokagiwokabannnonakaniiretamamadattagithub	部屋の鍵を鞄の中に入れたままだったgithub|部屋の鍵をかばんの中に入れたままだったgithub|部屋の鍵をカバンの中に入れたままだったgithub			
+漢字変換の正解表の文	syuumatuhakazokudeonnsennniikuyotei200ml	週末は家族で温泉に行く予定200ml			
+漢字変換の正解表の文	banngohannhananinisiyoukamayotteiruiphone	晩ご飯は何にしようか迷っているiphone|晩御飯は何にしようか迷っているiphone|晩ごはんは何にしようか迷っているiphone			
+漢字変換の正解表の文	tannjoubinopurezenntowoeranndagithub	誕生日のプレゼントを選んだgithub			
+漢字変換の正解表の文	arigatou,tasukarimasita.200ml	ありがとう、助かりました。200ml			
+漢字変換の正解表の文	ohuronihaittekaradennwasuruneiphone	お風呂に入ってから電話するねiphone			
+漢字変換の正解表の文	maiasarokujiniokitesannpositeirugithub	毎朝六時に起きて散歩しているgithub|毎朝6時に起きて散歩しているgithub			
+漢字変換の正解表の文	kasawowasuretenuretesimatta200ml	傘を忘れて濡れてしまった200ml	傘を忘れtenureてしまった200ml	傘を忘れtenureてしまった200ml	
+漢字変換の正解表の文	tomodatinokekkonnsikinisyoutaisaretaiphone	友達の結婚式に招待されたiphone|友だちの結婚式に招待されたiphone			
+漢字変換の正解表の文	nyuugakusikinosyasinnwookurimasugithub	入学式の写真を送りますgithub			
+漢字変換の正解表の文	rinngowomuiteoitakaratabetene200ml	りんごを剥いておいたから食べてね200ml|りんごをむいておいたから食べてね200ml	リンゴを向いておいたから食べて寝200ml	リンゴを向いておいたから食べて寝200ml	
+漢字変換の正解表の文	konoheyahahigaatatteatatakaiiphone	この部屋は日が当たって暖かいiphone|この部屋は陽が当たって暖かいiphone	この部屋は日が当たって温かいiphone		
+漢字変換の正解表の文	nihonngonojugyouniderutamenihayaokisitagithub	日本語の授業に出るために早起きしたgithub			
+漢字変換の正解表の文	tizuwominagaraekimadearuita200ml	地図を見ながら駅まで歩いた200ml			
+漢字変換の正解表の文	samuinodemahura-wositedekaketaiphone	寒いのでマフラーをして出かけたiphone			
+漢字変換の正解表の文	otoutogage-muwokatadukenainodeokottagithub	弟がゲームを片付けないので怒ったgithub|弟がゲームを片づけないので怒ったgithub	弟がゲームを片付けないので起こったgithub	弟がゲームを片付けないので起こったgithub	
+漢字変換の正解表の文	kyouhazanngyounasidekaereta200ml	今日は残業なしで帰れた200ml|今日は残業無しで帰れた200ml	今日は残業無しで変えれた200ml	今日は残業無しで変えれた200ml	
+漢字変換の正解表の文	su-pa-deyasaiwoyasukukaetaiphone	スーパーで野菜を安く買えたiphone	スーパーで野菜をやすく変えたiphone	スーパーで野菜をやすく変えたiphone	
+漢字変換の正解表の文	asitanotennkiwosirabetehukuwokimerugithub	明日の天気を調べて服を決めるgithub			
+漢字変換の正解表の文	huruiarubamuwomitenatukasikunatta200ml	古いアルバムを見て懐かしくなった200ml			
+漢字変換の正解表の文	sennseinisitumonnwositenattokusitaiphone	先生に質問をして納得したiphone			
+漢字変換の正解表の文	ryokounokaikeiwowarikannnisitagithub	旅行の会計を割り勘にしたgithub|旅行の会計を割勘にしたgithub			
+漢字変換の正解表の文	sityougaatarasiikouennnokeikakuwohappyousita200ml	市長が新しい公園の計画を発表した200ml			
+漢字変換の正解表の文	hokubutihoudeooamegatudukihinannsijigadetaiphone	北部地方で大雨が続き避難指示が出たiphone			
+漢字変換の正解表の文	tihounoginnkougakinnriwohikiagetagithub	地方の銀行が金利を引き上げたgithub			
+漢字変換の正解表の文	daigakunokennkyuuti-mugaatarasiizairyouwokaihatusita200ml	大学の研究チームが新しい材料を開発した200ml			
+漢字変換の正解表の文	kenngadouronohosyuukeikakuwomatometaiphone	県が道路の補修計画をまとめたiphone	犬が道路の補習計画をまとめたiphone	犬が道路の補習計画をまとめたiphone	
+漢字変換の正解表の文	akinomaturinireinennnosannbainohitodegaattagithub	秋の祭りに例年の三倍の人出があったgithub|秋の祭りに例年の3倍の人出があったgithub	秋の祭りに例年の3倍の人手があったgithub	秋の祭りに例年の3倍の人手があったgithub	
+漢字変換の正解表の文	kisyoukannsokujoharaisyuunoooyukinikeikaiwoyobikaketa200ml	気象観測所は来週の大雪に警戒を呼びかけた200ml			
+漢字変換の正解表の文	kousokudourodejuutaigahasseisisaidaijukkironioyonndaiphone	高速道路で渋滞が発生し最大十キロに及んだiphone|高速道路で渋滞が発生し最大10キロに及んだiphone	高速道路で渋滞が発生し最大10期路にお読んだiphone	高速道路で渋滞が発生し最大10期路にお読んだiphone	
+漢字変換の正解表の文	tosyokannnokaikannjikannganobiteriyousyagahuetagithub	図書館の開館時間が延びて利用者が増えたgithub	図書館の開館時間が伸びて利用者が増えたgithub	図書館の開館時間が伸びて利用者が増えたgithub	
+漢字変換の正解表の文	gennryoukakakunokoutoudesyokuhinnganeagarisita200ml	原料価格の高騰で食品が値上がりした200ml			
+漢字変換の正解表の文	tiikinosyouboudanngabousaikunnrennwookonattaiphone	地域の消防団が防災訓練を行ったiphone			
+漢字変換の正解表の文	onnsitukoukagasunohaisyuturyougagennsyousitagithub	温室効果ガスの排出量が減少したgithub			
+漢字変換の正解表の文	sinnekigakaigyousitiikinojinnkougazoukasita200ml	新駅が開業し地域の人口が増加した200ml			
+漢字変換の正解表の文	koureikagasusumiiryouhigazoudaisiteiruiphone	高齢化が進み医療費が増大しているiphone			
+漢字変換の正解表の文	suunennburiniseibunokawagahannrannsitagithub	数年ぶりに西部の川が氾濫したgithub	数年ぶりに西部の皮が反乱したgithub	数年ぶりに西部の皮が反乱したgithub	
+漢字変換の正解表の文	kaigaikaranokannkoukyakugazennnennwouwamawatta200ml	海外からの観光客が前年を上回った200ml	海外からの観光客が全念を上回った200ml	海外からの観光客が全念を上回った200ml	
+漢字変換の正解表の文	koukounotaiikukanngakaisyuukoujinotamesibarakuheikannsuruiphone	高校の体育館が改修工事のためしばらく閉館するiphone			
+漢字変換の正解表の文	noukanokoukeisyabusokugamonndaininatteirugithub	農家の後継者不足が問題になっているgithub			
+漢字変換の正解表の文	aratanahouritugaraigetukarasikousareru200ml	新たな法律が来月から施行される200ml			
+漢字変換の正解表の文	kawanosuiigajousyousiteteibounotennkenngaokonawaretaiphone	川の水位が上昇して堤防の点検が行われたiphone	川の推移が上昇して堤防の点検が行われたiphone	川の推移が上昇して堤防の点検が行われたiphone	
+漢字変換の正解表の文	siminndanntaigakannkyouhogowouttaerusyomeiwoatumetagithub	市民団体が環境保護を訴える署名を集めたgithub			
+漢字変換の正解表の文	kennritubyouinnnosinnryoujikanngatannsyukusareru200ml	県立病院の診療時間が短縮される200ml	県立病院の新領事館が短縮される200ml	県立病院の新領事館が短縮される200ml	
+漢字変換の正解表の文	sanntityokusounoyasaigahyoubannwoyonndeiruiphone	産地直送の野菜が評判を呼んでいるiphone	産地直送の野菜が評判を読んでいるiphone	産地直送の野菜が評判を読んでいるiphone	
+漢字変換の正解表の文	daigakuseinosyuusyokunaiteiritugajousyousitagithub	大学生の就職内定率が上昇したgithub			
+漢字変換の正解表の文	taihuunosekkinnnisonaetekoukuubinngakekkousita200ml	台風の接近に備えて航空便が欠航した200ml	台風の接近に備えて航空便が結構した200ml	台風の接近に備えて航空便が結構した200ml	
+漢字変換の正解表の文	puroguramunoera-wosyuuseisitesaijikkousitaiphone	プログラムのエラーを修正して再実行したiphone			
+漢字変換の正解表の文	kaihatuti-mudesisakuhinnnohyoukawookonaugithub	開発チームで試作品の評価を行うgithub			
+漢字変換の正解表の文	de-tanohozonnsakiwohennkousitebakkuappuwototta200ml	データの保存先を変更してバックアップを取った200ml			
+漢字変換の正解表の文	sa-ba-nohukagatakaijikanntaiwotokuteisitaiphone	サーバーの負荷が高い時間帯を特定したiphone	サーバーの不可が高い時間帯を特定したiphone	サーバーの不可が高い時間帯を特定したiphone	
+漢字変換の正解表の文	siryounomatomekatanituitekaigideteiannsitagithub	資料のまとめ方について会議で提案したgithub			
+漢字変換の正解表の文	gijirokuwokakuninnsitesyuuseitennworennrakusuru200ml	議事録を確認して修正点を連絡する200ml			
+漢字変換の正解表の文	sekkeisyonohennkourirekiwoseirisitaiphone	設計書の変更履歴を整理したiphone			
+漢字変換の正解表の文	hyoukeisannnokannsuuwotukattegoukeiwomotomerugithub	表計算の関数を使って合計を求めるgithub			
+漢字変換の正解表の文	nyuuryokugamennnokennsyousyoriwotuikasita200ml	入力画面の検証処理を追加した200ml			
+漢字変換の正解表の文	kyouyuunofairunikenngennwosetteisitaiphone	共有のファイルに権限を設定したiphone			
+漢字変換の正解表の文	gijutusiryounokaiteibannwokoukaisurugithub	技術資料の改訂版を公開するgithub	技術資料の改訂版を後悔するgithub	技術資料の改訂版を後悔するgithub	
+漢字変換の正解表の文	issyuukannnobunnsekikekkawosuraidonimatometa200ml	一週間の分析結果をスライドにまとめた200ml|1週間の分析結果をスライドにまとめた200ml			
+漢字変換の正解表の文	atarasiimennba-nonyuusyaniawasetekennsyuuwookonauiphone	新しいメンバーの入社に合わせて研修を行うiphone			
+漢字変換の正解表の文	kaiginonitteiwosaityouseisitesannkasyanituutisitagithub	会議の日程を再調整して参加者に通知したgithub			
+漢字変換の正解表の文	bagunogenninnwobunnsekisitetaisakuannwokanngaeta200ml	バグの原因を分析して対策案を考えた200ml			
+漢字変換の正解表の文	hinnsitukannrinotanntousyagakennsakekkawohoukokusitaiphone	品質管理の担当者が検査結果を報告したiphone			
+漢字変換の正解表の文	kouteihyouwominaositesagyounojunnjowokaetagithub	工程表を見直して作業の順序を変えたgithub			
+漢字変換の正解表の文	fairunokousinnjikokuwokirokusurukinouwotuikasuru200ml	ファイルの更新時刻を記録する機能を追加する200ml			
+漢字変換の正解表の文	kaihatukannkyouwosaikoutikusiteseinouwokaizennsitaiphone	開発環境を再構築して性能を改善したiphone			
+漢字変換の正解表の文	yu-za-noikennwomotonigamennwosaisekkeisitagithub	ユーザーの意見をもとに画面を再設計したgithub			
+漢字変換の正解表の文	kennsyuusiryounokannsyuuwotanntousyanitanonnda200ml	研修資料の監修を担当者に頼んだ200ml	研修資料の慣習を担当者に頼んだ200ml	研修資料の慣習を担当者に頼んだ200ml	
+漢字変換の正解表の文	kannrisyakenngennwomotuhitodakegasetteiwohennkoudekiruiphone	管理者権限を持つ人だけが設定を変更できるiphone			
+漢字変換の正解表の文	purezennnojunnbidesiryounodannrakuwonarabekaetagithub	プレゼンの準備で資料の段落を並べ替えたgithub	プレゼンの準備で資料の段落を並べ変えたgithub	プレゼンの準備で資料の段落を並べ変えたgithub	
+漢字変換の正解表の文	sennjitunosiryouwozenninnnihaihusuru200ml	先日の資料を全員に配布する200ml|先日の資料を全員に配付する200ml			
+漢字変換の正解表の文	sinntyokuwoteireikaigidekakuninnsuruiphone	進捗を定例会議で確認するiphone			
+漢字変換の正解表の文	kinounokaigideketteisitahousinnnituite,aratametezenninnnisetumeisuruhituyougaarugithub	昨日の会議で決定した方針について、改めて全員に説明する必要があるgithub			
+漢字変換の正解表の文	tennkiyohouniyorutoasitahaasakarakumoride,gogokaratuyoiamegahurusouda200ml	天気予報によると明日は朝から曇りで、午後から強い雨が降るそうだ200ml	天気予報によると明日は朝から曇で、午後から強い雨が降るそうだ200ml	天気予報によると明日は朝から曇で、午後から強い雨が降るそうだ200ml	
+漢字変換の正解表の文	atarasiisiryouwosakuseisurumaeni,mazuhazennkainohannnouwokakuninnsiteokitaiiphone	新しい資料を作成する前に、まずは前回の反応を確認しておきたいiphone			
+漢字変換の正解表の文	syuumatunikazokudekinnjonomisehekaimononiitte,hisasiburiniyukkurigohannwotabetagithub	週末に家族で近所の店へ買い物に行って、久しぶりにゆっくりご飯を食べたgithub	週末に家族で近所の店へ買い物にいって、久しぶりにゆっくりご飯を食べたgithub	週末に家族で近所の店へ買い物にいって、久しぶりにゆっくりご飯を食べたgithub	
+漢字変換の正解表の文	kyuunakannkyounohennkaniawasetekeikakuwohayameniminaosi,hituyounarayosannmotyouseisuru200ml	急な環境の変化に合わせて計画を早めに見直し、必要なら予算も調整する200ml			
+漢字変換の正解表の文	tiikinotyousadewakattakadaiwoseirisite,raigetunokaigideteiannsuruyoteidaiphone	地域の調査で分かった課題を整理して、来月の会議で提案する予定だiphone|地域の調査でわかった課題を整理して、来月の会議で提案する予定だiphone			
+漢字変換の正解表の文	huruikikaiwoatarasiimononikoukannsitakotode,sagyounokouritugaookikuagattagithub	古い機械を新しいものに交換したことで、作業の効率が大きく上がったgithub	古い機会を新しいものに交換したことで、作業の効率が大きく上がったgithub	古い機会を新しいものに交換したことで、作業の効率が大きく上がったgithub	
+漢字変換の正解表の文	kodomonokoronisunndeitamatiwohisasiburiniotozure,kawaranaikesikinihottosita200ml	子供の頃に住んでいた町を久しぶりに訪れ、変わらない景色にほっとした200ml|子どもの頃に住んでいた町を久しぶりに訪れ、変わらない景色にほっとした200ml|子供の頃に住んでいた町を久しぶりに訪れ、変わらない景色にホッとした200ml|子供の頃に住んでいた街を久しぶりに訪れ、変わらない景色にほっとした200ml|子供の頃に住んでいた街を久しぶりに訪れ、変わらない景色にホッとした200ml|子どもの頃に住んでいた町を久しぶりに訪れ、変わらない景色にホッとした200ml|子どもの頃に住んでいた街を久しぶりに訪れ、変わらない景色にほっとした200ml|子どもの頃に住んでいた街を久しぶりに訪れ、変わらない景色にホッとした200ml			
+漢字変換の正解表の文	kennsyuunonaiyouwohurikaerinagara,jibunnnitarinaitennwokakidasitemitaiphone	研修の内容を振り返りながら、自分に足りない点を書き出してみたiphone			
+漢字変換の正解表の文	ekinomaenomisehakyonennheitennsitaga,atarasiitennpogaraigetunihakaitennsurutoiugithub	駅の前の店は去年閉店したが、新しい店舗が来月には開店するというgithub	駅の前の店は去年閉店したが、新しい店舗が来月には回転するというgithub	駅の前の店は去年閉店したが、新しい店舗が来月には回転するというgithub	
+漢字変換の正解表の文	sa-ba-noroguwokakuninnsitekaradepuroisita200ml	サーバーのログを確認してからデプロイした200ml|サーバのログを確認してからデプロイした200ml			
+漢字変換の正解表の文	buranntiwoma-jisitepururikuesutowotojitaiphone	ブランチをマージしてプルリクエストを閉じたiphone|ブランチをマージしてプルリクエストを閉めたiphone	ブランチをマージしてぷるリクエストを閉じたiphone	ブランチをマージしてぷるリクエストを閉じたiphone	
+漢字変換の正解表の文	de-tabe-sunobakkuappuwotottekaramaigure-syonnwojikkousitagithub	データベースのバックアップを取ってからマイグレーションを実行したgithub|データベースのバックアップをとってからマイグレーションを実行したgithub			
+漢字変換の正解表の文	apurinokurassyunogenninnworogukarabunnsekisita200ml	アプリのクラッシュの原因をログから分析した200ml			
+漢字変換の正解表の文	fairuwoappuro-dositekararinnkuwokyouyuusitaiphone	ファイルをアップロードしてからリンクを共有したiphone			
+漢字変換の正解表の文	tesutowojikkousiteera-gadetanodesugunisyuuseisitagithub	テストを実行してエラーが出たのですぐに修正したgithub			
+漢字変換の正解表の文	atarasiikinouworiri-susurumaenirebyu-woonegaisita200ml	新しい機能をリリースする前にレビューをお願いした200ml			
+漢字変換の正解表の文	nettowa-kunosetuzokugahuannteinanoderu-ta-wosaikidousitaiphone	ネットワークの接続が不安定なのでルーターを再起動したiphone|ネットワークの接続が不安定なのでルータを再起動したiphone			
+漢字変換の正解表の文	yu-za-noroguinnjouhouwokuraudonihozonnsitagithub	ユーザーのログイン情報をクラウドに保存したgithub|ユーザのログイン情報をクラウドに保存したgithub			
+漢字変換の正解表の文	kyassyuwokuriasitekarape-jiworiro-dosita200ml	キャッシュをクリアしてからページをリロードした200ml			
+漢字変換の正解表の文	hure-muwa-kunoba-jonnwoagetekannkyouwokousinnsitaiphone	フレームワークのバージョンを上げて環境を更新したiphone|フレームワークのバージョンをあげて環境を更新したiphone			
+漢字変換の正解表の文	sisutemunosetteifairuwokopi-sitebakkuappunisitagithub	システムの設定ファイルをコピーしてバックアップにしたgithub			
+漢字変換の正解表の文	kinounokaigidehanasitanaiyouwomatomemasu200ml	昨日の会議で話した内容をまとめます200ml			
+漢字変換の正解表の文	kannjihennkannnoseidowoageruiphone	漢字変換の精度を上げるiphone	漢字変換の制度を上げるiphone	漢字変換の制度を上げるiphone	
+漢字変換の正解表の文	isiwotutaerugithub	意思を伝えるgithub	医師を伝えるgithub		
+漢字変換の正解表の文	isigakorogaru200ml	石が転がる200ml	意思が転がる200ml	意思が転がる200ml	
+漢字変換の正解表の文	isinimitemorauiphone	医師に診てもらうiphone	医師に見てもらうiphone	医師に見てもらうiphone	
+漢字変換の正解表の文	kyouhaiitennkidesunegithub	今日はいい天気ですねgithub			
+漢字変換の正解表の文	asitanoyoteiwokakuninnsitekudasai200ml	明日の予定を確認してください200ml			
+漢字変換の正解表の文	ekimaenohonnyadezassiwokattaiphone	駅前の本屋で雑誌を買ったiphone			
+漢字変換の正解表の文	karehakikaiwokowasitagithub	彼は機械を壊したgithub	彼は機会を壊したgithub	彼は機会を壊したgithub	
+漢字変換の正解表の文	kikaigaarebaikitai200ml	機会があれば行きたい200ml			
+漢字変換の正解表の文	kouenndekouennwokiitaiphone	公園で講演を聞いたiphone	公園で公園を聞いたiphone	公園で公園を聞いたiphone	
+漢字変換の正解表の文	seikakunajouhouwoatumerugithub	正確な情報を集めるgithub			
+漢字変換の正解表の文	kanojohayasasiiseikakuda200ml	彼女は優しい性格だ200ml	彼女は優しい正確だ200ml		
+漢字変換の正解表の文	atarasiipuroguramuwokaihatusitaiphone	新しいプログラムを開発したiphone			
+漢字変換の正解表の文	sonoikennnihasannseidekinaigithub	その意見には賛成できないgithub			
+漢字変換の正解表の文	okujoukaranokesikigakireida200ml	屋上からの景色がきれいだ200ml|屋上からの景色が綺麗だ200ml			
+漢字変換の正解表の文	dennsyagaokureteirurasiiiphone	電車が遅れているらしいiphone			
+漢字変換の正解表の文	jisinnnojouhouwokakuninnsitagithub	地震の情報を確認したgithub	自身の情報を確認したgithub	自身の情報を確認したgithub	
+漢字変換の正解表の文	jisinnwomottehappyousuru200ml	自信を持って発表する200ml			
+漢字変換の正解表の文	souzouryokuwohatarakaseruiphone	想像力を働かせるiphone			
+漢字変換の正解表の文	keisannkidekeisannsurugithub	計算機で計算するgithub			
+漢字変換の正解表の文	hokennnikanyuusuru200ml	保険に加入する200ml			
+漢字変換の正解表の文	tennkiyohoudehaamedattaiphone	天気予報では雨だったiphone			
+漢字変換の正解表の文	syourainoyumewokatarugithub	将来の夢を語るgithub			
+漢字変換の正解表の文	kikaigakusyuunomoderuwotukuru200ml	機械学習のモデルを作る200ml			
+漢字変換の正解表の文	hitoridedekirumonniphone	一人でできるもんiphone|ひとりでできるもんiphone|1人でできるもんiphone			
+漢字変換の正解表の文	mizuwonomisugitagithub	水を飲みすぎたgithub|水を飲み過ぎたgithub			
+漢字変換の正解表の文	kaisyanokouseiwokaeru200ml	会社の構成を変える200ml			
+漢字変換の正解表の文	gennkounokouseiwoonegaisimasuiphone	原稿の校正をお願いしますiphone	原稿の構成をお願いしますiphone	原稿の構成をお願いしますiphone	
+漢字変換の正解表の文	taisyoutonarusyouhinngithub	対象となる商品github			
+漢字変換の正解表の文	sayuutaisyounozukei200ml	左右対称の図形200ml			
+漢字変換の正解表の文	kyoukasyowoyonndeokuiphone	教科書を読んでおくiphone			
+漢字変換の正解表の文	okanewoharaugithub	お金を払うgithub			
+漢字変換の正解表の文	nekoganaiteiru200ml	猫が鳴いている200ml	猫がないている200ml	猫がないている200ml	
+漢字変換の正解表の文	kodomoganaiteiruiphone	子供が泣いているiphone|子どもが泣いているiphone			
+漢字変換の正解表の文	konohonnhaatuigithub	この本は厚いgithub	この本は熱いgithub		
+漢字変換の正解表の文	kyouhatotemoatui200ml	今日はとても暑い200ml	今日はとてもアツい200ml		
+漢字変換の正解表の文	otyagaatuinodekiwotuketeiphone	お茶が熱いので気をつけてiphone|お茶が熱いので気を付けてiphone			
+漢字変換の正解表の文	hasinohasiwoarukugithub	橋の端を歩くgithub	はしの橋を歩くgithub	はしの橋を歩くgithub	
+漢字変換の正解表の文	hasidemamewotumamu200ml	箸で豆をつまむ200ml			
+漢字変換の正解表の文	niwanihaniwaniwatorigairuiphone	庭には二羽鶏がいるiphone	庭には庭ニワトリがいるiphone	庭には庭ニワトリがいるiphone	
+漢字変換の正解表の文	sijounodoukouwotyousasurugithub	市場の動向を調査するgithub	史上の動向を調査するgithub	史上の動向を調査するgithub	
+漢字変換の正解表の文	kanojohaisyaniitta200ml	彼女は医者に行った200ml	彼女は医者にいった200ml	彼女は医者にいった200ml	
+漢字変換の正解表の文	kagakunojikkennwosuruiphone	科学の実験をするiphone			
+漢字変換の正解表の文	kagakuhannnougaokitagithub	化学反応が起きたgithub			
+漢字変換の正解表の文	syuumatunieigawominiikou200ml	週末に映画を見に行こう200ml|週末に映画を観に行こう200ml	週末に映画を見に移行200ml	週末に映画を見に移行200ml	
+漢字変換の正解表の文	hennjigaosokunattesumimasenniphone	返事が遅くなってすみませんiphone			
+漢字変換の正解表の文	siryouwotennpusimasitagithub	資料を添付しましたgithub			
+漢字変換の正解表の文	gokenntounohodoyorosikuonegaisimasu200ml	ご検討のほどよろしくお願いします200ml|ご検討の程よろしくお願いします200ml			
+漢字変換の正解表の文	kaigisituwoyoyakusiteokimasuiphone	会議室を予約しておきますiphone			
+漢字変換の正解表の文	sennseinisitumonngaarimasugithub	先生に質問がありますgithub			
+漢字変換の正解表の文	sikennnokekkagahappyousareta200ml	試験の結果が発表された200ml			
+漢字変換の正解表の文	daigakudekeizaigakuwosennkousiteiruiphone	大学で経済学を専攻しているiphone	大学で経済学を先行しているiphone	大学で経済学を先行しているiphone	
+漢字変換の正解表の文	asagohannnipannwotabetagithub	朝ごはんにパンを食べたgithub			
+漢字変換の正解表の文	madowoaketekannkisuru200ml	窓を開けて換気する200ml			
+漢字変換の正解表の文	samukegasurunodehayakuneruiphone	寒気がするので早く寝るiphone			
+漢字変換の正解表の文	atarasiihukuwokitedekakerugithub	新しい服を着て出かけるgithub			
+漢字変換の正解表の文	kinositadeyasumu200ml	木の下で休む200ml	気の下で休む200ml	気の下で休む200ml	
+漢字変換の正解表の文	kiwotuketekaetteneiphone	気を付けて帰ってねiphone|気をつけて帰ってねiphone			
+漢字変換の正解表の文	hanagasaiteirugithub	花が咲いているgithub			
+漢字変換の正解表の文	hanamizugatomaranai200ml	鼻水が止まらない200ml			
+漢字変換の正解表の文	amegahurisoudaiphone	雨が降りそうだiphone	雨がふりそうだiphone	雨がふりそうだiphone	
+漢字変換の正解表の文	amewonamerugithub	飴をなめるgithub|飴を舐めるgithub	雨を舐めるgithub	雨を舐めるgithub	
+漢字変換の正解表の文	kamininamaewokaku200ml	紙に名前を書く200ml	神に名前を各200ml	神に名前を各200ml	
+漢字変換の正解表の文	kamiwokiriniikuiphone	髪を切りに行くiphone	神を切りに行くiphone		
+漢字変換の正解表の文	kamisamanionegaisurugithub	神様にお願いするgithub		神さまにお願いするgithub	
+漢字変換の正解表の文	atatakaiheyadesugosu200ml	暖かい部屋で過ごす200ml	温かい部屋で過ごす200ml		
+漢字変換の正解表の文	atatakaisu-puwonomuiphone	温かいスープを飲むiphone			
+漢字変換の正解表の文	hayakuokirugithub	早く起きるgithub			
+漢字変換の正解表の文	hayakuhasiru200ml	速く走る200ml	早く走る200ml	早く走る200ml	
+漢字変換の正解表の文	byouinndesinnsatuwoukeruiphone	病院で診察を受けるiphone			
+漢字変換の正解表の文	dourowooudannsurugithub	道路を横断するgithub			
+漢字変換の正解表の文	rekisinojugyougasukida200ml	歴史の授業が好きだ200ml			
+漢字変換の正解表の文	raisyuukaranatuyasumigahajimaruiphone	来週から夏休みが始まるiphone			
+漢字変換の正解表の文	tosyokanndehonnwokarirugithub	図書館で本を借りるgithub			
+漢字変換の正解表の文	kazokuderyokouniitta200ml	家族で旅行に行った200ml	家族で旅行にいった200ml	家族で旅行にいった200ml	
+漢字変換の正解表の文	bagunogenninnwosiraberuiphone	バグの原因を調べるiphone			
+漢字変換の正解表の文	setteiwohennkousitesaikidousurugithub	設定を変更して再起動するgithub			
+漢字変換の正解表の文	kannkyouhennsuuwokakuninnsuru200ml	環境変数を確認する200ml			
+漢字変換の正解表の文	kannsuunohikisuuwotuikasuruiphone	関数の引数を追加するiphone			
+漢字変換の正解表の文	raigetunokaiginonitteiwotyouseisimasugithub	来月の会議の日程を調整しますgithub			
+漢字変換の正解表の文	butyounihoukokusyowoteisyutusita200ml	部長に報告書を提出した200ml			
+漢字変換の正解表の文	atarasiigijutuwodounyuusuruiphone	新しい技術を導入するiphone			
+漢字変換の正解表の文	kyouhahayamenikaerimasugithub	今日は早めに帰りますgithub			
+漢字変換の正解表の文	tyuumonnsitasyouhinngatodoita200ml	注文した商品が届いた200ml			
+漢字変換の正解表の文	dennwadetoiawaseruiphone	電話で問い合わせるiphone			
+漢字変換の正解表の文	tennkigayoinodesannposurugithub	天気が良いので散歩するgithub|天気がよいので散歩するgithub			
+漢字変換の正解表の文	ekimadearuitejuppunndesu200ml	駅まで歩いて十分です200ml|駅まで歩いて10分です200ml			
+漢字変換の正解表の文	setumeisyowoyokuyonndekudasaiiphone	説明書をよく読んでくださいiphone	説明書をよく呼んでくださいiphone	説明書をよく呼んでくださいiphone	
+漢字変換の正解表の文	syasinnwotorunogasyumidesugithub	写真を撮るのが趣味ですgithub			
+漢字変換の正解表の文	toukyounisunndeimasu200ml	東京に住んでいます200ml			
+漢字変換の正解表の文	reizoukonigyuunyuugaaruiphone	冷蔵庫に牛乳があるiphone			
+漢字変換の正解表の文	yasaiwokomakakukirugithub	野菜を細かく切るgithub			
+漢字変換の正解表の文	unndoubusokuwokaisyousuru200ml	運動不足を解消する200ml			
+漢字変換の正解表の文	kagiwokakewasuretaiphone	鍵をかけ忘れたiphone|鍵を掛け忘れたiphone			
+漢字変換の正解表の文	kigennmadeniteisyutusurugithub	期限までに提出するgithub	機嫌までに提出するgithub	機嫌までに提出するgithub	
+漢字変換の正解表の文	kigenngawaruiyouda200ml	機嫌が悪いようだ200ml	起源が悪いようだ200ml	起源が悪いようだ200ml	
+漢字変換の正解表の文	kigennzennnoisekiwokenngakusuruiphone	紀元前の遺跡を見学するiphone			
+漢字変換の正解表の文	sennsyugakirokuwokousinnsitagithub	選手が記録を更新したgithub			
+漢字変換の正解表の文	gamennnohyoujigaokasii200ml	画面の表示がおかしい200ml			
+漢字変換の正解表の文	fairuwohozonnsitekaratojiruiphone	ファイルを保存してから閉じるiphone			
+漢字変換の正解表の文	monndaiwokaiketusuruhouhouwokanngaerugithub	問題を解決する方法を考えるgithub			
+漢字変換の正解表の文	igainakekkaninatta200ml	意外な結果になった200ml			
+漢字変換の正解表の文	soreigainohouhouhanaiiphone	それ以外の方法はないiphone			
+漢字変換の正解表の文	doryokugamukuwaretagithub	努力が報われたgithub			
+漢字変換の正解表の文	tomodatitoeigawomita200ml	友達と映画を見た200ml|友達と映画を観た200ml			
+漢字変換の正解表の文	yozoranihosigakagayaiteiruiphone	夜空に星が輝いているiphone	夜空に欲が輝いているiphone	夜空に欲が輝いているiphone	
+漢字変換の正解表の文	taihuugatikaduiteirugithub	台風が近づいているgithub|台風が近付いているgithub			
+漢字変換の正解表の文	nimotuwonikainihakobu200ml	荷物を二階に運ぶ200ml|荷物を2階に運ぶ200ml	荷物を2回に運ぶ200ml	荷物を2回に運ぶ200ml	
+漢字変換の正解表の文	jibunnnokanngaewonoberuiphone	自分の考えを述べるiphone			
+漢字変換の正解表の文	hahanitegamiwokaitagithub	母に手紙を書いたgithub			
+漢字変換の正解表の文	sohuhagennkinikurasiteiru200ml	祖父は元気に暮らしている200ml			
+漢字変換の正解表の文	ryourinoajiwotasikameruiphone	料理の味を確かめるiphone			
+漢字変換の正解表の文	siainikatteyorokonndagithub	試合に勝って喜んだgithub	試合に買って喜んだgithub	試合に買って喜んだgithub	
+漢字変換の正解表の文	kawanomizugatumetai200ml	川の水が冷たい200ml			
+漢字変換の正解表の文	kawanosaihuwokattaiphone	皮の財布を買ったiphone|革の財布を買ったiphone	川の財布を買ったiphone		
+漢字変換の正解表の文	atusadesyokuyokuganaigithub	暑さで食欲がないgithub			
+漢字変換の正解表の文	atusawohakaru200ml	厚さを測る200ml	暑さを図る200ml	暑さを図る200ml	
+漢字変換の正解表の文	mawarinoikennwokikuiphone	周りの意見を聞くiphone			
+漢字変換の正解表の文	jikannwomamottekudasaigithub	時間を守ってくださいgithub			
+漢字変換の正解表の文	kyouha200ml	今日は200ml			
+漢字変換の正解表の文	dekennsakusitaiphone	で検索したiphone			
+漢字変換の正解表の文	nigithub	にgithub			
+漢字変換の正解表の文	sita200ml	した200ml	下200ml	下200ml	
+漢字変換の正解表の文	asitanoiphone	明日のiphone			
+漢字変換の正解表の文	dehanasimasugithub	で話しますgithub			
+漢字変換の正解表の文	derennrakusitekudasai200ml	で連絡してください200ml			
+漢字変換の正解表の文	konoiphone	このiphone			
+漢字変換の正解表の文	wonaosimasitagithub	を直しましたgithub			
+漢字変換の正解表の文	wodasimasita200ml	を出しました200ml			
+漢字変換の正解表の文	nokaiginiokuretaiphone	の会議に遅れたiphone			
+漢字変換の正解表の文	atarasiigithub	新しいgithub			
+漢字変換の正解表の文	wotuikasita200ml	を追加した200ml			
+漢字変換の正解表の文	noiphone	のiphone			
+漢字変換の正解表の文	wotukurinaosugithub	を作り直すgithub			
+漢字変換の正解表の文	imakara200ml	今から200ml			
+漢字変換の正解表の文	simasuiphone	しますiphone			
+漢字変換の正解表の文	sonogithub	そのgithub			
+漢字変換の正解表の文	hakinoutojita200ml	は昨日閉じた200ml			
+漢字変換の正解表の文	woonegaisimasuiphone	をお願いしますiphone			
+漢字変換の正解表の文	dekaitagithub	で書いたgithub			
+漢字変換の正解表の文	gaugokanai200ml	が動かない200ml			
+漢字変換の正解表の文	gadetanodeiphone	が出たのでiphone			
+漢字変換の正解表の文	womitekudasaigithub	を見てくださいgithub			
+漢字変換の正解表の文	gazennbutootta200ml	が全部通った200ml			
+漢字変換の正解表の文	raisyuunoiphone	来週のiphone			
+漢字変換の正解表の文	nimaniaugithub	に間に合うgithub			
+漢字変換の正解表の文	dedougawomita200ml	で動画を見た200ml			
+漢字変換の正解表の文	nitoukousitaiphone	に投稿したiphone			
+漢字変換の正解表の文	nojuudenngakiretagithub	の充電が切れたgithub			
+漢字変換の正解表の文	nokousinngakita200ml	の更新が来た200ml			
+漢字変換の正解表の文	gaomoiiphone	が重いiphone			
+漢字変換の正解表の文	nohyouwookurimasugithub	の表を送りますgithub			
+漢字変換の正解表の文	wosaikidousita200ml	を再起動した200ml			
+漢字変換の正解表の文	niikuiphone	に行くiphone			
+漢字変換の正解表の文	surugithub	するgithub			
+漢字変換の正解表の文	ganagai200ml	が長い200ml			
+漢字変換の正解表の文	siteiruiphone	しているiphone			
+漢字変換の正解表の文	tyuudesugithub	中ですgithub			
+漢字変換の正解表の文	woutu200ml	を打つ200ml			
+漢字変換の正解表の文	nosetteiwokaetaiphone	の設定を変えたiphone			
+漢字変換の正解表の文	hutaridegithub	二人でgithub|ふたりでgithub|2人でgithub			
+漢字変換の正解表の文	niitta200ml	に行った200ml			
+漢字変換の正解表の文	karehaiphone	彼はiphone			
+漢字変換の正解表の文	ninattagithub	になったgithub			
+漢字変換の正解表の文	kono200ml	この200ml			
+漢字変換の正解表の文	habennridesuiphone	は便利ですiphone			
+漢字変換の正解表の文	wowasuretagithub	を忘れたgithub			
+漢字変換の正解表の文	gaotiteiru200ml	が落ちている200ml			
+漢字変換の正解表の文	wokyouyuusimasuiphone	を共有しますiphone			
+漢字変換の正解表の文	wokesitemitegithub	を消してみてgithub			
+漢字変換の正解表の文	woagemasita200ml	を上げました200ml			
+漢字変換の正解表の文	sitaranaottaiphone	したら直ったiphone	したら治ったiphone	したら治ったiphone	
+漢字変換の正解表の文	dekinaigithub	できないgithub			
+漢字変換の正解表の文	gaosoi200ml	が遅い200ml			
+漢字変換の正解表の文	sitekudasaiiphone	してくださいiphone			
+漢字変換の正解表の文	karakaerarerugithub	から変えられるgithub			
+漢字変換の正解表の文	nokoewokiku200ml	の声を聞く200ml			
+漢字変換の正解表の文	wominaosuiphone	を見直すiphone			
+漢字変換の正解表の文	wokakuninnsimasugithub	を確認しますgithub			
+漢字変換の正解表の文	nosusumiguai200ml	の進み具合200ml			
+漢字変換の正解表の文	wowakeruiphone	を分けるiphone			
+漢字変換の正解表の文	kyouhagithub	今日はgithub			
+漢字変換の正解表の文	dehataraku200ml	で働く200ml			
+漢字変換の正解表の文	nimodoruiphone	に戻るiphone			
+漢字変換の正解表の文	nominasanngithub	の皆さんgithub			
+漢字変換の正解表の文	nisannkasita200ml	に参加した200ml			
+漢字変換の正解表の文	wohajimetaiphone	を始めたiphone			
+漢字変換の正解表の文	wokikinagaragithub	を聞きながらgithub|を聴きながらgithub			
+漢字変換の正解表の文	desyasinnwototta200ml	で写真を撮った200ml	で写真を取った200ml	で写真を取った200ml	
+漢字変換の正解表の文	wookurimasuiphone	を送りますiphone			
+漢字変換の正解表の文	wotorugithub	を取るgithub			
+漢字変換の正解表の文	siteokimasu200ml	しておきます200ml			
+登録した語+さん・版など	kousakasanniphone	香坂さんiphone			登録
+登録した語+さん・版など	kousakasannhaiphone	香坂さんはiphone			登録
+登録した語+さん・版など	kousakasannniiphone	香坂さんにiphone			登録
+登録した語+さん・版など	kousakasannnoiphone	香坂さんのiphone			登録
+登録した語+さん・版など	kousakasanntoiphone	香坂さんとiphone			登録
+登録した語+さん・版など	kousakasanngaiphone	香坂さんがiphone			登録
+登録した語+さん・版など	kousakasannwoiphone	香坂さんをiphone			登録
+登録した語+さん・版など	kousakasannkaraiphone	香坂さんからiphone			登録
+登録した語+さん・版など	kousakasannmoiphone	香坂さんもiphone			登録
+登録した語+さん・版など	kousakasamaniiphone	香坂様にiphone			登録
+登録した語+さん・版など	kousakasamanoiphone	香坂様のiphone			登録
+登録した語+さん・版など	kousakasamahaiphone	香坂様はiphone			登録
+登録した語+さん・版など	kousakakunnhaiphone	香坂くんはiphone|香坂君はiphone			登録
+登録した語+さん・版など	kousakatyannhaiphone	香坂ちゃんはiphone			登録
+登録した語+さん・版など	kousakasinituiteiphone	香坂氏についてiphone	高坂市についてiphone		登録
+登録した語+さん・版など	kousakasennseiniiphone	香坂先生にiphone			登録
+登録した語+さん・版など	tanakasanniphone	田仲さんiphone	田中さんiphone		登録
+登録した語+さん・版など	tanakasannhaiphone	田仲さんはiphone	田中さんはiphone		登録
+登録した語+さん・版など	tanakasannniiphone	田仲さんにiphone	田中さんにiphone		登録
+登録した語+さん・版など	tanakasannnoiphone	田仲さんのiphone	田中さんのiphone		登録
+登録した語+さん・版など	tanakasanntoiphone	田仲さんとiphone	田中さんとiphone		登録
+登録した語+さん・版など	tanakasanngaiphone	田仲さんがiphone	田中さんがiphone		登録
+登録した語+さん・版など	tanakasannwoiphone	田仲さんをiphone	田中さんをiphone		登録
+登録した語+さん・版など	tanakasannkaraiphone	田仲さんからiphone	田中さんからiphone		登録
+登録した語+さん・版など	tanakasannmoiphone	田仲さんもiphone	田中さんもiphone		登録
+登録した語+さん・版など	tanakasamaniiphone	田仲様にiphone	田中様にiphone		登録
+登録した語+さん・版など	tanakasamanoiphone	田仲様のiphone	田中様のiphone		登録
+登録した語+さん・版など	tanakasamahaiphone	田仲様はiphone	田中様はiphone		登録
+登録した語+さん・版など	tanakakunnhaiphone	田仲くんはiphone|田仲君はiphone	田中くんはiphone		登録
+登録した語+さん・版など	tanakatyannhaiphone	田仲ちゃんはiphone	田中ちゃんはiphone		登録
+登録した語+さん・版など	tanakasinituiteiphone	田仲氏についてiphone	田中氏についてiphone		登録
+登録した語+さん・版など	tanakasennseiniiphone	田仲先生にiphone	田中先生にiphone		登録
+登録した語+さん・版など	watanabesanniphone	渡邉さんiphone	渡辺さんiphone		登録
+登録した語+さん・版など	watanabesannhaiphone	渡邉さんはiphone	渡辺さんはiphone		登録
+登録した語+さん・版など	watanabesannniiphone	渡邉さんにiphone	渡辺さんにiphone		登録
+登録した語+さん・版など	watanabesannnoiphone	渡邉さんのiphone	渡辺さんのiphone		登録
+登録した語+さん・版など	watanabesanntoiphone	渡邉さんとiphone	渡辺さんとiphone		登録
+登録した語+さん・版など	watanabesanngaiphone	渡邉さんがiphone	渡辺さんがiphone		登録
+登録した語+さん・版など	watanabesannwoiphone	渡邉さんをiphone	渡辺さんをiphone		登録
+登録した語+さん・版など	watanabesannkaraiphone	渡邉さんからiphone	渡辺さんからiphone		登録
+登録した語+さん・版など	watanabesannmoiphone	渡邉さんもiphone	渡辺さんもiphone		登録
+登録した語+さん・版など	watanabesamaniiphone	渡邉様にiphone	渡辺様にiphone		登録
+登録した語+さん・版など	watanabesamanoiphone	渡邉様のiphone	渡辺様のiphone		登録
+登録した語+さん・版など	watanabesamahaiphone	渡邉様はiphone	渡辺様はiphone		登録
+登録した語+さん・版など	watanabekunnhaiphone	渡邉くんはiphone|渡邉君はiphone	渡辺くんはiphone		登録
+登録した語+さん・版など	watanabetyannhaiphone	渡邉ちゃんはiphone	渡辺ちゃんはiphone		登録
+登録した語+さん・版など	watanabesinituiteiphone	渡邉氏についてiphone	渡辺氏についてiphone		登録
+登録した語+さん・版など	watanabesennseiniiphone	渡邉先生にiphone	渡辺先生にiphone		登録
+登録した語+さん・版など	ryousanniphone	リョウさんiphone	量産iphone		登録
+登録した語+さん・版など	ryousannhaiphone	リョウさんはiphone	量産はiphone	量産はiphone	登録
+登録した語+さん・版など	ryousannniiphone	リョウさんにiphone	量産にiphone	量産にiphone	登録
+登録した語+さん・版など	ryousannnoiphone	リョウさんのiphone	りょうさんのiphone	りょうさんのiphone	登録
+登録した語+さん・版など	ryousanntoiphone	リョウさんとiphone	りょうさんとiphone	りょうさんとiphone	登録
+登録した語+さん・版など	ryousanngaiphone	リョウさんがiphone	量産がiphone	量産がiphone	登録
+登録した語+さん・版など	ryousannwoiphone	リョウさんをiphone	量産をiphone	量産をiphone	登録
+登録した語+さん・版など	ryousannkaraiphone	リョウさんからiphone	量産からiphone	量産からiphone	登録
+登録した語+さん・版など	ryousannmoiphone	リョウさんもiphone	りょうさんもiphone	りょうさんもiphone	登録
+登録した語+さん・版など	ryousamaniiphone	リョウ様にiphone	了様にiphone		登録
+登録した語+さん・版など	ryousamanoiphone	リョウ様のiphone	了様のiphone		登録
+登録した語+さん・版など	ryousamahaiphone	リョウ様はiphone	了様はiphone		登録
+登録した語+さん・版など	ryoukunnhaiphone	リョウくんはiphone|リョウ君はiphone	りょうくんはiphone	りょうくんはiphone	登録
+登録した語+さん・版など	ryoutyannhaiphone	リョウちゃんはiphone	りょうちゃんはiphone	りょうちゃんはiphone	登録
+登録した語+さん・版など	ryousinituiteiphone	リョウ氏についてiphone	漁師についてiphone	漁師についてiphone	登録
+登録した語+さん・版など	ryousennseiniiphone	リョウ先生にiphone	両先生にiphone		登録
+登録した語+さん・版など	merutaipubannnoiphone	Meltype版のiphone	メルタイプ版のiphone		登録
+登録した語+さん・版など	merutaipuyounoiphone	Meltype用のiphone	メルタイプ用のiphone		登録
+登録した語+さん・版など	merutaiputyuuniiphone	Meltype中にiphone	メルタイプ中にiphone		登録
+登録した語+さん・版など	merutaipunainodeiphone	Meltypeないのでiphone	メルタイプないのでiphone		登録
+登録した語+さん・版など	merutaipudakenoiphone	Meltypeだけのiphone	メルタイプだけのiphone		登録
+登録した語+さん・版など	merutaiputekinaiphone	Meltype的なiphone	メルタイプ的なiphone		登録
+登録した語+さん・版など	merutaiputukinoiphone	Meltype付きのiphone	メルタイプ付きのiphone		登録
+登録した語+さん・版など	yu-tyu-bubannnoiphone	YouTube版のiphone			登録
+登録した語+さん・版など	yu-tyu-buyounoiphone	YouTube用のiphone			登録
+登録した語+さん・版など	yu-tyu-butyuuniiphone	YouTube中にiphone			登録
+登録した語+さん・版など	yu-tyu-bunainodeiphone	YouTubeないのでiphone			登録
+登録した語+さん・版など	yu-tyu-budakenoiphone	YouTubeだけのiphone			登録
+登録した語+さん・版など	yu-tyu-butekinaiphone	YouTube的なiphone			登録
+登録した語+さん・版など	yu-tyu-butukinoiphone	YouTube付きのiphone			登録
+記号の入った数字+円・人など	1,000ennnoiphone	1,000円のiphone			
+記号の入った数字+円・人など	1,000enndeiphone	1,000円でiphone			
+記号の入った数字+円・人など	1,000ninnnoiphone	1,000人のiphone			
+記号の入った数字+円・人など	1,000mainoiphone	1,000枚のiphone			
+記号の入った数字+円・人など	1,000punnnoiphone	1,000分のiphone			
+記号の入った数字+円・人など	1,000jikannnoiphone	1,000時間のiphone			
+記号の入った数字+円・人など	1,000donoiphone	1,000度のiphone			
+記号の入った数字+円・人など	1,000kainoiphone	1,000回のiphone			
+記号の入った数字+円・人など	1,980ennnoiphone	1,980円のiphone			
+記号の入った数字+円・人など	1,980enndeiphone	1,980円でiphone			
+記号の入った数字+円・人など	1,980ninnnoiphone	1,980人のiphone			
+記号の入った数字+円・人など	1,980mainoiphone	1,980枚のiphone			
+記号の入った数字+円・人など	1,980punnnoiphone	1,980分のiphone			
+記号の入った数字+円・人など	1,980jikannnoiphone	1,980時間のiphone			
+記号の入った数字+円・人など	1,980donoiphone	1,980度のiphone			
+記号の入った数字+円・人など	1,980kainoiphone	1,980回のiphone			
+記号の入った数字+円・人など	3.5ennnoiphone	3.5円のiphone			
+記号の入った数字+円・人など	3.5enndeiphone	3.5円でiphone			
+記号の入った数字+円・人など	3.5ninnnoiphone	3.5人のiphone			
+記号の入った数字+円・人など	3.5mainoiphone	3.5枚のiphone			
+記号の入った数字+円・人など	3.5punnnoiphone	3.5分のiphone			
+記号の入った数字+円・人など	3.5jikannnoiphone	3.5時間のiphone			
+記号の入った数字+円・人など	3.5donoiphone	3.5度のiphone			
+記号の入った数字+円・人など	3.5kainoiphone	3.5回のiphone			
+記号の入った数字+円・人など	2-3ennnoiphone	2-3円のiphone			
+記号の入った数字+円・人など	2-3enndeiphone	2-3円でiphone			
+記号の入った数字+円・人など	2-3ninnnoiphone	2-3人のiphone			
+記号の入った数字+円・人など	2-3mainoiphone	2-3枚のiphone			
+記号の入った数字+円・人など	2-3punnnoiphone	2-3分のiphone			
+記号の入った数字+円・人など	2-3jikannnoiphone	2-3時間のiphone			
+記号の入った数字+円・人など	2-3donoiphone	2-3度のiphone			
+記号の入った数字+円・人など	2-3kainoiphone	2-3回のiphone			
+記号の入った数字+円・人など	5-10ennnoiphone	5-10円のiphone			
+記号の入った数字+円・人など	5-10enndeiphone	5-10円でiphone			
+記号の入った数字+円・人など	5-10ninnnoiphone	5-10人のiphone			
+記号の入った数字+円・人など	5-10mainoiphone	5-10枚のiphone			
+記号の入った数字+円・人など	5-10punnnoiphone	5-10分のiphone			
+記号の入った数字+円・人など	5-10jikannnoiphone	5-10時間のiphone			
+記号の入った数字+円・人など	5-10donoiphone	5-10度のiphone			
+記号の入った数字+円・人など	5-10kainoiphone	5-10回のiphone			
+記号の入った数字+円・人など	1/2ennnoiphone	1/2円のiphone		1/2塩のiphone	
+記号の入った数字+円・人など	1/2enndeiphone	1/2円でiphone		1/2エンデiphone	
+記号の入った数字+円・人など	1/2ninnnoiphone	1/2人のiphone		1/2任のiphone	
+記号の入った数字+円・人など	1/2mainoiphone	1/2枚のiphone			
+記号の入った数字+円・人など	1/2punnnoiphone	1/2分のiphone			
+記号の入った数字+円・人など	1/2jikannnoiphone	1/2時間のiphone			
+記号の入った数字+円・人など	1/2kainoiphone	1/2回のiphone		1/2海のiphone	
+記号の入った数字+円・人など	(3ninnno)iphone	(3人の)iphone			
+記号の入った数字+円・人など	(500ennno)iphone	(500円の)iphone			
+記号の入った数字+円・人など	goukei:3ninnnoiphone	合計:3人のiphone			
+記号の入った数字+円・人など	1,980enniphone	1,980円iphone			
+記号の入った数字+円・人など	3.5ninngithub	3.5人github			
+記号の入った数字+円・人など	1,980ennnoipad	1,980円のipad			
+記号の入った数字+円・人など	1,980ennwogoogle	1,980円をgoogle			

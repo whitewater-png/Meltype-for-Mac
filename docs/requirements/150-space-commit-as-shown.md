@@ -11,7 +11,22 @@ scope: core
 
 **起きる人**: 語を登録した人・変換を覚えさせた人に多い。何も設定していない人にも起きる (`hasidegohannwotabetagithub` は、表示が 箸でご飯を食べたgithub、確定が **はし**でご飯を食べたgithub)。設定「ライブ変換」が ON (既定) のとき。
 
-**決まったこと (2026-12-27 リョウさん「案Bで承認、150は最後」)**: 案 B で直す。要件 144、登録した名前 + さん の直し (要件はまだ無い)、要件 149 が main に入ってから実装する。下は、決めるときに見てもらった案と損。
+**決まったこと (2026-12-27 リョウさん「案Bで承認、150は最後」)**: 案 B で直す。先に入れると決めた 3 つ (要件 144・152 = 登録した名前 + さん・149) が main に入ってから実装した。
+
+**実装の結果 (要件 149 までが入った main `f579d2fc` と、実装を打ち比べた。実機では未確認)**
+
+| 打鍵 (+ Space) | 数 | main | 実装 |
+|---|---|---|---|
+| 登録した語 + 助詞 + 英字 | 70 | 18 | **49** |
+| 登録した語 + さん・様・版・用 など + 英字 | 78 | 22 | **67** |
+| 短い読み (1〜3 文字) + 英字 | 252 | 198 | **200** |
+| 漢字変換の正解表の文 + 英字 | 372 | 283 | **293** |
+| 記号の入った数字 + 円・人 など + 英字 (いま正しい形) | 54 | 54 | 50 |
+
+- 承認のときに「悪くなる」と説明した 2 つは、先に表示が直ったので、ほぼ無くなった。香坂さんはiphone・YouTube版のiphone・1,980円のiphone は正しいまま。数字で悪くなる 4 つは、説明したとおり分数 (`1/2円の` → 1/2塩の)。
+- **承認のときの説明に無かった損が 1 つある**: 3 文字までの「数字 + 万」のすぐ後ろに句点が付く形 (`5mann.iphone`) が、5万。iphone → 5**マン**。iphone になる。`5mann.` を普通に Space で変換しても 5マン。 になる形で、句点が無ければ (`5manniphone`)、読点なら (`5mann,iphone`) 正しい。
+
+下は、決めるときに見てもらった案と損 (数は 3 つが入る前のもの)。
 
 **決めてほしいこと**は 2 つ。(1) どこまで直すか (案 A〜D)。(2) ほかの 2 つの不具合を先に直すか (下の「順番」)。
 
@@ -109,14 +124,14 @@ scope: core
 2. **打ち終わりに、英字と日本語の区切りが変わることがある。** 大文字の略語 + 日本語 + 英字で、全部ローマ字のまま確定する形が重い。`AWSsikakumottemasugithub` は、表示が「AWS資格もってますgithub」、確定が「AWSsikakumottemasugithub」。Space でも **Enter でも**起きる。main でも同じ。打ち終わりに、どこまでを英字とみるかの判定が変わるためで、原因が別 (この要件を入れても残る)。略語のほか、`Anisiyoukagithub` (Aにしようか)・`--sorekaragithub`・`5percentnowaribikiiphone` (表示は 5％の割引、確定は 5percentの割引) でも、確定が表示と変わる。`awssikaku…` と小文字で打つと起きない。
 
 ## 完成条件 (先に決める。機械で判定できる形。案 B の場合)
-- [ ] テスト: `src/Meltype.Core.Tests/SpaceCommitAsShown150Tests.cs` (新規)。変換エンジンの答えは、本物の azooKey の答えの記録から作る (手で書かない)
-  - 直す形 (実装前は落ちる): `Req150_RegisteredWord_CommitsAsShown`・`Req150_LearnedWord_CommitsAsShown`・`Req150_ContextHint_CommitsAsShown`・`Req150_ShortRegisteredWord` (りょう → リョウ)・`Req150_ParticleBetweenEnglish` (githubまでiphone)
-  - 守り (実装前から通る): `Req150_ShortReading_IsStillConverted` (今日iphone)・`Req150_ShortParticle_IgnoresLearnedOrRegisteredWord` (githubからiphone・githubなのiphone)・`Req150_LiveConversionOff_StaysKana`・`Req150_DoesNotCountOrLearn`・`Req150_ContinueAfterConversion_DecidesTextBeforeLearning` (4 文字以上と 3 文字以下)
-- [ ] 要件の 1・2 の歯止め・3 を 1 つずつ外すと、上のテストのどれかが落ちる
-- [ ] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過、`mac/build.sh --no-install` と自己テストの成功
-- [ ] **本物の変換エンジンで確かめる**: 打鍵と期待の表を `eval/kanji/space-commit-150.tsv` に置き (上の表の 3 つと、名前 + さん の 78 形)、製品の経路で打つ。上の表の案 B の数を下回らない。3 文字以下の読みを含まない行で、Enter で確定した字と違うものが 0 (後ろの空白と、Space で直す英単語の打ち間違いを除く)
-- [ ] 先に直すと決めたものが入った後の main で、香坂さんはiphone・香坂さんとiphone・YouTube版のiphone が正しい。149 が入った後なら、いま正しい `1,980円のiphone` などの 52 形のうち、分数の 4 形のほかが正しいまま
-- [ ] 文書: `docs/KNOWN_LIMITS.md` の K124 の (5) を直し、残る形 (短い読みは表示と違う) を 1 行足す
+- [x] テスト: `src/Meltype.Core.Tests/SpaceCommitAsShown150Tests.cs` (新規、12 件)。変換エンジンの答えは、本物の azooKey の答えの記録から作る
+  - 直す形 (main で落ちることを確かめた): `Req150_RegisteredWord_CommitsAsShown`・`Req150_LearnedWord_CommitsAsShown`・`Req150_ContextHint_CommitsAsShown`・`Req150_ParticleInsideTheReading_CommitsAsShown` (12/25だけgithub・食事だけ200ml)・`Req150_ShortRegisteredWord`・`Req150_ParticleBetweenEnglish`
+  - 守り (main でも通る): `Req150_ShortReading_IsStillConverted`・`Req150_ShortParticle_IgnoresLearnedOrRegisteredWord`・`Req150_SuffixAndCounter_StayCorrect`・`Req150_LiveConversionOff_StaysKana`・`Req150_DoesNotCountOrLearn`・`Req150_ContinueAfterConversion_DecidesTextBeforeLearning` (4 文字以上と 3 文字以下)
+- [x] 要件の 1・2・2 の歯止め・3 を 1 つずつ外すと、上のテストのどれかが落ちる (歯止めを 144 の直しの前の答えで見る形と、案 A の形にしても落ちる)
+- [x] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト 2036/2036、`mac/build.sh --no-install` と自己テスト (293・449) の成功
+- [x] **本物の変換エンジンで確かめる**: 打鍵と期待の表を `eval/kanji/space-commit-150.tsv` (826 行) に置いた。案 B の数 (49・200・293) を下回らない。4,164 行を Space と Enter の両方で確定して比べ、違うのは 249 行で、どれも 3 文字までの読みの分だけ (4 文字からの読みで違うものは 0)
+- [x] いま正しい `1,980円のiphone` などの 54 形のうち、分数の 4 形のほかが正しいまま。香坂さんはiphone・香坂さんとiphone・YouTube版のiphone も正しい
+- [x] 文書: `docs/KNOWN_LIMITS.md` の K126 の (5) を直し、残る形を K132 に足した
 
 正解表 (`eval/cases`) には足さない。Core の偽のエンジンでは、漢字の違いが出ないため。
 
@@ -142,9 +157,12 @@ scope: core
 - 026: この確定では回数を数えない、と決めてある。
 
 ## 記録 (ループが書く)
-- 2026-12-27 リョウさん「案Bで承認、150は最後」。実装はまだ始めていない。
+- 2026-12-27 リョウさん「案Bで承認、150は最後」。
+- 2026-12-27 実装 (1 周)。変えたのは `CompositionController.cs` だけ: Space の分岐で字を決めてから学習する順にし、日本語の区間の字を決める `CommitBeforeEnglish` を足し、`LiveConvert` の中身を `ConvertByClauses` に分けた (表示の動きは同じ)。
+- 実装の打ち比べ (main `f579d2fc` と、同じ打鍵を同じ分け方で): 広い打鍵 3,191 行のうち 190 行が変わり、良くなった 77・悪くなった 99・どちらも誤り 14。下書きのときとの違いは、上に書いた 5万。の 1 行だけ。辞書の短い語 898 行は変化 0。Zenzai ON の 157 行は、変わった 58 行のうち 2 行のほかが良くなった (2 行は、打ち間違いの形の `1,000enno200ml` → 1,000エンオ200ml と、名前は直るが 氏 が崩れる `kousakasinituiteiphone` → 香坂死についてiphone。どちらも表示がそうなっている)。
+- 手戻り: テスト用のエンジンの答えを 1 つ推測で書き、本物と違っていた (しょくじだけ は 食事だけ。後ろが 200 のときだけ 食事岳200)。本物に頼み直して気づいた。
 - 2026-12-27 下書き。製品のコードは変えていない。試作は 144 の枝 (`9463e48c`) の写しに入れて測った。
-歯止めの基準を直した後の案 B の試作で、Core の全テスト 1,912/1,912 と `tools/eval-compare.sh` の broken 0 を確かめた。minimum 3 (学習の順番) は、試作には入れていない。
+歯止めの基準を直した後の案 B の試作で、Core の全テスト 1,912/1,912 と `tools/eval-compare.sh` の broken 0 を確かめた。minimum 3 (学習の順番) は、試作には入れていない (実装には入れた)。
 - 査読 1 周目 (別のエージェント。自作の約 260 打鍵): 止める 1・直す 6・任意 5。止める 1 つは、名前 + さん が悪くなることを書いていなかったこと。試作の歯止めの基準も直し、表の数を取り直した (変わらなかった)。2 周目 (直した所だけ): 止める 0・直す 1・任意 4。どれも反映した (「見えていた字と同じ」では機械で判定できない形が残るので、基準を「Enter と同じ」にした)。149 を重ねた計測は、短い読みの歯止めを入れる前の試作で行った (測った形は 4 文字以上で、歯止めは関係しない)。
 - 計測の道具・試作・材料は、リポジトリの外の共有メモ `local_ffa62db4-1442-4914-b5f3-ac9c112e57e6/150-tools/` に置いた (良い・悪いの判定は `wide-judged.tsv`)。
 - 計測でしていないこと: 実機の入力欄、かな入力、カスタムローマ字表、確定にかかる時間、変換エンジン自身の学習が進んだ状態。
