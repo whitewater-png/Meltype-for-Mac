@@ -51,6 +51,7 @@ scope: core
 - 日本語が続く形の一部は全部英字になる: `idkmade`・`idkdemo`・`idknode`・`omgmade`・`omgdemo`・`omgnode`・`idksore` (今は `idkまで`・`idkそれ` など)。`googledemo`・`googlesore` と同じ、前からある限界。`idkkana`・`lolkana`・`omgkawaii` も全部英字になる (今は `idっかな`・`ぉゕな`・`omgkaわいい` で、どちらも崩れている)。
 - すぐ後ろの記号は半角になる: `lol!` → `lol!` (今は `ぉl！`)、`idk,` → `idk,` (今は `idk、`)。
 - 日本語 + ど の ど を `dk` と打ち間違えた形は、よく使う語の読み (readings.txt・brands.txt) だけ今までどおり直る。読みの一覧に無い語 (`ju-nburaidk`・`kaidk`・`naidk`・`baidk`・`imaidk`・`yoidk`) は `じゅーんぶらidk`・`かidk` のように英字が残る。`soreidk` を それidk にするのと、打鍵だけでは分けられない。
+- 英語のネット語 `lolwut` は `lolうt`、`omgwtfbbq` は `omgwtfっbq` になる (今は英字のまま)。まれな語なので受け入れる。`lolwhat`・`lolcat`・`omgwtf` は英字のまま。
 - うぉ を `ulo` と打つ人が、余計な `l` を打った形 (`ulol-ku`) は `うlolーく` になる (今は `うぉlーく` で、どちらも崩れている)。
 
 ## 完成条件 (先に決める。機械で判定できる形)
@@ -73,4 +74,5 @@ scope: core
 - 数字 (クラウドの Linux、base main 65938479): Core 1867/1867 (クラスごとに分けて流し、重複を除いて数えた)、正解表 broken 0 / fixed 31 (1827/1928)、境界例 light 35,892 入力で変化 0 (full は流していない)。3 語の綴りを含む打ち間違い 798 件では 53 件が変わる。
 - 査読 1 周目 (別のエージェント): 止める 1 (`IDkyouyuu` → IDkようゆう など、ID・android・zoom + きょ・ぎょ が崩れる)・直す 4 (URL の中・文書の誤り・書いていない変化・AGENT_STATE)・任意 4。直した後、id・ID・android・zoom・room・ROM などに readings.txt の か・や・わ・が行の読みを付けた 24,342 件を打ち、変わったのは `omg` + ぎゃ・ぎゅ・ぎょ の 66 件 (元から崩れていた形) だけ。
 - 査読 2 周目: 止める 0・直す 1 (`sorehalolyabai` が、は + lo = halo を英単語と見て割り直されない)・任意 2。`lol` ではその守りを見ないようにした。
+- 査読 3 周目: 止める 0・直す 1 (`lolwut`・`omgwtfbbq` が「受け入れる変化」に無い。文書に足した)・任意 1。
 - 手戻りの原因: 割り直しを足したとき、略語の綴りを含む側 (idk) だけを打ち、同じ綴りになる正しい入力 (ID + きょうゆう) を打っていなかった。
