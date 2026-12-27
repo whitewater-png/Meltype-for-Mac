@@ -2611,9 +2611,10 @@ public sealed partial class CompositionController
     private string TextBeforeConverting => PrecedingWordText + _text.ConvertingAfter;
 
     /// <summary>
-    /// すぐ前の語 (5kg) を見るときの、確定済みの文字。選んだ文字の再変換では、選んだ所の前の文字が分からない (<see cref="PrecedingForConversion"/> は、別の場所の直前の確定) ので空。
+    /// すぐ前の語 (5kg) を見るときの、確定済みの文字と固定した文節。選んだ文字の再変換では、選んだ所の前の文字が分からない
+    /// (<see cref="PrecedingForConversion"/> は、別の場所の直前の確定) ので、固定した文節 (再変換した iPhone に続けて打つとき) だけ。
     /// </summary>
-    private string PrecedingWordText => _precedingUnknown ? "" : PrecedingForConversion ?? "";
+    private string PrecedingWordText => _precedingUnknown ? FixedText : PrecedingForConversion ?? "";
 
     /// <summary>今の入力が、選んだ文字の再変換から始まった (<see cref="ReconvertKana"/>)。読みに戻して変換し直しても同じなので、次の入力を始めるまで変えない。</summary>
     private bool _precedingUnknown;
