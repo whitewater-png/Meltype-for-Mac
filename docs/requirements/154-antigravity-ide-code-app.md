@@ -15,7 +15,17 @@ scope: core
 - Antigravity IDE は、Cursor と同じく VS Code を元にしたエディター。Cursor や VS Code は一覧にあるのに、これだけ無いので、日本語入力から始まり、コマンドやコードを打つと変換が始まる。
 - 見つけたきっかけ: 要件 145 の実機の確認で、`cp file3 file4` などを Antigravity IDE で打っていた (macOS のログ)。
 
-## 今の動き (main `2f3ca607`)
+- 前と後の動き (main `2f3ca607` と、この変更。製品の本体と変換エンジンを、入力欄を通さずに動かした。リョウさんの設定とデータの写し。1 行目のほかは、かなキーを押した後):
+
+| 打鍵 (アプリは Antigravity IDE) | 今 | 直した後 | Cursor |
+|---|---|---|---|
+| 開いてすぐ `hello` | 日本語入力の打ちかけになる | そのまま入る (英数) | 直した後と同じ |
+| `cp file3 file4` + Enter | `cp file3file4` (空白が消える) | `cp file3 file4` | 同じ |
+| `echo x log` + Enter | `echo xlog` | `echo x log` | 同じ |
+| `make` + Space、`kyouhaiitenki` + Enter | 負け今日はいい天気 | make 今日はいい天気 | 同じ |
+| `kyouhaiitenki` + Enter | 今日はいい天気 | 今日はいい天気 | 同じ |
+
+## 今の動き (コードで確かめた。main `2f3ca607`)
 - 一覧は `MeltypeSession.MacCodeApps` (bundle ID。大文字小文字は区別しない)。`SetApp` が、アプリ別設定に行が無いときだけ見る。当たると種類が「コード」になり、英数から始まり、コード系アプリの決まり (コマンド・引数・半角の記号) が効く。Swift の側に、別の一覧は無い。
 - bundle ID は `com.google.antigravity-ide`。手元の 2.10.0 の Info.plist と、Homebrew cask `antigravity-ide` (「AI Coding Agent IDE」) の `uninstall quit:` で確かめた。
 - 本家 (meltype/Meltype) の扱い: 未確認。Mac の一覧は fork のもの。Windows の一覧 (`Settings.CodeApps`) は対象外。
@@ -32,8 +42,10 @@ scope: core
 
 ## 受け入れる変化 (Cursor と同じ)
 - 日本語入力からでなく、英数から始まる。かなキーで日本語にすると、Meltype が動いている間は覚えていて、ほかのアプリから戻っても日本語のまま。
-- 日本語で書くときの読み方も「コード」になる。`make`・`more`・`go`・`date` のようにコマンド名と同じつづりの語は、行の頭や空白の後に単独で打つと英字のまま確定する (README の説明と同じ)。
-- 元に戻すには、アプリ別設定で `com.google.antigravity-ide` を「一般」にする。
+- 英数の間は、選んだ文字の Shift + Space (再変換) が働かない (コードで確認)。かなキーで日本語にすれば使える。
+- 日本語入力中に、打ったままの半角で見えている語 (コマンドの後ろの `x`・`file3`、行の頭の `gpg` など) の後の Space は、候補の窓を開かず、空白になる (要件 139・145。窓は、もう 1 回の Space で開く)。
+- 日本語で書くときの読み方も「コード」になる。`make`・`more`・`go`・`date` のようにコマンド名と同じつづりの語は、行の頭や空白の後に単独で打つと英字のまま確定する (README の説明と同じ)。リダイレクト・ファイル名・引数を打ったまま残す決まりも効く (残る形は `docs/KNOWN_LIMITS.md` の K118・K121・K122)。
+- 元に戻すには、`config.json` の `AppRules` に、`com.google.antigravity-ide` を「一般」(`General`) とする行を足す。Mac の設定画面には、アプリ別設定が無い。
 
 ## 完成条件 (先に決める。機械で判定できる形)
 - [ ] テスト: `SessionFacadeTests.SetApp_AddedMacCodeAppsAreCode` に `com.google.antigravity-ide` を足す (実装の前は赤)。同じテストに、`com.google.antigravity` は一般で日本語から、の守りを足す
