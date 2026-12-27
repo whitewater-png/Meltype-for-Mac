@@ -1303,7 +1303,12 @@ public sealed partial class CompositionController
                 // chosen は文節を見ない: 固定した文節を含む確定は CommitText が確定し直しを記録しない。Esc で戻った後の古い文節で誤って真にしない (R45 任意 1)
                 // 打ち直しの後ろに残した文節 (本家 #972) も確定に含める (CommitText は _retypeSuffix を捨てるので、ここで足す)。
                 // 後ろに日本語があれば、この確定は英語で終わっていない (Commit() と同じ補正。次の数字だけの Space を「英文の後ろ」と誤らない。Q18)
-                else if (EndsWithEnglish(final: true) && !_text.IsLoneNArgument) CommitText(TakeFixedClauses() + FixEnglishTypo(_text.RenderSegments(final: true, _options.LiveConversion() ? ConvertBeforeEnglish : null)) + SuffixText + " ", english: !SuffixHasJapanese, _text.TypedRaw, ChosenByUser(clausesInUse: false), hasEnglish: true, hasJapanese: SuffixHasJapanese || _text.Segments(final: true).Any(s => !s.IsEnglish), SegmentRaws(converting: false));
+                else if (EndsWithEnglish(final: true) && !_text.IsLoneNArgument)
+                {
+                    // 字を決めてから、固定した文節を学習する (TakeFixedClauses)。先に学習すると、直前に選んだ変換が効いて、見えていた字と違う字になる (要件 150)
+                    var text = FixEnglishTypo(_text.RenderSegments(final: true, _options.LiveConversion() ? CommitBeforeEnglish : null));
+                    CommitText(TakeFixedClauses() + text + SuffixText + " ", english: !SuffixHasJapanese, _text.TypedRaw, ChosenByUser(clausesInUse: false), hasEnglish: true, hasJapanese: SuffixHasJapanese || _text.Segments(final: true).Any(s => !s.IsEnglish), SegmentRaws(converting: false));
+                }
                 else if (_text.Mode == DisplayMode.Auto && _detector.IsEnglishAtWordEnd(_text.Raw, _options.Level())) CommitText(TakeFixedClauses() + FixEnglishTypo(_text.Raw) + SuffixText + " ", english: !SuffixHasJapanese, _text.Raw, ChosenByUser(clausesInUse: false), hasEnglish: true, hasJapanese: SuffixHasJapanese);
                 else
                 {
@@ -3719,7 +3724,16 @@ public sealed partial class CompositionController
         return converted;
     }
 
-    /// <summary>英字で終わる入力 (100mldake200ml) を Space で確定するときの、日本語の区間の変換。<see cref="Convert"/> の答えのうち、前の語のすぐ後ろの助詞 (要件 144) と、数字のすぐ後ろの 円・人・個 (要件 149) だけを直す。</summary>
+    /// <summary>
+    /// 英字で終わる入力 (こうさかのiphone) を Space で確定するときの、日本語の区間の字 (要件 150)。
+    /// ライブ変換が漢字で見せる長さなら、Enter の確定と同じ字 (<see cref="LiveConvert"/>)。登録した語・覚えた変換・文脈の手がかりを使う。
+    /// それより短い読みは、かなで見せていても漢字にする (きょうiphone → 今日iphone)。ただし、エンジンの答えがかなのままの読み
+    /// (githubからiphone の から) は、別の語を覚えていても (から → 空) かなのまま。
+    /// </summary>
+    private string CommitBeforeEnglish(string kana) =>
+        ShowsLiveConversion(kana) ? LiveConvert(kana) : ConvertBeforeEnglish(kana) == kana ? kana : ConvertByClauses(kana);
+
+    /// <summary>短い読みを、かなのままにするかを決めるための答え (<see cref="CommitBeforeEnglish"/>)。<see cref="Convert"/> の答えのうち、前の語のすぐ後ろの助詞 (要件 144) と、数字のすぐ後ろの 円・人・個 (要件 149) だけを直す。</summary>
     private string ConvertBeforeEnglish(string kana)
     {
         var converted = Convert(kana);
@@ -3750,14 +3764,20 @@ public sealed partial class CompositionController
         return n;
     }
 
+    /// <summary>ライブ変換が漢字で見せる長さの読みか。</summary>
+    private static bool ShowsLiveConversion(string kana) => LengthForLiveConversion(kana) >= LiveConversionMinLength;
+
     /// <summary>
     /// ライブ変換: Space を押したときと同じく、文脈・手がかり辞書・学習を使って文節ごとに変換した結果を見せる。
     /// 打つたびに呼ばれるので、かな・文脈・学習・ユーザー辞書の状態が同じならキャッシュを使う。
     /// </summary>
-    private string LiveConvert(string kana)
-    {
+    private string LiveConvert(string kana) =>
         // な～～～ など、記号だけで文字数が 4 に達しても漢字にしない (本家 PR #632 / #505)。ー・数字・英字は数える (らーめん・12がつ を止めない)。
-        if (LengthForLiveConversion(kana) < LiveConversionMinLength) return kana;
+        ShowsLiveConversion(kana) ? ConvertByClauses(kana) : kana;
+
+    /// <summary>日本語の区間 1 つを、文節ごとに変換した第 1 候補 (<see cref="LiveConvert"/> と <see cref="CommitBeforeEnglish"/>)。</summary>
+    private string ConvertByClauses(string kana)
+    {
         DropCachesIfLearned();
         // 英語の区間のすぐ後ろかも鍵に入れる: 同じ読みでも、1womiru (①を見る) と file1womiru (file1を見る) で答えが違う (要件 141)
         // すぐ前の文字も鍵に入れる: 同じ英語の区間の後ろでも、iphonekuraidesu (iphone暗いです) と 100mlkuraidesu (100mlくらいです)、
