@@ -279,8 +279,8 @@ internal static partial class CounterAfterNumber
     /// <param name="Suffix">決まった続き (円|以上)。</param>
     private sealed record Continuation((string Reading, string Text) Counter, string Text, string Rest, bool Joined, string Kana, Suffix? Suffix)
     {
-        /// <summary>数えることばで終わる (1,980円)。読点などの前でも (1,980円、送料込み)。</summary>
-        public bool IsEnd => Text is "" or ['、' or '。' or '！' or '？' or '，' or '．', ..];
+        /// <summary>数えることばで終わる (1,980円)。句読点・括弧・～ の前でも (1,980円、送料込み・「1,980円」・1,980円～)。</summary>
+        public bool IsEnd => Text.Length == 0 || "、。！？，．・～「」『』（）【】()".Contains(Text[0]);
 
         /// <summary>次の文節が、助詞で始まる (個|も)。</summary>
         public bool IsParticle { get; } = !Joined && Suffix is null && StartsWithParticle().IsMatch(Text);

@@ -358,6 +358,14 @@ internal static class CounterAfterNumber149Tests
         Assert.True(CounterAfterNumber.Accepts([new("こたり", "コタリ"), new("ない", "内")], [new("こ", "個"), new("たりない", "足りない")], NumberKind.Whole), "コタリ内 は、途中で切れた答え");
     }
 
+    /// <summary>数えることばのすぐ後ろが括弧や ～ でも、終わりとみなす (「1,980円」・1,980円～)。</summary>
+    [Test]
+    public static void Req149_Rules_BeforeBracketsAndTilde()
+    {
+        foreach (var mark in "、。！？」』）】～・（")
+            Assert.True(CounterAfterNumber.Accepts([new("えん" + mark, "塩" + mark)], [new("えん" + mark, "円" + mark)], NumberKind.Whole), "円" + mark);
+    }
+
     /// <summary>同じかなの繰り返しを打っても、照合に時間がかからない (後戻りが 2 の 24 乗回になる形)。</summary>
     [Test]
     public static void Req149_Rules_LongRunOfParticles_IsFast()

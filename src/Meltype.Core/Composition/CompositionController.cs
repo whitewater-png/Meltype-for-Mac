@@ -2847,7 +2847,7 @@ public sealed partial class CompositionController
     }
 
     /// <summary>すぐ前の文字 (before) の、終わりの数字の種類。すべて確定済みの文字なら、量とは限らない (iOS 18 この問題)。</summary>
-    private NumberKind CounterBefore(string before) => CounterAfterNumber.Before(before, committed: before.Length == PrecedingWordText.Length);
+    private NumberKind CounterBefore(string before) => CounterAfterNumber.Before(before, committed: before == PrecedingWordText);
 
     /// <summary>
     /// 計算の言葉 (かける・わる …) で始まる文節の読み。前に数字が付いていてもよい (3かける)。後ろには何が続いてもよい
