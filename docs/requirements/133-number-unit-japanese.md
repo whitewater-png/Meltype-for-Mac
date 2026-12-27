@@ -130,7 +130,7 @@ scope: core
 - 一覧に無い単位: `500gijou` → 500ぎじょう、`100Vijou`、`100mbpsijou` → 100mbpsiじょう、`100Mbpsha` → 100Mbpしゃ。
 - `60Hz.` → 60H…、`60Hz,` → 60H‥: 設定「z + 記号を変換する」(既定 ON) の決まりで、OFF にすると 60Hz. になる。
 - 単位の後ろの、英単語とも読める日本語 (minimum 3 を除く): `100mlsake` (酒)、`64gbban` (版)、`16GBbun` (分)。`16gbram`・`60fpsvideo` を英字に保っているのと同じ決まりによる。
-- 英単語の後ろの まで・でも・ごと: `16gbramdemo` (16GB RAMでも)、`RAM16GBmade` は、`windowsdemo` と同じく英字のまま。
+- 英単語の後ろの まで・でも・ごと: `16gbramdemo` (16GB RAMでも)、`RAM16GBmade` は、`windowsdemo` と同じく英字のまま。(2026-12-27 追記: 要件 147 で日本語になる。下の「受け入れる変化」の `1tbramdemo`・`3dlistmade` も 1tbramでも・3dlistまで に戻る)
 - `ppm` と `pp`、`dlc` と `dl` の紛れ (`50ppmade`・`50dlchikaku`)。l で終わる英単語 + から (`60Hzpanelkara` → 60Hzぱねゕら)。
 - 数字だけを先に確定してから単位を打つ形 (`50` + Enter + `ccbaiku`)。
 
