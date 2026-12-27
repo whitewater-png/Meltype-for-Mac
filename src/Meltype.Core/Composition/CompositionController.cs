@@ -959,9 +959,11 @@ public sealed partial class CompositionController
     /// <summary>
     /// 小文字の英語の語のすぐ後ろ (同じ語の中) に続く助詞 (sdk|to、xml|de): 英文の中の別の語にはならない、日本語だと言える形。
     /// 大文字で始まる語は除く (Cly|de、Typ|ha、Ma|nto のような固有名詞・人名 Mako|to は、語の終わりが助詞に見えるだけ)。
+    /// 知っている英単語 + made も除く (custom|made): 英文の中の、くっつけた綴りかもしれない (要件 147)。
     /// </summary>
-    private static bool IsParticleAfterEnglish(CompositionSegment? before, CompositionSegment segment) =>
-        before is { IsEnglish: true, Raw.Length: >= 2 } && char.IsAsciiLetterLower(before.Value.Raw[0]) && !segment.IsEnglish && RomajiParticles.Contains(segment.Raw);
+    private bool IsParticleAfterEnglish(CompositionSegment? before, CompositionSegment segment) =>
+        before is { IsEnglish: true, Raw.Length: >= 2 } && char.IsAsciiLetterLower(before.Value.Raw[0]) && !segment.IsEnglish && RomajiParticles.Contains(segment.Raw) &&
+        !(segment.Raw == "made" && _detector.IsKnownEnglishWord(before.Value.Raw));
 
     /// <summary>
     /// 前の語までの文を、次の語の判定 (感動詞 1 語の後ろか・英文の後ろか) のためにつなぐ。そのまま残した - の語は、今までどおり長音 ー として数える
@@ -4048,7 +4050,7 @@ public sealed partial class CompositionController
             if (replacement == body) return false;
             // 学習するのは、確定が日本語の区間 1 つだけのとき。英語と日本語が混ざった確定 (きょうはsushiです) は、どの語を覚えるか決められない (文全体を英字にするのは稀) ので学習しない
             // 変換して確定したなら日本語の文節が 1 つのときだけ (今日は|寒い のような文は覚えない)。変換しない確定は日本語の区間が 1 つなら覚える
-            var learnable = word.Raws is { English.Count: 0, Japanese.Count: 1, JapaneseWord: true } && !IsKanaAfterEnglish(word.Raws.Japanese[0], beforeBody);
+            var learnable = word.Raws is { English.Count: 0, Japanese.Count: 1, JapaneseWord: true } && !IsKanaAfterEnglish(word.Raws.Japanese[0], preceding[..^recorded.Length]);
             var learning = learnable ? _options.Languages?.RememberUndoable(word.Raws.Japanese[0], english: true, explicitChoice: true) : null;
             // 2 回ルール: よく使う日本語 (sushi・kyouha) は、はっきり英字にしても 1 回目は効かない。そのことを 1 回だけ知らせる (学習したときだけ)
             if (learning is not null && _options.Languages!.Get(word.Raws.Japanese[0].ToLowerInvariant()) != true) _toggleNotice = "もう一度英字にすると覚えます";

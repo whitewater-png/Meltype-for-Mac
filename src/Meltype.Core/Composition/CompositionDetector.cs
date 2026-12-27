@@ -302,7 +302,7 @@ public sealed partial class CompositionDetector
             var arrowSegment = Japanese(units, 0, arrows, "");
             if (arrows == units.Count && pending.Length == 0) return [arrowSegment];
             // 矢印のあとは語の頭ではない (直前の単位が空白ではない)
-            return [arrowSegment, .. Segment([.. units.Skip(arrows)], pending, precedingEnglish, followingEnglish, level, englishSentence, kanaInput, final, startsWord: false, afterNumber: afterNumber, codeApp: codeApp)];
+            return [arrowSegment, .. Segment([.. units.Skip(arrows)], pending, precedingEnglish, followingEnglish, level, englishSentence, kanaInput, final, startsWord: false, afterNumber: afterNumber, codeApp: codeApp, precedingTail: precedingTail + arrowSegment.Kana)];
         }
         // 記号を混ぜて書く名前・略語 (B.o.B、U.S.A.、Chri$tian、Ke$ha) は、入力全体がその形のときだけ英字のまま 1 語にする (本家 #303・PR #315)。
         // 英単語に見えないので、FindSpans (日本語の打ちかけとして B.お。B などに区切る) や P29 の DotSuffixEnd には回さない。

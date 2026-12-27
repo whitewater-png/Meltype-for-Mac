@@ -39,7 +39,7 @@ internal static class KanaAfterEnglish147Tests
     [Test]
     public static void Req147_AfterEnglishWord_IsKana()
     {
-        foreach (var word in new[] { "PDF", "Zoom", "iPhone", "Google", "GitHub", "windows", "github", "web", "server", "release", "readme.md", "docs/README.md", "iOS/Android", "Wi-Fi", "e-mail" })
+        foreach (var word in new[] { "PDF", "Zoom", "iPhone", "Google", "GitHub", "windows", "github", "web", "server", "release", "readme.md", "docs/README.md", "iOS/Android", "Wi-Fi", "e-mail", "add-on" })
         {
             foreach (var (typed, kana) in Endings)
             {
@@ -47,6 +47,9 @@ internal static class KanaAfterEnglish147Tests
                 ExpectKana(word + typed, word + kana);
             }
         }
+        // 拡張子・ドメインの後ろ。log・vue・info のように英単語でもある綴りも、一覧に無い tfvars も。
+        // ドメイン + まで だけは、前からの決まりで英字のまま (github.commade。CompositionTests)
+        foreach (var name in new[] { "server.log", "Meltype.vue", "example.info", "example.com", "main.tfvars" }) ExpectKana(name + "demo", name + "でも");
     }
 
     [Test]
@@ -69,6 +72,10 @@ internal static class KanaAfterEnglish147Tests
         Assert.Equal("まで？", Typed("made?\n", "Zoom").Host.Document, "後ろが記号");
         // 続けて確定するとき (Zoom Enter made Enter)
         Assert.Equal("Zoomまで", Typed("Zoom\nmade\n").Host.Document);
+        // 数字と記号だけの語 (日付・時刻) の後ろ
+        foreach (var before in new[] { "100", "10/5", "今日は2026-10-05", "12:30" }) ExpectKana("made", "まで", before);
+        // 矢印をはさんでも同じ
+        Assert.Equal("Zoom←→webまで", Typed("Zoom\nzhzlwebmade\n").Host.Document);
         // 日本語をはさんだら、その前の URL・パスは関係ない
         ExpectKana("demo", "でも", "https://example.comを見てweb");
         ExpectKana("demo", "でも", "docs/a.mdをweb");
@@ -91,11 +98,14 @@ internal static class KanaAfterEnglish147Tests
             Assert.Equal($"Zoom{kana}Google", Typed($"Zoom\n{typed} \nGoogle\n").Host.Document, typed + " (Space で変換してから)");
         }
         Assert.Equal("ZoomでもGoogleでも", Typed("Zoom\ndemo\nGoogle\ndemo\n").Host.Document);
-        // F10 で英字に直したときは、後ろに日本語が続いても英字のまま
-        var k = Typed("web\ndemo");
-        k.Press(VirtualKeys.F10);
-        k.Type("\nGoogle\n");
-        Assert.Equal("webdemoGoogle", k.Host.Document);
+        // F10 で英字に直したときは、後ろに何が続いても英字のまま
+        foreach (var (next, expected) in new[] { ("Google", "webdemoGoogle"), ("yomu", "webdemoよむ") })
+        {
+            var k = Typed("web\ndemo");
+            k.Press(VirtualKeys.F10);
+            k.Type("\n" + next + "\n");
+            Assert.Equal(expected, k.Host.Document);
+        }
     }
 
     /// <summary>1 音確定 (Shift+↓) で頭を確定した語の後ろと、判定の強さが「手動」のときの Tab の提案でも同じ。</summary>
@@ -115,18 +125,21 @@ internal static class KanaAfterEnglish147Tests
         Assert.True(Typed("demo", "web", m => m.Level = DetectionLevel.Manual).Host.View?.Hint?.Contains("英字に") != true, "手動でも、確定した語の後ろの でも を英字にする提案は出ない");
     }
 
-    /// <summary>ローマ字の文を選んで再変換するとき。前の語までは渡らないので、英単語の後ろでは、名前とはっきり分かる語のときだけ (英文を日本語の文と間違えない)。</summary>
+    /// <summary>
+    /// ローマ字の文を選んで再変換するとき。くっつけた綴り (custommade) だけでは、日本語の文とみない (英文を選んでも、今までどおり候補を出さない)。
+    /// 前の語までは渡らないので、英単語の後ろでは、名前とはっきり分かる語のときだけ日本語にする。
+    /// </summary>
     [Test]
     public static void Req147_ReconvertRomaji()
     {
-        foreach (var (selected, expected) in new[] { ("webmade okuru", "webまでおくる"), ("webmade", "webまで"), ("kyouha serverdemo ii", "今日は serverでもいい") })
+        foreach (var (selected, expected) in new[] { ("webmade okuru", "webまでおくる"), ("ffmpegmade", "ffmpegまで"), ("kyouha serverdemo ii", "今日は serverでもいい"), ("this custommade table wo kaimasita", "this custommade table をかいました") })
         {
             var k = new CompositionTests.Keyboard();
             Assert.True(k.Controller.ReconvertRomaji(selected), selected);
             k.Type("\n");
             Assert.Equal(expected, k.Host.Document, selected);
         }
-        foreach (var sentence in new[] { "I bought a custommade table", "the custommade one is nice", "We sell readymade and custommade items" })
+        foreach (var sentence in new[] { "I bought a custommade table", "the custommade one is nice", "custommade shoes are nice", "I want to make custommade shoes", "webmade" })
         {
             Assert.True(!new CompositionTests.Keyboard().Controller.ReconvertRomaji(sentence), sentence + ": 英文のまま");
         }
@@ -175,7 +188,7 @@ internal static class KanaAfterEnglish147Tests
             ("made", "I "), ("demo", "this is a "), ("made", "Zoom\n"), ("demo", "Zoom "), ("made", "(PDF)"),
             ("handmade", null), ("Handmade", null), ("Homemade", null), ("made", "hand"), ("hand-made", null), ("(PDF)made", null), ("(PDF)dashi", null), ("dashi", "(PDF)"), ("live-demo", null), ("live_demo", null), ("liveDemo", null), ("childNode", null), ("childnode", null), ("rootnode", null),
             ("https://example.com/livedemo", null), ("https://example.com/60fpsdemo", null), ("https://github.com/Foo/livedemo", null), ("https://example.com/PDFmade", null), ("docs/livedemo", null), ("/tmp/livedemo", null), ("Desktop/custommade", null), ("src/Components/webdemo", null), ("src/Livedemo", null),
-            ("livedemo", "docs/"), ("livedemo", "https://example.com/"), ("demo", "info@web"), ("#livedemo", null), ("my-livedemo", null), ("my-Livedemo", null), ("my-2made", null), ("mydemo", null), ("thisdemo", null), ("darkmode", null), ("landingpage", null),
+            ("livedemo", "docs/"), ("livedemo", "https://example.com/"), ("demo", "info@web"), ("#livedemo", null), ("my-livedemo", null), ("my-Livedemo", null), ("my-2made", null), ("-livedemo", null), ("www.example.webdemo", null), ("this.livedemo", null), ("mydemo", null), ("thisdemo", null), ("darkmode", null), ("landingpage", null),
         })
         {
             ExpectSame(typed, before);
@@ -189,7 +202,7 @@ internal static class KanaAfterEnglish147Tests
         // 語だけを打った形は、前から かな
         foreach (var (typed, kana) in Endings) Assert.Equal(kana, Typed(typed + "\n").Host.Document, typed);
         // 英文の途中の 1 語の綴り。Space で変換を始めない (始めると、空白が消えて前後の語まで崩れる)
-        foreach (var typed in new[] { "I made it", "Homemade cookies", "I like selfmade things", "I like Livedemo things", "The Livedemo is ready", "Our Custommade shoes", "the custommade one", "we have a webdemo today", "I saw the webdemo and it was good" })
+        foreach (var typed in new[] { "I made it", "I love Google. Livedemo is ready", "I use Zoom, Livedemo and Slack", "I use example.livedemo today", "Homemade cookies", "I like selfmade things", "I like Livedemo things", "The Livedemo is ready", "Our Custommade shoes", "the custommade one", "we have a webdemo today", "I saw the webdemo and it was good" })
         {
             Assert.Equal(typed, Typed(typed + "\n").Host.Document, typed);
         }
@@ -217,6 +230,8 @@ internal static class KanaAfterEnglish147Tests
         ExpectKana("Codemade", "Codeまで", "open Visual Studio ", Code);
         ExpectKana("readme.mdmade", "readme.mdまで", "cat ", Code);
         ExpectSame("livedemo", "cd ", Code);
+        ExpectSame(".livedemo", "cd ", Code);
+        ExpectSame("example.livedemo", "open ", Code);
         ExpectSame("webdemo", "npm run ", Code);
         ExpectSame("Livedemo", "mkdir ", Code);
         ExpectSame("githubdemo", "git clone ", Code);
@@ -251,6 +266,15 @@ internal static class KanaAfterEnglish147Tests
             }
             finally { CompositionTests.Detector.Memory = null; }
         }
+        // かな と覚えた語は、記号のすぐ後ろでも かな (前に英単語が無い所)
+        var kana = new LanguageMemory(null);
+        foreach (var (typed, _) in Endings) for (var i = 0; i < 2; i++) kana.Remember(typed, false, explicitChoice: true);
+        CompositionTests.Detector.Memory = kana;
+        try
+        {
+            foreach (var (typed, reading) in Endings) Assert.Equal("(PDF)" + reading, Typed("(PDF)" + typed + "\n").Host.Document, typed);
+        }
+        finally { CompositionTests.Detector.Memory = null; }
         // くっつけた綴りを覚えたとき (辞書のファイルに足したときも同じ) は、その 1 語だけ英字。途中で確定しても同じ
         var glued = new LanguageMemory(null);
         glued.Remember("livedemo", true, explicitChoice: true);
@@ -272,13 +296,13 @@ internal static class KanaAfterEnglish147Tests
     [Test]
     public static void Req147_CorrectingToEnglish_DoesNotTeachTheWord()
     {
-        void Check(string what, Action<CompositionTests.Keyboard> correct)
+        void Check(string what, Action<CompositionTests.Keyboard> correct, bool spaces = false)
         {
             var memory = new LanguageMemory(null);
             CompositionTests.Detector.Memory = memory;
             try
             {
-                for (var i = 0; i < 3; i++) correct(new CompositionTests.Keyboard(languages: memory));
+                for (var i = 0; i < 3; i++) correct(new CompositionTests.Keyboard(languages: memory) { SpaceAroundEnglish = spaces });
                 Assert.Equal("さかなでも", new CompositionTests.Keyboard(languages: memory).Also(k => k.Type("sakanademo\n")).Host.Document, what);
                 Assert.Equal(0, memory.Count, what + ": 何も覚えない");
             }
@@ -287,6 +311,8 @@ internal static class KanaAfterEnglish147Tests
         Check("確定した語の後ろで F10", k => { k.Type("web\ndemo"); k.Press(VirtualKeys.F10); k.Type("\n"); Assert.Equal("webdemo", k.Host.Document); });
         Check("確定した語の後ろで Space、F10", k => { k.Type("web\ndemo "); k.Press(VirtualKeys.F10); k.Type("\n"); Assert.Equal("webdemo", k.Host.Document); });
         Check("確定した直後の F10", k => { k.Type("web\ndemo\n"); Assert.True(k.Controller.TryToggleLastWord(true, k.Host.Document), "F10 が効く"); Assert.Equal("webdemo", k.Host.Document); });
+        // 設定「英単語の前後に半角スペース」が ON だと、英単語との間に空白が入る。その空白は語の切れ目とみない
+        Check("確定した直後の F10 (前後に空白を入れる設定)", k => { k.Type("web\ndemo\n"); Assert.Equal("web でも", k.Host.Document); Assert.True(k.Controller.TryToggleLastWord(true, k.Host.Document), "F10 が効く"); }, spaces: true);
         static void Choose(CompositionTests.Keyboard k, string expected)
         {
             for (var i = 0; i < 30 && k.Showing != expected; i++) k.Press(VirtualKeys.Down);
