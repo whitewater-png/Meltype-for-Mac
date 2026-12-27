@@ -84,7 +84,7 @@ internal static class ArgumentSpaceLook145Tests
             Assert.Equal($"cat {argument} ", k.Host.Document, argument + " + Space + Enter: 見えているとおり、空白も確定する");
             Assert.True(k.Showing is null or "", argument + ": 未確定の文字は残らない");
             Assert.True(!ReachedApp(k, "0D"), argument + ": 1 回目の Enter はアプリに渡さない (実行・送信しない)");
-            Assert.True(!k.Controller.TryToggleLastWord(toEnglish: false, k.Host.Document), argument + ": 確定した直後の F6 は効かない (打ったままの綴りに、かなの読みは無い)");
+            Assert.True(!k.Controller.TryToggleLastWord(toEnglish: false, k.Host.Document), argument + ": 確定した直後の F6 は効かない (次の Space をただの空白にするため、直前の語の記録を捨てる)");
             k.Type("log\n");
             Assert.Equal($"cat {argument} log", k.Host.Document, argument + ": Enter の後に続けて打つ");
             k.Type("\n");
@@ -140,6 +140,8 @@ internal static class ArgumentSpaceLook145Tests
             // 引数の後に英語の語を打った行・Tab の補完で終わった行の次は、今までどおり英語の後ろ
             foreach (var line in new[] { "cat x log\n\n", "cat x \nlog\n\n", "cat x log\nⓄ", "cat x ⇥\n" })
                 Assert.Equal("are", ReadAfter(line, "are", returnsText), $"{line.Replace("\n", "⏎")}are (前の文字を返す欄 {returnsText})");
+            // Enter で確定した後に Esc・貼り付けなどでアプリに操作が渡ったら、そこまでの文脈は捨てる。その後の Option+Enter でも、日本語の後ろとみない
+            Assert.Equal("beeper", ReadAfter("cat x \n⎋Ⓞ", "beeper", returnsText), $"cat x ⏎⎋Ⓞbeeper (前の文字を返す欄 {returnsText})");
             // Enter で確定した後に、別の英語の語を部分確定・1 音確定して終わった行の次も、今までどおり
             foreach (var line in new[] { "cat x \nlogwo ⇩⎋⎋\n", "cat x \nlog⇓⎋\n" })
                 Assert.Equal("are", ReadAfter(line, "are", returnsText), $"{line.Replace("\n", "⏎")}are (前の文字を返す欄 {returnsText})");

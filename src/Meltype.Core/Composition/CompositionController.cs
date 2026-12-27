@@ -1126,6 +1126,7 @@ public sealed partial class CompositionController
         _lastCommitTime = long.MinValue / 2;
         ClearCorrectable();
         _lastWord = null;
+        _typedSpaceCommitted = false;
         _plainArguments.Clear();
     }
 
@@ -1529,7 +1530,7 @@ public sealed partial class CompositionController
     private bool ShowsTypedSpace => ContinuesWithSpace && !_candidatesMoved;
 
     /// <summary>
-    /// 直前の確定が、空白つきの引数を見せている間の Enter (Shift+Enter・ATOK スタイルの ↓ も) だったか (<see cref="CommitTypedSpace"/>)。次の確定で消す。
+    /// 直前の確定が、空白つきの引数を見せている間の Enter (Shift+Enter・ATOK スタイルの ↓ も) だったか (<see cref="CommitTypedSpace"/>)。次の確定と、文脈を捨てるとき (<see cref="ResetContext"/>) に消す。
     /// 続けて打って確定した引数・Tab で補完した引数には付けない (付けると、次の行の who -a が うぉーあ に崩れる)。
     /// </summary>
     private bool _typedSpaceCommitted;
