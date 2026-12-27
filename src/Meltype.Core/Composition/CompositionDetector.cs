@@ -288,9 +288,10 @@ public sealed partial class CompositionDetector
     /// <param name="afterNewline">キャレットの前が行頭か (最後の改行の後ろが空白・タブ・全角空白だけ。<see cref="IsNewlineAfter"/>)。前の行の英語は、オプションの「直前が英語」にしない。</param>
     /// <param name="codeApp">コード系アプリか。パスと、コマンドの後ろの 名前.拡張子 (要件 137) の見方が変わる。</param>
     /// <param name="afterCommand">コード系アプリで、キャレットの前が英語の語と空白か (cat |kekka.csv)。</param>
+    /// <param name="afterLetter">キャレットの前の文字が英字か (Zoom|deno)。すぐ後ろの deno を での と読む (要件 143)。</param>
     public IReadOnlyList<CompositionSegment> Segment(IReadOnlyList<CompositionUnit> units, string pending, bool? precedingEnglish = null, bool? followingEnglish = null,
         DetectionLevel level = DetectionLevel.Balanced, bool englishSentence = false, bool kanaInput = false, bool final = false, bool startsWord = true, string? precedingOpener = null, bool afterNewline = false, bool afterNumber = false,
-        bool codeApp = false, bool afterCommand = false)
+        bool codeApp = false, bool afterCommand = false, bool afterLetter = false)
     {
         // 先頭の z + h/j/k/l の矢印 (zh = ←) は、英語かどうかを判定せず日本語の区間にする。
         // (macOS のスペルチェッカーは zh を英単語と答えるので、判定に回すと矢印が元の綴りに戻る。先頭の zhang・zlib は CompositionText が矢印を取り消して英字に戻す)
@@ -312,10 +313,10 @@ public sealed partial class CompositionDetector
         // notNames: 名前.拡張子 (要件 137) を探さない所
         List<CompositionSegment> Find(IReadOnlySet<int>? notNames)
         {
-            var spans = FindSpansAfterUnits(units, pending, precedingEnglish, followingEnglish, level, englishSentence && precedingEnglish == true, kanaInput, final, startsWord: startsWord, precedingOpener: precedingOpener, afterNewline: afterNewline, afterNumber: afterNumber, codeApp: codeApp, afterCommand: afterCommand, notNames: notNames);
+            var spans = FindSpansAfterUnits(units, pending, precedingEnglish, followingEnglish, level, englishSentence && precedingEnglish == true, kanaInput, final, startsWord: startsWord, precedingOpener: precedingOpener, afterNewline: afterNewline, afterNumber: afterNumber, codeApp: codeApp, afterCommand: afterCommand, notNames: notNames, afterLetter: afterLetter);
             // 英語の後ろの , . は半角にしたが、すぐ後ろに日本語が続いた (Ok,konnna → Ok、こんな) なら、日本語の文の句読点にして分け直す。
             return !kanaInput && PunctuationBeforeJapanese(units, spans) is { } japanesePunctuation
-                ? FindSpansAfterUnits(units, pending, precedingEnglish, followingEnglish, level, englishSentence && precedingEnglish == true, kanaInput, final, japanesePunctuation, startsWord, precedingOpener, afterNewline, afterNumber, codeApp, afterCommand, notNames)
+                ? FindSpansAfterUnits(units, pending, precedingEnglish, followingEnglish, level, englishSentence && precedingEnglish == true, kanaInput, final, japanesePunctuation, startsWord, precedingOpener, afterNewline, afterNumber, codeApp, afterCommand, notNames, afterLetter)
                 : spans;
         }
         var segments = Find(null);
@@ -508,7 +509,7 @@ public sealed partial class CompositionDetector
 
     private List<CompositionSegment> FindSpans(IReadOnlyList<CompositionUnit> units, string pending, bool? precedingEnglish, bool? followingEnglish, DetectionLevel level, bool englishSentence, bool kanaInput, bool final,
         HashSet<int>? japanesePunctuation = null, bool startsWord = true, string? precedingOpener = null, bool afterNewline = false, bool afterNumber = false,
-        bool codeApp = false, bool afterCommand = false, IReadOnlySet<int>? notNames = null)
+        bool codeApp = false, bool afterCommand = false, IReadOnlySet<int>? notNames = null, bool afterLetter = false)
     {
         var n = units.Count;
         var segments = new List<CompositionSegment>();
@@ -641,8 +642,9 @@ public sealed partial class CompositionDetector
                     !IsParticle(segments[^1].Raw.ToLowerInvariant())) continue;
                 // 単位の文字と、その後ろの日本語をつないだ綴り (cc|ba、g|o|to、s|ha) は英語の区間にしない。単位のすぐ後ろの made・demo・goto は まで・でも・ごと (要件 133)
                 if (JoinsUnitWithJapanese(units, table, i, j, unitAfterNumber, pending) || followsUnit && IsKanaWordAfterUnit(table.Raw(i, j) + (j == n ? pending : ""))) continue;
-                // 英単語のすぐ後ろの での は、固有名詞の Deno ではない (Zoom|deno が Enter でも英字のまま確定していた。要件 143)
-                if (!kanaInput && table.Raw(i, j) == "deno" && Memory?.Get("deno") is not true && (i > 0 ? char.IsAsciiLetter(units[i - 1].Raw[^1]) : !startsWord)) continue;
+                // 打った英字のすぐ後ろの での は、固有名詞の Deno ではない (Zoom|deno が Enter でも英字のまま確定していた。要件 143)。打ちかけの子音が続く denon は、別の語かもしれないので除く
+                if (!kanaInput && table.Raw(i, j) == "deno" && (j < n || pending.Length == 0) && Memory?.Get("deno") is not true &&
+                    (i > 0 ? units[i - 1].Raw is [.., var letter] && char.IsAsciiLetter(letter) : afterLetter)) continue;
                 // lan・laos・lagos は、泣き声や ふぁ などの形、長い英単語の頭なら、ここでは英語の区間にしない (要件 124)
                 if (!kanaInput && KeepsSmallKana(units, i, table.Raw(i, j) + (j == n ? pending : ""), j < n ? table.Raw(j, n) + pending : "", PrecededByEnglish(i) == true, final)) continue;
                 var english = kanaInput
@@ -1134,10 +1136,10 @@ public sealed partial class CompositionDetector
     /// </summary>
     private List<CompositionSegment> FindSpansAfterUnits(IReadOnlyList<CompositionUnit> units, string pending, bool? precedingEnglish, bool? followingEnglish, DetectionLevel level, bool englishSentence, bool kanaInput, bool final,
         HashSet<int>? japanesePunctuation = null, bool startsWord = true, string? precedingOpener = null, bool afterNewline = false, bool afterNumber = false,
-        bool codeApp = false, bool afterCommand = false, IReadOnlySet<int>? notNames = null)
+        bool codeApp = false, bool afterCommand = false, IReadOnlySet<int>? notNames = null, bool afterLetter = false)
     {
         List<CompositionSegment> Find(IReadOnlyList<CompositionUnit> typed) =>
-            FindSpans(typed, pending, precedingEnglish, followingEnglish, level, englishSentence, kanaInput, final, japanesePunctuation, startsWord, precedingOpener, afterNewline, afterNumber, codeApp, afterCommand, notNames);
+            FindSpans(typed, pending, precedingEnglish, followingEnglish, level, englishSentence, kanaInput, final, japanesePunctuation, startsWord, precedingOpener, afterNewline, afterNumber, codeApp, afterCommand, notNames, afterLetter);
         var segments = Find(units);
         if (kanaInput || CapitalUnitsJoined(units, pending, segments) is not { } joined) return segments;
         for (var tries = 0; tries < 2 && joined.Count > 0; tries++)

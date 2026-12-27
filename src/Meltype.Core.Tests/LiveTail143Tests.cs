@@ -135,7 +135,7 @@ internal static class LiveTail143Tests
     {
         Assert.Equal("きょうはのち", Typed("kyouhanoti").Showing, "notion の 4 文字目");
         Assert.Equal("きょうはの", Typed("kyouhanoti\b").Showing, "1 音 (ち) が消える");
-        foreach (var name in new[] { "nike", "jira", "ikea" }) Assert.True(!Typed("kyouha" + name).Showing!.Contains(name), name + ": Enter で確定するとおり、かなで見える");
+        foreach (var (name, kana) in new[] { ("nike", "にけ"), ("jira", "じら"), ("ikea", "いけあ") }) Assert.Equal("きょうは" + kana, Typed("kyouha" + name).Showing, name + ": Enter で確定するとおり、かなで見える");
     }
 
     /// <summary>英単語のすぐ後ろ (空白なし) の での は、Deno ではない。Enter でも Space でも英字のまま確定していた。</summary>
@@ -155,11 +155,17 @@ internal static class LiveTail143Tests
             var space = Typed(typed + " ", before);
             Assert.True(space.Host.Document.Length == 0 && space.Host.View is { Converting: true }, $"[{before}] {typed} + Space は、確定せずに変換を始める: 「{space.Host.Document}」");
         }
-        // 守り: 空白の後ろ・語だけ・名前の続き
-        foreach (var (typed, before, expected) in new[] { ("deno", null, "deno"), ("deno", "I use ", "deno"), ("deno", "npx ", "deno"), ("deno.json", null, "deno.json"), ("GitHub/deno", null, "GitHub/deno"), ("npm:deno", null, "npm:deno"), ("Zoomdenokaigi", null, "Zoomでのかいぎ") })
+        // 守り: 空白の後ろ・語だけ・名前の続きと、数字・記号を確定した、すぐ後ろ
+        foreach (var (typed, before, expected) in new[]
+        {
+            ("deno", null, "deno"), ("deno", "I use ", "deno"), ("deno", "npx ", "deno"), ("deno.json", null, "deno.json"), ("GitHub/deno", null, "GitHub/deno"), ("npm:deno", null, "npm:deno"), ("Zoomdenokaigi", null, "Zoomでのかいぎ"),
+            ("deno", "10", "deno"), ("deno", "win11", "deno"), ("deno", "#", "deno"), ("deno", "npm:", "deno"), ("deno", "GitHub/", "deno"), ("deno run", "https://", "deno run"),
+        })
         {
             Assert.Equal(expected, Typed(typed + "\n", before).Host.Document, $"[{before}] {typed}");
         }
+        // 守り: ターミナルは Enter を IME に渡さないので、前の行の語 (ls) が、すぐ前にあるように見える
+        Assert.Equal("deno", Typed("deno\n", "ls", k => k.CodeApp = true).Host.Document, "ターミナルの行の頭");
     }
 
     /// <summary>守り: かな入力 (JIS) は変えない。</summary>
@@ -172,15 +178,28 @@ internal static class LiveTail143Tests
         Assert.Equal("deno", k.Showing);
     }
 
-    /// <summary>守り: deno を英字と覚えさせた人は、語のすぐ後ろでも英字のまま。</summary>
+    /// <summary>守り: 英字と覚えさせた語は、そのまま。deno で始まる別の語 (denon) を覚えた人も変えない。</summary>
     [Test]
     public static void Req143_LearnedEnglish_IsKept()
     {
-        var memory = new LanguageMemory(null);
-        for (var i = 0; i < 3; i++) memory.Remember("deno", true);
-        CompositionTests.Detector.Memory = memory;
-        try { Assert.Equal("Zoomdeno", Typed("Zoomdeno").Showing, "英字と覚えさせた deno は、そのまま"); }
-        finally { CompositionTests.Detector.Memory = null; }
+        foreach (var (learned, typed, before, expected) in new (string, string, string?, string)[]
+        {
+            ("deno", "Zoomdeno", null, "Zoomdeno"), ("deno", "deno", "Zoom", "deno"),
+            ("denon", "Zoomdenon", null, "Zoomdenon"), ("denon", "denon", "Zoom", "denon"), ("denon", "kyouhadenon", null, "きょうはdenon"),
+        })
+        {
+            var memory = new LanguageMemory(null);
+            for (var i = 0; i < 3; i++) memory.Remember(learned, true);
+            CompositionTests.Detector.Memory = memory;
+            try
+            {
+                var k = Typed(typed, before);
+                Assert.Equal(expected, k.Showing, $"[{before}] {typed}");
+                k.Type("\n");
+                Assert.Equal(expected, k.Host.Document, $"[{before}] {typed} + Enter");
+            }
+            finally { CompositionTests.Detector.Memory = null; }
+        }
     }
 
     /// <summary>よく使う読み (readings.txt) + 助詞を「きょうは」の後ろに打って、見えている英字が、Enter で確定する英字より多くないか。</summary>
