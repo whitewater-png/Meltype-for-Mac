@@ -3861,7 +3861,7 @@ public sealed partial class CompositionController
         {
             case DisplayMode.HalfWidthAlphanumeric or DisplayMode.FullWidthAlphanumeric when !automatic.All(s => s.IsEnglish):
                 // 日本語の区間が 1 つだけ (英語の区間なし) のときだけ。混ざっていると、どの語を英語にしたいか決められない
-                if (automatic.Count == 1) RememberWord(raw, english: true);
+                if (automatic.Count == 1 && !IsKanaAfterEnglish(raw, _text.PrecedingTail)) RememberWord(raw, english: true);
                 break;
             case DisplayMode.Hiragana or DisplayMode.Katakana or DisplayMode.HalfWidthKatakana when automatic.Any(s => s.IsEnglish):
                 foreach (var segment in automatic.Where(s => s.IsEnglish)) RememberWord(segment.Raw, english: false);
@@ -4048,7 +4048,7 @@ public sealed partial class CompositionController
             if (replacement == body) return false;
             // 学習するのは、確定が日本語の区間 1 つだけのとき。英語と日本語が混ざった確定 (きょうはsushiです) は、どの語を覚えるか決められない (文全体を英字にするのは稀) ので学習しない
             // 変換して確定したなら日本語の文節が 1 つのときだけ (今日は|寒い のような文は覚えない)。変換しない確定は日本語の区間が 1 つなら覚える
-            var learnable = word.Raws is { English.Count: 0, Japanese.Count: 1, JapaneseWord: true };
+            var learnable = word.Raws is { English.Count: 0, Japanese.Count: 1, JapaneseWord: true } && !IsKanaAfterEnglish(word.Raws.Japanese[0], beforeBody);
             var learning = learnable ? _options.Languages?.RememberUndoable(word.Raws.Japanese[0], english: true, explicitChoice: true) : null;
             // 2 回ルール: よく使う日本語 (sushi・kyouha) は、はっきり英字にしても 1 回目は効かない。そのことを 1 回だけ知らせる (学習したときだけ)
             if (learning is not null && _options.Languages!.Get(word.Raws.Japanese[0].ToLowerInvariant()) != true) _toggleNotice = "もう一度英字にすると覚えます";
@@ -4537,12 +4537,18 @@ public sealed partial class CompositionController
         _correctable.Clear();
     }
 
+    /// <summary>
+    /// 英単語のすぐ後ろ (before の最後が英字か数字) に打った まで・でも・かな・ごと・だし・から・だね か (要件 147)。
+    /// 英字に直しても、その綴りを英語と覚えない (覚えると、日本語だけの asitamade まで「あしたmade」になる)。次に英単語を確定しても、英字に確定し直さない。
+    /// </summary>
+    private static bool IsKanaAfterEnglish(string raw, string? before) => CompositionDetector.IsKanaWordAfterDigits(raw) && CompositionDetector.EndsWithLetterOrDigit(before);
+
     /// <summary>選び直した文節を学習する (次に同じ読みを変換したとき最初の候補にする)。</summary>
     private void Learn()
     {
         if (_firstSoundCommitted) return;
         // 変換の候補から打ったままの英字 (api) を選んで確定したら、その語は次から英字にする (F10 と同じ)。
-        foreach (var clause in _clauses.Where(c => !IsClipboardChoice(c) && !c.IsEnglish && c.Changed && c.Raw is { } raw && c.Text == raw))
+        foreach (var clause in _clauses.Where((c, at) => !IsClipboardChoice(c) && !c.IsEnglish && c.Changed && c.Raw is { } raw && c.Text == raw && !IsKanaAfterEnglish(raw, at > 0 ? _clauses[at - 1].Text : _precedingText)))
         {
             RememberLanguage(clause.Raw!, english: true, explicitChoice: false);
         }
@@ -4799,7 +4805,8 @@ public sealed partial class CompositionController
         else if (!hadFixed && !fromToggle && TryRevertPairedInfinitive(raw, english, pendingRevert)) { /* 戻した。この語はふつうに日本語で確定する */ }
         else if (!hadFixed && !fromToggle) CorrectPreviousCommit(raw, english && !plainArgument, text);
         // 英語とも日本語とも読める語を、文脈を決めずに (選び直さずに) 確定したときだけ、後で確定し直せるようにしておく。
-        if (!hadFixed && !fromToggle && !chosen && !afterFirstSound && !commandName && _detector.IsAmbiguousWord(raw))
+        // 英単語のすぐ後ろの でも・まで は、くっつけて打ったことで日本語と決まっている (Zoom の後の でも を、次の Google に合わせて demo に戻さない。要件 147)。
+        if (!hadFixed && !fromToggle && !chosen && !afterFirstSound && !commandName && _detector.IsAmbiguousWord(raw) && (english || !IsKanaAfterEnglish(raw, _precedingText)))
         {
             // 前の語の後に Space で区切って続けたときだけつなげる (それ以外は新しい並び)。
             if (_correctable.Count > 0 && !_correctable[^1].SpaceIntended) ClearCorrectable();
