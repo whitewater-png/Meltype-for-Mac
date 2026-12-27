@@ -174,7 +174,7 @@ public sealed partial class CompositionDetector
         // 一覧の英単語だけか、英単語 + 助詞 (1Take・5Pin|が) は英語。3D|いめーじ・4K|あにめ のような決まった数字の組なら、長い語は日本語
         if (listed <= 1.55 && !follow.StartsWithSuffixWord && !(run.Typical && (run.LongVowel || follow.FirstLength >= 3))) return false;
         // 英単語 + 知っている日本語の語 (5Page|かった・3Stage|つくる) も英語。単位の後ろが 1 語で読める形 (5G|あんてな) と、よく続く語は日本語
-        if (!follow.StartsWithSuffixWord && follow.Cost > 1.5 && StartsWithListedWordThenJapanese(text)) return false;
+        if (!follow.StartsWithSuffixWord && follow.Cost > 1.4 && StartsWithListedWordThenJapanese(text)) return false;
         // 子音 + 母音 + n の 3 文字 (1Van|を・3Gen) は名前とみる。n を 2 回打てば 2M|えん
         if (vowel && !follow.StartsWithSuffixWord && text is [_, _, 'n', ..] && (text.Length == 3 || text[3] is not ('n' or 'y') && !IsVowelLetter(text[3]) && AfterEnglish(LowerLetters(text[3..])).Cost <= 0.55)) return false;
         // 一覧の英単語から始まらなければ単位。ただし、後ろが読めないとき (2Pac) は一覧の英単語 (4K|usb・5G|encoder) が続くときだけ。
@@ -193,9 +193,13 @@ public sealed partial class CompositionDetector
         var word = text[..1] + LowerLetters(text[1..]);
         for (var length = Math.Min(word.Length - 1, 20); length >= 4; length--)
         {
-            if (!IsBundledEnglishWord(word[..length].ToLowerInvariant())) continue;
+            // khaki は、4K|は|きれい がふだんの文なので見ない
+            if (word[..length].ToLowerInvariant() is var listed && (listed == "khaki" || !IsBundledEnglishWord(listed))) continue;
             var (kana, broken, _) = ReadLetters(word[length..], final: true, longVowel: false);
-            if (!broken && kana.Length >= 2 && FollowOf(kana, true, NoWords, NoWords) is { Unknown: false, OnlyPrefix: false }) return true;
+            if (broken || kana.Length < 2) continue;
+            // 5Score|ください・5Score|め|だよ は、よく使う語の一覧に無い続き。3Store|に|する は、助詞 + 語
+            if (UnitWordLists.AfterName.Any(w => kana.StartsWith(w, StringComparison.Ordinal))) return true;
+            if (FollowOf(kana, true, NoWords, NoWords) is { Unknown: false, OnlyPrefix: false } || FollowOf(kana, true, UnitWordLists.SuffixesAfterEveryUnit, NoWords) is { FirstIsSuffix: true, Unknown: false }) return true;
         }
         return false;
     }
@@ -531,7 +535,7 @@ public sealed partial class CompositionDetector
         var pending = j == units.Count ? tail : "";
         var whole = (Raw(units, start, j) + tail).ToLowerInvariant();
         var part = whole[Raw(units, start, start + 1).Length..];
-        if (whole.Length > 2 && IsBundledEnglishWord(whole) && FollowOf(KanaRun(units, start + 1, pending, out _), true, char.ToLowerInvariant(units[start].Raw[0])) is { StartsWithSuffixWord: false, Cost: > 1.5 } &&
+        if (whole.Length > 2 && IsBundledEnglishWord(whole) && FollowOf(KanaRun(units, start + 1, pending, out _), true, char.ToLowerInvariant(units[start].Raw[0])) is { StartsWithSuffixWord: false, Cost: > 1.4 } &&
             StartsWithListedWordThenJapanese(Raw(units, start, units.Count))) return true;
         if (whole.Length > 2 && IsBundledEnglishWord(whole)) return !ReadsAsJapaneseAfterUnit(units, start + 1, j, pending, fromJapanese: false);
         if (part.Length > 3 && Memory?.Get(part) is true) return true;

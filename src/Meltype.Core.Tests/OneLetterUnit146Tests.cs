@@ -193,7 +193,7 @@ internal static class OneLetterUnit146Tests
         }) Assert.Equal(expected, Commit(typed), typed);
         WithMacSpellChecker(() =>
         {
-            foreach (var (typed, expected) in new[] { ("iPhone16Prokatta", "iPhone16Proかった"), ("16Prokatta", "16Proかった"), ("2Penkatta", "2Penかった"), ("5Prosatsuei", "5Proさつえい"), ("15prokatta", "15proかった"), ("60Prokuga", "60Pろくが"), ("30prokuga", "30pろくが"), ("iPhone16Minikana", "iPhone16Miniかな") }) Assert.Equal(expected, Commit(typed), typed);
+            foreach (var (typed, expected) in new[] { ("iPhone16Prokatta", "iPhone16Proかった"), ("16Prokatta", "16Proかった"), ("5Scorekudasai", "5Scoreください"), ("3Datekudasai", "3Dateください"), ("5Scoremedayo", "5Scoreめだよ"), ("5Skinnisuru", "5Skinにする"), ("4Khakirei", "4Kはきれい"), ("2Penkatta", "2Penかった"), ("5Prosatsuei", "5Proさつえい"), ("15prokatta", "15proかった"), ("60Prokuga", "60Pろくが"), ("30prokuga", "30pろくが"), ("iPhone16Minikana", "iPhone16Miniかな") }) Assert.Equal(expected, Commit(typed), typed);
         });
         // カラーコード・タグは単位ではない
         Assert.Equal("#1っふぁ", Commit("#1ffa"));

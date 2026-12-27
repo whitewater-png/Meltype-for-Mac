@@ -106,7 +106,10 @@ internal static class UnitWordLists
     public static readonly string[] SpelledUnits = ["ぎが", "めが", "てら", "きろ", "ぺいじ"];
 
     /// <summary>数字の後ろに続く、型番の語 (iPhone13Mini・5Studio)。</summary>
-    public static readonly string[] NameWords = ["Mini", "Vita", "Tele", "Studio"];
+    public static readonly string[] NameWords = ["Mini", "Vita", "Tele", "Studio", "Skin"];
+
+    /// <summary>大文字で始まる名前の後ろによく来るのに、よく使う語の一覧に無い続き (5Score|ください)。</summary>
+    public static readonly string[] AfterName = ["ください", "ござい", "めだ", "めの", "めは", "めで"];
 
     /// <summary>
     /// 名前 + 数字の後ろ (iPhone16・M4・PS5) だけで、型番の続きとみる語。
