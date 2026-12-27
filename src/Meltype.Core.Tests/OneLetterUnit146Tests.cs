@@ -143,6 +143,16 @@ internal static class OneLetterUnit146Tests
         }
     }
 
+    /// <summary>カタカナの単位と数えることば + 助詞 は、4k・24p のような決まった数字の後ろでも日本語 (査読で見つけた)。</summary>
+    [Test]
+    public static void Req146_SpelledUnitsAndCountersWithParticles_Stay()
+    {
+        CheckUnchanged("カタカナの単位", from number in new[] { "3", "4", "5", "8", "10", "24", "30", "60", "100" } select (number, ""),
+            [.. from unit in Words("ぎが めが てら きろ ぺいじ") from tail in Words("いった いける いれた いいよ いくら いきたい いどう いんすとーる いじょう いらない が の で から がほしい") select unit + tail]);
+        CheckUnchanged("数えることば + 助詞", from number in new[] { "2", "3", "4", "5", "8", "24", "30", "60", "100", "1080" } select (number, ""),
+            [.. from counter in Counters where counter.Length >= 2 from tail in Words("が の は も に で を から まで がすき がない のしけん しか だけ") select counter + tail]);
+    }
+
     [Test]
     public static void Req146_ModelNamesAndUrls()
     {
@@ -150,6 +160,11 @@ internal static class OneLetterUnit146Tests
             ("A7Siii", "A7Siii"), ("A17Prode", "A17Proで"), ("RTX4070Tikara", "RTX4070Tikara"), ("ps5wokaitai", "ps5をかいたい"), ("RTX4090gahoshii", "RTX4090がほしい"), ("Chrome131defuguai", "Chrome131でふぐあい"),
             ("2lion", "2lion"), ("3steps", "3steps"), ("2pageswo", "2pagesを"), ("5chde", "5chで"));
         foreach (var typed in new[] { "https://example.jp/4Kmade", "https://example.com/5Gtaiou", "C:/work/5Gkaisen", "/tmp/100mmade" }) Assert.Equal(typed, Commit(typed), typed);
+        // Mini・Vita は同梱の一覧に無いので、macOS の答えがあるときだけ助詞と分かれる
+        WithMacSpellChecker(() =>
+        {
+            foreach (var (typed, expected) in new[] { ("iPhone13Minide", "iPhone13Miniで"), ("M4Minito", "M4Miniと"), ("RS3Minitaiou", "RS3Miniたいおう") }) Assert.Equal(expected, Commit(typed), typed);
+        });
         // カラーコード・タグは単位ではない
         Assert.Equal("#1っふぁ", Commit("#1ffa"));
         Assert.Equal("#4Kmお", Commit("#4Kmo"));
@@ -356,7 +371,7 @@ internal static class OneLetterUnit146Tests
         つ こ にん めい かい ばん ど ほん ぼん ぽん まい さつ だい ひき びき ぴき わ とう けん げん そく ちゃく つう てん もん く じ じかん ふん ぷん びょう にち しゅう しゅうかん かげつ がつ ねん せいき さい ちょうめ ばんち ごう しつ せき せん ほ ぽ はく ぱく はつ ぱつ そう つい かいてん
         ばい はい ぱい たく ごうしつ さら ぜん きれ つぶ はこ くみ せっと ぺーじ ぎょう れつ だん しゅるい とおり かこく かしょ きょく さく まく しょう へん かん じょう こう もじ しゅ けた わり ぶ えん どる まん おく ちょう ひゃく ぽいんと しゃ きろ ぐらむ とん りっとる わっと めーとる せんち みり
         しょく ひょう ぱーせんと せい ぐみ ぐち ぐん げつ だて どおり どり ばこ ぶくろ びん ぞく べん たい きゃく びょうかん きょう けい ふくろ たば へや
-        がい ば まんにん だーす てき ぱこ ぺん ご ぶんのいち ぶんかつ りん びゃく ぴゃく めが ぎが てら ぼると いんち ぷく ひょうさ ぴょう がっき き ばしら ぞう ますめ
+        がい ば まんにん だーす てき ぱこ ぺん ご ぶんのいち ぶんかつ りん びゃく ぴゃく めが ぎが てら ぼると いんち ぷく ひょうさ ぴょう がっき き ばしら ぞう ますめ ぴん きゅう
         """);
 
     /// <summary>数えることばと、その続き (3秒後・3個送った・2度来て) は、変わらない。</summary>

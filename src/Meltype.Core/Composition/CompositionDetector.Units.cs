@@ -146,6 +146,8 @@ public sealed partial class CompositionDetector
     private bool IsLoneCapitalUnit(UnitRun run, UnitFollow follow, bool vowel, bool same)
     {
         var (text, letter, next) = (run.Text, run.Letter, run.Text[1]);
+        // iPhone13Mini・PS5Vita のような型番の続きは、後ろが何でも英語
+        if (UnitWordLists.NameWords.Any(w => text.StartsWith(w, StringComparison.Ordinal))) return false;
         // 大文字の後ろの同じ子音 (4Kkara) は っ ではない。L|kan・L|to も ゕ・っ ではない
         if (same || letter == 'l' && next is 'k' or 't' && !follow.Broken) return true;
         var listed = ListedWordCost(text);
@@ -175,6 +177,9 @@ public sealed partial class CompositionDetector
         // かな 1 音 + ー (3|ふぇーず・24|ほーる・3|ゔぁーじょん) は、カタカナ語の頭。続き (ず・る) を見て決め直せないので、日本語のままにする
         if (run.LongVowel && IsLongSound(kana)) return false;
         if (kana.StartsWith('っ') && letter is 'k' or 's' or 't' or 'p' && IsSokuonCounter(kana[1..], run, follow, growing)) return false;
+        // 5|ぎが|いける: カタカナの単位で始まる読みは、後ろが何でも日本語。8|きゅう|が・24|ぴん|が: 2 文字以上の数えることば + 助詞 も
+        if (UnitWordLists.SpelledUnits.Any(w => kana.StartsWith(w, StringComparison.Ordinal)) ||
+            UnitWordLists.Counters.Any(c => c.Length >= 2 && kana.Length > c.Length && kana.StartsWith(c, StringComparison.Ordinal) && NounEndings.Any(w => kana.AsSpan(c.Length).StartsWith(w)))) return false;
         if (!broken && IsUnitFirstWord(run)) return true;
         if (!follow.Natural || !follow.FirstIsSuffix && follow.FirstLength < 2) return false;
         // 英単語を根拠に分けるのは、読めない英字が残るときだけ (8|かさなって を 8k|asana|って、3|ふぉんと を 3f|onto にしない)
