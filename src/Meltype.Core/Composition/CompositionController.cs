@@ -1296,7 +1296,7 @@ public sealed partial class CompositionController
                 // chosen は文節を見ない: 固定した文節を含む確定は CommitText が確定し直しを記録しない。Esc で戻った後の古い文節で誤って真にしない (R45 任意 1)
                 // 打ち直しの後ろに残した文節 (本家 #972) も確定に含める (CommitText は _retypeSuffix を捨てるので、ここで足す)。
                 // 後ろに日本語があれば、この確定は英語で終わっていない (Commit() と同じ補正。次の数字だけの Space を「英文の後ろ」と誤らない。Q18)
-                else if (EndsWithEnglish(final: true) && !_text.IsLoneNArgument) CommitText(TakeFixedClauses() + FixEnglishTypo(_text.RenderSegments(final: true, _options.LiveConversion() ? Convert : null)) + SuffixText + " ", english: !SuffixHasJapanese, _text.TypedRaw, ChosenByUser(clausesInUse: false), hasEnglish: true, hasJapanese: SuffixHasJapanese || _text.Segments(final: true).Any(s => !s.IsEnglish), SegmentRaws(converting: false));
+                else if (EndsWithEnglish(final: true) && !_text.IsLoneNArgument) CommitText(TakeFixedClauses() + FixEnglishTypo(_text.RenderSegments(final: true, _options.LiveConversion() ? ConvertBeforeEnglish : null)) + SuffixText + " ", english: !SuffixHasJapanese, _text.TypedRaw, ChosenByUser(clausesInUse: false), hasEnglish: true, hasJapanese: SuffixHasJapanese || _text.Segments(final: true).Any(s => !s.IsEnglish), SegmentRaws(converting: false));
                 else if (_text.Mode == DisplayMode.Auto && _detector.IsEnglishAtWordEnd(_text.Raw, _options.Level())) CommitText(TakeFixedClauses() + FixEnglishTypo(_text.Raw) + SuffixText + " ", english: !SuffixHasJapanese, _text.Raw, ChosenByUser(clausesInUse: false), hasEnglish: true, hasJapanese: SuffixHasJapanese);
                 else
                 {
@@ -2187,7 +2187,9 @@ public sealed partial class CompositionController
             List<Clause> japanese;
             // 後ろに英字などの区間が続くなら、この区間の右は入力欄の後ろの文字ではない
             var more = segments.Skip(s + 1).Any(x => x.IsEnglish ? x.Raw.Length > 0 : x.Kana.Length > 0);
-            try { japanese = WithoutRightContext(more, () => ConvertJapanese(segment.Kana)); }
+            // すぐ前の文字 (確定済みの文字と、この入力の前の区間) も伝える。5kg|だけ の だけ を、前に語がある助詞として変換する (要件 144)
+            var before = (PrecedingForConversion ?? "") + string.Concat(clauses.Select(c => c.Text));
+            try { japanese = WithTypedBefore(before, () => WithoutRightContext(more, () => ConvertJapanese(segment.Kana))); }
             finally { _offerEngineClause = false; }
             // 英語の区間のすぐ後ろの数字 (file1) には、数字だけで覚えた変換 (1 → ①) を使わない (要件 141)
             MarkAfterEnglish(japanese, s > 0 && segments[s - 1].IsEnglish);
@@ -2320,7 +2322,12 @@ public sealed partial class CompositionController
                 if (i < kana.Length && keep[i] == keep[start]) continue;
                 var run = kana[start..i];
                 if (keep[start]) result.Add(new Clause(run, false, fullCandidates ? Distinct([run, .. _options.Candidates?.Lookup(run) ?? [], CompositionText.ToFullWidth(run)]) : [run]));
-                else result.AddRange(WithoutRightContext(i < kana.Length, () => ConvertJapaneseCore(run, fullCandidates)));
+                else
+                {
+                    // 英字・記号つきの数字のすぐ後ろ (5kg|だけ) には、前に語があることを伝える (要件 144)
+                    var before = _typedBefore + kana[..start];
+                    result.AddRange(WithTypedBefore(before, () => WithoutRightContext(i < kana.Length, () => ConvertJapaneseCore(run, fullCandidates))));
+                }
                 start = i;
             }
             return result;
@@ -2337,8 +2344,8 @@ public sealed partial class CompositionController
             at += reading.Length;
             if (word is null)
             {
-                // 登録語で割った途中の部分の右は、続きの読み (入力欄の後ろの文字ではない)
-                clauses.AddRange(WithoutRightContext(at < kana.Length, () => ConvertWithEngine(reading, fullCandidates)));
+                // 登録語で割った途中の部分の右は、続きの読み (入力欄の後ろの文字ではない)。登録語のすぐ後ろ (食事|だけ) には、前に語があることを伝える (要件 144)
+                clauses.AddRange(WithTypedBefore(start == 0 ? _typedBefore : AfterRegisteredWord, () => WithoutRightContext(at < kana.Length, () => ConvertWithEngine(reading, fullCandidates))));
                 continue;
             }
             var clause = fullCandidates || _hiddenConversions.Contains(reading, word)
@@ -2520,12 +2527,13 @@ public sealed partial class CompositionController
                 if (previous.Length > 0) _chunkContext = (true, ContextOf(previous));
                 // 右文脈 (キャレットの後ろの文字) は最後の区切りだけ。途中の区切りの右は続きの読みで、入力欄の後ろの文字ではない
                 var chunkFailed = false;
-                var converted = WithoutRightContext(index < chunks.Count - 1, () =>
+                // 前の語 (5kg) のすぐ後ろは、最初の区切りだけ (要件 144)
+                var converted = WithTypedBefore(index == 0 ? _typedBefore : "", () => WithoutRightContext(index < chunks.Count - 1, () =>
                 {
                     var result = ConvertWithEngineOnce(chunk, out var f, fullCandidates);
                     chunkFailed = f;
                     return result;
-                });
+                }));
                 failed |= chunkFailed;
                 clauses.AddRange(converted);
                 previous += string.Concat(converted.Select(c => c.Text));
@@ -2550,6 +2558,24 @@ public sealed partial class CompositionController
         try { return convert(); }
         finally { _notLastChunk = false; }
     }
+
+    /// <summary>今変換している読みのすぐ前の文字 (要件 144)。英数字の語か登録した語で終わるときだけ、読みの頭の助詞の変換に使う (<see cref="ConvertAfterTypedWord"/>)。</summary>
+    private string _typedBefore = "";
+
+    /// <summary>登録した語のすぐ後ろを表す <see cref="_typedBefore"/>。漢字の語 (香坂) も、英字の語と同じに扱う。</summary>
+    private const string AfterRegisteredWord = "A";
+
+    /// <summary>convert の間、変換する読みのすぐ前の文字を before にする。</summary>
+    private T WithTypedBefore<T>(string before, Func<T> convert)
+    {
+        var outer = _typedBefore;
+        _typedBefore = before;
+        try { return convert(); }
+        finally { _typedBefore = outer; }
+    }
+
+    /// <summary>ライブ変換と確定で、今変換している区間のすぐ前の文字 (確定済みの文字と、この入力の前の区間)。</summary>
+    private string TextBeforeConverting => (PrecedingForConversion ?? "") + _text.ConvertingAfter;
 
     /// <summary>この長さ (文字数) を超える読みは区切って変換する。</summary>
     internal const int ConvertChunkLength = 50;
@@ -2650,6 +2676,9 @@ public sealed partial class CompositionController
         // 文節に区切れなかったときは、全体を 1 文節にする。この 1 文節は変換エンジンの区切りではない (failed で呼び出し元に知らせる)
         failed = parts is null;
         parts ??= [new ConversionClause(kana, _converter.Convert(kana) ?? kana)];
+        // 単位・英単語・登録した語のすぐ後ろの助詞は、前に語があると伝えて頼み直した答えを使う (5kg竹 → 5kgだけ。要件 144)
+        TypedWordFollower? follower = null;
+        if (!failed) parts = ConvertAfterTypedWord(kana, parts, out follower) ?? parts;
         // 読み全体が補助辞書・絵文字の辞書の語 (かんがえるかお → 🤔) なら、文節に分けずに 1 つの文節にして候補を出す。
         if (parts.Count > 1 && _options.Candidates?.Contains(kana) == true)
         {
@@ -2669,7 +2698,10 @@ public sealed partial class CompositionController
             var surrounding = (PrecedingForConversion ?? "") + others + (_followingText ?? "");
             // 数字のすぐ後ろの かける・わる は × ÷ (3かける4 → 3×4)。覚えた変換より優先する。たす・ひく などは記号を候補の 2 番目に足す (本家 #321・#293)
             var math = AddMathSymbol(clauses, i);
-            var preferred = math ?? _options.ContextRules?.Choose(clauses[i].Reading, surrounding) ?? _options.History?.Get(clauses[i].Reading);
+            // 助詞と決めた文節 (16GB|しか) には、同じ読みで覚えた変換 (しか → 鹿) を使わない。使ってよい覚えた変換 (迄・紗英) は TypedWordFollower の表にある (要件 144)
+            var learned = _options.History?.Get(clauses[i].Reading);
+            if (i == 0 && learned is not null && follower?.PrefersLearned(learned) == false) learned = null;
+            var preferred = math ?? _options.ContextRules?.Choose(clauses[i].Reading, surrounding) ?? learned;
             // 変換エンジンは、文節が「から」だけだと記号 (～) にしてしまう。記号だけの変換結果は、ひらがなの後ろに回す。
             preferred ??= IsSymbolOnly(clauses[i].Text) && clauses[i].Reading.All(c => c is >= 'ぁ' and <= 'ゖ') ? clauses[i].Reading : null;
             // 英単語に挟まれて助詞だけの文節になると、変換エンジンは漢字にしてしまう (github + に + push → 二)。助詞はかなのまま。
@@ -2685,6 +2717,49 @@ public sealed partial class CompositionController
             if (preferred is not null) Prefer(clauses[i], preferred);
         }
         return clauses;
+    }
+
+    /// <summary>
+    /// 単位・英単語・登録した語のすぐ後ろの助詞 (5kg|だけ) の答え (要件 144)。parts (今の答え) のままでよければ null。
+    /// 変換エンジンは前に語があることを知らず、単独の語 (竹) と答える。読みの頭に英字を 1 文字付けて頼み直すと、語の後ろの助詞と読む。
+    /// 頼み直した答えは、決めた助詞で始まるときだけ使う (いつも使うと、早く起きる → は約起きる のように、関係のない文が崩れる)。決まりは <see cref="TypedWordFollower"/>。
+    /// Zenzai が ON のときは、変換エンジンが前の文字を見て答えるので、何もしない。
+    /// </summary>
+    /// <param name="follower">1 つ目の文節が助詞と決まったときの、その決まり。</param>
+    private IReadOnlyList<ConversionClause>? ConvertAfterTypedWord(string kana, IReadOnlyList<ConversionClause> parts, out TypedWordFollower? follower)
+    {
+        follower = null;
+        var before = TypedWordFollower.Before(_typedBefore);
+        if (before == TypedWord.None || parts.Count == 0 || _options.WideConversionContext()) return null;
+        // 答えは、見える形で比べる: 助詞だけの文節 (間で) は、後の決まり (Particles) で かな (まで) になる
+        static string Shown(IEnumerable<ConversionClause> clauses) => string.Concat(clauses.Select(c => Particles.Contains(c.Reading) ? c.Reading : c.Text));
+        var shown = Shown(parts);
+        if (TypedWordFollower.Find(kana, shown, before) is not { } found) return null;
+        if (found.IsAnswer(shown))
+        {
+            follower = found;
+            return null;
+        }
+        if (found.KeepsShown(shown, before)) return null;
+        if (EngineClauses(TypedWordHead + kana, null) is not { } asked || WithoutHead(asked, TypedWordHead) is not { Count: > 0 } answer) return null;
+        if (!found.Accepts(Shown(answer), before)) return null;
+        follower = found;
+        return answer;
+    }
+
+    /// <summary>頼み直すときに、読みの頭に付ける字。打った語をそのまま付けると、数字で終わる語 (h264・iphone15) の後ろで 岳・子か になるので、いつも同じ英字にする。</summary>
+    private const string TypedWordHead = "A";
+
+    /// <summary>head を付けて頼んだ答えから、head の分を外す (Aだけ=Aだけ → だけ=だけ、A=A|しかない=しかない → しかない=しかない)。head が別の字に変わっていて外せなければ null。</summary>
+    private static List<ConversionClause>? WithoutHead(IReadOnlyList<ConversionClause> clauses, string head)
+    {
+        if (clauses.Count == 0) return null;
+        var first = clauses[0];
+        var text = NormalizeHalfWidth(first.Text, first.Reading);
+        if (!first.Reading.StartsWith(head, StringComparison.Ordinal) || !text.StartsWith(head, StringComparison.Ordinal)) return null;
+        // 頭だけの文節なら捨てる
+        if (first.Reading.Length == head.Length) return text.Length == head.Length ? [.. clauses.Skip(1)] : null;
+        return [new ConversionClause(first.Reading[head.Length..], text[head.Length..]), .. clauses.Skip(1)];
     }
 
     /// <summary>
@@ -3557,6 +3632,14 @@ public sealed partial class CompositionController
         return converted;
     }
 
+    /// <summary>英字で終わる入力 (100mldake200ml) を Space で確定するときの、日本語の区間の変換。<see cref="Convert"/> の答えのうち、前の語のすぐ後ろの助詞だけを直す (要件 144)。</summary>
+    private string ConvertBeforeEnglish(string kana)
+    {
+        var converted = Convert(kana);
+        var parts = WithTypedBefore(TextBeforeConverting, () => ConvertAfterTypedWord(kana, [new ConversionClause(kana, converted)], out _));
+        return parts is null ? converted : string.Concat(parts.Select(p => NormalizeHalfWidth(p.Text, p.Reading)));
+    }
+
     /// <summary>
     /// ライブ変換を始める長さの判定用の文字数。かな・ー・数字・英字など文字として読めるものを数え、記号 (～ ! ? . ！ ？ 。 など) は数えない。
     /// (な～～～ のように記号で 4 文字に届いたものを変換しないため。12がつ・100えん のように数字を含む読みは数える。)
@@ -3579,14 +3662,16 @@ public sealed partial class CompositionController
         if (LengthForLiveConversion(kana) < LiveConversionMinLength) return kana;
         DropCachesIfLearned();
         // 英語の区間のすぐ後ろかも鍵に入れる: 同じ読みでも、1womiru (①を見る) と file1womiru (file1を見る) で答えが違う (要件 141)
-        var key = string.Join("\u0001", kana, PrecedingForConversion, _followingText, _options.History?.Version, _options.UserDictionary?.Version, _text.ConvertingAfterEnglish);
+        // すぐ前の語も鍵に入れる: 同じ英語の区間の後ろでも、iphonekuraidesu (iphone暗いです) と 100mlkuraidesu (100mlくらいです) で答えが違う (要件 144)
+        var before = TextBeforeConverting;
+        var key = string.Join("\u0001", kana, PrecedingForConversion, _followingText, _options.History?.Version, _options.UserDictionary?.Version, _text.ConvertingAfterEnglish, TypedWordFollower.Tail(before));
         if (_liveCache.TryGetValue(key, out var cached))
         {
             _liveClauseSink?.AddRange(cached.Clauses);
             return cached.Text;
         }
         // ライブ変換の表示では第 1 候補だけを使う。文節ごとの候補一覧 (JapaneseCandidates / 単独の Convert) は Space で変換に入るときに作る。
-        var clauses = MarkAfterEnglish(ConvertJapaneseCore(kana, fullCandidates: false), _text.ConvertingAfterEnglish);
+        var clauses = MarkAfterEnglish(WithTypedBefore(before, () => ConvertJapaneseCore(kana, fullCandidates: false)), _text.ConvertingAfterEnglish);
         var converted = string.Concat(clauses.Select(c => c.Text));
         if (_liveCache.Count > 256) _liveCache.Clear();
         _liveCache[key] = (converted, clauses);
