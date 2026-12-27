@@ -288,9 +288,10 @@ public sealed partial class CompositionDetector
     /// <param name="afterNewline">キャレットの前が行頭か (最後の改行の後ろが空白・タブ・全角空白だけ。<see cref="IsNewlineAfter"/>)。前の行の英語は、オプションの「直前が英語」にしない。</param>
     /// <param name="codeApp">コード系アプリか。パスと、コマンドの後ろの 名前.拡張子 (要件 137) の見方が変わる。</param>
     /// <param name="afterCommand">コード系アプリで、キャレットの前が英語の語と空白か (cat |kekka.csv)。</param>
+    /// <param name="afterLetter">キャレットの前の文字が英字か (Zoom|deno)。すぐ後ろの deno を での と読む (要件 143)。</param>
     public IReadOnlyList<CompositionSegment> Segment(IReadOnlyList<CompositionUnit> units, string pending, bool? precedingEnglish = null, bool? followingEnglish = null,
         DetectionLevel level = DetectionLevel.Balanced, bool englishSentence = false, bool kanaInput = false, bool final = false, bool startsWord = true, string? precedingOpener = null, bool afterNewline = false, bool afterNumber = false,
-        bool codeApp = false, bool afterCommand = false)
+        bool codeApp = false, bool afterCommand = false, bool afterLetter = false)
     {
         // 先頭の z + h/j/k/l の矢印 (zh = ←) は、英語かどうかを判定せず日本語の区間にする。
         // (macOS のスペルチェッカーは zh を英単語と答えるので、判定に回すと矢印が元の綴りに戻る。先頭の zhang・zlib は CompositionText が矢印を取り消して英字に戻す)
@@ -312,10 +313,10 @@ public sealed partial class CompositionDetector
         // notNames: 名前.拡張子 (要件 137) を探さない所
         List<CompositionSegment> Find(IReadOnlySet<int>? notNames)
         {
-            var spans = FindSpansAfterUnits(units, pending, precedingEnglish, followingEnglish, level, englishSentence && precedingEnglish == true, kanaInput, final, startsWord: startsWord, precedingOpener: precedingOpener, afterNewline: afterNewline, afterNumber: afterNumber, codeApp: codeApp, afterCommand: afterCommand, notNames: notNames);
+            var spans = FindSpansAfterUnits(units, pending, precedingEnglish, followingEnglish, level, englishSentence && precedingEnglish == true, kanaInput, final, startsWord: startsWord, precedingOpener: precedingOpener, afterNewline: afterNewline, afterNumber: afterNumber, codeApp: codeApp, afterCommand: afterCommand, notNames: notNames, afterLetter: afterLetter);
             // 英語の後ろの , . は半角にしたが、すぐ後ろに日本語が続いた (Ok,konnna → Ok、こんな) なら、日本語の文の句読点にして分け直す。
             return !kanaInput && PunctuationBeforeJapanese(units, spans) is { } japanesePunctuation
-                ? FindSpansAfterUnits(units, pending, precedingEnglish, followingEnglish, level, englishSentence && precedingEnglish == true, kanaInput, final, japanesePunctuation, startsWord, precedingOpener, afterNewline, afterNumber, codeApp, afterCommand, notNames)
+                ? FindSpansAfterUnits(units, pending, precedingEnglish, followingEnglish, level, englishSentence && precedingEnglish == true, kanaInput, final, japanesePunctuation, startsWord, precedingOpener, afterNewline, afterNumber, codeApp, afterCommand, notNames, afterLetter)
                 : spans;
         }
         var segments = Find(null);
@@ -508,7 +509,7 @@ public sealed partial class CompositionDetector
 
     private List<CompositionSegment> FindSpans(IReadOnlyList<CompositionUnit> units, string pending, bool? precedingEnglish, bool? followingEnglish, DetectionLevel level, bool englishSentence, bool kanaInput, bool final,
         HashSet<int>? japanesePunctuation = null, bool startsWord = true, string? precedingOpener = null, bool afterNewline = false, bool afterNumber = false,
-        bool codeApp = false, bool afterCommand = false, IReadOnlySet<int>? notNames = null)
+        bool codeApp = false, bool afterCommand = false, IReadOnlySet<int>? notNames = null, bool afterLetter = false)
     {
         var n = units.Count;
         var segments = new List<CompositionSegment>();
@@ -642,6 +643,9 @@ public sealed partial class CompositionDetector
                     !IsParticle(segments[^1].Raw.ToLowerInvariant())) continue;
                 // 単位の文字と、その後ろの日本語をつないだ綴り (cc|ba、g|o|to、s|ha) は英語の区間にしない。単位のすぐ後ろの made・demo・goto は まで・でも・ごと (要件 133)
                 if (JoinsUnitWithJapanese(units, table, i, j, unitAfterNumber, pending) || followsUnit && IsKanaWordAfterUnit(table.Raw(i, j) + (j == n ? pending : ""))) continue;
+                // 打った英字のすぐ後ろの での は、固有名詞の Deno ではない (Zoom|deno が Enter でも英字のまま確定していた。要件 143)。打ちかけの子音が続く denon は、別の語かもしれないので除く
+                if (!kanaInput && table.Raw(i, j) == "deno" && (j < n || pending.Length == 0) && Memory?.Get("deno") is not true &&
+                    (i > 0 ? units[i - 1].Raw is [.., var letter] && char.IsAsciiLetter(letter) : afterLetter)) continue;
                 // lan・laos・lagos は、泣き声や ふぁ などの形、長い英単語の頭なら、ここでは英語の区間にしない (要件 124)
                 if (!kanaInput && KeepsSmallKana(units, i, table.Raw(i, j) + (j == n ? pending : ""), j < n ? table.Raw(j, n) + pending : "", PrecededByEnglish(i) == true, final)) continue;
                 // 1 文字の単位のすぐ後ろの、一覧の英単語 (4K|monitor|を)。手動のときは、今までどおり英字にしない (要件 146)
@@ -657,7 +661,8 @@ public sealed partial class CompositionDetector
                         unreadable: table.HasUnreadable(i, j) || EndsWithLoneSokuon(units, j), next: j < n ? units[j].Raw + (j + 1 == n ? pending : "") : null,
                         // 略語の形の語 (api) + の + 英単語 (apinoerror)。先に安い条件 (の・残りの長さ) を見てから文字列を作る (長い文で遅くしない)
                         noThenEnglish: j + 1 < n && !symbolsAfter && units[j].Raw == "no" && table.Length(j + 1, n, pending) >= 3 &&
-                            IsSpelledAcronym(table.Raw(i, j).ToLowerInvariant()) && IsEnglishWordAfterNo(table.Raw(j + 1, n) + pending));
+                            IsSpelledAcronym(table.Raw(i, j).ToLowerInvariant()) && IsEnglishWordAfterNo(table.Raw(j + 1, n) + pending),
+                        startsWord: i == 0 ? startsWord : IsWordBoundaryRaw(units[i - 1].Raw));
                 if (english)
                 {
                     found = j;
@@ -1005,15 +1010,16 @@ public sealed partial class CompositionDetector
     /// <param name="unreadable">区間にローマ字として読めなかった英字がある (zoom + de の m、bug + wo の g)。</param>
     /// <param name="endsWord">区間の後ろが記号だけ (let's go! の go)。語はそこで打ち終わっているので、短い語も末尾の語と同じく見る。</param>
     /// <param name="noThenEnglish">区間が略語の形の語 (api) で、後ろが の + 英単語 (apinoerror の no + error)。</param>
-    private bool IsEnglishSpan(string span, bool atEnd, int before, bool? after, bool startOfInput, DetectionLevel level, bool final = false, bool unreadable = false, string? next = null, bool endsWord = false, bool noThenEnglish = false)
+    /// <param name="startsWord">区間が語の頭から始まる (前が無い・空白・開きの記号)。日本語のすぐ後ろと見分けて、名前の打ちかけを英字で見せるかを決める (要件 143)。</param>
+    private bool IsEnglishSpan(string span, bool atEnd, int before, bool? after, bool startOfInput, DetectionLevel level, bool final = false, bool unreadable = false, string? next = null, bool endsWord = false, bool noThenEnglish = false, bool startsWord = false)
     {
         // 1 キー打つたびに、ほぼ同じ区間 (前のキーまでに調べた区間) を何度も判定するので、結果を覚えておく。
         // 判定は引数と、学習した語 (Memory) とスペルチェッカーだけで決まる。それらが変わったら捨てる。
         var flags = (atEnd ? 1 : 0) | (startOfInput ? 2 : 0) | (final ? 4 : 0) | (unreadable ? 8 : 0) | (endsWord ? 16 : 0) |
-                    ((after is null ? 0 : after.Value ? 1 : 2) << 5) | ((int)level << 7) | (KanaInJapaneseMode() ? 1 << 9 : 0) | ((before + 8) << 10) | (noThenEnglish ? 1 << 20 : 0);
+                    ((after is null ? 0 : after.Value ? 1 : 2) << 5) | ((int)level << 7) | (KanaInJapaneseMode() ? 1 << 9 : 0) | ((before + 8) << 10) | (noThenEnglish ? 1 << 20 : 0) | (startsWord ? 1 << 21 : 0);
         // カスタムローマ字表でしか最後まで読めない綴り (表 st・kt に対する stkt) は、英語ではなく日本語 (C1)。結果は表で変わるので、覚えた結果は使わない。
         if (!ReferenceMode && IsTableOnlySpelling(span)) return false;
-        if (ReferenceMode) return IsEnglishSpanCore(span, atEnd, before, after, startOfInput, level, final, unreadable, next, endsWord, noThenEnglish);
+        if (ReferenceMode) return IsEnglishSpanCore(span, atEnd, before, after, startOfInput, level, final, unreadable, next, endsWord, noThenEnglish, startsWord);
         var key = (span, next, flags);
         lock (_spanCache)
         {
@@ -1026,7 +1032,7 @@ public sealed partial class CompositionDetector
             }
             if (_spanCache.TryGetValue(key, out var cached)) return cached;
         }
-        var result = IsEnglishSpanCore(span, atEnd, before, after, startOfInput, level, final, unreadable, next, endsWord, noThenEnglish);
+        var result = IsEnglishSpanCore(span, atEnd, before, after, startOfInput, level, final, unreadable, next, endsWord, noThenEnglish, startsWord);
         lock (_spanCache) _spanCache[key] = result;
         return result;
     }
@@ -1139,10 +1145,10 @@ public sealed partial class CompositionDetector
     /// </summary>
     private List<CompositionSegment> FindSpansAfterUnits(IReadOnlyList<CompositionUnit> units, string pending, bool? precedingEnglish, bool? followingEnglish, DetectionLevel level, bool englishSentence, bool kanaInput, bool final,
         HashSet<int>? japanesePunctuation = null, bool startsWord = true, string? precedingOpener = null, bool afterNewline = false, bool afterNumber = false,
-        bool codeApp = false, bool afterCommand = false, IReadOnlySet<int>? notNames = null)
+        bool codeApp = false, bool afterCommand = false, IReadOnlySet<int>? notNames = null, bool afterLetter = false)
     {
         List<CompositionSegment> Find(IReadOnlyList<CompositionUnit> typed) =>
-            FindSpans(typed, pending, precedingEnglish, followingEnglish, level, englishSentence, kanaInput, final, japanesePunctuation, startsWord, precedingOpener, afterNewline, afterNumber, codeApp, afterCommand, notNames);
+            FindSpans(typed, pending, precedingEnglish, followingEnglish, level, englishSentence, kanaInput, final, japanesePunctuation, startsWord, precedingOpener, afterNewline, afterNumber, codeApp, afterCommand, notNames, afterLetter);
         var segments = Find(units);
         if (kanaInput || CapitalUnitsJoined(units, pending, segments) is not { } joined) return segments;
         for (var tries = 0; tries < 2 && joined.Count > 0; tries++)
@@ -1368,6 +1374,18 @@ public sealed partial class CompositionDetector
         "だ", "です", "でした", "だった",
     ];
 
+    /// <summary>
+    /// 固有名詞の頭と同じ綴りが、日本語としても読めるか (要件 143)。ローマ字として読み切れて、4 文字 (doha・nata) か、
+    /// よく使う語か、それに助詞が付いた形 (zende = ぜん|で、taiwa = たいわ)。amazo (あまぞ)・youtu (ようつ) は、名前の打ちかけ。
+    /// </summary>
+    private bool IsAlsoJapanese(string lower)
+    {
+        var analysis = _romaji.Analyze(lower);
+        var kana = analysis.Kana;
+        return ReadsAsJapanese(analysis) &&
+            (lower.Length == 4 || Enumerable.Range(1, kana.Length).Any(to => (to == kana.Length || IsNounEnding(kana[to..])) && IsCommonReading(kana[..to])));
+    }
+
     /// <summary>単位 i のすぐ前のかな。長音 (ー) は、のばしている前の音を見る。</summary>
     private static char? KanaBefore(IReadOnlyList<CompositionUnit> units, int i)
     {
@@ -1383,7 +1401,7 @@ public sealed partial class CompositionDetector
     private int _spanCacheMemoryVersion;
     private Detection.IWordChecker? _spanCacheChecker;
 
-    private bool IsEnglishSpanCore(string span, bool atEnd, int before, bool? after, bool startOfInput, DetectionLevel level, bool final, bool unreadable, string? next, bool endsWord, bool noThenEnglish)
+    private bool IsEnglishSpanCore(string span, bool atEnd, int before, bool? after, bool startOfInput, DetectionLevel level, bool final, bool unreadable, string? next, bool endsWord, bool noThenEnglish, bool startsWord)
     {
         // まだ続きを打つかもしれない末尾の区間 (打ちかけの英単語を英語と見てよい)。
         var growing = atEnd && !final;
@@ -1517,7 +1535,10 @@ public sealed partial class CompositionDetector
         {
             return true;
         }
-        if (growing && lower.Length >= 4 && !conservative && !smallKanaSpelling && _proper.HasPrefix(lower) && !_japanese.IsPrefix(lower)) return true;
+        // 打ちかけの固有名詞 (goog・amaz) は、打ち終える前から英字で見せる。ただし、日本語のすぐ後ろで、日本語としても読める綴りは、日本語の語の終わりとみて待つ
+        // (こん|doha、つ|mari、にほん|deno。要件 143)。語の頭と英語の後ろは、名前を打ち始める所なので待たない。
+        if (growing && lower.Length >= 4 && !conservative && !smallKanaSpelling && _proper.HasPrefix(lower) && !_japanese.IsPrefix(lower) &&
+            (before >= 0 || startsWord || !IsAlsoJapanese(lower))) return true;
 
         // 英単語で、ローマ字として読めない英字を含む (zoom + でかいぎ → m が読めない)。日本語の文の途中でも英語。
         // 日本語の後ろで、助詞 + 読めない英字 (の + ts: jissainotsyu) は、英単語 (not) ではなく 助詞 + 英字。
