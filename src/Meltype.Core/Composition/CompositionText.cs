@@ -452,7 +452,7 @@ public sealed class CompositionText
     /// idk + wakaranai が id + くぁからない に、omg + yabai が om + ぎゃばい に、lol + kaita が ぉ + ゕいた になるのを、
     /// その音を略語の最後の子音 + わ・や・か… に割り直して直す (要件 141)。小文字で、略語の頭が単位の境目にあるときだけ。
     /// 次は割り直さない: id + きゃ・きゅ・きょ (idkyouyuu = id共有)、l + tu / tsu (ぉっ の綴り)、日本語と覚えた語、URL の中、
-    /// 最後の子音の前までが長い英単語 (zoom|gyoumu・hello|lka)。
+    /// 最後の子音の前までが長い英単語 (zoom|gyoumu・android|kwa)。lol は、は + lo (halo)・そ + lo (solo) が英単語に見えるので、これを見ない。
     /// </summary>
     private void SplitAbbreviationBeforeJapanese()
     {
@@ -463,7 +463,7 @@ public sealed class CompositionText
         while (start > 0 && word.Length < 3) word = _units[--start].Raw + word;
         if (!AbbreviationsBeforeJapanese.Contains(word) || !_detector.IsListedEnglishWord(word)) return;
         var before = word[..^1];
-        for (var i = start - 1; i >= 0 && before.Length < 16 && IsLetters(_units[i].Raw); i--)
+        for (var i = start - 1; word != "lol" && i >= 0 && before.Length < 16 && IsLetters(_units[i].Raw); i--)
         {
             before = _units[i].Raw + before;
             if (_detector.IsKnownEnglishWord(before)) return;
