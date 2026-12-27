@@ -157,13 +157,14 @@ internal static class BundledDictionaryIndex116Tests
     [Test]
     public static void BundledDictionaries_UseMuchLessResidentMemory()
     {
-        // 同梱のファイルを読んで作った辞書が、作った後に持ち続けるメモリ (GC の後)。今までの形と比べる。
-        // 目安の見積もり (要件 116): 意味 4.7 MB → 1.8 MB、英訳 8.5 MB → 2.3 MB。ぶれに強いように、今までの形の 6 割を上限にする。
+        // 同梱のファイルを読んで作った辞書が、作った後に持ち続けるメモリ。今までの形と比べる。
+        // プロセス全体のメモリの差で測ると先に走ったテストで値が動くので、辞書から参照をたどって数える (HeldMemory)。
+        // 目安の見積もり (要件 116): 意味 4.7 MB → 1.8 MB、英訳 8.5 MB → 2.3 MB。今までの形の 6 割を上限にする。
         // 実装の前は MeaningDictionary・TranslationDictionary が今までの形そのものなので、ほぼ 10 割になり外れる。
-        var legacyMeanings = Retained(() => LegacyMeaningDictionary.Parse(MeaningsText));
-        var meanings = Retained(() => MeaningDictionary.Parse(MeaningsText));
-        var legacyTranslations = Retained(() => LegacyTranslationDictionary.Parse(TranslationsText));
-        var translations = Retained(() => TranslationDictionary.Parse(TranslationsText));
+        var legacyMeanings = HeldMemory.BytesOf(LegacyMeaningDictionary.Parse(MeaningsText));
+        var meanings = HeldMemory.BytesOf(MeaningDictionary.Parse(MeaningsText));
+        var legacyTranslations = HeldMemory.BytesOf(LegacyTranslationDictionary.Parse(TranslationsText));
+        var translations = HeldMemory.BytesOf(TranslationDictionary.Parse(TranslationsText));
         static string Mb(long bytes) => $"{bytes / 1024.0 / 1024:F2} MB";
         Console.WriteLine($"  [規模] 常駐のメモリ 意味 {Mb(legacyMeanings)} → {Mb(meanings)} / 英訳 {Mb(legacyTranslations)} → {Mb(translations)}");
         Assert.True(legacyMeanings > 1024 * 1024 && legacyTranslations > 1024 * 1024, $"前提: 今までの形を測れた: {Mb(legacyMeanings)} / {Mb(legacyTranslations)}");
@@ -197,17 +198,6 @@ internal static class BundledDictionaryIndex116Tests
     }
 
     // ---- 比べ方 ----
-
-    private static long Retained(Func<object> make)
-    {
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        var before = GC.GetTotalMemory(true);
-        var made = make();
-        var after = GC.GetTotalMemory(true);
-        GC.KeepAlive(made);
-        return after - before;
-    }
 
     /// <summary>意味の辞書の引き方 (今までの形と新しい形を同じ手順で比べるため)。</summary>
     private interface IMeanings

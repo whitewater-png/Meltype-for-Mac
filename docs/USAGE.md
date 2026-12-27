@@ -67,11 +67,12 @@
   - 前が**英文** (空白で区切った英単語が 2 語以上続いて空白で終わる: `I want `) なら +2。日本語の文の中の英単語 1 つ (`今日は GitHub `) は +1
   - `no` `to` `ga` のように助詞と同じ形の 2 文字の語は、+2 以上のときだけ英字 (`GitHub` + `no` → GitHubの、`I want ` + `to` → to)。`is` `at` `my` のように子音で終わる語は +1 でよい
   - 1 文字の `a` `i` は英文の途中 (+2) なら英字
+  - 英単語に空白なしでくっつけた まで・でも・かな・ごと・だし は日本語 (`PDFmade` → PDFまで、`iPhone15demo` → iPhone15でも)。`livedemo` のように英単語を 2 つくっつけた綴りも liveでも になるので、英字にしたいときは `live demo` `live-demo` のように区切るか、F10 を押す
 - 普通の英単語 (`meeting` `tomorrow` …) は同梱の辞書に加えて **Windows の英語スペルチェッカー** (ISpellChecker, en-US) で調べる。スペルチェッカーはローマ字の語 (`kore` `sore`) も単語と見なすほど緩いので、ローマ字として読めない語と、前後の文脈で英語と分かるときだけ使う
 - 小書き文字の綴り (`mala` = まぁ、`xtu` = っ) で最後まで読める語は、同梱の辞書の英単語でない限り日本語
 - Space を押した時点でかなにならない子音が残る英単語 (`my` `by`) は、変換せずに英字で確定して空白を入れる
 - 文脈が分からないまま日本語で確定した語は、後で英語だと分かったら確定し直す。Space で区切って続けた語はまとめて直す (`make sure you` → まけすれよう → `have` で英文と分かり `make sure you have`)。助詞と同じ形の 2 文字の語 1 つだけ (`Google と Apple`) は直さない
-- ユーザーが自分で直した語を覚える: 英語とも日本語とも読める語 (api など) を F10 / 半角/全角 で英字にして確定するか、変換の候補から打ったままの英字を選んで確定したら、次からその語は英字にする (日本語の文の中でも: apiのerror)。F6 / F7 でかなにして確定したら、次からかなにする。`%LOCALAPPDATA%\Meltype\languages.json` に「打った英字 → 英語か」だけを保存し、トレイの「学習データをリセット」で消える
+- ユーザーが自分で直した語を覚える: 英語とも日本語とも読める語 (api など) を F10 / 半角/全角 で英字にして確定するか、変換の候補から打ったままの英字を選んで確定したら、次からその語は英字にする (日本語の文の中でも: apiのerror)。英単語のすぐ後ろの まで・でも などは、F10 で英字に直しても覚えない。F6 / F7 でかなにして確定したら、次からかなにする。`%LOCALAPPDATA%\Meltype\languages.json` に「打った英字 → 英語か」だけを保存し、トレイの「学習データをリセット」で消える
 - 変換の候補の最後には、打ったままの英字と全角の英字も出る (あぴ → … → api → ａｐｉ)。Space を連打して英字に戻せる
 - 知っている英単語 (辞書・固有名詞・覚えた語) の最後の n の後に n + 母音を打ったときは、「nn → ん」とまとめずに英単語の n と次の音に分ける (pythonnobug → pythonのbug)。日本語の語は今までどおり nn → ん (こんにちは は konnnichiha)
 
@@ -122,7 +123,7 @@ Meltype キーボードの使用中は Windows の IME を OFF にしている�
 - 「コード」のアプリでも、チャット・AI への入力欄 (VS Code の Copilot Chat、Claude Code の画面など。UI Automation の名前に chat / copilot / claude / prompt / message などが入るもの) は一般として扱う。VS Code・Cursor などの Electron 製のエディターは入力欄の種類が多いので、エディター・ターミナル・検索と分かるものだけをコードとする
 - ターミナルで動く AI の入力行 (Claude Code・Gemini CLI の「> 」、Codex の「› 」) は日本語を判定する。ターミナルでは改行のたびにプロンプト (出力) を読み直す。ターミナルで 半角/全角 を押して日本語にしたら、別の場所に移るまで日本語のまま
 - IME 自動切替モードでも、コードの中では判定しない
-- Mac: コード系アプリ (Terminal・iTerm2・WezTerm・VS Code・VSCodium・Xcode・IntelliJ IDEA・PyCharm・WebStorm・PhpStorm・RubyMine・DataGrip・CLion・GoLand・Rider・Android Studio など。RustRover・Fleet・EAP 版は入っていない) は英数から始まる。その入力欄でキーを打ったあとに、英数・かなキー・入力メニュー・Caps Lock でモードを変えると、そのアプリの分を覚え、ほかのアプリから戻ったときもそのモードのまま (覚えるのは Meltype が動いている間だけ。再起動すると英数から)。ターミナルのパスワードの前には、英数キーで英数にする (Terminal・iTerm2 の「セキュアキーボード入力」を ON にすると、ON のあいだは Meltype が働かず、そのアプリでは日本語を打てない。コードからの判断で、実機では確かめていない)
+- Mac: コード系アプリ (Terminal・iTerm2・WezTerm・VS Code・VSCodium・Cursor・Antigravity IDE・Xcode・IntelliJ IDEA・PyCharm・WebStorm・PhpStorm・RubyMine・DataGrip・CLion・GoLand・Rider・Android Studio など。RustRover・Fleet・EAP 版は入っていない) は英数から始まる。その入力欄でキーを打ったあとに、英数・かなキー・入力メニュー・Caps Lock でモードを変えると、そのアプリの分を覚え、ほかのアプリから戻ったときもそのモードのまま (覚えるのは Meltype が動いている間だけ。再起動すると英数から)。ターミナルのパスワードの前には、英数キーで英数にする (Terminal・iTerm2 の「セキュアキーボード入力」を ON にすると、ON のあいだは Meltype が働かず、そのアプリでは日本語を打てない。コードからの判断で、実機では確かめていない)
 
 ### 絵文字・顔文字
 
