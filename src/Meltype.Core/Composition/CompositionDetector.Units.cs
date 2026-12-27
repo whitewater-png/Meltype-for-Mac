@@ -25,6 +25,9 @@ public sealed partial class CompositionDetector
         public bool Upper => char.IsAsciiLetterUpper(Text[0]);
         public char Letter => char.ToLowerInvariant(Text[0]);
 
+        /// <summary>24p・1080p のように、コマ数・縦の画素数でよく打つ数字か。</summary>
+        public static bool IsFrameNumber(string number) => number is "24" or "25" or "30" or "48" or "50" or "60" or "120" or "240" or "360" or "480" or "540" or "720" or "1080" or "1440" or "2160" or "4320";
+
         /// <summary>1 文字の単位と、よく組になる数字か (4K・8K、5G、3D、24h、1080p)。</summary>
         public bool Typical { get; } = char.ToLowerInvariant(Text[0]) switch
         {
@@ -32,7 +35,7 @@ public sealed partial class CompositionDetector
             'g' => Number is "3" or "4" or "5" or "6",
             'd' => Number is "2" or "3",
             'h' => Number is "24",
-            'p' => char.IsAsciiLetterUpper(Text[0]) || Number is "24" or "25" or "30" or "48" or "50" or "60" or "120" or "240" or "360" or "480" or "540" or "720" or "1080" or "1440" or "2160" or "4320",
+            'p' => char.IsAsciiLetterUpper(Text[0]) || IsFrameNumber(Number),
             _ => false,
         };
 
@@ -56,7 +59,7 @@ public sealed partial class CompositionDetector
         // 60Hz は正しい書き方。cc は同じ字の重なり (50cc|hai を 50c|chai にしない)。RTX4070Ti のような 3 桁以上の数 + Ti は製品名
         if (text.StartsWith("Hz", StringComparison.Ordinal) || text.StartsWith("cc", StringComparison.OrdinalIgnoreCase) || run.Number.Length > 2 && text.StartsWith("Ti", StringComparison.Ordinal)) return listed;
         // iPhone16|Pro|かな・M2|Studio: 名前 + 数字の後ろの決まった英単語は、型番の続き
-        if (StartsWithNameWord(text, run.AfterName)) return listed;
+        if (StartsWithNameWord(text, run.Number, run.AfterName)) return listed;
         if (listed > 0) return ShorterUnitLength(run, listed);
         if (LongUnitBeforeSuffix(run) is var length and > 0) return length;
         return IsOneLetterUnit(text[0]) && text[0] != 'X' && IsLoneUnit(run) ? 1 : 0;
@@ -72,8 +75,9 @@ public sealed partial class CompositionDetector
         return ProperNouns.Contains(letters.ToLowerInvariant()) || IsKnownEnglishWord(letters);
     }
 
-    /// <summary>型番の続きの語 (iPhone16|Pro・5|Mini) から始まるか。afterName は、数字の前が英字の名前か。</summary>
-    private static bool StartsWithNameWord(string text, bool afterName) =>
+    /// <summary>型番の続きの語 (iPhone16|Pro・5|Mini) から始まるか。afterName は、数字の前が英字の名前か。Pro・Pen は、60P|ろくが・60P|えんちょう と打つ数字でなければ、名前が無くても (16|Pro|かった)。</summary>
+    private static bool StartsWithNameWord(string text, string number, bool afterName) =>
+        (text.StartsWith("pro", StringComparison.OrdinalIgnoreCase) || text.StartsWith("Pen", StringComparison.Ordinal)) && !UnitRun.IsFrameNumber(number) ||
         UnitWordLists.NameWords.Any(w => text.StartsWith(w, StringComparison.Ordinal)) ||
         afterName && UnitWordLists.NameWordsAfterName.Any(w => text.StartsWith(w, StringComparison.OrdinalIgnoreCase));
 
@@ -169,6 +173,8 @@ public sealed partial class CompositionDetector
         var listed = ListedWordCost(text);
         // 一覧の英単語だけか、英単語 + 助詞 (1Take・5Pin|が) は英語。3D|いめーじ・4K|あにめ のような決まった数字の組なら、長い語は日本語
         if (listed <= 1.55 && !follow.StartsWithSuffixWord && !(run.Typical && (run.LongVowel || follow.FirstLength >= 3))) return false;
+        // 英単語 + 知っている日本語の語 (5Page|かった・3Stage|つくる) も英語。単位の後ろが 1 語で読める形 (5G|あんてな) と、よく続く語は日本語
+        if (!follow.StartsWithSuffixWord && follow.Cost > 1.5 && StartsWithListedWordThenJapanese(text)) return false;
         // 子音 + 母音 + n の 3 文字 (1Van|を・3Gen) は名前とみる。n を 2 回打てば 2M|えん
         if (vowel && !follow.StartsWithSuffixWord && text is [_, _, 'n', ..] && (text.Length == 3 || text[3] is not ('n' or 'y') && !IsVowelLetter(text[3]) && AfterEnglish(LowerLetters(text[3..])).Cost <= 0.55)) return false;
         // 一覧の英単語から始まらなければ単位。ただし、後ろが読めないとき (2Pac) は一覧の英単語 (4K|usb・5G|encoder) が続くときだけ。
@@ -179,6 +185,19 @@ public sealed partial class CompositionDetector
         if (!follow.Natural || !follow.FirstIsSuffix && follow.FirstLength < (run.Typical ? 2 : 3)) return false;
         if (vowel && (follow.OnlyPrefix && !run.LongVowel && follow.Length < 4 || !run.Typical && !follow.FirstIsSuffix && listed < NotListed)) return false;
         return listed + (run.Typical ? 0.15 : 0) > follow.Cost + 0.05;
+    }
+
+    /// <summary>大文字で始まる綴りが、一覧の英単語 (4 文字以上) + 知っている日本語の語 (Page|かった) か。60P|ろくが の Pro|くが は違う。3 文字の語は、5S|はたかい の sha のように日本語の途中によく現れるので見ない。</summary>
+    private bool StartsWithListedWordThenJapanese(string text)
+    {
+        var word = text[..1] + LowerLetters(text[1..]);
+        for (var length = Math.Min(word.Length - 1, 20); length >= 4; length--)
+        {
+            if (!IsBundledEnglishWord(word[..length].ToLowerInvariant())) continue;
+            var (kana, broken, _) = ReadLetters(word[length..], final: true, longVowel: false);
+            if (!broken && kana.Length >= 2 && FollowOf(kana, true, NoWords, NoWords) is { Unknown: false, OnlyPrefix: false }) return true;
+        }
+        return false;
     }
 
     /// <summary>
@@ -512,6 +531,8 @@ public sealed partial class CompositionDetector
         var pending = j == units.Count ? tail : "";
         var whole = (Raw(units, start, j) + tail).ToLowerInvariant();
         var part = whole[Raw(units, start, start + 1).Length..];
+        if (whole.Length > 2 && IsBundledEnglishWord(whole) && FollowOf(KanaRun(units, start + 1, pending, out _), true, char.ToLowerInvariant(units[start].Raw[0])) is { StartsWithSuffixWord: false, Cost: > 1.5 } &&
+            StartsWithListedWordThenJapanese(Raw(units, start, units.Count))) return true;
         if (whole.Length > 2 && IsBundledEnglishWord(whole)) return !ReadsAsJapaneseAfterUnit(units, start + 1, j, pending, fromJapanese: false);
         if (part.Length > 3 && Memory?.Get(part) is true) return true;
         // スペルチェッカーだけが知っている 5 文字以上の語 (3|Storehouse) も、日本語としてはっきり自然でなければ英語

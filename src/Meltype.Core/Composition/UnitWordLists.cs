@@ -109,7 +109,7 @@ internal static class UnitWordLists
     public static readonly string[] NameWords = ["Mini", "Vita", "Tele", "Studio"];
 
     /// <summary>
-    /// 名前 + 数字の後ろ (iPhone16・M4・PS5) だけで、型番の続きとみる語。Pro は、数字だけの後ろでは 60P|ろくが とぶつかる。
+    /// 名前 + 数字の後ろ (iPhone16・M4・PS5) だけで、型番の続きとみる語。
     /// 英単語の一覧全部にはしない (GH5S|はたかい の sha、LTE4G|ぷらん の gpu、Mac3D|あにめ の dan も英単語になる)。
     /// </summary>
     public static readonly string[] NameWordsAfterName = ["Pro", "Max", "Mini", "Studio", "Pen", "Phone", "Plus", "Slim", "Vita", "Tele", "Power", "Color", "Classic", "Compact", "Series", "Special", "Print", "Screen", "Server", "Mobile", "Tab", "Fold", "Flip", "Green"];

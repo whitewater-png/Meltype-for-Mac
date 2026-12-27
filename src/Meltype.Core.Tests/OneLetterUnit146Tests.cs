@@ -153,6 +153,26 @@ internal static class OneLetterUnit146Tests
             [.. from counter in Counters where counter.Length >= 2 from tail in Words("が の は も に で を から まで がすき がない のしけん しか だけ") select counter + tail]);
     }
 
+    /// <summary>数字 + 大文字で始まる名前 + 日本語 (iPhone 16 Pro 買った・5 Page 使う)。名前は英字のまま。助詞だけでなく、動詞・名詞が続いても。</summary>
+    [Test]
+    public static void Req146_CapitalNamesAfterNumber_StayEnglish()
+    {
+        var bad = new List<string>();
+        var count = 0;
+        WithMacSpellChecker(() =>
+        {
+            foreach (var number in new[] { "2", "3", "5", "7", "9", "13", "16", "iPhone 16" })
+            foreach (var name in Words("Pro Pack Runner Page Phase Photo Phone Stage Station Scene Space Game Studio Mini Train Tree Free Frame Grade Green"))
+            foreach (var tail in Words("かった つかう ほしい さつえい つくる みる を は の で"))
+            {
+                count++;
+                var typed = number + name + Romaji(tail, Kana);
+                if (Commit(typed) is var actual && actual != number + name + tail) bad.Add($"{typed} → {actual}");
+            }
+        });
+        Assert.True(bad.Count == 0, $"{count} のうち {bad.Count} 件: {string.Join("、", bad.Take(20))}");
+    }
+
     [Test]
     public static void Req146_ModelNamesAndUrls()
     {
@@ -173,7 +193,7 @@ internal static class OneLetterUnit146Tests
         }) Assert.Equal(expected, Commit(typed), typed);
         WithMacSpellChecker(() =>
         {
-            foreach (var (typed, expected) in new[] { ("iPhone16Prokatta", "iPhone16Proかった"), ("iPhone16Minikana", "iPhone16Miniかな") }) Assert.Equal(expected, Commit(typed), typed);
+            foreach (var (typed, expected) in new[] { ("iPhone16Prokatta", "iPhone16Proかった"), ("16Prokatta", "16Proかった"), ("2Penkatta", "2Penかった"), ("5Prosatsuei", "5Proさつえい"), ("15prokatta", "15proかった"), ("60Prokuga", "60Pろくが"), ("30prokuga", "30pろくが"), ("iPhone16Minikana", "iPhone16Miniかな") }) Assert.Equal(expected, Commit(typed), typed);
         });
         // カラーコード・タグは単位ではない
         Assert.Equal("#1っふぁ", Commit("#1ffa"));
