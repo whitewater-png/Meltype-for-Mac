@@ -195,11 +195,13 @@ Delete を 1 回押した後の先頭 (Zenzai OFF。左クリックは写し、�
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 外した語は IME を起動し直すまで残り、押した語の学習 (azooKey の分も) は取り消せずに消える。普段のデータではなく、写しで確かめる (要件 138 の追補と同じやり方)。候補を見る項目は、確定せずに Esc で消す。「いま」の値は、リョウさんの設定の写しで、入力欄を通さずに出した。
-- [ ] TextEdit: `nanndomo` + Space のあと fn+delete → 何度も のまま。Esc で消して `nanndomo` と打つだけでも 何度も (いまは NANDも)
-- [ ] TextEdit: `tokeiwomiru` + Space のあと fn+delete → 時計を見る のまま。消して `atarashiitokeiwokatta` → 新しい時計を買った (いまは 新しいとけいを買った)
-- [ ] TextEdit (専門用語集の IT が ON): `kurasuwo` + Space のあと fn+delete → クラスを のまま (いまは classを)。`getawohaku` でも 下駄を履く のまま (いまは 〓を履く)
-- [ ] TextEdit: `shikakuwotoru` + Space のあと fn+delete → 四角を取る (いまは □を取る)
-- [ ] TextEdit: `atsui` + Space のあと fn+delete → 熱い が先頭 (いまと同じ)
+- [x] TextEdit: `nanndomo` + Space のあと fn+delete → 何度も のまま。Esc で消して `nanndomo` と打つだけでも 何度も (いまは NANDも)
+- [x] TextEdit: `tokeiwomiru` + Space のあと fn+delete → 時計を見る のまま。消して `atarashiitokeiwokatta` → 新しい時計を買った (いまは 新しいとけいを買った)
+- [x] TextEdit (専門用語集の IT が ON): `kurasuwo` + Space のあと fn+delete → クラスを のまま (いまは classを)。`getawohaku` でも 下駄を履く のまま (いまは 〓を履く)
+- [x] TextEdit: `shikakuwotoru` + Space のあと fn+delete → 四角を取る (いまは □を取る)
+- [x] TextEdit: `atsui` + Space のあと fn+delete → 熱い が先頭 (いまと同じ)
+
+2026-12-26 に、main 65938479 と同じ中身の版で、5 項目とも期待どおり (AI の画面操作、リョウさんのデータの写し、ライブ変換 ON・Zenzai ON・専門用語集の IT ON)。
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - 要件 031・072 のテストの期待を変えないと通らない。
@@ -215,4 +217,5 @@ Delete を 1 回押した後の先頭 (Zenzai OFF。左クリックは写し、�
 - 2026-12-26 20:55 リョウさん「A+ で承認」。main 0bfcb458 (要件 139 まで) の上に載せ直して実装した。1 周。変えたのは `CompositionController.cs` (`CanHide`・`FilterHidden`・新しい `FirstOrdinary`・`IsBundledEnglishOrSymbol`) と `CandidateDictionary.cs` (`IsEnglishOrSymbol`・`HasKanaOrKanji`・`AllEndings`) だけ。設定・学習データの形式・辞書・Swift は変えていない。
 - 実装の査読 (実装とは別のエージェント 2 つ)。差分と文書の照合: 止める 0・直す 1・任意 4。直す 1 は利用者向けの説明で、一覧に見えているエンジンの 2 番目以降を数えないこと (`天` は外れない) が読み取れなかった。任意も全部入れた。直した所の確認: 止める 0・直す 1 (PR の本文の言い方)・任意 3 で、これも全部直した。境界例の打ち比べ (別のモデル。自作の 152 語と、語尾を足した約 1,000 行を 2〜5 回ずつ、手順もの 10 本、既定と写し): 指摘なし。
 - PR: https://github.com/whitewater-png/Meltype-for-Mac/pull/153
-- 計測でしていないこと: 実機の入力欄、かな入力とカスタムローマ字表での打鍵、リョウさんが OFF にしている専門用語集 (医療・土木・ネットスラング)、公開版 1.5.0 そのもの。
+- 2026-12-26 21:41 main に統合 (65938479。リョウさん「PRができて、通ったらマージ」)。21:49 に普段の IME を入れ替え (リョウさん「始めてよい」)、テキストエディットで 5 項目を確かめた。普段のデータは変わっていない (46 ファイルの照合)。
+- 計測でしていないこと: 実機の入力欄 (上の 5 項目だけは、実機で見た)、かな入力とカスタムローマ字表での打鍵、リョウさんが OFF にしている専門用語集 (医療・土木・ネットスラング)、公開版 1.5.0 そのもの。
