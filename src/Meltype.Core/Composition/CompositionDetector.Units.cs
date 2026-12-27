@@ -65,14 +65,14 @@ public sealed partial class CompositionDetector
         return IsOneLetterUnit(text[0]) && text[0] != 'X' && IsLoneUnit(run) ? 1 : 0;
     }
 
-    /// <summary>単位 last で終わる英字の並びが、英字の名前か (iPhone|16・PS|5・web|3)。日本語で終わるもの (きょうは|4K・PCの|30W) と、画質 (4K|60P・FHD|60P) は違う。</summary>
+    /// <summary>単位 last で終わる英字の並びが、英字の名前か (iPhone|16・PS|5・web|3)。日本語で終わるもの (きょうは|4K・PCの|30W) と、画質 (4K|60P・FHD|60P) は違う。HD は HD60 Pro (製品名) があるので名前とみる。</summary>
     internal bool IsNameBefore(IReadOnlyList<CompositionUnit> units, int last)
     {
         if (last < 0 || units[last].Raw.Length == 0 || !units[last].Raw.All(char.IsAsciiLetter)) return false;
         var letters = "";
         var first = last;
         for (; first >= 0 && units[first].Raw.Length > 0 && units[first].Raw.All(char.IsAsciiLetter); first--) letters = units[first].Raw + letters;
-        if (letters is "HD" or "FHD" or "UHD" or "QHD" || letters is "K" or "k" && first >= 0 && IsDigit(units[first])) return false;
+        if (letters is "FHD" or "UHD" or "QHD" || letters is "K" or "k" && first >= 0 && IsDigit(units[first])) return false;
         if (units[last].Kana == units[last].Raw) return true;
         return ProperNouns.Contains(letters.ToLowerInvariant()) || IsKnownEnglishWord(letters);
     }
@@ -468,6 +468,8 @@ public sealed partial class CompositionDetector
         if (rest.Length == 0 || unreadable >= 0 && (unreadable < wordEnd || wordEnd >= units.Count)) return false;
         // star|re のように、語の終わりの字が、次の子音と合わせて っ に読まれた形。っれ・っは などは日本語にほとんど無い
         if (units[wordEnd - 1] is { Kana: "っ", Raw: "r" or "l" or "h" or "w" or "y" or "m" or "f" or "v" }) return false;
+        // っで も同じ (3D|cad|で の か|っ|で)。べっど などは っど
+        if (EndsInDBeforeParticle(units, wordEnd)) return false;
         // 長音が続くなら、日本語の語の途中 (pure|ー|ya|ー)
         if (wordEnd < units.Count && units[wordEnd].Kana == "ー") return true;
         var wordKana = Kana(units, from, wordEnd) + (wordEnd >= units.Count && pending is "n" or "nn" ? "ん" : "");
@@ -496,6 +498,10 @@ public sealed partial class CompositionDetector
         return !japanese.Unknown && !japanese.OnlyPrefix && japanese.Cost + (unreadable >= 0 ? 0.5 : 0) + 0.05 < 1 + follow.Cost;
     }
 
+    /// <summary>英単語の最後の d が、で・だ の d と合わせて っ に読まれた形 (cad|de = か|っ|で、cad|datta) か。wordEnd は英単語の終わり。</summary>
+    private static bool EndsInDBeforeParticle(IReadOnlyList<CompositionUnit> units, int wordEnd) =>
+        wordEnd < units.Count && units[wordEnd - 1] is { Kana: "っ", Raw: "d" } && units[wordEnd].Raw is "de" or "da";
+
     /// <summary>動詞の語尾 (ます・た・て) か。英単語の後ろには来ない。</summary>
     private static bool StartsWithAuxiliary(string kana) => kana.StartsWith("ます", StringComparison.Ordinal) || kana.StartsWith("ました", StringComparison.Ordinal) || kana[0] is 'た' or 'て' && kana.Length < 3;
 
@@ -510,7 +516,7 @@ public sealed partial class CompositionDetector
         if (word.Length >= 4 && Memory?.Get(word) is { } learned) return learned;
         var capital = units[i - 1].Typed is not null;
         // 10s|matte (待って) は、日本語のほうが多い
-        if (word.Length < (capital ? 3 : 4) || !capital && word == "matte" || !word.All(char.IsAsciiLetterLower) || !IsBundledEnglishWord(word)) return null;
+        if (word.Length < (capital || EndsInDBeforeParticle(units, j) ? 3 : 4) || !capital && word == "matte" || !word.All(char.IsAsciiLetterLower) || !IsBundledEnglishWord(word) && !(EndsInDBeforeParticle(units, j) && BuiltInWordChecker.Shared.IsWord(word))) return null;
         return !ReadsAsJapaneseAfterUnit(units, i, j, pending, capital);
     }
 
@@ -533,7 +539,8 @@ public sealed partial class CompositionDetector
         if (Raw(units, end, stop) + (stop == units.Count ? pending : "") is "ii" or "iii" or "iv" or "vi" or "vii" or "viii" or "ix") return true;
         foreach (var (segment, first, last, _) in WithUnits(units, pending, segments))
         {
-            if (segment.IsEnglish && first >= end && last <= stop && segment.Raw.All(char.IsAsciiLetterLower) && !IsBundledEnglishWord(segment.Raw) && !(segment.Raw.Length >= 5 && IsKnownEnglishWord(segment.Raw))) return true;
+            if (segment.IsEnglish && first >= end && last <= stop && segment.Raw.All(char.IsAsciiLetterLower) && !IsBundledEnglishWord(segment.Raw) && !(segment.Raw.Length >= 5 && IsKnownEnglishWord(segment.Raw)) &&
+                !(EndsInDBeforeParticle(units, last) && BuiltInWordChecker.Shared.IsWord(segment.Raw))) return true;
         }
         return false;
     }
