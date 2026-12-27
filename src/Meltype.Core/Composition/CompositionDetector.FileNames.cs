@@ -324,7 +324,7 @@ public sealed partial class CompositionDetector
         _romaji.AnalyzeFragment(right) is var analysis && ReadsAsJapanese(analysis) && !IsCommonReading(KanaOf(analysis)) && IsNameLike(right, anySpelling: false);
 
     /// <summary>よく使う日本語の語の読みか (readings.txt・brands.txt)。</summary>
-    private static bool IsCommonReading(string kana) => Array.BinarySearch(JapaneseReadings.Value, kana, StringComparer.Ordinal) >= 0;
+    internal static bool IsCommonReading(string kana) => Array.BinarySearch(JapaneseReadings.Value, kana, StringComparer.Ordinal) >= 0;
 
     /// <summary>ローマ字として最後まで読めるか (最後の n は ん)。</summary>
     private static bool ReadsAsJapanese(RomajiAnalysis analysis) => analysis is { IsValid: true, Partial: "" or "n" };
