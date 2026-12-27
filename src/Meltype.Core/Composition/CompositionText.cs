@@ -1381,19 +1381,21 @@ public sealed class CompositionText
         new SegmentsConditions(
             final, PrecedingEnglish, FollowingEnglish, PrecedingEnglishSentence, PrecedingWordStart, CompositionDetector.IsNewlineAfter(PrecedingTail),
             PrecedingOpener, KanaInput, CodeApp(), LaughterAfterKana, EnglishContinuation, EffectiveLevel, _detector.Memory?.Version ?? -1,
-            CompositionDetector.IsNumberAfter(PrecedingTail), SymbolWidth(), Punctuation(), AfterPlainArgument, AfterLetter),
+            CompositionDetector.IsNumberAfter(PrecedingTail), SymbolWidth(), Punctuation(), AfterPlainArgument, PrecedingTail, AfterLetter),
         _detector.Memory, _detector.SpellChecker);
 
     /// <summary>
     /// 区間分けの結果を決める条件のうち、打った内容・学習とスペルチェッカーの参照以外のもの (要件 111)。値で比べる (record struct の ==)。
     /// Final から MemoryVersion までは、今までの文字列の鍵の後半 (前後・判定の強さ・学習の版) と同じ並び。
     /// AfterNumber・SymbolWidth・Punctuation は文字列の鍵に無かったもの (区間分けが読む: 数字の直後の判定・/ : などの幅・数字の後ろの , を読点にするときの字)。
-    /// AfterPlainArgument は要件 139 で足した (後ろの語を英語に寄せるか)。AfterLetter は要件 143 で足した (すぐ後ろの deno を での と読むか)。
+    /// AfterPlainArgument は要件 139 で足した (後ろの語を英語に寄せるか)。
+    /// PrecedingTail は要件 147 で足した (英単語のすぐ後ろの made・demo を、前の語で決める)。
+    /// AfterLetter は要件 143 で足した (すぐ後ろの deno を での と読むか)。
     /// </summary>
     internal readonly record struct SegmentsConditions(
         bool Final, bool? PrecedingEnglish, bool? FollowingEnglish, bool PrecedingEnglishSentence, bool PrecedingWordStart, bool AfterNewline,
         string? PrecedingOpener, bool KanaInput, bool CodeApp, bool LaughterAfterKana, bool EnglishContinuation, DetectionLevel Level, int MemoryVersion,
-        bool AfterNumber, SymbolWidthStyle SymbolWidth, PunctuationStyle Punctuation, bool AfterPlainArgument, bool AfterLetter);
+        bool AfterNumber, SymbolWidthStyle SymbolWidth, PunctuationStyle Punctuation, bool AfterPlainArgument, string? PrecedingTail, bool AfterLetter);
 
     /// <summary>区間分けの覚えの鍵 (要件 111)。<see cref="SameAs"/> で比べる。入力途中の子音は入っていない (<see cref="Segments"/> が別に比べる)。</summary>
     internal readonly struct SegmentsCacheKey(
@@ -1547,7 +1549,7 @@ public sealed class CompositionText
         {
             // コマンドの後ろの n も、打ち終わりで ん に変えず、見えているとおり英字にする (rm n log。要件 139)
             if (final && IsLoneNArgument) return [new CompositionSegment(true, "", "n")];
-            var segments = _detector.Segment(units, Pending, PrecedingEnglishFor(units), FollowingEnglish, EffectiveLevel, PrecedingEnglishSentence, KanaInput, final, PrecedingWordStart, PrecedingOpener, CompositionDetector.IsNewlineAfter(PrecedingTail), CompositionDetector.IsNumberAfter(PrecedingTail), CodeApp(), AfterCommand, AfterLetter);
+            var segments = _detector.Segment(units, Pending, PrecedingEnglishFor(units), FollowingEnglish, EffectiveLevel, PrecedingEnglishSentence, KanaInput, final, PrecedingWordStart, PrecedingOpener, CompositionDetector.IsNewlineAfter(PrecedingTail), CompositionDetector.IsNumberAfter(PrecedingTail), CodeApp(), AfterCommand, PrecedingTail, AfterLetter);
             return NumberedRedirect(units, segments, final) ?? segments;
         }
         var result = new List<CompositionSegment>();
@@ -1565,10 +1567,11 @@ public sealed class CompositionText
         else if (frozen < units.Count || _pending.Length > 0)
         {
             var precedingEnglish = result[^1].IsEnglish;
+            var precedingTail = PrecedingTail + string.Concat(result.Select(s => s.IsEnglish ? s.Raw : s.Kana));
             foreach (var segment in _detector.Segment([.. units.Skip(frozen)], Pending, precedingEnglish, FollowingEnglish, EffectiveLevel,
                          PrecedingEnglishSentence && precedingEnglish, KanaInput, final,
                          // 1 音確定のあとの続きは、直前の単位が空白・開きの記号のときだけ語の頭 (確定した 1 音の直後の /ashita は守らない)
-                         CompositionDetector.IsWordBoundaryRaw(units[frozen - 1].Raw), codeApp: CodeApp())) Add(segment);
+                         CompositionDetector.IsWordBoundaryRaw(units[frozen - 1].Raw), codeApp: CodeApp(), precedingTail: precedingTail)) Add(segment);
         }
         return result;
     }
@@ -1866,7 +1869,7 @@ public sealed class CompositionText
     {
         if (Mode != DisplayMode.Auto || EffectiveLevel != DetectionLevel.Manual || IsNumeric) return null;
         var suggested = _detector.Segment(_units, Pending, PrecedingEnglish, FollowingEnglish, DetectionLevel.Balanced, PrecedingEnglishSentence, KanaInput, startsWord: PrecedingWordStart, precedingOpener: PrecedingOpener, afterNewline: CompositionDetector.IsNewlineAfter(PrecedingTail), afterNumber: CompositionDetector.IsNumberAfter(PrecedingTail),
-            codeApp: CodeApp(), afterCommand: AfterCommand, afterLetter: AfterLetter);
+            codeApp: CodeApp(), afterCommand: AfterCommand, precedingTail: PrecedingTail, afterLetter: AfterLetter);
         if (!suggested.Any(s => s.IsEnglish) || suggested.SequenceEqual(Segments())) return null;
         return string.Join(" ", suggested.Where(s => s.IsEnglish).Select(s => s.Raw));
     }
@@ -1881,7 +1884,7 @@ public sealed class CompositionText
     public bool PrecedingEnglishSentence { get; set; }
 
     /// <summary>
-    /// キャレットの前の確定済みの文字列 (語の頭と開きの記号を決めるのに、末尾の 1 文字だけ使う)。無い・分からないなら null。
+    /// キャレットの前の確定済みの文字列 (語の頭と開きの記号は、末尾の 1 文字で決める。要件 147 は最後の 2 語を見る)。無い・分からないなら null。
     /// 入力欄・自分の確定の記録から Controller が決める。
     /// </summary>
     public string? PrecedingTail { get; set; }
