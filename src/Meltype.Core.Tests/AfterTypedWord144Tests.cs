@@ -39,31 +39,63 @@ internal static class AfterTypedWord144Tests
             ["ともれんけいできる"] = "とも=共|れんけいできる=連携できる", ["Aともれんけいできる"] = "Aとも=Aとも|れんけいできる=連携できる", ["ともや"] = "ともや=友也", ["Aともや"] = "Aともや=Aともや", ["ともね"] = "ともね=共寝",
             ["Aともね"] = "Aともね=Aともね", ["さえこ"] = "さえこ=冴子", ["Aさえこ"] = "A=A|さえこ=小枝子", ["のみにたいおう"] = "のみ=ノミ|にたいおう=に対応", ["Aのみにたいおう"] = "Aのみ=Aのみ|にたいおう=に対応",
             ["のみのきのう"] = "のみ=ノミ|のきのう=の機能", ["Aのみのきのう"] = "Aのみ=Aのみ|のきのう=の機能", ["いかしかおくれない"] = "いかしか=イカしか|おくれない=遅れない", ["Aいかしかおくれない"] = "A=A|いかしか=以下しか|おくれない=遅れない",
-            ["しかくれない"] = "しかくれない=資格れない", ["Aしかくれない"] = "Aしかくれない=Aしかくれない", ["しかなんかいかない"] = "しかなんか=歯科なんか|いかない=行かない", ["なのを"] = "なのを=ナノを", ["Aなのを"] = "Aなのを=Aなのを",
-            ["ごと"] = "ごと=毎", ["Aごと"] = "Aごと=Aごと", ["ごとのせってい"] = "ごと=言|のせってい=の設定", ["Aごとのせってい"] = "Aごと=Aごと|のせってい=の設定", ["くらい"] = "くらい=位", ["Aくらい"] = "Aくらい=Aくらい",
-            ["くらいです"] = "くらいです=暗いです", ["Aくらいです"] = "Aくらいです=Aくらいです", ["ほど"] = "ほど=程", ["Aほど"] = "Aほど=Aほど", ["ほどかな"] = "ほどかな=解かな", ["Aほどかな"] = "Aほどかな=Aほどかな",
-            ["しかよやくできない"] = "しか=歯科|よやくできない=予約できない", ["Aしかよやくできない"] = "Aしか=Aしか|よやくできない=予約できない", ["しかはいらない"] = "しか=歯科|はいらない=はいらない", ["Aしかはいらない"] = "Aしか=Aしか|はいらない=入らない",
-            ["しかよやくしなきゃ"] = "しか=歯科|よやくしなきゃ=予約しなきゃ", ["Aしかよやくしなきゃ"] = "Aしか=Aしか|よやくしなきゃ=予約しなきゃ", ["しかよやくわすれずに"] = "しか=歯科|よやく=予約|わすれずに=忘れずに",
-            ["Aしかよやくわすれずに"] = "Aしか=Aしか|よやく=予約|わすれずに=忘れずに", ["しかよやくとらないと"] = "しか=歯科|よやく=予約|とらないと=取らないと", ["Aしかよやくとらないと"] = "Aしか=Aしか|よやく=予約|とらないと=取らないと",
-            ["しかつういん"] = "しか=歯科|つういん=通院", ["Aしかつういん"] = "Aしか=Aしか|つういん=痛いん", ["しかなのででられない"] = "しかなので=歯科なので|でられない=出られない", ["Aしかなのででられない"] = "Aしかなので=Aしかなので|でられない=出られない",
-            ["しかからいかない"] = "しかから=歯科から|いかない=行かない", ["Aしかからいかない"] = "Aしか=Aしか|からいかない=辛いかない", ["しかならいかない"] = "しかなら=歯科なら|いかない=行かない", ["Aしかならいかない"] = "Aしかならいかない=Aしかならいかない",
-            ["しかごむり"] = "しかご=シカゴ|むり=無理", ["Aしかごむり"] = "Aしか=Aしか|ごむり=ご無理", ["のみのいち"] = "のみのいち=蚤の市", ["Aのみのいち"] = "Aのみ=Aのみ|のいち=の一", ["ともどもよろしく"] = "ともども=共々|よろしく=よろしく",
-            ["Aともどもよろしく"] = "Aとも=Aとも|ど=度|もよろしく=もよろしく", ["しかわからん"] = "しか=然|わからん=わからん", ["Aしかわからん"] = "Aしか=Aしか|わからん=わからん", ["しかはいってない"] = "しか=歯科|はいってない=は言ってない",
-            ["Aしかはいってない"] = "Aしか=Aしか|はいってない=入ってない", ["しかやることがない"] = "しかやる=然やる|ことがない=ことがない", ["Aしかやることがない"] = "Aしかやる=Aしかやる|ことがない=ことがない",
-            ["しかみたいものがない"] = "しかみたい=歯科みたい|ものがない=ものがない", ["Aしかみたいものがない"] = "A=A|しかみたい=しか見たい|ものがない=ものがない", ["しかたべん"] = "しかた=仕方|べん=弁", ["Aしかたべん"] = "Aしか=Aしか|たべん=食べん",
+            ["しかくれない"] = "しかくれない=資格れない", ["Aしかくれない"] = "Aしかくれない=Aしかくれない", ["しかなんかいかない"] = "しかなんか=歯科なんか|いかない=行かない", ["Aしかなんかいかない"] = "Aしか=Aしか|なんかいかない=何回かない",
+            ["なのを"] = "なのを=ナノを", ["Aなのを"] = "Aなのを=Aなのを", ["ごと"] = "ごと=毎", ["Aごと"] = "Aごと=Aごと", ["ごとのせってい"] = "ごと=言|のせってい=の設定", ["Aごとのせってい"] = "Aごと=Aごと|のせってい=の設定",
+            ["くらい"] = "くらい=位", ["Aくらい"] = "Aくらい=Aくらい", ["くらいです"] = "くらいです=暗いです", ["Aくらいです"] = "Aくらいです=Aくらいです", ["ほど"] = "ほど=程", ["Aほど"] = "Aほど=Aほど",
+            ["ほどかな"] = "ほどかな=解かな", ["Aほどかな"] = "Aほどかな=Aほどかな", ["しかよやくできない"] = "しか=歯科|よやくできない=予約できない", ["Aしかよやくできない"] = "Aしか=Aしか|よやくできない=予約できない",
+            ["しかはいらない"] = "しか=歯科|はいらない=はいらない", ["Aしかはいらない"] = "Aしか=Aしか|はいらない=入らない", ["しかよやくしなきゃ"] = "しか=歯科|よやくしなきゃ=予約しなきゃ", ["Aしかよやくしなきゃ"] = "Aしか=Aしか|よやくしなきゃ=予約しなきゃ",
+            ["しかよやくわすれずに"] = "しか=歯科|よやく=予約|わすれずに=忘れずに", ["Aしかよやくわすれずに"] = "Aしか=Aしか|よやく=予約|わすれずに=忘れずに", ["しかよやくとらないと"] = "しか=歯科|よやく=予約|とらないと=取らないと",
+            ["Aしかよやくとらないと"] = "Aしか=Aしか|よやく=予約|とらないと=取らないと", ["しかつういん"] = "しか=歯科|つういん=通院", ["Aしかつういん"] = "Aしか=Aしか|つういん=痛いん", ["しかなのででられない"] = "しかなので=歯科なので|でられない=出られない",
+            ["Aしかなのででられない"] = "Aしかなので=Aしかなので|でられない=出られない", ["しかからいかない"] = "しかから=歯科から|いかない=行かない", ["Aしかからいかない"] = "Aしか=Aしか|からいかない=辛いかない",
+            ["しかならいかない"] = "しかなら=歯科なら|いかない=行かない", ["Aしかならいかない"] = "Aしかならいかない=Aしかならいかない", ["しかごむり"] = "しかご=シカゴ|むり=無理", ["Aしかごむり"] = "Aしか=Aしか|ごむり=ご無理",
+            ["のみのいち"] = "のみのいち=蚤の市", ["Aのみのいち"] = "Aのみ=Aのみ|のいち=の一", ["ともどもよろしく"] = "ともども=共々|よろしく=よろしく", ["Aともどもよろしく"] = "Aとも=Aとも|ど=度|もよろしく=もよろしく",
+            ["しかわからん"] = "しか=然|わからん=わからん", ["Aしかわからん"] = "Aしか=Aしか|わからん=わからん", ["しかはいってない"] = "しか=歯科|はいってない=は言ってない", ["Aしかはいってない"] = "Aしか=Aしか|はいってない=入ってない",
+            ["しかやることがない"] = "しかやる=然やる|ことがない=ことがない", ["Aしかやることがない"] = "Aしかやる=Aしかやる|ことがない=ことがない", ["しかみたいものがない"] = "しかみたい=歯科みたい|ものがない=ものがない",
+            ["Aしかみたいものがない"] = "A=A|しかみたい=しか見たい|ものがない=ものがない", ["しかたべん"] = "しかた=仕方|べん=弁", ["Aしかたべん"] = "Aしか=Aしか|たべん=食べん",
             ["しかよやくあるのでいけない"] = "しか=歯科|よやく=予約|あるので=あるので|いけない=行けない", ["Aしかよやくあるのでいけない"] = "Aしか=Aしか|よやく=予約|あるので=あるので|いけない=行けない",
             ["しかよやくしないとね"] = "しか=歯科|よやくし=予約し|ないとね=ないとね", ["Aしかよやくしないとね"] = "Aしか=Aしか|よやくし=予約し|ないとね=ないとね", ["しかよやくしなければ"] = "しか=歯科|よやくしなければ=予約しなければ",
             ["Aしかよやくしなければ"] = "Aしか=Aしか|よやくしなければ=予約しなければ", ["しかへやがみつからない"] = "しか=然|へや=部屋|がみつからない=が見つからない", ["Aしかへやがみつからない"] = "Aしか=Aしか|へや=部屋|がみつからない=が見つからない",
             ["しかよやくしないとなあ"] = "しか=歯科|よやくしないとなあ=予約しないとなあ", ["Aしかよやくしないとなあ"] = "Aしか=Aしか|よやくしないとなあ=予約しないとなあ", ["しかよやくまず、"] = "しか=歯科|よやくまず、=予約まず、",
-            ["Aしかよやくまず、"] = "Aしか=Aしか|よやくまず、=予約まず、",
+            ["Aしかよやくまず、"] = "Aしか=Aしか|よやくまず、=予約まず、", ["しかつういんでおくれます。すみません"] = "しか=歯科|つういんで=通院で|おくれます。=遅れます。|すみません=すみません",
+            ["Aしかつういんでおくれます。すみません"] = "Aしか=Aしか|つういんで=痛いんで|おくれます。=遅れます。|すみません=すみません", ["しかよやくあります。さんかできません"] = "しか=歯科|よやく=予約|あります。=あります。|さんかできません=参加できません",
+            ["Aしかよやくあります。さんかできません"] = "Aしか=Aしか|よやく=予約|あります。=あります。|さんかできません=参加できません", ["しかよやくすみません"] = "しか=歯科|よやく=予約|すみません=すみません",
+            ["Aしかよやくすみません"] = "Aしか=Aしか|よやく=予約|すみません=すみません", ["しかよやくかもしれない"] = "しか=歯科|よやく=予約|かもしれない=かもしれない", ["Aしかよやくかもしれない"] = "Aしか=Aしか|よやく=予約|かもしれない=かもしれない",
+            ["しかよやくだねー"] = "しかよやくだねー=歯科予約だねー", ["Aしかよやくだねー"] = "Aしかよやくだねー=Aしか予約だねー", ["しかよやくかならず"] = "しか=歯科|よやく=予約|かならず=必ず", ["Aしかよやくかならず"] = "Aしか=Aしか|よやく=予約|かならず=必ず",
+            ["しかよやくもれなく"] = "しか=歯科|よやく=予約|もれなく=漏れなく", ["Aしかよやくもれなく"] = "Aしか=Aしか|よやく=予約|もれなく=漏れなく", ["しかよやくおくれないように"] = "しか=歯科|よやく=予約|おくれ=遅れ|ないように=ないように",
+            ["Aしかよやくおくれないように"] = "Aしか=Aしか|よやく=予約|おくれ=遅れ|ないように=ないように", ["しかよやくいれないと"] = "しか=歯科|よやく=予約|いれないと=入れないと", ["Aしかよやくいれないと"] = "Aしか=Aしか|よやく=予約|いれないと=入れないと",
+            ["しかよやくかえないと"] = "しか=歯科|よやく=予約|かえないと=変えないと", ["Aしかよやくかえないと"] = "Aしか=Aしか|よやく=予約|かえないと=変えないと", ["しかよやくじかんわからない"] = "しか=歯科|よやく=予約|じかん=時間|わからない=わからない",
+            ["Aしかよやくじかんわからない"] = "Aしか=Aしか|よやく=予約|じかん=時間|わからない=わからない", ["しかきゃんせるしないで"] = "しか=歯科|きゃんせるしないで=キャンセルしないで", ["Aしかきゃんせるしないで"] = "Aしか=Aしか|きゃんせるしないで=キャンセルしないで",
+            ["しかへんこうしないといけない"] = "しか=歯科|へんこうし=変更し|ないといけない=ないといけない", ["Aしかへんこうしないといけない"] = "Aしか=Aしか|へんこうし=変更し|ないといけない=ないといけない", ["しかれんらくこない"] = "しか=歯科|れんらく=連絡|こない=来ない",
+            ["Aしかれんらくこない"] = "Aしか=Aしか|れんらく=連絡|こない=来ない", ["しかたんとうがいない"] = "しか=歯科|たんとう=担当|がいない=がいない", ["Aしかたんとうがいない"] = "Aしか=Aしか|たんとう=担当|がいない=がいない",
+            ["しかさんかしなくて"] = "しか=歯科|さんかしなくて=参加しなくて", ["Aしかさんかしなくて"] = "Aしか=Aしか|さんかしなくて=参加しなくて", ["しかよやくとれない"] = "しか=歯科|よやく=予約|とれない=取れない",
+            ["Aしかよやくとれない"] = "Aしか=Aしか|よやく=予約|とれない=取れない", ["しかよやくできず"] = "しか=歯科|よやくできず=予約できず", ["Aしかよやくできず"] = "Aしか=Aしか|よやくできず=予約できず",
+            ["しかにゅうかいできなかった"] = "しか=歯科|にゅうかい=入会|できなかった=できなかった", ["Aしかにゅうかいできなかった"] = "Aしか=Aしか|にゅうかい=入会|できなかった=できなかった", ["しかかくにんできなければ"] = "しか=歯科|かくにんできなければ=確認できなければ",
+            ["Aしかかくにんできなければ"] = "Aしか=Aしか|かくにんできなければ=確認できなければ", ["しかへんこうできなくて"] = "しか=歯科|へんこうできなくて=変更できなくて", ["Aしかへんこうできなくて"] = "Aしか=Aしか|へんこうできなくて=変更できなくて",
+            ["しかへんこうできません"] = "しか=歯科|へんこう=変更|できません=できません", ["Aしかへんこうできません"] = "Aしか=Aしか|へんこう=変更|できません=できません", ["しかよやくできないです"] = "しか=歯科|よやく=予約|できないです=できないです",
+            ["Aしかよやくできないです"] = "Aしか=Aしか|よやく=予約|できないです=できないです", ["しかよやくできません。すみません"] = "しか=歯科|よやく=予約|できません。=できません。|すみません=すみません",
+            ["Aしかよやくできません。すみません"] = "Aしか=Aしか|よやく=予約|できません。=できません。|すみません=すみません", ["しかよやくとりけせない"] = "しか=歯科|よやく=予約|とりけせない=取り消せない",
+            ["Aしかよやくとりけせない"] = "Aしか=Aしか|よやく=予約|とりけせない=取り消せない", ["しかにっていがあわない"] = "しか=歯科|にってい=日程|があわない=が合わない", ["Aしかにっていがあわない"] = "Aしか=Aしか|にってい=日程|があわない=が合わない",
+            ["しかにっていがあわず"] = "しか=歯科|にっていが=日程が|あわず=合わず", ["Aしかにっていがあわず"] = "Aしか=Aしか|にっていが=日程が|あわず=合わず", ["しかにゅうかいをみとめない"] = "しか=歯科|にゅうかいを=入会を|みとめない=認めない",
+            ["Aしかにゅうかいをみとめない"] = "Aしか=Aしか|にゅうかいを=入会を|みとめない=認めない", ["しかたいおうしない"] = "しか=歯科|たいおうしない=対応しない", ["Aしかたいおうしない"] = "Aしか=Aしか|たいおうしない=対応しない",
+            ["しかたいおうしなかった"] = "しか=歯科|たいおうしなかった=対応しなかった", ["Aしかたいおうしなかった"] = "Aしか=Aしか|たいおうしなかった=対応しなかった", ["しかのんでいない"] = "しかのん=歯科のん|でいない=でいない",
+            ["Aしかのんでいない"] = "Aしか=Aしか|のん=飲ん|でいない=でいない", ["しかみたいことがない"] = "しかみたい=歯科みたい|ことがない=ことがない", ["Aしかみたいことがない"] = "A=A|しかみたい=しか見たい|ことがない=ことがない",
+            ["しかつういんやすめない"] = "しか=歯科|つういん=通院|やすめない=休めない", ["Aしかつういんやすめない"] = "Aしか=Aしか|つういん=痛いん|やすめない=休めない", ["しかくりにっくのちず"] = "しか=然|くりにっく=クリニック|のちず=の地図",
+            ["Aしかくりにっくのちず"] = "Aしか=Aしか|くりにっく=クリニック|のちず=の地図", ["しかくりにっく"] = "しか=歯科|くりにっく=クリニック", ["Aしかくりにっく"] = "Aしか=Aしか|くりにっく=クリニック", ["しかだよ"] = "しかだよ=歯科だよ",
+            ["Aしかだよ"] = "Aしかだよ=Aしかだよ", ["しかなので"] = "しかなので=歯科なので", ["Aしかなので"] = "Aしかなので=Aしかなので", ["しかかな"] = "しかかな=歯科かな", ["Aしかかな"] = "Aしかかな=Aしかかな",
+            ["いないから"] = "いないから=いないから", ["Aいないから"] = "A=A|いないから=以内から", ["しかよやくできない。わすれないで"] = "しか=歯科|よやくできない。=予約できない。|わすれないで=忘れないで",
+            ["Aしかよやくできない。わすれないで"] = "Aしか=Aしか|よやくできない。=予約できない。|わすれないで=忘れないで", ["しかよやくができない"] = "しか=歯科|よやく=予約|ができない=ができない", ["Aしかよやくができない"] = "Aしか=Aしか|よやく=予約|ができない=ができない",
+            ["しかきゃんせるをうけつけない"] = "しか=歯科|きゃんせるを=キャンセルを|うけつけない=受け付けない", ["Aしかきゃんせるをうけつけない"] = "Aしか=Aしか|きゃんせるを=キャンセルを|うけつけない=受け付けない",
         };
+
+        /// <summary>そのテストだけの答え (Answers と同じ書き方)。</summary>
+        public Dictionary<string, string> Extra { get; } = new(StringComparer.Ordinal);
 
         public List<string> Asked { get; } = [];
         public string? Convert(string hiragana) => ConvertClauses(hiragana) is { } c ? string.Concat(c.Select(x => x.Text)) : null;
         public IReadOnlyList<ConversionClause>? ConvertClauses(string hiragana, string? context = null)
         {
             Asked.Add(hiragana);
-            if (!Answers.TryGetValue(hiragana, out var answer)) return [new(hiragana, hiragana)];
+            if (!Extra.TryGetValue(hiragana, out var answer) && !Answers.TryGetValue(hiragana, out answer)) return [new(hiragana, hiragana)];
             return answer.Split('|').Select(x => x.Split('=')).Select(x => new ConversionClause(x[0], x[1])).ToList();
         }
     }
@@ -123,7 +155,16 @@ internal static class AfterTypedWord144Tests
         All(("iphonedake", "iphoneだけ"), ("iphonedakeno", "iphoneだけの"), ("githubshikanai", "githubしかない"), ("iphoneshikadenai", "iphoneしか出ない"), ("iphoneshikasetteidekinai", "iphoneしか設定できない"),
             ("linebakari", "lineばかり"), ("iphonetomorenkeidekiru", "iphoneとも連携できる"), ("PDFnominokinou", "PDFのみの機能"), ("12/25dake", "12/25だけ"),
             ("12/25shikayoyakudekinai", "12/25しか予約できない"), ("iphoneshikahairanai", "iphoneしか入らない"), ("iphoneshikahaittenai", "iphoneしか入ってない"),
-            ("12/25shikayarukotoganai", "12/25しかやることがない"), ("12/25shikamitaimonoganai", "12/25しか見たいものがない"), ("iphoneshikatabenn", "iphoneしか食べん"), ("12/25shikaheyagamitukaranai", "12/25しか部屋が見つからない"), ("iphoneshikawakaran", "iphoneしかわからん"));
+            ("12/25shikayarukotoganai", "12/25しかやることがない"), ("12/25shikamitaimonoganai", "12/25しか見たいものがない"), ("iphoneshikatabenn", "iphoneしか食べん"), ("12/25shikaheyagamitukaranai", "12/25しか部屋が見つからない"), ("iphoneshikawakaran", "iphoneしかわからん"), ("iphoneshikakurenai", "iphoneしかくれない"));
+
+    /// <summary>今の答えが 歯科… でも、しか のすぐ後ろが打ち消しの動詞なら しか にする (歯科予約できない → しか予約できない)。</summary>
+    [Test]
+    public static void Req144_Shika_BeforeANegatedVerb() =>
+        All(("12/25shikayoyakutorenai", "12/25しか予約取れない"), ("12/25shikayoyakudekizu", "12/25しか予約できず"), ("12/25shikanyuukaidekinakatta", "12/25しか入会できなかった"), ("12/25shikakakuninndekinakereba", "12/25しか確認できなければ"),
+            ("12/25shikahennkoudekinakute", "12/25しか変更できなくて"), ("12/25shikahennkoudekimasenn", "12/25しか変更できません"), ("12/25shikayoyakudekinaidesu", "12/25しか予約できないです"),
+            ("12/25shikayoyakudekimasenn.sumimasenn", "12/25しか予約できません。すみません"), ("12/25shikayoyakutorikesenai", "12/25しか予約取り消せない"), ("12/25shikanitteigaawanai", "12/25しか日程が合わない"),
+            ("12/25shikanitteigaawazu", "12/25しか日程が合わず"), ("12/25shikanyuukaiwomitomenai", "12/25しか入会を認めない"), ("12/25shikayoyakugadekinai", "12/25しか予約ができない"), ("12/25shikakyannseruwouketukenai", "12/25しかキャンセルを受け付けない"), ("12/25shikayoyakudekinai.wasurenaide", "12/25しか予約できない。忘れないで"), ("iphoneshikataioushinai", "iphoneしか対応しない"), ("androidshikataioushinakatta", "androidしか対応しなかった"),
+            ("iphoneshikanonndeinai", "iphoneしか飲んでいない"), ("12/25shikamitaikotoganai", "12/25しか見たいことがない"));
 
     /// <summary>登録した語・同梱の語句で区切った続きも、変換エンジンには前の語が伝わらない (食事だけ → 食事竹。登録しなければ正しいのに、登録すると崩れる)。</summary>
     [Test]
@@ -196,18 +237,24 @@ internal static class AfterTypedWord144Tests
         All(("5kgbaiku", "5kgバイク"), ("5kgbakarimiru", "5kgばかり見る"), ("100mlmadenomeru", "100mlまで飲める"), ("5kgdakensuu", "5kg打鍵数"), ("5kgdakendesu", "5kg打鍵です"), ("5kgshikato", "5kgシカト"), ("5kgyoneda", "5kg米田"), ("5kgkashirato", "5kg頭と"),
             ("iphonesaenai", "iphone冴えない"), ("NTTnanottekita", "NTT名乗ってきた"), ("linetomo", "line友"), ("linetomoto", "line友と"), ("MCtomoya", "MC友也"), ("MCtomone", "MC共寝"), ("iphonesaeko", "iphone冴子"), ("iPodnanowo", "iPodナノを"), ("16GBikashikirenai", "16GB活かしきれない"),
             ("500mlnomitai", "500ml飲みたい"), ("500mlnomiowaru", "500ml飲み終わる"), ("500mlnominokoshita", "500ml飲み残した"), ("500mlnomi,", "500ml飲み、"), ("5kgnominoiti", "5kg蚤の市"),
-            ("iphonenomi", "iphone飲み"), ("iphoneika", "iphoneイカ"), ("iphoneinai", "iphoneいない"), ("iphonekuraidesu", "iphone暗いです"), ("12/25inai", "12/25いない"), ("10:30inai", "10:30いない"));
+            ("iphonenomi", "iphone飲み"), ("iphoneika", "iphoneイカ"), ("iphoneinai", "iphoneいない"), ("5kginaikara", "5kgいないから"), ("iphonekuraidesu", "iphone暗いです"), ("12/25inai", "12/25いない"), ("10:30inai", "10:30いない"));
 
     /// <summary>英字の名前の歯科 (MT歯科) と資格 (AWS資格) は、助詞の しか と読み違えない。</summary>
     [Test]
     public static void Req144_DentalClinicAndLicense_AreUnchanged() =>
         All(("MTshika", "MT歯科"), ("MTshikanoyoyaku", "MT歯科の予約"), ("MTshikaniikanai", "MT歯科に行かない"), ("MTshikaheikanai", "MT歯科へ行かない"), ("MTshikamadeikenai", "MT歯科まで行けない"), ("MTshikanankaikanai", "MT歯科なんか行かない"),
-            ("PCshikatohaienai", "PC歯科とは言えない"), ("MTshikakurinikkuniikanai", "MT歯科クリニックに行かない"), ("MTshikakurinikkunimazudennwasuru", "MT歯科クリニックにまず電話する"),
+            ("PCshikatohaienai", "PC歯科とは言えない"), ("MTshikakurinikkuniikanai", "MT歯科クリニックに行かない"), ("MTshikakurinikkunimazudennwasuru", "MT歯科クリニックにまず電話する"), ("MTshikakurinikkunochizu", "MT然クリニックの地図"),
             ("AWSshikakumottenai", "AWS資格持ってない"), ("5kgshikaniikanai", "5kg歯科に行かない"), ("5kgshikamadeikenai", "5kg歯科まで行けない"),
-            // 予定のメモ: しなきゃ・忘れずに は、しか と組になる打ち消しではない。今の答えが 歯科 + 助詞 と読めているときも変えない
-            ("12/25shikayoyakushinakya", "12/25歯科予約しなきゃ"), ("12/25shikayoyakutoranaito", "12/25歯科予約取らないと"), ("12/25shikayoyakuwasurezuni", "12/25歯科予約忘れずに"),
-            ("12/25shikayoyakushinaitone", "12/25歯科予約しないとね"), ("12/25shikayoyakushinaitonaa", "12/25歯科予約しないとなあ"), ("12/25shikayoyakushinakereba", "12/25歯科予約しなければ"), ("12/25shikayoyakuarunodeikenai", "12/25歯科予約あるので行けない"), ("12/25shikatuuin", "12/25歯科通院"), ("12/25shikayoyakumazu,", "12/25歯科予約まず、"),
-            ("10:30shikananodederarenai", "10:30歯科なので出られない"), ("MTshikakaraikanai", "MT歯科から行かない"), ("MTshikanaraikanai", "MT歯科なら行かない"), ("12/25shikagomuri", "12/25シカゴ無理"));
+            ("24hshikakurinikku", "24h歯科クリニック"), ("24hshikadayo", "24h歯科だよ"), ("24hshikananode", "24h歯科なので"), ("24hshikakana", "24h歯科かな"),
+            // 予定のメモ: 打ち消しに見える言い方が後ろにあっても、しか と組になる形 (すぐ後ろが打ち消しの動詞) でなければ、歯科 のまま
+            ("12/25shikayoyakushinakya", "12/25歯科予約しなきゃ"), ("12/25shikayoyakutoranaito", "12/25歯科予約取らないと"), ("12/25shikayoyakuwasurezuni", "12/25歯科予約忘れずに"), ("12/25shikayoyakushinaitone", "12/25歯科予約しないとね"),
+            ("12/25shikayoyakushinaitonaa", "12/25歯科予約しないとなあ"), ("12/25shikayoyakushinakereba", "12/25歯科予約しなければ"), ("12/25shikayoyakuarunodeikenai", "12/25歯科予約あるので行けない"), ("12/25shikatuuin", "12/25歯科通院"), ("12/25shikatuuinnyasumenai", "12/25歯科通院休めない"),
+            ("10:30shikananodederarenai", "10:30歯科なので出られない"), ("MTshikakaraikanai", "MT歯科から行かない"), ("MTshikanaraikanai", "MT歯科なら行かない"), ("12/25shikagomuri", "12/25シカゴ無理"),
+            ("12/25shikatuuinndeokuremasu.sumimasenn", "12/25歯科通院で遅れます。すみません"), ("12/25shikayoyakuarimasu.sankadekimasenn", "12/25歯科予約あります。参加できません"), ("12/25shikayoyakusumimasenn", "12/25歯科予約すみません"),
+            ("12/25shikayoyakukamoshirenai", "12/25歯科予約かもしれない"), ("12/25shikayoyakudane-", "12/25歯科予約だねー"), ("12/25shikayoyakukanarazu", "12/25歯科予約必ず"), ("12/25shikayoyakumorenaku", "12/25歯科予約漏れなく"),
+            ("12/25shikayoyakuokurenaiyouni", "12/25歯科予約遅れないように"), ("12/25shikayoyakuirenaito", "12/25歯科予約入れないと"), ("12/25shikayoyakukaenaito", "12/25歯科予約変えないと"),
+            ("12/25shikayoyakujikannwakaranai", "12/25歯科予約時間わからない"), ("12/25shikakyannserushinaide", "12/25歯科キャンセルしないで"), ("12/25shikahennkoushinaitoikenai", "12/25歯科変更しないといけない"),
+            ("12/25shikarennrakukonai", "12/25歯科連絡来ない"), ("12/25shikatantougainai", "12/25歯科担当がいない"), ("12/25shikasannkashinakute", "12/25歯科参加しなくて"));
 
     /// <summary>位・程・毎 は誤りではないので変えない。迄 と覚えさせた人と、人の名前 (紗英・智也・菜乃) を覚えさせた人には、覚えた変換を先に出す。</summary>
     [Test]
@@ -221,6 +268,8 @@ internal static class AfterTypedWord144Tests
         All(("5kgkurai", "5kg位"), ("5kghodo", "5kg程"), ("5kggoto", "5kg毎"), ("5kgmade", "5kgまで"));
         Assert.Equal("5kg迄", Convert("5kgmade", Learned(("まで", "迄"))), "覚えた 迄");
         Assert.Equal("5kg迄の", Convert("5kgmadeno", Learned(("までの", "迄の"))), "覚えた 迄の");
+        // 助詞と読んだうえでの書き方 (しか無い・以下の を 以下ノ …) は、覚えたものを使う
+        Assert.Equal("16GBしか無い", Convert("16GBshikanai", Learned(("しかない", "しか無い"))), "覚えた しか無い");
     }
 
     [Test]
@@ -231,6 +280,28 @@ internal static class AfterTypedWord144Tests
         var words = new UserDictionary(null, builtIn: false);
         Assert.True(words.Add("こうさか", "香坂") is null, "登録できる");
         Assert.Equal("竹香坂", Convert("dakekousaka", words: words), "登録した語の前");
+    }
+
+    /// <summary>選んだ文字の再変換 (Shift+Space) では、選んだ所の前の文字が分からない。別の場所の直前の確定 (5kg) を、すぐ前の語とみなさない。</summary>
+    [Test]
+    public static void Req144_ReconvertedSelection_IgnoresTheLastCommit()
+    {
+        var k = Keyboard();
+        k.Type("5kg\n");
+        Assert.True(k.Controller.ReconvertKana("しか", "歯科"), "再変換できる");
+        k.Controller.Pump();
+        Assert.Equal("歯科", k.Showing);
+    }
+
+    /// <summary>長い読み (50 文字より長い) でも、単位のすぐ後ろにある最初の区切りの助詞は直す。</summary>
+    [Test]
+    public static void Req144_FirstChunkOfALongReading_IsFixed()
+    {
+        var rest = new string('か', 40);
+        var converter = new RecordedConverter { Extra = { ["だけの" + rest + "。"] = $"だけの=竹の|{rest}。={rest}。", ["Aだけの" + rest + "。"] = $"Aだけの=Aだけの|{rest}。={rest}。" } };
+        var k = Keyboard(converter: converter);
+        k.Type("5kgdakeno" + string.Concat(Enumerable.Repeat("ka", 40)) + "." + string.Concat(Enumerable.Repeat("ka", 12)) + " \n");
+        Assert.Equal("5kgだけの" + rest + "。" + new string('か', 12), k.Host.Document);
     }
 
     /// <summary>長い読みは 50 文字までに区切って変換する。頭を付けるのは最初の区切りだけで、「。」の後ろから始まる 2 つ目には付けない。</summary>
@@ -244,7 +315,7 @@ internal static class AfterTypedWord144Tests
         var k = Keyboard();
         k.Type("5kgdake ");
         k.Press(VirtualKeys.Right);
-        Assert.True(k.Host.View!.Candidates.Contains("竹"), "竹 は 2 番目以降に残る: " + string.Join("・", k.Host.View!.Candidates));
+        Assert.Equal("だけ・竹", string.Join("・", k.Host.View!.Candidates.Take(2)), "もとの答え (竹) は 2 番目");
     }
 
     [Test]
@@ -295,5 +366,83 @@ internal static class AfterTypedWord144Tests
             k.Type(c.ToString());
             Assert.True(counted.Asked.Count(r => r.StartsWith('A')) - asked <= 1, $"{c} の打鍵で 1 回まで: " + string.Join(",", counted.Asked));
         }
+    }
+
+    // ---- 決まりだけ (変換エンジンを通さない) ----
+
+    [Test]
+    public static void Req144_Rules_WordBefore()
+    {
+        foreach (var (before, texts) in new[]
+                 {
+                     (TypedWord.Quantity, "5kg 16GB 4K 3.5 1,000 今日は5kg 100"), (TypedWord.DateOrTime, "12/25 10:30 2026-12-25"),
+                     (TypedWord.Word, "iPhone iPhone15 v2 h264 近くのAWS"), (TypedWord.None, "香坂 C# 5kg。 iPhone、 (web)"),
+                 })
+            foreach (var text in texts.Split(' ')) Assert.Equal(before.ToString(), TypedWordFollower.Before(text).ToString(), text);
+        Assert.Equal("None", TypedWordFollower.Before("5kg ").ToString(), "間に空白");
+    }
+
+    /// <summary>読み reading の今の答え shown を、頼み直した答え answer に替えるか。</summary>
+    private static bool Replaces(TypedWord before, string reading, string shown, string answer) =>
+        TypedWordFollower.Find(reading, shown, before) is { } f && !f.IsAnswer(shown) && !f.KeepsShown(shown) && f.Accepts(answer, shown, before);
+
+    /// <summary>助詞の後ろに続く文字ごとに、替えるもの (yes) と替えないもの (no)。空白で区切る。_ は、続きが無い。</summary>
+    private static void Next(TypedWord before, string reading, string shown, string particle, string yes, string no)
+    {
+        foreach (var (list, expected) in new[] { (yes, true), (no, false) })
+            foreach (var next in list.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                Assert.Equal(expected, Replaces(before, reading, shown, particle + (next == "_" ? "" : next)), $"{shown} → {particle}{next}");
+    }
+
+    [Test]
+    public static void Req144_Rules_WhatFollowsTheParticle()
+    {
+        Next(TypedWord.Word, "だけ", "竹", "だけ", "_ の だ 200", "んです");
+        Next(TypedWord.Word, "ばかり", "秤", "ばかり", "_ だ 見る", "");
+        Next(TypedWord.Word, "すら", "スラ", "すら", "_ 無い", "");
+        Next(TypedWord.Word, "だの", "ダの", "だの", "_ 何だの", "");
+        Next(TypedWord.Word, "なの", "名の", "なの", "_ で だ に が か は よ ね さ 、 。 ？ ！", "って を れ り");
+        Next(TypedWord.Word, "よね", "米", "よね", "_ ー ね え ぇ っ 、 。 ？ ！", "だ が");
+        Next(TypedWord.Word, "かしら", "頭", "かしら", "_ ー ね っ 、 。 ？ ！", "と が");
+        Next(TypedWord.Word, "とも", "共", "とも", "連携 書く", "_ の に へ を が は と で ね 、 。 ？ ！");
+        Next(TypedWord.Quantity, "いか", "イカ", "以下", "_ の に で は を も と か な だ ま さ ね よ じ へ や 、 。 ？ ！ しか って ばかり くらい がいい 対象 サイズ 5 KB から より", "しきれない つ ん が が、 が。 が？ が！ がな 釣り");
+        Next(TypedWord.Quantity, "いない", "いない", "以内", "_ に で の です 、 。 か", "から ので のに けど ければ んです し らしい みたい");
+        Next(TypedWord.Quantity, "のみ", "飲み", "のみ", "_ の で を が は なら 。", "、 たい 残した に");
+        Next(TypedWord.Word, "のみ", "ノミ", "のみ", "_ に の 対応", "");
+        Next(TypedWord.Quantity, "のみ", "蚤の市", "のみ", "", "の市");
+        Next(TypedWord.Quantity, "しか", "歯科", "しか", "_ ない 積んでない くれない できない もてない もらえない もどらない もうない もっていない もどれない", "の に へ を が は と 、 。 ？ ！ く で まで じゃ なんか なんて など から より って も");
+        // 今の答えで決めるもの
+        foreach (var (before, reading, answer, yes, no) in new[]
+                 {
+                     (TypedWord.Word, "さえ", "さえ", "サエ 冴えみない", "冴えない 冴えて 冴える 冴えた 冴え渡る 冴えわたる 冴えず 冴えます 冴子 紗英 佐伯"),
+                     (TypedWord.Word, "とも", "とも書く", "共書く", "共々 友 友也 朋子"),
+                     (TypedWord.Quantity, "くらい", "くらい", "暗い", "位 くらい"), (TypedWord.DateOrTime, "くらい", "くらい", "暗い", ""), (TypedWord.Word, "くらい", "くらい", "", "暗い"),
+                     (TypedWord.Word, "ほど", "ほど", "解", "程 ほど"), (TypedWord.Word, "ごと", "ごと", "言", "毎 ごと"),
+                     (TypedWord.Word, "いか", "以下", "", "イカ"), (TypedWord.DateOrTime, "いか", "以下", "", "イカ"), (TypedWord.DateOrTime, "いない", "以内", "", "いない"), (TypedWord.Word, "のみ", "のみ", "", "飲み"),
+                     (TypedWord.Quantity, "しかない", "しかない", "鹿内 歯科ない 資格れない 歯科ださない 歯科だせない 歯科だそう 歯科だして 歯科だしたい 歯科だします",
+                         "資格 シカゴ 歯科クリニック 歯科センター 歯科オフィス 歯科医院 歯科院 歯科診療 歯科治療 歯科検診 歯科健診 歯科通院 歯科衛生士 歯科技工士 歯科助手 歯科外来 歯科大学 歯科だよ 歯科だし、 歯科なので 歯科なんです 歯科かな 歯科かも"),
+                 })
+        {
+            foreach (var shown in yes.Split(' ', StringSplitOptions.RemoveEmptyEntries)) Assert.True(Replaces(before, reading, shown, answer), $"{before} の後ろ: {shown} → {answer}");
+            foreach (var shown in no.Split(' ', StringSplitOptions.RemoveEmptyEntries)) Assert.True(!Replaces(before, reading, shown, answer), $"{before} の後ろ: {shown} のまま");
+        }
+    }
+
+    /// <summary>語や日付の後ろの しか。今の答えが 歯科… なら、すぐ後ろが打ち消しの動詞のときだけ。そうでなければ (然・鹿内)、打ち消しがあるとき。</summary>
+    [Test]
+    public static void Req144_Rules_ShikaAfterWord()
+    {
+        foreach (var before in new[] { TypedWord.Word, TypedWord.DateOrTime })
+        {
+            Next(before, "しかない", "歯科", "しか",
+                "できない 予約できない 予約できなかった 予約できなくて 予約できなければ 予約できません 予約できず 予約ができない 予約できないです 予約できないでしょう 予約できないと困る 取れない 予約取り消せない 書けない 上げない 任せない 死ねない 食べない 求めない 入れない 入ってない 飲んでない 飲んでいない " +
+                "日程が合わない 日程が合わなかった 日程が合わず 出さない 待たない 呼ばない 読まない 走らない 対応しない 対応しなかった 対応しないと言われた 入会を認めない 出ない 出なかった 出ません 出ず 見たいものがない 見たいことがなかった 予約できない。忘れないで",
+                "予約 予約済み 予約です 予約あります 予約しなきゃ 予約しないと 予約しないとね 予約しないとな 予約しないとよ 予約しないとなあ 予約しないとなぁ 予約しないとなー 予約しないと、 予約しないと。 予約しないと？ 予約しないと！ 予約しないといけない 予約しないとだめ 予約しないとダメ 予約しないと駄目 " +
+                "予約しなければ 予約しなくて 予約忘れない 予約漏れなく 予約わからない 予約分からない 予約遅れないように 予約しないで 予約入れないと 予約変えないと 予約かもしれない 予約すみません 予約だねー 予約必ず 連絡来ない 担当がいない 予約がない 辛いかない 予約あるので行けない 予約あります。参加できません 通院で遅れます。すみません");
+            Next(before, "しかない", "然", "しか",
+                "やることがない なかった なかろう なくて なければ なさそう やりません 使わず 使わずに 使わず、 使わず。 使わぬ わからん やらねえ 使えねー 無理 むり ダメ だめ 駄目", "クリニックの地図 占い ずっと通う 予約です");
+        }
+        Assert.True(TypedWordFollower.Find("しかのよやく", "歯科の予約", TypedWord.Word) is null, "読みに打ち消しが無ければ、頼み直さない");
+        Assert.True(TypedWordFollower.Find("しかのよやく", "歯科の予約", TypedWord.Quantity) is not null, "数量の後ろでは、打ち消しが無くても頼む");
     }
 }

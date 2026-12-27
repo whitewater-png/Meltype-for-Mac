@@ -42,7 +42,7 @@ internal sealed partial record TypedWordFollower(string Reading, params string[]
     /// <summary>採用する答えの、助詞の後ろに続く文字の条件 (null なら、何でもよい)。</summary>
     private Regex? Next { get; init; }
 
-    /// <summary>覚えた変換がこのどれかで始まるときは、覚えた変換を先に出す。空なら、いつも助詞が先 (しか を 鹿 と覚えていても 16GBしか)。</summary>
+    /// <summary>採用する答え (<see cref="Answers"/>) のほかに、覚えた変換を先に出す字。覚えた変換がこのどれでもなければ、助詞が先 (しか を 鹿 と覚えていても 16GBしか)。</summary>
     private string[] Learned { get; init; } = [];
 
     /// <summary>何を覚えていても、覚えた変換を先に出す (人の名前と同じ読みの助詞: 香坂|紗英・松本|菜乃)。</summary>
@@ -55,7 +55,7 @@ internal sealed partial record TypedWordFollower(string Reading, params string[]
         new("ばかり", "ばかり"),
         new("すら", "すら"),
         new("だの", "だの"),
-        new("まで", "まで") { Learned = ["迄", "まで"] },
+        new("まで", "まで") { Learned = ["迄"] },
         new("しか", "しか") { Next = AfterShika() },
         new("さえ", "さえ") { Only = InsteadOfSae(), Learned = AnyLearned },
         new("なの", "なの") { Next = AfterNano(), Learned = AnyLearned },
@@ -63,14 +63,14 @@ internal sealed partial record TypedWordFollower(string Reading, params string[]
         new("かしら", "かしら") { Next = AfterKashira(), Learned = AnyLearned },
         new("とも", "とも") { Only = InsteadOfTomo(), Next = AfterTomo(), Learned = AnyLearned },
         new("いか", "以下") { After = [TypedWord.Quantity], Next = AfterIka() },
-        new("いない", "以内") { After = [TypedWord.Quantity] },
+        new("いない", "以内") { After = [TypedWord.Quantity], Next = AfterInai() },
         // ノミ は、どの語の後ろでも のみ (PDFのみの機能)。飲み は、数量の後ろで助詞などが続くときだけ (500ml飲み残した・水を500ml飲み、 はそのまま)
         new("のみ", "のみ") { Only = InsteadOfNomi() },
         new("のみ", "のみ") { After = [TypedWord.Quantity], Only = InsteadOfNomiAfterQuantity(), Next = AfterNomi() },
         // 位・程・毎 は書き方の好みなので、そのままにする。暗い・解・言 のような別の語になったときだけ直す
-        new("くらい", "くらい", "位") { After = [TypedWord.Quantity, TypedWord.DateOrTime], Learned = ["位", "くらい"] },
-        new("ほど", "ほど", "程") { Learned = ["程", "ほど"] },
-        new("ごと", "ごと", "毎") { Learned = ["毎", "ごと"] },
+        new("くらい", "くらい", "位") { After = [TypedWord.Quantity, TypedWord.DateOrTime] },
+        new("ほど", "ほど", "程"),
+        new("ごと", "ごと", "毎"),
     ];
 
     /// <summary>文字列 (text) の最後にある英数字の語の種類。</summary>
@@ -115,34 +115,26 @@ internal sealed partial record TypedWordFollower(string Reading, params string[]
     /// <summary>今の答えが、もう採用する答えで始まっている (5kgまで・5kg位)。頼み直すと ばかり見る → ばかりみる のような余計な変化が出るので、そのまま使う。</summary>
     public bool IsAnswer(string shown) => Answers.Any(a => shown.StartsWith(a, StringComparison.Ordinal));
 
-    /// <summary>今の答えのままにする (頼み直さない) か: 資格・シカゴ・歯科クリニック と、歯科 + 助詞 (歯科から行かない・歯科なら行かない)。</summary>
-    public bool KeepsShown(string shown, TypedWord before) => ComparesWithDental(before) && (DentalWord().IsMatch(shown) || DentalWithParticle().IsMatch(shown));
+    /// <summary>今の答えのままにする (頼み直さない) か: 資格・シカゴ・歯科クリニック・歯科だよ など、しか で始まる普通の語。数量の後ろでも (24h歯科クリニック)。</summary>
+    public bool KeepsShown(string shown) => Reading == "しか" && WordFromShika().IsMatch(shown);
 
-    /// <summary>頼み直した答え (text) を採用するか。</summary>
-    public bool Accepts(string text, TypedWord before)
+    /// <summary>頼み直した答え (text) を採用するか。shown は、見えている今の答え。</summary>
+    public bool Accepts(string text, string shown, TypedWord before)
     {
         if (Answers.FirstOrDefault(a => text.StartsWith(a, StringComparison.Ordinal)) is not { } answer) return false;
         var next = text[answer.Length..];
-        return (Next is null || Next.IsMatch(next)) && (!ComparesWithDental(before) || IsNegated(next));
+        if (Next is not null && !Next.IsMatch(next)) return false;
+        if (!ComparesWithDental(before)) return true;
+        // 今の答えが 歯科… でなければ (然やることがない・鹿内)、打ち消しがあれば しか にする。歯科… なら、それが正しいことも多い (12/25歯科予約しなきゃ・歯科通院で遅れます。すみません)。
+        // 打ち消しに見える言い方を 1 つずつ除くと必ず漏れるので、しか と組になる形だけを通す
+        return shown.StartsWith("歯科", StringComparison.Ordinal) ? NegatedVerb().IsMatch(next) : Negative().IsMatch(next);
     }
 
-    /// <summary>覚えた変換 (learned) を、助詞より先に出すか。</summary>
-    public bool PrefersLearned(string learned) => Learned.Any(l => learned.StartsWith(l, StringComparison.Ordinal));
+    /// <summary>覚えた変換 (learned) を、助詞より先に出すか。採用する答えで始まるもの (しか無い・5kg位) は、助詞と読んだうえでの書き方なので、いつも先に出す。</summary>
+    public bool PrefersLearned(string learned) => Answers.Concat(Learned).Any(l => learned.StartsWith(l, StringComparison.Ordinal));
 
-    /// <summary>数量の後ろに 歯科 は来ないが、名前・製品名・日付の後ろには来る (MT歯科・12/25歯科)。そこの しか だけ、歯科 と見分ける条件を足す。</summary>
+    /// <summary>名前・製品名・日付の後ろには 歯科 がよく来る (MT歯科・12/25歯科)。そこの しか だけ、歯科 と見分ける条件を足す。</summary>
     private bool ComparesWithDental(TypedWord before) => Reading == "しか" && before != TypedWord.Quantity;
-
-    /// <summary>
-    /// しか の続き (next) に、しか と組になる打ち消しがあるか (しか予約できない)。
-    /// 「しなければならない」の意味の言い方と 忘れないで (歯科予約しなきゃ・歯科予約忘れずに)、理由などの後ろの打ち消し (歯科予約あるので行けない) は、組にならない。
-    /// </summary>
-    private static bool IsNegated(string next)
-    {
-        var rest = Duty().Replace(next, "・");
-        if (Negative().Match(rest) is not { Success: true } negative) return false;
-        // 切り出した前半ではなく、元の文のまま位置で比べる (見つからない の から は、次の字を見て理由と分ける)
-        return Reason().Match(rest) is not { Success: true } reason || reason.Index > negative.Index;
-    }
 
     // ---- 今の答えの条件 (Only) ----
 
@@ -188,8 +180,12 @@ internal sealed partial record TypedWordFollower(string Reading, params string[]
     private static partial Regex AfterTomo();
 
     /// <summary>活かしきれない・いかが・イカ釣り は 以下 ではない。</summary>
-    [GeneratedRegex("^($|[のにではをもとかなだまさねよじへや、。？！]|しか|が(?!$|[、。？！な])|から|より|って|ばかり|くらい|(?!釣)[一-龠ァ-ヶ0-9A-Za-z])", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^($|[のにではをもとかなだまさねよじへや、。？！]|しか|が(?!$|[、。？！な])|って|ばかり|くらい|(?!釣)[一-龠ァ-ヶ0-9A-Za-z])", RegexOptions.CultureInvariant)]
     private static partial Regex AfterIka();
+
+    /// <summary>いないから・いないので・いないんです は 以内 ではない。</summary>
+    [GeneratedRegex("^(?!から|ので|のに|けど|けれ|ん|し|らし|みたい)", RegexOptions.CultureInvariant)]
+    private static partial Regex AfterInai();
 
     /// <summary>飲み、・飲み残した・飲みたい は のみ ではない。</summary>
     [GeneratedRegex("^($|の|で|を|が|は|なら|。)", RegexOptions.CultureInvariant)]
@@ -197,28 +193,29 @@ internal sealed partial record TypedWordFollower(string Reading, params string[]
 
     // ---- 語の後ろの しか と 歯科 を見分ける条件 ----
 
-    /// <summary>しか と組になる打ち消し。読みにも答えにも使う。終わりの ん は、使えん・分からん のような打ち消しの形だけ (通院 は違う)。「まず」の ず は違う。</summary>
-    [GeneratedRegex("ない|なか[っろ]|なく|なけ|なき|なさ|ません|(?<!ま)ず(?=に|$|、|。)|ぬ$|[らわまべせへれけえてめきみ見]ん$|ねえ|ねー|無理|むり|ダメ|だめ|駄目", RegexOptions.CultureInvariant)]
+    /// <summary>打ち消しの言い方。語の後ろの しか は、読みにこれが無ければ頼み直さず (MT歯科の予約)、頼み直した答えに無ければ使わない (読みの ちず・うらない は、答えでは 地図・占い)。</summary>
+    [GeneratedRegex("ない|なか[っろ]|なく|なけ|なさ|ません|ず(?=に|$|、|。)|ぬ$|ん$|ねえ|ねー|無理|むり|ダメ|だめ|駄目", RegexOptions.CultureInvariant)]
     private static partial Regex Negative();
 
-    /// <summary>「しなければならない」の意味の言い方 (しなきゃ・しないと・行かなければならない) と、忘れない。使えないと・できないと は、打ち消しのまま。</summary>
-    [GeneratedRegex("な(きゃ|くちゃ|くては|ければ|いと)(いけ(ない|ません)|なら(ない|ん)|なりません|だめ|ダメ|駄目)|な(きゃ|くちゃ)" +
-        "|(?<=[さかたなばまらわし]|入れ)な(いと|ければ)(?=[ねなよあぁー]*($|[、。？！]))|(忘|わす)れ(ない|なく|ず|ません)", RegexOptions.CultureInvariant)]
-    private static partial Regex Duty();
-
-    /// <summary>理由などの言い方。わからない・見つからない の から は違う。</summary>
-    [GeneratedRegex("ので|から(?![なずんぬ])|ため|けど|のに", RegexOptions.CultureInvariant)]
-    private static partial Regex Reason();
-
-    /// <summary>しか で始まる普通の語。</summary>
-    [GeneratedRegex("^(資格|シカゴ|歯科(クリニック|センター|オフィス|医|院|診|治療|検診|健診|衛生|技工|助手|外来|大学))", RegexOptions.CultureInvariant)]
-    private static partial Regex DentalWord();
+    /// <summary>漢字で始まる動詞の、活用の最後のかなの前まで (取|れない・合|わない・見つか|らない・取り消|せない)。</summary>
+    private const string VerbStem = "([一-龠々][ぁ-ん]{1,2})?[一-龠々][ぁ-ん]{0,2}";
 
     /// <summary>
-    /// 歯科 + 助詞や助動詞。頼み直すと 歯科から行かない が しか辛いかない になる。出す・やる・ならない・見たい・様子 の頭は除く (しか出せない・しかやらない)。
-    /// 今の答えだけに使う。頼み直した答えの しか の後ろにも当てると、しかやることがない が 然やることがない のまま残る。
+    /// しか のすぐ後ろが、打ち消しの動詞 1 つ。名詞 (と が・を) が前に付いてもよい: 予約できない・日程が合わない・入ってない・出ない・見たいものがない。
+    /// 間に別の言い方が入れば合わない (予約あります。参加できません・予約あるので行けない・予約かもしれない・予約だねー)。
+    /// 名詞 + がない (予約がない) と見分けられない 泳がない・急がない の形と、歯科から行かない が 辛い|か|ない になる 行かない・書かない の形は、入れない。
+    /// 「しなければならない」の意味の 〜ないと・〜なければ・〜なくて (予約しないと) と、忘れずに・漏れなく・遅れないように・しないで・わからない は、歯科 のほうが自然なので除く。
     /// </summary>
-    [GeneratedRegex("^歯科(だ(?![さすせそ]|し[てたま])|から|まで|より|なら(?!な)|だけ|しか|さえ|すら|ばかり|こそ|ほど|など|なの|なん|みたい(?=[なにだで、。？！]|$)|らし|っぽ|って|じゃ" +
-        "|や(?![らりるれろっめ])|か(?=わから|どう|も|な|$|[、。？！])|[よね](?=わから|$|[ー、。？！])|さん|さま|様(?!子))", RegexOptions.CultureInvariant)]
-    private static partial Regex DentalWithParticle();
+    [GeneratedRegex(
+        "^(?![^、。？！]{0,12}(忘れ|漏れ|わから|分から|ないよう|ないで(?!す|し)|(入れ|変え)ないと))" +
+        "([一-龠々ァ-ヶーA-Za-z0-9]{0,8}[がを]?(" +
+            "(でき|" + VerbStem + "([えけげせねべめれ]|[てで]い?))(ない|なか|なく|なけ|ません|ず)" +
+            "|(" + VerbStem + "[さたばまらわ]|し)(ない(?!と([ねなよあぁー]*($|[、。？！])|いけ|だめ|ダメ|駄目))|なか|ず))" +
+        "|出(ない|なか|ません|ず)" +
+        "|[^、。？！]{1,8}(もの|こと)が(ない|なか))", RegexOptions.CultureInvariant)]
+    private static partial Regex NegatedVerb();
+
+    /// <summary>しか で始まる普通の語と、歯科だよ・歯科なので・歯科かな。資格れない (しかくれない) と 歯科ださない (しか出さない) は違う。</summary>
+    [GeneratedRegex("^(資格(?!れ)|シカゴ|歯科(クリニック|センター|オフィス|医|院|診|治療|検診|健診|通院|衛生|技工|助手|外来|大学|だ(?![さすせそ]|し[てたま])|なの|なん|か[なも]))", RegexOptions.CultureInvariant)]
+    private static partial Regex WordFromShika();
 }

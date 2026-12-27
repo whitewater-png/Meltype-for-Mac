@@ -735,7 +735,7 @@ public sealed partial class CompositionController
         BeginComposition();
         _reconvertOriginal = original;
         _text.SetKana(kana);
-        StartConversion();
+        StartConversion(fromSelection: true);
         if (!_converting)
         {
             _text.Clear();
@@ -2138,8 +2138,9 @@ public sealed partial class CompositionController
     /// <summary>
     /// 英語区間はそのまま、日本語区間は文脈を付けて変換エンジンで文節に区切って変換する。
     /// 英語区間も、ローマ字として読めれば日本語の候補 (go → 語 ご ゴ) を後ろに足す。preferJapanese (Shift+Space) なら前に出す。
+    /// fromSelection は、選んだ文字の再変換。選んだ所の前の文字は分からない (<see cref="PrecedingForConversion"/> は、別の場所の直前の確定)。
     /// </summary>
-    private void StartConversion(bool preferJapanese = false)
+    private void StartConversion(bool preferJapanese = false, bool fromSelection = false)
     {
         _spaceBeforeNext = null;
         _tabStartedConversion = false;
@@ -2188,7 +2189,7 @@ public sealed partial class CompositionController
             // 後ろに英字などの区間が続くなら、この区間の右は入力欄の後ろの文字ではない
             var more = segments.Skip(s + 1).Any(x => x.IsEnglish ? x.Raw.Length > 0 : x.Kana.Length > 0);
             // すぐ前の文字 (確定済みの文字と、この入力の前の区間) も伝える。5kg|だけ の だけ を、前に語がある助詞として変換する (要件 144)
-            var before = (PrecedingForConversion ?? "") + string.Concat(clauses.Select(c => c.Text));
+            var before = (fromSelection ? null : PrecedingForConversion) + string.Concat(clauses.Select(c => c.Text));
             try { japanese = WithTypedBefore(before, () => WithoutRightContext(more, () => ConvertJapanese(segment.Kana))); }
             finally { _offerEngineClause = false; }
             // 英語の区間のすぐ後ろの数字 (file1) には、数字だけで覚えた変換 (1 → ①) を使わない (要件 141)
@@ -2503,7 +2504,7 @@ public sealed partial class CompositionController
     /// <summary>
     /// 日本語のかなを変換エンジンで文節に区切って変換する。各文節の最初の候補は次の順で決める:
     ///   1. 文脈の手がかり辞書 (前後に 気温 があれば あつい → 暑い)
-    ///   2. ユーザーが前に選び直した変換 (学習)
+    ///   2. ユーザーが前に選び直した変換 (学習)。単位・英単語・登録した語のすぐ後ろの助詞と決めた文節では、別の語 (しか → 鹿) は使わない (要件 144)
     ///   3. 変換エンジンの結果 (入力欄のキャレットの前の文字を文脈として渡している)
     /// </summary>
     private List<Clause> ConvertWithEngine(string kana, bool fullCandidates = true) => ConvertWithEngine(kana, out _, fullCandidates);
@@ -2678,7 +2679,7 @@ public sealed partial class CompositionController
         parts ??= [new ConversionClause(kana, _converter.Convert(kana) ?? kana)];
         // 単位・英単語・登録した語のすぐ後ろの助詞は、前に語があると伝えて頼み直した答えを使う (5kg竹 → 5kgだけ。要件 144)
         TypedWordFollower? follower = null;
-        if (!failed) parts = ConvertAfterTypedWord(kana, parts, out follower) ?? parts;
+        if (!failed) parts = ConvertAfterTypedWord(kana, parts, _typedBefore, out follower) ?? parts;
         // 読み全体が補助辞書・絵文字の辞書の語 (かんがえるかお → 🤔) なら、文節に分けずに 1 つの文節にして候補を出す。
         if (parts.Count > 1 && _options.Candidates?.Contains(kana) == true)
         {
@@ -2725,11 +2726,12 @@ public sealed partial class CompositionController
     /// 頼み直した答えは、決めた助詞で始まるときだけ使う (いつも使うと、早く起きる → は約起きる のように、関係のない文が崩れる)。決まりは <see cref="TypedWordFollower"/>。
     /// Zenzai が ON のときは、変換エンジンが前の文字を見て答えるので、何もしない。
     /// </summary>
+    /// <param name="typedBefore">変換する読みのすぐ前の文字。</param>
     /// <param name="follower">1 つ目の文節が助詞と決まったときの、その決まり。</param>
-    private IReadOnlyList<ConversionClause>? ConvertAfterTypedWord(string kana, IReadOnlyList<ConversionClause> parts, out TypedWordFollower? follower)
+    private IReadOnlyList<ConversionClause>? ConvertAfterTypedWord(string kana, IReadOnlyList<ConversionClause> parts, string typedBefore, out TypedWordFollower? follower)
     {
         follower = null;
-        var before = TypedWordFollower.Before(_typedBefore);
+        var before = TypedWordFollower.Before(typedBefore);
         if (before == TypedWord.None || parts.Count == 0 || _options.WideConversionContext()) return null;
         // 答えは、見える形で比べる: 助詞だけの文節 (間で) は、後の決まり (Particles) で かな (まで) になる
         static string Shown(IEnumerable<ConversionClause> clauses) => string.Concat(clauses.Select(c => Particles.Contains(c.Reading) ? c.Reading : c.Text));
@@ -2740,9 +2742,9 @@ public sealed partial class CompositionController
             follower = found;
             return null;
         }
-        if (found.KeepsShown(shown, before)) return null;
+        if (found.KeepsShown(shown)) return null;
         if (EngineClauses(TypedWordHead + kana, null) is not { } asked || WithoutHead(asked, TypedWordHead) is not { Count: > 0 } answer) return null;
-        if (!found.Accepts(Shown(answer), before)) return null;
+        if (!found.Accepts(Shown(answer), shown, before)) return null;
         follower = found;
         return answer;
     }
@@ -3636,7 +3638,7 @@ public sealed partial class CompositionController
     private string ConvertBeforeEnglish(string kana)
     {
         var converted = Convert(kana);
-        var parts = WithTypedBefore(TextBeforeConverting, () => ConvertAfterTypedWord(kana, [new ConversionClause(kana, converted)], out _));
+        var parts = ConvertAfterTypedWord(kana, [new ConversionClause(kana, converted)], TextBeforeConverting, out _);
         return parts is null ? converted : string.Concat(parts.Select(p => NormalizeHalfWidth(p.Text, p.Reading)));
     }
 
