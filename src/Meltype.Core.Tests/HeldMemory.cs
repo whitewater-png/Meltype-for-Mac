@@ -9,9 +9,9 @@ namespace Meltype.Tests;
 
 /// <summary>
 /// オブジェクトが持ち続けるメモリ (そこから参照をたどって届くものの大きさの合計) を数える。
-/// プロセス全体の GC.GetTotalMemory の前後の差では測らない: 途中で作った一時的な文字列の跡 (すき間) まで使用中に数え、
+/// プロセス全体の GC.GetTotalMemory の前後の差では測らない: 途中で作った一時的な文字列の跡 (すき間) など、辞書が持っていない分まで数え、
 /// 先に走ったテストの残りが途中で片づくとその分だけ減るので、同じ辞書でも 3.7〜13.9 MB と動いた。たどって数えれば、GC の状態・ほかのテストに左右されない。
-/// 数えないもの: 静的なフィールドだけが持つもの・アンマネージドのメモリ。
+/// 数えないもの: 静的なフィールドだけが持つもの・アンマネージドのメモリ。多次元の配列と InlineArray は、黙って少なく数えないように例外にする。
 /// </summary>
 internal static class HeldMemory
 {
@@ -57,6 +57,7 @@ internal static class HeldMemory
             else if (item is Array array)
             {
                 var element = type.GetElementType()!;
+                if (!type.IsSZArray) throw new NotSupportedException($"多次元の配列は数えられない: {type}");
                 total += Align(ArrayOverhead + (long)RuntimeHelpers.SizeOf(element.TypeHandle) * array.LongLength);
                 if (element.IsValueType && FieldsWithReferences(element).Length == 0) continue;
                 foreach (var value in array)
@@ -93,6 +94,8 @@ internal static class HeldMemory
 
     private static IEnumerable<FieldInfo> InstanceFields(Type type)
     {
+        // 先頭の要素しかフィールドに見えないので、黙って少なく数えずに止める。
+        if (type.IsDefined(typeof(InlineArrayAttribute), false)) throw new NotSupportedException($"InlineArray は数えられない: {type}");
         for (var t = type; t is not null; t = t.BaseType)
         {
             foreach (var field in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)) yield return field;
@@ -103,7 +106,14 @@ internal static class HeldMemory
 /// <summary><see cref="HeldMemory"/> が正しく数えることを、.NET が実際に割り当てたバイト数と比べて確かめる。</summary>
 internal static class HeldMemoryTests
 {
-    private sealed class Node
+    // 継承元の private なフィールドも数えることを見張る
+    private abstract class NodeBase(string hidden)
+    {
+        private readonly string _hidden = hidden;
+        public int HiddenLength => _hidden.Length;
+    }
+
+    private sealed class Node() : NodeBase(new string('h', 300))
     {
         public Node? Next;
         public string Name = "";
