@@ -208,6 +208,8 @@ internal static partial class CounterAfterNumber
         if (shown[0].Reading == "は") return false;
         // 小数は版の番号のことがある (17.2この不具合)
         if (kind == NumberKind.Decimal && kana.StartsWith("この", StringComparison.Ordinal)) return false;
+        // 値段の後ろの 買い上げる。腕を 2-3回上げる は通す
+        if (kind != NumberKind.Range && kana.StartsWith("かいあげ", StringComparison.Ordinal)) return false;
         return !neural || !IsCounter(Stem(shown[0]));
     }
 
@@ -221,10 +223,11 @@ internal static partial class CounterAfterNumber
     /// </summary>
     [GeneratedRegex(
         "^(さらに|きゅうに|ねんのため|とんでも|とんでい|とんでき|とんだし|とんと(?!か|ら)|しょうがな|しょうもな|じゅうぶん|だいぶん(?!$|[のをがにで、。])|だい(かつやく|しょうり|がめん|わりびき|かいまく|かいぎ|そうじ|こうひょう|にんき|せいこう|さくせん|へんしん|ばーげん|せーる)|とうに|とうさん|さいと|さいだー|" +
-        "かいもの|かいあげ|かいた(?!っせい|べ|のん|のむ|たく|たか|ずね|めし|めす|いけん|すう)|かいて(?!いど|いしゅつ|いねい|つだ|んけん)|かいとい[たてく]|かいに(いく|いこ|いき|いった|いって|きた|きて|くる)|かいやす(?!み|む|ん)|" +
+        "かいもの|かいた(?!っせい|べ|のん|のむ|たく|たか|ずね|めし|めす|いけん|すう)|かいて(?!いど|いしゅつ|いねい|つだ|んけん)|かいとい[たてく]|かいに(いく|いこ|いき|いった|いって|きた|きて|くる)|かいやす(?!み|む|ん)|" +
         "ばいと|ほんもの|ほんと(?!った|って|る|ど)|ほんま|ほんの(すこし|ちょっと|きもち)|こもの|はい[、。！？]|はいはい|はいっ|はこの|おくっ|てんと(?=$|[でをがはにのもだやなか、。])|ひきかえ|ひきわり|ひきなお|ひきつ|" +
         "どの(くらい|みち|よう|こーす|ぷらん|さいず|しょうひん|みせ|ばーじょん)|" +
-        "この(しあい|じてん|まま|あと|ひ|とき|あいだ|たび|さき|ほか|ころ|ごろ|へん|まえ|つぎ|ねだん|かかく|りょう|あじ|さいず|せいのう|くおりてぃ|でざいん|すぺっく|きかく|おおきさ|ていど|やすさ|たかさ|ひんしつ|しな|こーす|ぷらん|こ(?=$|[はがもをにとの、。])))",
+        "こう(なる|なっ|なら|だ(?=$|[とかがけよねっ、。])|です|ある)|" +
+        "この(よう|うえ|みせ|ばしょ|とおり|しあい|じてん|まま|あと|ひ|とき|あいだ|たび|さき|ほか|ころ|ごろ|へん|まえ|つぎ|ねだん|かかく|りょう|あじ|さいず|せいのう|くおりてぃ|でざいん|すぺっく|きかく|おおきさ|ていど|やすさ|たかさ|ひんしつ|しな|こーす|ぷらん|こ(?=$|[はがもをにとの、。])))",
         RegexOptions.CultureInvariant)]
     private static partial Regex CommonWord();
 
@@ -262,7 +265,8 @@ internal static partial class CounterAfterNumber
         // 今の答えが、同じ字で始まる長い語 (本文 → 本|分、本棚 → 本だ|な)。段位|上 → 段|以上 は直す
         else if (first.StartsWith(counter.Text, StringComparison.Ordinal) && next.Suffix is not { Strong: true, Text: not "分" } && !(shown.Count > 1 && OneKanji().IsMatch(shown[1].Text))) return false;
 
-        if (!amount) return false;
+        // 名前 + さん ((1遠藤さん → 円堂|さん)
+        if (!amount || PersonName().IsMatch(string.Concat(shown.Select(c => c.Text)))) return false;
         if (next.Kana.Length > 0)
             return (next.IsDoing || Particles(next.Kana) || next.Kana is "か" or "かー" && Askable.Contains(counter.Text)) && !(stem.Length >= 4 && stem.All(IsKatakana));
         if (next.IsEnd || next.Suffix is { Strong: true }) return true;
@@ -397,6 +401,9 @@ internal static partial class CounterAfterNumber
 
     [GeneratedRegex("^(" + Particle + "|が|を)", RegexOptions.CultureInvariant)]
     private static partial Regex StartsWithParticle();
+
+    [GeneratedRegex("^[一-龠々ァ-ヶー]+(さん|ちゃん|くん|さま|たち)", RegexOptions.CultureInvariant)]
+    private static partial Regex PersonName();
 
     [GeneratedRegex("^(する|した|して|します|しました|しない|すれば)", RegexOptions.CultureInvariant)]
     private static partial Regex Doing();
