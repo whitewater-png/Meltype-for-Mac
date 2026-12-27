@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Yukishiro
 
 using System.Diagnostics;
+using System.Runtime;
 using Meltype.Composition;
 using Meltype.Detection;
 
@@ -198,15 +199,29 @@ internal static class BundledDictionaryIndex116Tests
 
     // ---- 比べ方 ----
 
+    /// <summary>
+    /// make が作ったものが、GC の後に持ち続けるメモリ。前後とも、すき間を詰めてから数える。
+    /// 詰めずに数えると、片付けた後のすき間も「使っている」に入り、前に流したテストしだいで値が変わる
+    /// (減った後の量が -7.33 MB と出たまま通っていて、要件 144 のテストが前に増えたら、減っているのに落ちた)。
+    /// </summary>
     private static long Retained(Func<object> make)
     {
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        var before = GC.GetTotalMemory(true);
+        var before = LiveBytes();
         var made = make();
-        var after = GC.GetTotalMemory(true);
+        var after = LiveBytes();
         GC.KeepAlive(made);
         return after - before;
+    }
+
+    private static long LiveBytes()
+    {
+        for (var i = 0; i < 2; i++)
+        {
+            GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
+            GC.WaitForPendingFinalizers();
+        }
+        return GC.GetTotalMemory(forceFullCollection: false);
     }
 
     /// <summary>意味の辞書の引き方 (今までの形と新しい形を同じ手順で比べるため)。</summary>
