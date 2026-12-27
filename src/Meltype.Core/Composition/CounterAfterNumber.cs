@@ -204,6 +204,8 @@ internal static partial class CounterAfterNumber
     {
         if (kind == NumberKind.None || shown.Count == 0 || !Counters.Any(c => Follows(c, kind) && kana.StartsWith(c.Reading, StringComparison.Ordinal))) return false;
         if (CommonWord().IsMatch(kana)) return false;
+        // 助詞の「は」で始まるのは、数字の説明 (1,980は|いなくなった → 杯|なくなった)
+        if (shown[0].Reading == "は") return false;
         // 小数は版の番号のことがある (17.2この不具合)
         if (kind == NumberKind.Decimal && kana.StartsWith("この", StringComparison.Ordinal)) return false;
         return !neural || !IsCounter(Stem(shown[0]));
@@ -218,8 +220,8 @@ internal static partial class CounterAfterNumber
     /// 後ろに (?!…) があるのは、頭が同じ数えることばの形を通すため (書いて は守り、回程度・回定休 は通す)。
     /// </summary>
     [GeneratedRegex(
-        "^(さらに|きゅうに|ねんのため|とんでも|とんでい|とんでき|とんだし|とんと(?!か|ら)|しょうがな|しょうもな|じゅうぶん|だいぶん(?!$|[のをがにで、。])|とうに|とうさん|さいと|さいだー|" +
-        "かいもの|かいた(?!っせい|べ|のん|のむ|たく|たか|ずね|めし|めす|いけん|すう)|かいて(?!いど|いしゅつ|いねい|つだ|んけん)|かいとい[たてく]|かいに(いく|いこ|いき|いった|いって|きた|きて|くる)|かいやす(?!み|む|ん)|" +
+        "^(さらに|きゅうに|ねんのため|とんでも|とんでい|とんでき|とんだし|とんと(?!か|ら)|しょうがな|しょうもな|じゅうぶん|だいぶん(?!$|[のをがにで、。])|だい(かつやく|しょうり|がめん|わりびき|かいまく|かいぎ|そうじ|こうひょう|にんき|せいこう|さくせん|へんしん|ばーげん|せーる)|とうに|とうさん|さいと|さいだー|" +
+        "かいもの|かいあげ|かいた(?!っせい|べ|のん|のむ|たく|たか|ずね|めし|めす|いけん|すう)|かいて(?!いど|いしゅつ|いねい|つだ|んけん)|かいとい[たてく]|かいに(いく|いこ|いき|いった|いって|きた|きて|くる)|かいやす(?!み|む|ん)|" +
         "ばいと|ほんもの|ほんと(?!った|って|る|ど)|ほんま|ほんの(すこし|ちょっと|きもち)|こもの|はい[、。！？]|はいはい|はいっ|はこの|おくっ|てんと(?=$|[でをがはにのもだやなか、。])|ひきかえ|ひきわり|ひきなお|ひきつ|" +
         "どの(くらい|みち|よう|こーす|ぷらん|さいず|しょうひん|みせ|ばーじょん)|" +
         "この(しあい|じてん|まま|あと|ひ|とき|あいだ|たび|さき|ほか|ころ|ごろ|へん|まえ|つぎ|ねだん|かかく|りょう|あじ|さいず|せいのう|くおりてぃ|でざいん|すぺっく|きかく|おおきさ|ていど|やすさ|たかさ|ひんしつ|しな|こーす|ぷらん|こ(?=$|[はがもをにとの、。])))",
@@ -262,12 +264,12 @@ internal static partial class CounterAfterNumber
 
         if (!amount) return false;
         if (next.Kana.Length > 0)
-            return (Particles(next.Kana) || next.Kana is "か" or "かー" && Askable.Contains(counter.Text)) && !(stem.Length >= 4 && stem.All(IsKatakana));
+            return (next.IsDoing || Particles(next.Kana) || next.Kana is "か" or "かー" && Askable.Contains(counter.Text)) && !(stem.Length >= 4 && stem.All(IsKatakana));
         if (next.IsEnd || next.Suffix is { Strong: true }) return true;
-        if (next.Suffix is not null || next.IsParticle) return !IsWord(shown, stem, exceptFragment: true);
+        if (next.Suffix is not null || next.IsParticle) return next.IsParticle && next.Text.All(IsHiragana) || !IsWord(shown, stem, exceptFragment: true);
         if (next.Joined) return false;
-        // ふつうの語が続く (度|上がった): 今の答えが、語として通っていないとき
-        return !OneKanji().IsMatch(next.Text) && !IsWord(shown, stem, exceptFragment: kind != NumberKind.Decimal) && !shown[0].Text.All(IsHiragana);
+        // ふつうの語が続く (度|上がった): 今の答えが、語として通っていないとき。カタカナとかなの混ざった答え (和田さん → 話|ダさん、擦った → 個|スった) は、語の途中で切れている
+        return !OneKanji().IsMatch(next.Text) && !IsWord(shown, stem, exceptFragment: kind != NumberKind.Decimal) && !shown[0].Text.All(IsHiragana) && !(next.Text.Any(IsKatakana) && next.Text.Any(IsHiragana));
     }
 
     /// <summary>答えの頭の数えることばと、その後ろの続き。</summary>

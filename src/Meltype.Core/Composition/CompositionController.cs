@@ -3719,14 +3719,23 @@ public sealed partial class CompositionController
         return converted;
     }
 
-    /// <summary>英字で終わる入力 (100mldake200ml) を Space で確定するときの、日本語の区間の変換。<see cref="Convert"/> の答えのうち、前の語のすぐ後ろの助詞 (要件 144) と、確定した数字のすぐ後ろの 円・人・個 (要件 149) だけを直す。</summary>
+    /// <summary>英字で終わる入力 (100mldake200ml) を Space で確定するときの、日本語の区間の変換。<see cref="Convert"/> の答えのうち、前の語のすぐ後ろの助詞 (要件 144) と、数字のすぐ後ろの 円・人・個 (要件 149) だけを直す。</summary>
     private string ConvertBeforeEnglish(string kana)
     {
         var converted = Convert(kana);
         var before = TextBeforeConverting;
         var parts = ConvertAfterTypedWord(kana, [new ConversionClause(kana, converted)], before, out var follower);
-        if (follower is null && CounterBefore(before) != NumberKind.None && EngineClauses(kana, null) is { } clauses) parts = WithTypedBefore(before, () => ConvertAfterNumber(kana, clauses, null));
-        return parts is null ? converted : string.Concat(parts.Select(p => NormalizeHalfWidth(p.Text, p.Reading)));
+        if (parts is not null || follower is not null) return Text(parts) ?? converted;
+        // 記号つきの数字 (きょうは1/2こを) は読みの中に入っているので、最後の数字の後ろ (こを) だけを見る。表示も、そこで分けて変換している
+        var end = kana.Length;
+        while (end > 0 && kana[end - 1] is not (>= '!' and <= '~')) end--;
+        var counted = kana[end..];
+        if (counted.Length == 0 || CounterBefore(before + kana[..end]) == NumberKind.None || EngineClauses(counted, null) is not { } clauses) return converted;
+        if (Text(clauses) is not { } shown || end > 0 && !converted.EndsWith(shown, StringComparison.Ordinal)) return converted;
+        if (Text(WithTypedBefore(before + kana[..end], () => ConvertAfterNumber(counted, clauses, null))) is not { } answer) return converted;
+        return end == 0 ? answer : converted[..^shown.Length] + answer;
+
+        static string? Text(IReadOnlyList<ConversionClause>? clauses) => clauses is null ? null : string.Concat(clauses.Select(c => NormalizeHalfWidth(c.Text, c.Reading)));
     }
 
     /// <summary>
