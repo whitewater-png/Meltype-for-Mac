@@ -1,0 +1,21 @@
+# 要件 153: ヘボン式の tsu が、前の て・から・ます などとつながって英単語 (teat・karat・suit) になり崩れるのを直す
+tabeteatsui	たべてあつい	full	要件 153
+itteatsui	いってあつい	full	要件 153
+kaeteatsumaru	かえてあつまる	full	要件 153
+tabetenetsuru	たべてねつる	full	要件 153
+dakaratsukuru	だからつくる	full	要件 153
+sorekaratsukau	それからつかう	full	要件 153
+ashitakaratsukau	あしたからつかう	full	要件 153
+kokokaratsuzuku	ここからつずく	full	要件 153
+tabemasuitsumo	たべますいつも	full	要件 153
+oishiidesuitsumo	おいしいですいつも	full	要件 153
+mitautsukushii	みたうつくしい	full	要件 153
+deshoutsumari	でしょうつまり	full	要件 153
+surebaitsumo	すればいつも	full	要件 153
+sumimasentsumari	すみませんつまり	full	要件 153
+commitsuru	commitする	full	要件 153 (守る)
+kyouhacommitsuru	きょうはcommitする	full	要件 153 (守る)
+kyouharesetsuru	きょうはresetする	full	要件 153 (守る)
+kyouhaformatsuru	きょうはformatする	full	要件 153 (守る)
+kyouhaeventsuru	きょうはeventする	full	要件 153 (守る)
+karatsuru	karatする	full	要件 153 (守る)
