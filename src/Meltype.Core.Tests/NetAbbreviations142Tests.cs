@@ -4,14 +4,14 @@
 namespace Meltype.Tests;
 
 /// <summary>
-/// 要件 141: ネットの略語 idk・lol・omg が いdk・ぉl・おmg に崩れていた。英字のまま残す。
+/// 要件 142: ネットの略語 idk・lol・omg が いdk・ぉl・おmg に崩れていた。英字のまま残す。
 /// 打ち間違いの直し (omgaku → おんがく、taidk → たいど) と、小書きの ぉ・っ (uloltu → うぉっ) は今までどおり。
-/// 文書: docs/requirements/141-net-abbreviations-english.md
+/// 文書: docs/requirements/142-net-abbreviations-english.md
 /// </summary>
-internal static class NetAbbreviations141Tests
+internal static class NetAbbreviations142Tests
 {
     [Test]
-    public static void Req141_Abbreviations_StayEnglish() => Check(
+    public static void Req142_Abbreviations_StayEnglish() => Check(
         [
             ("idk", "idk"),
             ("lol", "lol"),
@@ -47,7 +47,7 @@ internal static class NetAbbreviations141Tests
         ]);
 
     [Test]
-    public static void Req141_Guards_Unchanged() => Check(
+    public static void Req142_Guards_Unchanged() => Check(
         [
             ("imo", "いも"),
             ("IDkyouyuu", "IDきょうゆう"),
@@ -89,7 +89,7 @@ internal static class NetAbbreviations141Tests
 
     /// <summary>英字で確定した後に日本語を打っても、かなに書き換わらない (Enter・Space のどちらで区切っても)。</summary>
     [Test]
-    public static void Req141_CommittedWord_IsNotRewritten() => Check(
+    public static void Req142_CommittedWord_IsNotRewritten() => Check(
         [
             ("idk\nwokakunin", "idkをかくにん"),
             ("lol\nwokakunin", "lolをかくにん"),
@@ -99,7 +99,7 @@ internal static class NetAbbreviations141Tests
 
     /// <summary>割り直した後の BackSpace は、割り直した音だけを消す。</summary>
     [Test]
-    public static void Req141_BackspaceAfterSplit() => Check(
+    public static void Req142_BackspaceAfterSplit() => Check(
         [
             ("idkwa\b", "idk"),
             ("lolya\bwarota", "lolわろた"),
@@ -107,14 +107,14 @@ internal static class NetAbbreviations141Tests
 
     /// <summary>英字と覚えた略語は、打ち間違いとして直さない。</summary>
     [Test]
-    public static void Req141_LearnedEnglish_IsNotFixedAsTypo() => WithMemory("idk", true, [("taidk", "たidk")]);
+    public static void Req142_LearnedEnglish_IsNotFixedAsTypo() => WithMemory("idk", true, [("taidk", "たidk")]);
 
     [Test]
-    public static void Req141_LearnedOmg_IsNotFixedAsTypo() => WithMemory("omg", true, [("omgaku", "おmがく")]);
+    public static void Req142_LearnedOmg_IsNotFixedAsTypo() => WithMemory("omg", true, [("omgaku", "おmがく")]);
 
     /// <summary>判定の強さが「手動」なら割り直さない。</summary>
     [Test]
-    public static void Req141_ManualLevel_IsNotSplit()
+    public static void Req142_ManualLevel_IsNotSplit()
     {
         var k = new CompositionTests.Keyboard { Level = Meltype.Config.DetectionLevel.Manual };
         k.Type("lolya\n");
@@ -123,7 +123,7 @@ internal static class NetAbbreviations141Tests
 
     /// <summary>日本語と覚えた綴りは、割り直さない。</summary>
     [Test]
-    public static void Req141_LearnedJapanese_IsNotSplit() => WithMemory("lol", false, [("lolya", "ぉゃ")]);
+    public static void Req142_LearnedJapanese_IsNotSplit() => WithMemory("lol", false, [("lolya", "ぉゃ")]);
 
     private static void WithMemory(string word, bool english, (string Typed, string Expected)[] cases)
     {
