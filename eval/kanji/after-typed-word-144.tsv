@@ -1,0 +1,1892 @@
+# after-typed-word-144.tsv: 単位・英単語・登録した語のすぐ後ろの助詞 (5kgだけ・iPhoneしか・食事だけ) と、守りたい普通の語 (MT歯科・500ml飲みたい) の正解表。要件 144 (docs/requirements/144-particle-after-unit.md)
+# 打鍵と正解は、要件 144 のために作ったもの。打った文字・利用者の辞書・ほかのプロジェクトの文は使っていない。登録語は、計測用に作った 香坂・Meltype など。
+# 列: 組 / 打鍵 / 正解 (| 区切りで複数許容) / 前の答え / 今の答え / 条件。前の答えと今の答えは、正解と同じなら空。
+#   前の答え = main 65938479 (要件 144 の前)、今の答え = 要件 144 の実装。どちらも 2026-12-27 に、製品の本体と azooKey を入力欄なしで動かし、打鍵の後に Space・Enter で確定した文字 (既定の設定、Zenzai OFF、学習なし)。実機の記録ではない。
+#   条件: 空 = 既定のまま。登録 = めるたいぷ→Meltype、こうさか→香坂、うぃんどうず→Windows、ゆーちゅーぶ→YouTube、きょうせらどーむ→京セラドーム を登録。用語集 = 専門用語集 (IT・映像・ビジネス) を ON。
+# 使い方: 決まり (TypedWordFollower) を変えたら、助詞の組と 守り の組を両方打ち、今の答えと比べる。片方だけ見ると、もう片方が崩れる。azooKey の答えが変わると、決まりを変えていなくても変わる。
+# 正解の数 (前 → 今。守り の組は、悪くなった数も): 単位+助詞 185 行 91 → 164、英単語+助詞 185 行 90 → 138、単位の文 145 行 82 → 129、英単語の文 42 行 13 → 39、英単語+しか〜ない 60 行 34 → 58、日付や名前+しか〜ない 77 行 19 → 73、登録語の文 33 行 6 → 33、用語集の語 126 行 26 → 115、守り: 英字の名前+歯科 98 行 96 → 96 (悪化 0)、守り: 予定のメモの歯科 108 行 77 → 77 (悪化 0)、守り: 「しなければ」などの歯科 149 行 148 → 148 (悪化 0)、守り: 登録語+普通の語 19 行 16 → 16 (悪化 0)、守り: 英単語+普通の語 46 行 34 → 34 (悪化 0)、守り: 同じ読みで始まる語 480 行 443 → 439 (悪化 4)、守り: 紛らわしい語 132 行 108 → 116 (悪化 1)
+単位+助詞	5kgdakeugokasu	5kgだけ動かす	5kg竹動かす		
+単位+助詞	5kgdakenokosu	5kgだけ残す			
+単位+助詞	5kgdaketukau	5kgだけ使う			
+単位+助詞	5kgdakekau	5kgだけ買う			
+単位+助詞	5kgdakeireru	5kgだけ入れる			
+単位+助詞	5kgdakemiru	5kgだけ見る			
+単位+助詞	5kgdakehiraku	5kgだけ開く			
+単位+助詞	5kgdakeokuru	5kgだけ送る			
+単位+助詞	5kgdakekesu	5kgだけ消す			
+単位+助詞	5kgdakekaeru	5kgだけ変える			
+単位+助詞	5kgdakenaosu	5kgだけ直す	5kg抱け直す		
+単位+助詞	5kgdakehuyasu	5kgだけ増やす			
+単位+助詞	5kgdakeherasu	5kgだけ減らす			
+単位+助詞	5kgdakenomonndai	5kgだけの問題	5kg竹の問題		
+単位+助詞	5kgdakenohanasi	5kgだけの話			
+単位+助詞	5kgdakenotame	5kgだけのため	5kg竹のため		
+単位+助詞	5kgdakedeii	5kgだけでいい			
+単位+助詞	5kgdakedejuubunn	5kgだけで十分			
+単位+助詞	5kgdakedemohosii	5kgだけでも欲しい			
+単位+助詞	5kgdakehanokosu	5kgだけは残す	5kg竹は残す		
+単位+助詞	5kgdakewotukau	5kgだけを使う	5kg竹を使う		
+単位+助詞	5kgdakeganokoru	5kgだけが残る	5kg竹が残る		
+単位+助詞	5kgdakenisiboru	5kgだけに絞る	5kg竹に絞る		
+単位+助詞	5kgdakenisuru	5kgだけにする	5kg竹にする		
+単位+助詞	5kgdakenarayasui	5kgだけなら安い			
+単位+助詞	5kgdakedatotarinai	5kgだけだと足りない			
+単位+助詞	5kgdakejatarinai	5kgだけじゃ足りない			
+単位+助詞	5kgdake,	5kgだけ、	5kg竹、		
+単位+助詞	5kgdake.	5kgだけ。			
+単位+助詞	5kgsikanai	5kgしかない	5kg鹿内		
+単位+助詞	5kgsikanaidesu	5kgしかないです			
+単位+助詞	5kgsikanaikara	5kgしかないから			
+単位+助詞	5kgsikanainoni	5kgしかないのに			
+単位+助詞	5kgsikanakute	5kgしかなくて			
+単位+助詞	5kgsikaarimasenn	5kgしかありません			
+単位+助詞	5kgsikainai	5kgしかいない	5kg視界内		
+単位+助詞	5kgsikatukawanai	5kgしか使わない			
+単位+助詞	5kgsikatukaenai	5kgしか使えない			
+単位+助詞	5kgsikaminai	5kgしか見ない			
+単位+助詞	5kgsikamienai	5kgしか見えない			
+単位+助詞	5kgsikaugokanai	5kgしか動かない			
+単位+助詞	5kgsikahirakanai	5kgしか開かない			
+単位+助詞	5kgsikadenai	5kgしか出ない	5kg歯科でない		
+単位+助詞	5kgsikanokottenai	5kgしか残ってない	5kg然残ってない		
+単位+助詞	5kgsikamottenai	5kgしか持ってない			
+単位+助詞	5kgsikahairanai	5kgしか入らない	5kg歯科はいらない		
+単位+助詞	5kgsikatabenai	5kgしか食べない			
+単位+助詞	5kgsikatabetenai	5kgしか食べてない	5kg然食べてない		
+単位+助詞	5kgsikanomenai	5kgしか飲めない			
+単位+助詞	5kgsikakawaranai	5kgしか変わらない			
+単位+助詞	5kgsikataiousitenai	5kgしか対応してない	5kg然対応してない		
+単位+助詞	5kgsikadekinai	5kgしかできない			
+単位+助詞	5kgsikawakaranai	5kgしか分からない|5kgしかわからない	5kg子かわからない		
+単位+助詞	5kgsikasiranai	5kgしか知らない			
+単位+助詞	5kgsikaaitenai	5kgしか空いてない	5kg然開いてない	5kgしか開いてない	
+単位+助詞	5kgbakari	5kgばかり	5kg秤		
+単位+助詞	5kgbakarimiru	5kgばかり見る			
+単位+助詞	5kgbakaritukau	5kgばかり使う			
+単位+助詞	5kgbakarino	5kgばかりの	5kg秤の		
+単位+助詞	5kgbakaride	5kgばかりで			
+単位+助詞	5kgbakarida	5kgばかりだ			
+単位+助詞	5kgbakaridesu	5kgばかりです			
+単位+助詞	5kgbakarininaru	5kgばかりになる	5kg秤になる		
+単位+助詞	5kgbakarigahueru	5kgばかりが増える	5kg秤が増える		
+単位+助詞	5kgbakariwomiru	5kgばかりを見る	5kg秤を見る		
+単位+助詞	5kgbakarisiteiru	5kgばかりしている			
+単位+助詞	5kgbakarijanai	5kgばかりじゃない	5kg秤じゃない		
+単位+助詞	5kgnomi	5kgのみ	5kg飲み		
+単位+助詞	5kgnomino	5kgのみの	5kgノミの		
+単位+助詞	5kgnomide	5kgのみで			
+単位+助詞	5kgnomiwo	5kgのみを	5kgノミを		
+単位+助詞	5kgnomini	5kgのみに	5kgノミに		
+単位+助詞	5kgnomiga	5kgのみが	5kgノミが		
+単位+助詞	5kgnomiha	5kgのみは	5kgノミは		
+単位+助詞	5kgnomidesu	5kgのみです	5kg飲みです		
+単位+助詞	5kgnomitaiou	5kgのみ対応			
+単位+助詞	5kgnominotaiou	5kgのみの対応	5kgノミの対応		
+単位+助詞	5kgnomitukau	5kgのみ使う	5kg飲み使う	5kg飲み使う	
+単位+助詞	5kgnomiwotukau	5kgのみを使う	5kgノミを使う		
+単位+助詞	5kgnomihyouji	5kgのみ表示			
+単位+助詞	5kgnomikanou	5kgのみ可能	5kg飲み可能	5kg飲み可能	
+単位+助詞	5kgnomiyuukou	5kgのみ有効	5kg飲み有効	5kg飲み有効	
+単位+助詞	5kgnomihannbai	5kgのみ販売	5kg飲み販売	5kg飲み販売	
+単位+助詞	5kgika	5kg以下	5kgイカ		
+単位+助詞	5kgikano	5kg以下の	5kgイカの		
+単位+助詞	5kgikani	5kg以下に	5kgいかに		
+単位+助詞	5kgikade	5kg以下で	5kgいかで		
+単位+助詞	5kgikaha	5kg以下は	5kgイカは		
+単位+助詞	5kgikanara	5kg以下なら			
+単位+助詞	5kgikadesu	5kg以下です	5kgイカです		
+単位+助詞	5kgikamade	5kg以下まで			
+単位+助詞	5kgikadake	5kg以下だけ			
+単位+助詞	5kgikanisuru	5kg以下にする			
+単位+助詞	5kgikaniosaeru	5kg以下に抑える	5kgいかに抑える		
+単位+助詞	5kgikaninaru	5kg以下になる			
+単位+助詞	5kgikanobaai	5kg以下の場合			
+単位+助詞	5kgikanonimotu	5kg以下の荷物	5kgイカの荷物		
+単位+助詞	5kgikadeareba	5kg以下であれば	5kgイカであれば		
+単位+助詞	5kgikawoerabu	5kg以下を選ぶ	5kgイカを選ぶ		
+単位+助詞	5kgikaganozomasii	5kg以下が望ましい	5kgイカが望ましい		
+単位+助詞	5kginai	5kg以内	5kgいない		
+単位+助詞	5kginaini	5kg以内に	5kgいないに		
+単位+助詞	5kginaide	5kg以内で	5kgいないで		
+単位+助詞	5kginaino	5kg以内の	5kgいないの		
+単位+助詞	5kginainara	5kg以内なら	5kgいないなら		
+単位+助詞	5kginaidesu	5kg以内です	5kgいないです		
+単位+助詞	5kginainisuru	5kg以内にする	5kgいないにする		
+単位+助詞	5kginainiosameru	5kg以内に収める	5kgいないに収める		
+単位+助詞	5kginainiowaru	5kg以内に終わる	5kgいないに終わる		
+単位+助詞	5kginaideareba	5kg以内であれば	5kgいないであれば		
+単位+助詞	5kginainobaai	5kg以内の場合	5kgいないの場合		
+単位+助詞	5kgsae	5kgさえ	5kgサエ		
+単位+助詞	5kgsaeareba	5kgさえあれば			
+単位+助詞	5kgsaenai	5kgさえない	5kg冴えない	5kg冴えない	
+単位+助詞	5kgsaemo	5kgさえも			
+単位+助詞	5kgsaetukaenai	5kgさえ使えない			
+単位+助詞	5kgsaewakareba	5kgさえ分かれば|5kgさえわかれば			
+単位+助詞	5kgsaemotenai	5kgさえ持てない			
+単位+助詞	5kgsaeminai	5kgさえ見ない	5kg冴えみない		
+単位+助詞	5kgsura	5kgすら	5kgスラ		
+単位+助詞	5kgsuranai	5kgすらない	5kgスらない		
+単位+助詞	5kgsuramo	5kgすらも	5kgスラも		
+単位+助詞	5kgsuratukaenai	5kgすら使えない			
+単位+助詞	5kgsuraminai	5kgすら見ない	5kgすらみない	5kgすらみない	
+単位+助詞	5kgsuramotenai	5kgすら持てない			
+単位+助詞	5kgsuradekinai	5kgすらできない			
+単位+助詞	5kgsuraugokanai	5kgすら動かない			
+単位+助詞	5kgmade	5kgまで			
+単位+助詞	5kgmadeha	5kgまでは	5kg間では		
+単位+助詞	5kgmadeno	5kgまでの			
+単位+助詞	5kgmadeni	5kgまでに			
+単位+助詞	5kgmadede	5kgまでで			
+単位+助詞	5kgmadenara	5kgまでなら			
+単位+助詞	5kgmademonai	5kgまでもない	5kg間でもない		
+単位+助詞	5kgmadenaosu	5kgまで直す			
+単位+助詞	5kgmadetukau	5kgまで使う	5kg間で使う		
+単位+助詞	5kgmadehuyasu	5kgまで増やす			
+単位+助詞	5kgmadeotosu	5kgまで落とす			
+単位+助詞	5kgmademotteiku	5kgまで持っていく			
+単位+助詞	5kgmadeiku	5kgまで行く|5kgまでいく			
+単位+助詞	5kgmademuryou	5kgまで無料			
+単位+助詞	5kgmadehamuryou	5kgまでは無料			
+単位+助詞	5kgmadehairu	5kgまで入る	5kg間ではいる	5kgまではいる	
+単位+助詞	5kgmadenokori	5kgまで残り			
+単位+助詞	5kgnano	5kgなの	5kg名の		
+単位+助詞	5kgnanoka	5kgなのか			
+単位+助詞	5kgnanoha	5kgなのは			
+単位+助詞	5kgnanoga	5kgなのが	5kgナノが		
+単位+助詞	5kgnanoni	5kgなのに			
+単位+助詞	5kgnanode	5kgなので			
+単位+助詞	5kgnanokana	5kgなのかな			
+単位+助詞	5kgnanodesu	5kgなのです			
+単位+助詞	5kgnanodekau	5kgなので買う	5kgナノで買う		
+単位+助詞	5kgnanoniyasui	5kgなのに安い	5kgなのにやすい	5kgなのにやすい	
+単位+助詞	5kgyone	5kgよね	5kg米		
+単位+助詞	5kgyone-	5kgよねー			
+単位+助詞	5kgyonee	5kgよねえ			
+単位+助詞	5kgyone,	5kgよね、	5kg米、		
+単位+助詞	5kgkasira	5kgかしら	5kg頭		
+単位+助詞	5kgkasirane	5kgかしらね	5kg頭ね		
+単位+助詞	5kgtomo	5kgとも	5kg友	5kg友	
+単位+助詞	5kgtomonaruto	5kgともなると			
+単位+助詞	5kgtomorennkei	5kgとも連携	5kg共連携		
+単位+助詞	5kgtomotigau	5kgとも違う			
+単位+助詞	5kgtomoieru	5kgとも言える			
+単位+助詞	5kgtomokagiranai	5kgとも限らない			
+単位+助詞	5kgdano	5kgだの	5kgダの		
+単位+助詞	5kgdanonanndano	5kgだのなんだの			
+単位+助詞	5kgkiri	5kgきり	5kgキリ	5kgキリ	
+単位+助詞	5kgkirino	5kgきりの	5kgキリの	5kgキリの	
+単位+助詞	5kgkirida	5kgきりだ	5kgキリだ	5kgキリだ	
+単位+助詞	5kghodo	5kgほど	5kg程	5kg程	
+単位+助詞	5kghodono	5kgほどの	5kg程の	5kg程の	
+単位+助詞	5kghodohetta	5kgほど減った	5kg程減った	5kg程減った	
+単位+助詞	5kghodohueta	5kgほど増えた	5kg程増えた	5kg程増えた	
+単位+助詞	5kghodoaru	5kgほどある			
+単位+助詞	5kghodokakaru	5kgほどかかる	5kg程かかる	5kg程かかる	
+単位+助詞	5kgkurai	5kgくらい	5kg位	5kg位	
+単位+助詞	5kgkuraino	5kgくらいの	5kg位の	5kg位の	
+単位+助詞	5kgkuraiaru	5kgくらいある			
+単位+助詞	5kgkuraihetta	5kgくらい減った			
+単位+助詞	5kgkuraikakaru	5kgくらいかかる			
+単位+助詞	5kggoto	5kgごと	5kg毎	5kg毎	
+単位+助詞	5kggotoni	5kgごとに			
+単位+助詞	5kggotono	5kgごとの	5kg言の		
+英単語+助詞	iphonedakeugokasu	iphoneだけ動かす	iphone竹動かす		
+英単語+助詞	iphonedakenokosu	iphoneだけ残す			
+英単語+助詞	iphonedaketukau	iphoneだけ使う			
+英単語+助詞	iphonedakekau	iphoneだけ買う			
+英単語+助詞	iphonedakeireru	iphoneだけ入れる			
+英単語+助詞	iphonedakemiru	iphoneだけ見る			
+英単語+助詞	iphonedakehiraku	iphoneだけ開く			
+英単語+助詞	iphonedakeokuru	iphoneだけ送る			
+英単語+助詞	iphonedakekesu	iphoneだけ消す			
+英単語+助詞	iphonedakekaeru	iphoneだけ変える			
+英単語+助詞	iphonedakenaosu	iphoneだけ直す	iphone抱け直す		
+英単語+助詞	iphonedakehuyasu	iphoneだけ増やす			
+英単語+助詞	iphonedakeherasu	iphoneだけ減らす			
+英単語+助詞	iphonedakenomonndai	iphoneだけの問題	iphone竹の問題		
+英単語+助詞	iphonedakenohanasi	iphoneだけの話			
+英単語+助詞	iphonedakenotame	iphoneだけのため	iphone竹のため		
+英単語+助詞	iphonedakedeii	iphoneだけでいい			
+英単語+助詞	iphonedakedejuubunn	iphoneだけで十分			
+英単語+助詞	iphonedakedemohosii	iphoneだけでも欲しい			
+英単語+助詞	iphonedakehanokosu	iphoneだけは残す	iphone竹は残す		
+英単語+助詞	iphonedakewotukau	iphoneだけを使う	iphone竹を使う		
+英単語+助詞	iphonedakeganokoru	iphoneだけが残る	iphone竹が残る		
+英単語+助詞	iphonedakenisiboru	iphoneだけに絞る	iphone竹に絞る		
+英単語+助詞	iphonedakenisuru	iphoneだけにする	iphone竹にする		
+英単語+助詞	iphonedakenarayasui	iphoneだけなら安い			
+英単語+助詞	iphonedakedatotarinai	iphoneだけだと足りない			
+英単語+助詞	iphonedakejatarinai	iphoneだけじゃ足りない			
+英単語+助詞	iphonedake,	iphoneだけ、	iphone竹、		
+英単語+助詞	iphonedake.	iphoneだけ。			
+英単語+助詞	iphonesikanai	iphoneしかない	iphone鹿内		
+英単語+助詞	iphonesikanaidesu	iphoneしかないです			
+英単語+助詞	iphonesikanaikara	iphoneしかないから			
+英単語+助詞	iphonesikanainoni	iphoneしかないのに			
+英単語+助詞	iphonesikanakute	iphoneしかなくて			
+英単語+助詞	iphonesikaarimasenn	iphoneしかありません			
+英単語+助詞	iphonesikainai	iphoneしかいない	iphone視界内		
+英単語+助詞	iphonesikatukawanai	iphoneしか使わない			
+英単語+助詞	iphonesikatukaenai	iphoneしか使えない			
+英単語+助詞	iphonesikaminai	iphoneしか見ない			
+英単語+助詞	iphonesikamienai	iphoneしか見えない			
+英単語+助詞	iphonesikaugokanai	iphoneしか動かない			
+英単語+助詞	iphonesikahirakanai	iphoneしか開かない			
+英単語+助詞	iphonesikadenai	iphoneしか出ない	iphone歯科でない		
+英単語+助詞	iphonesikanokottenai	iphoneしか残ってない	iphone然残ってない		
+英単語+助詞	iphonesikamottenai	iphoneしか持ってない			
+英単語+助詞	iphonesikahairanai	iphoneしか入らない	iphone歯科はいらない		
+英単語+助詞	iphonesikatabenai	iphoneしか食べない			
+英単語+助詞	iphonesikatabetenai	iphoneしか食べてない	iphone然食べてない		
+英単語+助詞	iphonesikanomenai	iphoneしか飲めない			
+英単語+助詞	iphonesikakawaranai	iphoneしか変わらない			
+英単語+助詞	iphonesikataiousitenai	iphoneしか対応してない	iphone然対応してない		
+英単語+助詞	iphonesikadekinai	iphoneしかできない			
+英単語+助詞	iphonesikawakaranai	iphoneしか分からない|iphoneしかわからない	iphone子かわからない		
+英単語+助詞	iphonesikasiranai	iphoneしか知らない			
+英単語+助詞	iphonesikaaitenai	iphoneしか空いてない	iphone然開いてない	iphoneしか開いてない	
+英単語+助詞	iphonebakari	iphoneばかり	iphone秤		
+英単語+助詞	iphonebakarimiru	iphoneばかり見る			
+英単語+助詞	iphonebakaritukau	iphoneばかり使う			
+英単語+助詞	iphonebakarino	iphoneばかりの	iphone秤の		
+英単語+助詞	iphonebakaride	iphoneばかりで			
+英単語+助詞	iphonebakarida	iphoneばかりだ			
+英単語+助詞	iphonebakaridesu	iphoneばかりです			
+英単語+助詞	iphonebakarininaru	iphoneばかりになる	iphone秤になる		
+英単語+助詞	iphonebakarigahueru	iphoneばかりが増える	iphone秤が増える		
+英単語+助詞	iphonebakariwomiru	iphoneばかりを見る	iphone秤を見る		
+英単語+助詞	iphonebakarisiteiru	iphoneばかりしている			
+英単語+助詞	iphonebakarijanai	iphoneばかりじゃない	iphone秤じゃない		
+英単語+助詞	iphonenomi	iphoneのみ	iphone飲み	iphone飲み	
+英単語+助詞	iphonenomino	iphoneのみの	iphoneノミの		
+英単語+助詞	iphonenomide	iphoneのみで			
+英単語+助詞	iphonenomiwo	iphoneのみを	iphoneノミを		
+英単語+助詞	iphonenomini	iphoneのみに	iphoneノミに		
+英単語+助詞	iphonenomiga	iphoneのみが	iphoneノミが		
+英単語+助詞	iphonenomiha	iphoneのみは	iphoneノミは		
+英単語+助詞	iphonenomidesu	iphoneのみです	iphone飲みです	iphone飲みです	
+英単語+助詞	iphonenomitaiou	iphoneのみ対応			
+英単語+助詞	iphonenominotaiou	iphoneのみの対応	iphoneノミの対応		
+英単語+助詞	iphonenomitukau	iphoneのみ使う	iphone飲み使う	iphone飲み使う	
+英単語+助詞	iphonenomiwotukau	iphoneのみを使う	iphoneノミを使う		
+英単語+助詞	iphonenomihyouji	iphoneのみ表示			
+英単語+助詞	iphonenomikanou	iphoneのみ可能	iphone飲み可能	iphone飲み可能	
+英単語+助詞	iphonenomiyuukou	iphoneのみ有効	iphone飲み有効	iphone飲み有効	
+英単語+助詞	iphonenomihannbai	iphoneのみ販売	iphone飲み販売	iphone飲み販売	
+英単語+助詞	iphoneika	iphone以下	iphoneイカ	iphoneイカ	
+英単語+助詞	iphoneikano	iphone以下の	iphoneイカの	iphoneイカの	
+英単語+助詞	iphoneikani	iphone以下に	iphoneいかに	iphoneいかに	
+英単語+助詞	iphoneikade	iphone以下で	iphoneいかで	iphoneいかで	
+英単語+助詞	iphoneikaha	iphone以下は	iphoneイカは	iphoneイカは	
+英単語+助詞	iphoneikanara	iphone以下なら			
+英単語+助詞	iphoneikadesu	iphone以下です	iphoneイカです	iphoneイカです	
+英単語+助詞	iphoneikamade	iphone以下まで			
+英単語+助詞	iphoneikadake	iphone以下だけ			
+英単語+助詞	iphoneikanisuru	iphone以下にする			
+英単語+助詞	iphoneikaniosaeru	iphone以下に抑える	iphoneいかに抑える	iphoneいかに抑える	
+英単語+助詞	iphoneikaninaru	iphone以下になる			
+英単語+助詞	iphoneikanobaai	iphone以下の場合			
+英単語+助詞	iphoneikanonimotu	iphone以下の荷物	iphoneイカの荷物	iphoneイカの荷物	
+英単語+助詞	iphoneikadeareba	iphone以下であれば	iphoneイカであれば	iphoneイカであれば	
+英単語+助詞	iphoneikawoerabu	iphone以下を選ぶ	iphoneイカを選ぶ	iphoneイカを選ぶ	
+英単語+助詞	iphoneikaganozomasii	iphone以下が望ましい	iphoneイカが望ましい	iphoneイカが望ましい	
+英単語+助詞	iphoneinai	iphone以内	iphoneいない	iphoneいない	
+英単語+助詞	iphoneinaini	iphone以内に	iphoneいないに	iphoneいないに	
+英単語+助詞	iphoneinaide	iphone以内で	iphoneいないで	iphoneいないで	
+英単語+助詞	iphoneinaino	iphone以内の	iphoneいないの	iphoneいないの	
+英単語+助詞	iphoneinainara	iphone以内なら	iphoneいないなら	iphoneいないなら	
+英単語+助詞	iphoneinaidesu	iphone以内です	iphoneいないです	iphoneいないです	
+英単語+助詞	iphoneinainisuru	iphone以内にする	iphoneいないにする	iphoneいないにする	
+英単語+助詞	iphoneinainiosameru	iphone以内に収める	iphoneいないに収める	iphoneいないに収める	
+英単語+助詞	iphoneinainiowaru	iphone以内に終わる	iphoneいないに終わる	iphoneいないに終わる	
+英単語+助詞	iphoneinaideareba	iphone以内であれば	iphoneいないであれば	iphoneいないであれば	
+英単語+助詞	iphoneinainobaai	iphone以内の場合	iphoneいないの場合	iphoneいないの場合	
+英単語+助詞	iphonesae	iphoneさえ	iphoneサエ		
+英単語+助詞	iphonesaeareba	iphoneさえあれば			
+英単語+助詞	iphonesaenai	iphoneさえない	iphone冴えない	iphone冴えない	
+英単語+助詞	iphonesaemo	iphoneさえも			
+英単語+助詞	iphonesaetukaenai	iphoneさえ使えない			
+英単語+助詞	iphonesaewakareba	iphoneさえ分かれば|iphoneさえわかれば			
+英単語+助詞	iphonesaemotenai	iphoneさえ持てない			
+英単語+助詞	iphonesaeminai	iphoneさえ見ない	iphone冴えみない		
+英単語+助詞	iphonesura	iphoneすら	iphoneスラ		
+英単語+助詞	iphonesuranai	iphoneすらない	iphoneスらない		
+英単語+助詞	iphonesuramo	iphoneすらも	iphoneスラも		
+英単語+助詞	iphonesuratukaenai	iphoneすら使えない			
+英単語+助詞	iphonesuraminai	iphoneすら見ない	iphoneすらみない	iphoneすらみない	
+英単語+助詞	iphonesuramotenai	iphoneすら持てない			
+英単語+助詞	iphonesuradekinai	iphoneすらできない			
+英単語+助詞	iphonesuraugokanai	iphoneすら動かない			
+英単語+助詞	iphonemade	iphoneまで	iphonemade	iphonemade	
+英単語+助詞	iphonemadeha	iphoneまでは	iphone間では		
+英単語+助詞	iphonemadeno	iphoneまでの			
+英単語+助詞	iphonemadeni	iphoneまでに			
+英単語+助詞	iphonemadede	iphoneまでで			
+英単語+助詞	iphonemadenara	iphoneまでなら			
+英単語+助詞	iphonemademonai	iphoneまでもない	iphone間でもない		
+英単語+助詞	iphonemadenaosu	iphoneまで直す			
+英単語+助詞	iphonemadetukau	iphoneまで使う	iphone間で使う		
+英単語+助詞	iphonemadehuyasu	iphoneまで増やす			
+英単語+助詞	iphonemadeotosu	iphoneまで落とす			
+英単語+助詞	iphonemademotteiku	iphoneまで持っていく			
+英単語+助詞	iphonemadeiku	iphoneまで行く|iphoneまでいく			
+英単語+助詞	iphonemademuryou	iphoneまで無料			
+英単語+助詞	iphonemadehamuryou	iphoneまでは無料			
+英単語+助詞	iphonemadehairu	iphoneまで入る	iphone間ではいる	iphoneまではいる	
+英単語+助詞	iphonemadenokori	iphoneまで残り			
+英単語+助詞	iphonenano	iphoneなの	iphonenano	iphonenano	
+英単語+助詞	iphonenanoka	iphoneなのか			
+英単語+助詞	iphonenanoha	iphoneなのは			
+英単語+助詞	iphonenanoga	iphoneなのが	iphoneナノが		
+英単語+助詞	iphonenanoni	iphoneなのに			
+英単語+助詞	iphonenanode	iphoneなので			
+英単語+助詞	iphonenanokana	iphoneなのかな			
+英単語+助詞	iphonenanodesu	iphoneなのです			
+英単語+助詞	iphonenanodekau	iphoneなので買う	iphoneナノで買う		
+英単語+助詞	iphonenanoniyasui	iphoneなのに安い	iphoneなのにやすい	iphoneなのにやすい	
+英単語+助詞	iphoneyone	iphoneよね	iphone米		
+英単語+助詞	iphoneyone-	iphoneよねー			
+英単語+助詞	iphoneyonee	iphoneよねえ			
+英単語+助詞	iphoneyone,	iphoneよね、	iphone米、		
+英単語+助詞	iphonekasira	iphoneかしら	iphone頭		
+英単語+助詞	iphonekasirane	iphoneかしらね	iphone頭ね		
+英単語+助詞	iphonetomo	iphoneとも	iphone友	iphone友	
+英単語+助詞	iphonetomonaruto	iphoneともなると			
+英単語+助詞	iphonetomorennkei	iphoneとも連携	iphone共連携		
+英単語+助詞	iphonetomotigau	iphoneとも違う			
+英単語+助詞	iphonetomoieru	iphoneとも言える			
+英単語+助詞	iphonetomokagiranai	iphoneとも限らない			
+英単語+助詞	iphonedano	iphoneだの	iphoneダの		
+英単語+助詞	iphonedanonanndano	iphoneだのなんだの			
+英単語+助詞	iphonekiri	iphoneきり	iphoneキリ	iphoneキリ	
+英単語+助詞	iphonekirino	iphoneきりの	iphoneキリの	iphoneキリの	
+英単語+助詞	iphonekirida	iphoneきりだ	iphoneキリだ	iphoneキリだ	
+英単語+助詞	iphonehodo	iphoneほど	iphone程	iphone程	
+英単語+助詞	iphonehodono	iphoneほどの	iphone程の	iphone程の	
+英単語+助詞	iphonehodohetta	iphoneほど減った	iphone程減った	iphone程減った	
+英単語+助詞	iphonehodohueta	iphoneほど増えた	iphone程増えた	iphone程増えた	
+英単語+助詞	iphonehodoaru	iphoneほどある			
+英単語+助詞	iphonehodokakaru	iphoneほどかかる	iphone程かかる	iphone程かかる	
+英単語+助詞	iphonekurai	iphoneくらい	iphone位	iphone位	
+英単語+助詞	iphonekuraino	iphoneくらいの	iphone位の	iphone位の	
+英単語+助詞	iphonekuraiaru	iphoneくらいある			
+英単語+助詞	iphonekuraihetta	iphoneくらい減った			
+英単語+助詞	iphonekuraikakaru	iphoneくらいかかる			
+英単語+助詞	iphonegoto	iphoneごと	iphonegoto	iphonegoto	
+英単語+助詞	iphonegotoni	iphoneごとに			
+英単語+助詞	iphonegotono	iphoneごとの	iphone言の		
+単位の文	100mldakenomu	100mlだけ飲む	100ml竹の無	100mlだけの無	
+単位の文	100mldakeireru	100mlだけ入れる			
+単位の文	5kgdakekau	5kgだけ買う			
+単位の文	5kgdakeyaseta	5kgだけ痩せた			
+単位の文	5kgdakefueta	5kgだけ増えた			
+単位の文	3kgshikahettenai	3kgしか減ってない			
+単位の文	3kgshikanai	3kgしかない	3kg鹿内		
+単位の文	16GBshikanai	16GBしかない	16GB鹿内		
+単位の文	16GBshikatundenai	16GBしか積んでない	16GB死活んでない		
+単位の文	16GBshikanakute	16GBしかなくて			
+単位の文	16GBshikanainode	16GBしかないので			
+単位の文	16GBshikaaitenai	16GBしか空いてない	16GB然開いてない	16GBしか開いてない	
+単位の文	1TBshikaaitenai	1TBしか空いてない	1TB然開いてない	1TBしか開いてない	
+単位の文	60fpsshikadenai	60fpsしか出ない	60fps歯科でない		
+単位の文	50ccshikanorenai	50ccしか乗れない			
+単位の文	5kmdakehashiru	5kmだけ走る			
+単位の文	5kmshikahasittenai	5kmしか走ってない			
+単位の文	16GBdakenokosu	16GBだけ残す			
+単位の文	5mmdakezurasu	5mmだけずらす			
+単位の文	5mmdakeugokasu	5mmだけ動かす	5mm竹動かす		
+単位の文	3cmdakemijikakusuru	3cmだけ短くする			
+単位の文	100mldakenokotteru	100mlだけ残ってる			
+単位の文	100mldakenokotta	100mlだけ残った			
+単位の文	100mldakenohazu	100mlだけのはず	100ml竹のはず		
+単位の文	100mldakenoyouki	100mlだけの容器	100ml竹の容器		
+単位の文	5kgdakenonimotu	5kgだけの荷物	5kg竹の荷物		
+単位の文	16GBdakewotukau	16GBだけを使う	16GB竹を使う		
+単位の文	16GBdakehanokosu	16GBだけは残す	16GB竹は残す		
+単位の文	16GBdakenisuru	16GBだけにする	16GB竹にする		
+単位の文	16GBdakenara	16GBだけなら			
+単位の文	16GBdakedemo	16GBだけでも			
+単位の文	16GBdakejanai	16GBだけじゃない			
+単位の文	16GBdakedato	16GBだけだと			
+単位の文	16GBdakedeha	16GBだけでは			
+単位の文	16GBdakede	16GBだけで			
+単位の文	16GBdakedewa	16GBだけでわ			
+単位の文	100mlnomi	100mlのみ	100ml飲み		
+単位の文	100mlnominotaiou	100mlのみの対応	100mlノミの対応		
+単位の文	16GBnominotaiou	16GBのみの対応	16GBノミの対応		
+単位の文	16GBnomitaiou	16GBのみ対応			
+単位の文	5kgika	5kg以下	5kgイカ		
+単位の文	5kgikani	5kg以下に	5kgいかに		
+単位の文	5kgikano	5kg以下の	5kgイカの		
+単位の文	5kgikaha	5kg以下は	5kgイカは		
+単位の文	5kgikade	5kg以下で	5kgいかで		
+単位の文	100mlika	100ml以下	100mlイカ		
+単位の文	100mlikano	100ml以下の	100mlイカの		
+単位の文	16GBika	16GB以下	16GBイカ		
+単位の文	60fpsika	60fps以下	60fpsイカ		
+単位の文	5kgijou	5kg以上			
+単位の文	5kgijouno	5kg以上の			
+単位の文	5kgmiman	5kg未満			
+単位の文	5kginai	5kg以内	5kgいない		
+単位の文	5kginaini	5kg以内に	5kgいないに		
+単位の文	5kgbakari	5kgばかり	5kg秤		
+単位の文	5kgsae	5kgさえ	5kgサエ		
+単位の文	5kgsaeareba	5kgさえあれば			
+単位の文	5kgsura	5kgすら	5kgスラ		
+単位の文	5kgkiri	5kgきり	5kgキリ	5kgキリ	
+単位の文	5kgtomo	5kgとも	5kg友	5kg友	
+単位の文	5kghodo	5kgほど	5kg程	5kg程	
+単位の文	5kghodono	5kgほどの	5kg程の	5kg程の	
+単位の文	5kghodohette	5kgほど減って	5kg程減って	5kg程減って	
+単位の文	5kgkurai	5kgくらい	5kg位	5kg位	
+単位の文	5kgkuraino	5kgくらいの	5kg位の	5kg位の	
+単位の文	5kggurai	5kgぐらい			
+単位の文	5kggoto	5kgごと	5kg毎	5kg毎	
+単位の文	5kggotoni	5kgごとに			
+単位の文	5kgmade	5kgまで			
+単位の文	5kgmadeno	5kgまでの			
+単位の文	5kgmadeha	5kgまでは	5kg間では		
+単位の文	5kgmadenara	5kgまでなら			
+単位の文	5kgmadeok	5kgまでok			
+単位の文	5kgtyoudo	5kgちょうど			
+単位の文	5kgdakara	5kgだから			
+単位の文	5kgdakedo	5kgだけど			
+単位の文	5kgdatoomou	5kgだと思う			
+単位の文	5kgnanode	5kgなので			
+単位の文	5kgnanoni	5kgなのに			
+単位の文	5kgnano	5kgなの	5kg名の		
+単位の文	5kgyone	5kgよね	5kg米		
+単位の文	5kgdayone	5kgだよね			
+単位の文	5kgkana	5kgかな			
+単位の文	5kgkasira	5kgかしら	5kg頭		
+単位の文	5kgzutukubaru	5kgずつ配る			
+単位の文	5kgtoka10kg	5kgとか10kg			
+単位の文	5kgmae	5kg前			
+単位の文	5kgmaeni	5kg前に			
+単位の文	5kgato	5kgあと			
+単位の文	5kgdakeganokoru	5kgだけが残る	5kg竹が残る		
+単位の文	5kgmimannno	5kg未満の			
+単位の文	16GBsikanaikara	16GBしかないから			
+単位の文	16GBsikanaidesu	16GBしかないです			
+単位の文	16GBsikaarimasenn	16GBしかありません			
+単位の文	16GBsikatumenai	16GBしか積めない	16GB死活目内	16GBしか詰めない	
+単位の文	16GBsikatukattenai	16GBしか使ってない	16GB然使ってない		
+単位の文	5kgsikayasetenai	5kgしか痩せてない			
+単位の文	5kgsikamotenai	5kgしか持てない	5kgしかもてない	5kgしかもてない	
+単位の文	5kmsikaarukanai	5kmしか歩かない			
+単位の文	100mlsikahaitteinai	100mlしか入っていない	100ml然入っていない		
+単位の文	100mlsikanomanai	100mlしか飲まない			
+単位の文	30minsikanai	30minしかない	30min鹿内		
+単位の文	60fpssikaderarenai	60fpsしか出られない			
+単位の文	16GBdakeda	16GBだけだ			
+単位の文	16GBdakedesu	16GBだけです			
+単位の文	16GBdakedatta	16GBだけだった			
+単位の文	16GBdakenanode	16GBだけなので			
+単位の文	16GBdaketukau	16GBだけ使う			
+単位の文	16GBdaketumu	16GBだけ積む	16GB妥結無		
+単位の文	5kgdakemotu	5kgだけ持つ			
+単位の文	5kgdakeherasu	5kgだけ減らす			
+単位の文	5mmdakekiru	5mmだけ切る	5mm竹着る	5mmだけ着る	
+単位の文	5mmdakesageru	5mmだけ下げる			
+単位の文	5mmdakeageru	5mmだけ上げる			
+単位の文	100mldakeireta	100mlだけ入れた			
+単位の文	100mldakenomimasita	100mlだけ飲みました	100ml竹の見ました	100mlだけの見ました	
+単位の文	100mldakedetazo	100mlだけ出たぞ	100mlだけでたぞ	100mlだけでたぞ	
+単位の文	5kgbakariherasu	5kgばかり減らす			
+単位の文	5kgbakarino	5kgばかりの	5kg秤の		
+単位の文	5kgikanonimotu	5kg以下の荷物	5kgイカの荷物		
+単位の文	5kgikadeareba	5kg以下であれば	5kgイカであれば		
+単位の文	5kgikanara	5kg以下なら			
+単位の文	5kgikamade	5kg以下まで			
+単位の文	5kgikadake	5kg以下だけ			
+単位の文	5kgikanisuru	5kg以下にする			
+単位の文	5kgikaniosaeru	5kg以下に抑える	5kgいかに抑える		
+単位の文	5kgikawo	5kg以下を	5kgイカを		
+単位の文	5kginainara	5kg以内なら	5kgいないなら		
+単位の文	5kginainonimotu	5kg以内の荷物	5kgいないの荷物		
+単位の文	5kginaide	5kg以内で	5kgいないで		
+単位の文	5kginaiha	5kg以内は	5kgいないは		
+単位の文	100mlnomide	100mlのみで			
+単位の文	100mlnomiwo	100mlのみを	100mlノミを		
+単位の文	100mlnomitaiou	100mlのみ対応			
+単位の文	500mlnomitai	500ml飲みたい			
+単位の文	500mlnomimasita	500ml飲みました			
+単位の文	500mlnomikomu	500ml飲み込む			
+単位の文	500mlnomeru	500ml飲める			
+単位の文	500mlnomu	500ml飲む			
+単位の文	5kgsaemotenai	5kgさえ持てない			
+単位の文	5kgsuramotenai	5kgすら持てない			
+単位の文	5kgmadehaok	5kgまではok			
+単位の文	5kgmadehamuryou	5kgまでは無料			
+単位の文	5kgmademuryou	5kgまで無料			
+単位の文	5kgmadenonimotu	5kgまでの荷物			
+英単語の文	iphonedake	iphoneだけ	iphone竹		
+英単語の文	iphonedakenokinou	iphoneだけの機能	iphone竹の機能		
+英単語の文	iphoneshikamottenai	iphoneしか持ってない			
+英単語の文	iphoneshikanai	iphoneしかない	iphone鹿内		
+英単語の文	macshikatukawanai	macしか使わない			
+英単語の文	macdakede	macだけで			
+英単語の文	macdakenisuru	macだけにする	mac竹にする		
+英単語の文	macdakenotokuten	macだけの特典	mac竹の特典		
+英単語の文	windowsshikataiousitenai	windowsしか対応してない	windows然対応してない		
+英単語の文	windowsdakenomondai	windowsだけの問題	windows竹の問題		
+英単語の文	githubdakemiru	githubだけ見る			
+英単語の文	githubdakeni	githubだけに	github竹に		
+英単語の文	slackdakehiraku	slackだけ開く			
+英単語の文	slackshikatukattenai	slackしか使ってない	slack然使ってない		
+英単語の文	pdfdakeokuru	pdfだけ送る			
+英単語の文	pdfdakewo	pdfだけを	pdf竹を		
+英単語の文	pdfdakega	pdfだけが	pdf竹が		
+英単語の文	webdake	webだけ	web竹		
+英単語の文	webshikanai	webしかない	web鹿内		
+英単語の文	webdakeno	webだけの	web竹の		
+英単語の文	chromeshikaugokanai	chromeしか動かない			
+英単語の文	chromedakeha	chromeだけは	chrome竹は		
+英単語の文	pythonshikakakenai	pythonしか書けない			
+英単語の文	pythondakewotukau	pythonだけを使う	python竹を使う		
+英単語の文	excelshikatukaenai	excelしか使えない			
+英単語の文	exceldakegakowareta	excelだけが壊れた	excel竹が壊れた		
+英単語の文	youtubebakari	youtubeばかり	ようつべばかり	ようつべばかり	
+英単語の文	youtubebakarimiteru	youtubeばかり見てる	ようつべばかり見てる	ようつべばかり見てる	
+英単語の文	linebakari	lineばかり	line秤		
+英単語の文	snsbakarino	snsばかりの	sns秤の		
+英単語の文	iphonesaeareba	iphoneさえあれば			
+英単語の文	wordsuratukaenai	wordすら使えない			
+英単語の文	macmadeha	macまでは	mac間では		
+英単語の文	webmadeha	webまでは	web間では		
+英単語の文	testdake	testだけ	test竹		
+英単語の文	testshikanai	testしかない	test鹿内		
+英単語の文	errordakewo	errorだけを	error竹を		
+英単語の文	errorshikadenai	errorしか出ない	error歯科でない		
+英単語の文	filedakekesu	fileだけ消す			
+英単語の文	logdakemiru	logだけ見る			
+英単語の文	serverdakeno	serverだけの	server竹の		
+英単語の文	appdakenokinou	appだけの機能	アップだけの機能	アップだけの機能	
+英単語+しか〜ない	iphonesikatukawanai	iphoneしか使わない			
+英単語+しか〜ない	iphonesikatukaenai	iphoneしか使えない			
+英単語+しか〜ない	iphonesikanai	iphoneしかない	iphone鹿内		
+英単語+しか〜ない	iphonesikanakatta	iphoneしかなかった			
+英単語+しか〜ない	iphonesikanakute	iphoneしかなくて			
+英単語+しか〜ない	iphonesikamottenai	iphoneしか持ってない			
+英単語+しか〜ない	iphonesikamotteimasenn	iphoneしか持っていません	iphoneしかもっていません	iphoneしかもっていません	
+英単語+しか〜ない	iphonesikaminai	iphoneしか見ない			
+英単語+しか〜ない	iphonesikamirenai	iphoneしか見れない			
+英単語+しか〜ない	iphonesikahairanai	iphoneしか入らない	iphone歯科はいらない		
+英単語+しか〜ない	iphonesikanokoranai	iphoneしか残らない			
+英単語+しか〜ない	iphonesikanokottenai	iphoneしか残ってない	iphone然残ってない		
+英単語+しか〜ない	iphonesikanomenai	iphoneしか飲めない			
+英単語+しか〜ない	iphonesikaugokanai	iphoneしか動かない			
+英単語+しか〜ない	iphonesikasiranai	iphoneしか知らない			
+英単語+しか〜ない	iphonesikasirimasenn	iphoneしか知りません	iphone然知りません		
+英単語+しか〜ない	iphonesikahirakanai	iphoneしか開かない			
+英単語+しか〜ない	iphonesikadenai	iphoneしか出ない	iphone歯科でない		
+英単語+しか〜ない	iphonesikadetekonai	iphoneしか出てこない	iphone然出てこない		
+英単語+しか〜ない	iphonesikawakaranai	iphoneしかわからない|iphoneしか分からない	iphone子かわからない		
+英単語+しか〜ない	iphonesikakiitenai	iphoneしか聞いてない	iphone四角いてない		
+英単語+しか〜ない	iphonesikakaenai	iphoneしか買えない			
+英単語+しか〜ない	iphonesikatukawazu	iphoneしか使わず			
+英単語+しか〜ない	iphonesikaharaenai	iphoneしか払えない			
+英単語+しか〜ない	iphonesikataiousitenai	iphoneしか対応してない	iphone然対応してない		
+英単語+しか〜ない	iphonesikataiousiteimasenn	iphoneしか対応していません	iphone然対応していません		
+英単語+しか〜ない	iphonesikainai	iphoneしかいない	iphone視界内		
+英単語+しか〜ない	iphonesikadekinai	iphoneしかできない			
+英単語+しか〜ない	iphonesikadekimasenn	iphoneしかできません	iphone然できません		
+英単語+しか〜ない	iphonesikamienai	iphoneしか見えない			
+英単語+しか〜ない	macsikatukawanai	macしか使わない			
+英単語+しか〜ない	macsikatukaenai	macしか使えない			
+英単語+しか〜ない	macsikanai	macしかない	mac鹿内		
+英単語+しか〜ない	macsikanakatta	macしかなかった			
+英単語+しか〜ない	macsikanakute	macしかなくて			
+英単語+しか〜ない	macsikamottenai	macしか持ってない			
+英単語+しか〜ない	macsikamotteimasenn	macしか持っていません	macしかもっていません	macしかもっていません	
+英単語+しか〜ない	macsikaminai	macしか見ない			
+英単語+しか〜ない	macsikamirenai	macしか見れない			
+英単語+しか〜ない	macsikahairanai	macしか入らない	mac歯科はいらない		
+英単語+しか〜ない	macsikanokoranai	macしか残らない			
+英単語+しか〜ない	macsikanokottenai	macしか残ってない	mac然残ってない		
+英単語+しか〜ない	macsikanomenai	macしか飲めない			
+英単語+しか〜ない	macsikaugokanai	macしか動かない			
+英単語+しか〜ない	macsikasiranai	macしか知らない			
+英単語+しか〜ない	macsikasirimasenn	macしか知りません	mac然知りません		
+英単語+しか〜ない	macsikahirakanai	macしか開かない			
+英単語+しか〜ない	macsikadenai	macしか出ない	mac歯科でない		
+英単語+しか〜ない	macsikadetekonai	macしか出てこない	mac然出てこない		
+英単語+しか〜ない	macsikawakaranai	macしかわからない|macしか分からない	mac子かわからない		
+英単語+しか〜ない	macsikakiitenai	macしか聞いてない	mac四角いてない		
+英単語+しか〜ない	macsikakaenai	macしか買えない			
+英単語+しか〜ない	macsikatukawazu	macしか使わず			
+英単語+しか〜ない	macsikaharaenai	macしか払えない			
+英単語+しか〜ない	macsikataiousitenai	macしか対応してない	mac然対応してない		
+英単語+しか〜ない	macsikataiousiteimasenn	macしか対応していません	mac然対応していません		
+英単語+しか〜ない	macsikainai	macしかいない	mac視界内		
+英単語+しか〜ない	macsikadekinai	macしかできない			
+英単語+しか〜ない	macsikadekimasenn	macしかできません	mac然できません		
+英単語+しか〜ない	macsikamienai	macしか見えない			
+日付や名前+しか〜ない	12/25shikaaitenai	12/25しか空いてない|12/25しか開いてない	12/25然開いてない		登録
+日付や名前+しか〜ない	12/25shikayasumenai	12/25しか休めない			登録
+日付や名前+しか〜ない	12/25shikayoyakudekinai	12/25しか予約できない	12/25歯科予約できない		登録
+日付や名前+しか〜ない	12/25shikayoyakutorenai	12/25しか予約取れない	12/25歯科予約取れない		登録
+日付や名前+しか〜ない	12/25shikayoyakutorenakatta	12/25しか予約取れなかった	12/25歯科予約取れなかった		登録
+日付や名前+しか〜ない	10:30shikayoyakugatorenai	10:30しか予約が取れない	10:30歯科予約が取れない		登録
+日付や名前+しか〜ない	12/25shikayoyakudekinaito	12/25しか予約できないと	12/25歯科予約できないと		登録
+日付や名前+しか〜ない	12/25shikayoyakudekinaitokomaru	12/25しか予約できないと困る	12/25歯科予約できないと困る		登録
+日付や名前+しか〜ない	10:30shikaikenai	10:30しか行けない			登録
+日付や名前+しか〜ない	12/25shikaikenakatta	12/25しか行けなかった			登録
+日付や名前+しか〜ない	10:30shikamuri	10:30しか無理	10:30然無理		登録
+日付や名前+しか〜ない	12/25shikaaenai	12/25しか会えない			登録
+日付や名前+しか〜ない	12/25shikayattenai	12/25しかやってない	12/25然やってない		登録
+日付や名前+しか〜ない	12/25shikachansuganai	12/25しかチャンスがない	12/25然チャンスがない		登録
+日付や名前+しか〜ない	10:30shikadenshaganai	10:30しか電車がない	10:30然電車がない		登録
+日付や名前+しか〜ない	12/25shikatugoutukanai	12/25しか都合つかない	12/25死活号つかない		登録
+日付や名前+しか〜ない	12/25shikasankadekinai	12/25しか参加できない	12/25歯科参加できない		登録
+日付や名前+しか〜ない	12/25shikanitteigaawanai	12/25しか日程が合わない	12/25歯科日程が合わない		登録
+日付や名前+しか〜ない	10:30shikajikangatorenai	10:30しか時間が取れない	10:30云々んが取れない		登録
+日付や名前+しか〜ない	12/25shikanai	12/25しかない	12/25鹿内		登録
+日付や名前+しか〜ない	12/25shikanakatta	12/25しかなかった			登録
+日付や名前+しか〜ない	12/25shikanaito	12/25しかないと			登録
+日付や名前+しか〜ない	12/25shikanakereba	12/25しかなければ	12/25敷かなければ		登録
+日付や名前+しか〜ない	iphoneshikayoyakudekinai	iphoneしか予約できない	iphone歯科予約できない		登録
+日付や名前+しか〜ない	iphoneshikataioushinai	iphoneしか対応しない	iphone歯科対応しない		登録
+日付や名前+しか〜ない	iphoneshikataioushinaito	iphoneしか対応しないと	iphone歯科対応しないと	iphone歯科対応しないと	登録
+日付や名前+しか〜ない	iphoneshikataioushinaitoiwareta	iphoneしか対応しないと言われた	iphone歯科対応しないと言われた		登録
+日付や名前+しか〜ない	iphoneshikatukaenaito	iphoneしか使えないと			登録
+日付や名前+しか〜ない	iphoneshikatukaenaitokomaru	iphoneしか使えないと困る			登録
+日付や名前+しか〜ない	iphoneshikanakereba	iphoneしかなければ	iphone敷かなければ		登録
+日付や名前+しか〜ない	iphoneshikamottenakereba	iphoneしか持ってなければ			登録
+日付や名前+しか〜ない	iphoneshikaikanai	iphoneしか行かない	iphone視界かない	iphoneしかいかない	登録
+日付や名前+しか〜ない	kousakashikaikanai	香坂しか行かない	香坂視界かない	香坂しかいかない	登録
+日付や名前+しか〜ない	kousakashikaikenai	香坂しか行けない			登録
+日付や名前+しか〜ない	kousakashikayoyakudekinai	香坂しか予約できない	香坂歯科予約できない		登録
+日付や名前+しか〜ない	12/25shikayoyakudekizu	12/25しか予約できず	12/25歯科予約できず		登録
+日付や名前+しか〜ない	12/25shikayoyakutorezu	12/25しか予約取れず	12/25歯科予約取れず		登録
+日付や名前+しか〜ない	12/25shikaaiteorazu	12/25しか空いておらず|12/25しか開いておらず	12/25然開いておらず		登録
+日付や名前+しか〜ない	12/25shikayasumezuni	12/25しか休めずに			登録
+日付や名前+しか〜ない	12/25shikayoyakudekimasenn.sumimasenn	12/25しか予約できません。すみません	12/25歯科予約できません。すみません		登録
+日付や名前+しか〜ない	12/25shikaaitemasenn.gomennnasai	12/25しか空いてません。ごめんなさい|12/25しか開いてません。ごめんなさい	12/25然開いてません。ごめんなさい		登録
+日付や名前+しか〜ない	12/25shikayoyakudekinaikamosirenai	12/25しか予約できないかもしれない	12/25歯科予約できないかもしれない		登録
+日付や名前+しか〜ない	12/25shikayoyakudekinai.mondainai?	12/25しか予約できない。問題ない？	12/25歯科予約できない。問題ない？		登録
+日付や名前+しか〜ない	iphoneshikatukaene-	iphoneしか使えねー			登録
+日付や名前+しか〜ない	iphoneshikamottenee	iphoneしか持ってねえ	iphoneしかもってねえ	iphoneしかもってねえ	登録
+日付や名前+しか〜ない	iphoneshikawakaranee	iphoneしかわからねえ	iphone四川からねえ		登録
+日付や名前+しか〜ない	iphoneshikanasasou	iphoneしかなさそう			登録
+日付や名前+しか〜ない	iphoneshikanakute	iphoneしかなくて			登録
+日付や名前+しか〜ない	iphoneshikamottenakute	iphoneしか持ってなくて			登録
+日付や名前+しか〜ない	iphoneshikataiousitenakute,androidhamuri	iphoneしか対応してなくて、androidは無理	iphone然対応してなくて、androidは無理		登録
+日付や名前+しか〜ない	iphoneshikaugokazu	iphoneしか動かず			登録
+日付や名前+しか〜ない	iphoneshikatukawazu	iphoneしか使わず			登録
+日付や名前+しか〜ない	iphoneshikatukaimasenn	iphoneしか使いません	iphone然使いません		登録
+日付や名前+しか〜ない	kousakashikawakaranai.sumimasenn	香坂しかわからない。すみません	香坂子かわからない。すみません		登録
+日付や名前+しか〜ない	kousakashikainai.mousiwakenai	香坂しかいない。申し訳ない			登録
+日付や名前+しか〜ない	12/25shikanitteiganai	12/25しか日程がない	12/25然日程がない		登録
+日付や名前+しか〜ない	12/25shikayasumiganai	12/25しか休みがない	12/25然休みがない		登録
+日付や名前+しか〜ない	12/25shikauketukenai	12/25しか受け付けない			登録
+日付や名前+しか〜ない	iphoneshikaugokimasenn	iphoneしか動きません	iphone然動きません		登録
+日付や名前+しか〜ない	12/25shikaaimasenn	12/25しか会いません|12/25しか合いません	12/25然会いません		登録
+日付や名前+しか〜ない	iphoneshikanonndeinai	iphoneしか飲んでいない	iphone歯科のんでいない		登録
+日付や名前+しか〜ない	12/25shikasannkadekimasenn	12/25しか参加できません	12/25然参加できません		登録
+日付や名前+しか〜ない	10:30shikajikanngaaiteinai	10:30しか時間が空いていない|10:30しか時間が開いていない	10:30然時間が開いていない		登録
+日付や名前+しか〜ない	iphoneshikataiousiteimasenn	iphoneしか対応していません	iphone然対応していません		登録
+日付や名前+しか〜ない	12/25shikakyannserudekinai	12/25しかキャンセルできない	12/25歯科キャンセルできない		登録
+日付や名前+しか〜ない	12/25shikahennkoudekimasenn	12/25しか変更できません	12/25歯科変更できません		登録
+日付や名前+しか〜ない	12/25shikarennrakutorenai	12/25しか連絡取れない	12/25歯科連絡取れない		登録
+日付や名前+しか〜ない	12/25shikanyuukaidekinakatta	12/25しか入会できなかった	12/25歯科入会できなかった		登録
+日付や名前+しか〜ない	12/25shikakakuninndekinakereba	12/25しか確認できなければ	12/25歯科確認できなければ		登録
+日付や名前+しか〜ない	12/25shikahennkoudekinakute	12/25しか変更できなくて	12/25歯科変更できなくて		登録
+日付や名前+しか〜ない	12/25shikayoyakutorikesenai	12/25しか予約取り消せない	12/25歯科予約取り消せない		登録
+日付や名前+しか〜ない	12/25shikanitteigaawazu	12/25しか日程が合わず	12/25歯科日程が合わず		登録
+日付や名前+しか〜ない	12/25shikanyuukaiwomitomenai	12/25しか入会を認めない	12/25歯科入会を認めない		登録
+日付や名前+しか〜ない	androidshikataiousinakatta	androidしか対応しなかった	android歯科対応しなかった		登録
+日付や名前+しか〜ない	12/25shikayoyakudekinaidesu	12/25しか予約できないです	12/25歯科予約できないです		登録
+日付や名前+しか〜ない	12/25shikamitaikotoganai	12/25しか見たいことがない	12/25歯科みたいことがない		登録
+日付や名前+しか〜ない	12/25shikakakuninntorenai	12/25しか確認取れない	12/25歯科確認取れない		登録
+登録語の文	shokujidake	食事だけ	食事竹		登録
+登録語の文	shokujidakeno	食事だけの	食事竹の		登録
+登録語の文	shokujidakedemo	食事だけでも			登録
+登録語の文	shokujishikanai	食事しかない	食事鹿内		登録
+登録語の文	shokujimadeha	食事までは	食事間では		登録
+登録語の文	shokujimade	食事まで			登録
+登録語の文	shokujibakari	食事ばかり	食事秤		登録
+登録語の文	shokujinanode	食事なので			登録
+登録語の文	shokujiyone	食事よね	食事米		登録
+登録語の文	shokujisaeareba	食事さえあれば			登録
+登録語の文	kyouhashokujidakesuru	今日は食事だけする	今日は食事竹する		登録
+登録語の文	shokujidakenoyoyaku	食事だけの予約	食事竹の予約		登録
+登録語の文	ohimesamadake	お姫様だけ	お姫様竹		登録
+登録語の文	ohimesamashikainai	お姫様しかいない	お姫様視界内		登録
+登録語の文	oujisamadakega	王子様だけが	王子様竹が		登録
+登録語の文	mentena-dakega	メンテナーだけが	メンテナー竹が		登録
+登録語の文	mentena-shikawakaranai	メンテナーしかわからない|メンテナーしか分からない	メンテナー子かわからない		登録
+登録語の文	buruakashikayattenai	ブルアカしかやってない	ブルアカ然やってない		登録
+登録語の文	kousakadake	香坂だけ	香坂竹		登録
+登録語の文	kousakadakeno	香坂だけの	香坂竹の		登録
+登録語の文	kousakadakegakita	香坂だけが来た	香坂竹が来た		登録
+登録語の文	kousakashikainai	香坂しかいない	香坂視界内		登録
+登録語の文	kousakashikashiranai	香坂しか知らない			登録
+登録語の文	kousakamadeha	香坂までは	香坂間では		登録
+登録語の文	kousakayone	香坂よね	香坂米		登録
+登録語の文	kousakanano	香坂なの	香坂名の		登録
+登録語の文	kousakabakari	香坂ばかり	香坂秤		登録
+登録語の文	merutaipudake	Meltypeだけ	Meltype竹		登録
+登録語の文	merutaipudakewotukau	Meltypeだけを使う	Meltype竹を使う		登録
+登録語の文	merutaipushikatukawanai	Meltypeしか使わない			登録
+登録語の文	merutaipushikanai	Meltypeしかない	Meltype鹿内		登録
+登録語の文	kyouhamerutaipudakewotukau	今日はMeltypeだけを使う	今日はMeltype竹を使う		登録
+登録語の文	yu-tyu-bubakari	YouTubeばかり	YouTube秤		登録
+用語集の語	menntenannsudake	maintenanceだけ	メンテナンスだけ	メンテナンスだけ	用語集
+用語集の語	menntenannsushikanai	maintenanceしかない	メンテナンスしかない	メンテナンスしかない	用語集
+用語集の語	menntenannsumadeha	maintenanceまでは	メンテナンスまでは	メンテナンスまでは	用語集
+用語集の語	inndhike-tadake	インディケータだけ	インディケータ竹		用語集
+用語集の語	inndhike-tashikanai	インディケータしかない	インディケータ鹿内		用語集
+用語集の語	inndhike-tamadeha	インディケータまでは	インディケータ間では		用語集
+用語集の語	monntekarurohoudake	モンテカルロ法だけ	モンテカルロ法竹		用語集
+用語集の語	monntekarurohoushikanai	モンテカルロ法しかない	モンテカルロ法鹿内		用語集
+用語集の語	monntekarurohoumadeha	モンテカルロ法までは	モンテカルロ法間では		用語集
+用語集の語	kakutyoudake	拡張だけ			用語集
+用語集の語	kakutyoushikanai	拡張しかない			用語集
+用語集の語	kakutyoumadeha	拡張までは			用語集
+用語集の語	sisokuennzanndake	四則演算だけ	四則演算竹		用語集
+用語集の語	sisokuennzannshikanai	四則演算しかない	四則演算鹿内		用語集
+用語集の語	sisokuennzannmadeha	四則演算までは	四則演算間では		用語集
+用語集の語	pureinnsuto-rudake	プレインストールだけ	プレインストール竹		用語集
+用語集の語	pureinnsuto-rushikanai	プレインストールしかない	プレインストール鹿内		用語集
+用語集の語	pureinnsuto-rumadeha	プレインストールまでは	プレインストール間では		用語集
+用語集の語	karenntoforudadake	カレントフォルダだけ	カレントフォルダ竹		用語集
+用語集の語	karenntoforudashikanai	カレントフォルダしかない	カレントフォルダ鹿内		用語集
+用語集の語	karenntoforudamadeha	カレントフォルダまでは	カレントフォルダ間では		用語集
+用語集の語	peawaizuhoudake	ペアワイズ法だけ	ペアワイズ法竹		用語集
+用語集の語	peawaizuhoushikanai	ペアワイズ法しかない	ペアワイズ法鹿内		用語集
+用語集の語	peawaizuhoumadeha	ペアワイズ法までは	ペアワイズ法間では		用語集
+用語集の語	rosuresujeipegudake	ロスレスJPEGだけ	ロスレスJPEG竹		用語集
+用語集の語	rosuresujeipegushikanai	ロスレスJPEGしかない	ロスレスJPEG鹿内		用語集
+用語集の語	rosuresujeipegumadeha	ロスレスJPEGまでは	ロスレスJPEG間では		用語集
+用語集の語	sousinntoreidake	送信トレイだけ	送信トレイ竹		用語集
+用語集の語	sousinntoreishikanai	送信トレイしかない	送信トレイ鹿内		用語集
+用語集の語	sousinntoreimadeha	送信トレイまでは	送信トレイ間では		用語集
+用語集の語	rattikairodake	ラッチ回路だけ	ラッチ回路竹		用語集
+用語集の語	rattikairoshikanai	ラッチ回路しかない	ラッチ回路鹿内		用語集
+用語集の語	rattikairomadeha	ラッチ回路までは	ラッチ回路間では		用語集
+用語集の語	komonnne-mudake	common nameだけ	コモンネーム竹	コモンネームだけ	用語集
+用語集の語	komonnne-mushikanai	common nameしかない	コモンネーム鹿内	コモンネームしかない	用語集
+用語集の語	komonnne-mumadeha	common nameまでは	コモンネーム間では	コモンネームまでは	用語集
+用語集の語	seitekiru-todake	静的ルートだけ	静的ルート竹		用語集
+用語集の語	seitekiru-toshikanai	静的ルートしかない	静的ルート鹿内		用語集
+用語集の語	seitekiru-tomadeha	静的ルートまでは	静的ルート間では		用語集
+用語集の語	poinntawatasidake	ポインタ渡しだけ	ポインタ渡し竹		用語集
+用語集の語	poinntawatasishikanai	ポインタ渡ししかない	ポインタ渡し鹿内		用語集
+用語集の語	poinntawatasimadeha	ポインタ渡しまでは	ポインタ渡し間では		用語集
+用語集の語	torannjisyonndake	トランジションだけ	トランジション竹		用語集
+用語集の語	torannjisyonnshikanai	トランジションしかない	トランジション鹿内		用語集
+用語集の語	torannjisyonnmadeha	トランジションまでは	トランジション間では		用語集
+用語集の語	haianngurudake	ハイアングルだけ	ハイアングル竹		用語集
+用語集の語	haianngurushikanai	ハイアングルしかない	ハイアングル鹿内		用語集
+用語集の語	haianngurumadeha	ハイアングルまでは	ハイアングル間では		用語集
+用語集の語	kaigaipuresudake	海外プレスだけ	海外プレス竹		用語集
+用語集の語	kaigaipuresushikanai	海外プレスしかない	海外プレス鹿内		用語集
+用語集の語	kaigaipuresumadeha	海外プレスまでは	海外プレス間では		用語集
+用語集の語	nittyuusinnkurodake	日中シンクロだけ	日中シンクロ竹		用語集
+用語集の語	nittyuusinnkuroshikanai	日中シンクロしかない	日中シンクロ鹿内		用語集
+用語集の語	nittyuusinnkuromadeha	日中シンクロまでは	日中シンクロ間では		用語集
+用語集の語	emupi-fo-dake	MP4だけ			用語集
+用語集の語	emupi-fo-shikanai	MP4しかない			用語集
+用語集の語	emupi-fo-madeha	MP4までは			用語集
+用語集の語	purezennte-syonndake	プレゼンテーションだけ	プレゼンテー書んだけ	プレゼンテー書んだけ	用語集
+用語集の語	purezennte-syonnshikanai	プレゼンテーションしかない			用語集
+用語集の語	purezennte-syonnmadeha	プレゼンテーションまでは			用語集
+用語集の語	bideokameradake	ビデオカメラだけ	ビデオカメラ竹		用語集
+用語集の語	bideokamerashikanai	ビデオカメラしかない	ビデオカメラ鹿内		用語集
+用語集の語	bideokameramadeha	ビデオカメラまでは	ビデオカメラ間では		用語集
+用語集の語	e-buiwanndake	AV1だけ	AV湾だけ	AV湾だけ	用語集
+用語集の語	e-buiwannshikanai	AV1しかない	AV湾しかない	AV湾しかない	用語集
+用語集の語	e-buiwannmadeha	AV1までは	AV湾までは	AV湾までは	用語集
+用語集の語	burokkunoizudake	ブロックノイズだけ	ブロックノイズ竹		用語集
+用語集の語	burokkunoizushikanai	ブロックノイズしかない	ブロックノイズ鹿内		用語集
+用語集の語	burokkunoizumadeha	ブロックノイズまでは	ブロックノイズ間では		用語集
+用語集の語	howaitoautodake	ホワイトアウトだけ	ホワイトアウト竹		用語集
+用語集の語	howaitoautoshikanai	ホワイトアウトしかない	ホワイトアウト鹿内		用語集
+用語集の語	howaitoautomadeha	ホワイトアウトまでは	ホワイトアウト間では		用語集
+用語集の語	anime-ta-dake	アニメーターだけ	アニメーター竹		用語集
+用語集の語	anime-ta-shikanai	アニメーターしかない	アニメーター鹿内		用語集
+用語集の語	anime-ta-madeha	アニメーターまでは	アニメーター間では		用語集
+用語集の語	asupekutoresiodake	アスペクトレシオだけ	アスペクトレシオ竹		用語集
+用語集の語	asupekutoresioshikanai	アスペクトレシオしかない	アスペクトレシオ鹿内		用語集
+用語集の語	asupekutoresiomadeha	アスペクトレシオまでは	アスペクトレシオ間では		用語集
+用語集の語	innta-re-sudake	インターレースだけ	インターレース竹		用語集
+用語集の語	innta-re-sushikanai	インターレースしかない	インターre-sushi家内	インターre-sushi家内	用語集
+用語集の語	innta-re-sumadeha	インターレースまでは	インターレース間では		用語集
+用語集の語	mo-syonnbura-dake	モーションブラーだけ	モーションブラー竹		用語集
+用語集の語	mo-syonnbura-shikanai	モーションブラーしかない	モーションブラー鹿内		用語集
+用語集の語	mo-syonnbura-madeha	モーションブラーまでは	モーションブラー間では		用語集
+用語集の語	rijekutodake	リジェクトだけ	リジェクト竹		用語集
+用語集の語	rijekutoshikanai	リジェクトしかない	リジェクト鹿内		用語集
+用語集の語	rijekutomadeha	リジェクトまでは	リジェクト間では		用語集
+用語集の語	sute-kuhoruda-dake	ステークホルダーだけ	ステークホルダー竹		用語集
+用語集の語	sute-kuhoruda-shikanai	ステークホルダーしかない	ステークホルダー鹿内		用語集
+用語集の語	sute-kuhoruda-madeha	ステークホルダーまでは	ステークホルダー間では		用語集
+用語集の語	toppudaunndake	トップダウンだけ	トップダウン竹		用語集
+用語集の語	toppudaunnshikanai	トップダウンしかない	トップダウン鹿内		用語集
+用語集の語	toppudaunnmadeha	トップダウンまでは	トップダウン間では		用語集
+用語集の語	gokyoujikudasaidake	ご教示ください。だけ	ご教示ください。竹		用語集
+用語集の語	gokyoujikudasaishikanai	ご教示ください。しかない	ご教示ください。鹿内		用語集
+用語集の語	gokyoujikudasaimadeha	ご教示ください。までは	ご教示ください。間では		用語集
+用語集の語	datutannsodake	脱炭素だけ	脱炭素竹		用語集
+用語集の語	datutannsoshikanai	脱炭素しかない	脱炭素鹿内		用語集
+用語集の語	datutannsomadeha	脱炭素までは	脱炭素間では		用語集
+用語集の語	enua-rudake	NRだけ			用語集
+用語集の語	enua-rushikanai	NRしかない			用語集
+用語集の語	enua-rumadeha	NRまでは			用語集
+用語集の語	koutuuseiridake	交通整理だけ	交通整理竹		用語集
+用語集の語	koutuuseirishikanai	交通整理しかない	交通整理鹿内		用語集
+用語集の語	koutuuseirimadeha	交通整理までは	交通整理間では		用語集
+用語集の語	hukugoukidake	複合機だけ	複合機竹		用語集
+用語集の語	hukugoukishikanai	複合機しかない	複合機鹿内		用語集
+用語集の語	hukugoukimadeha	複合機までは	複合機間では		用語集
+用語集の語	gosasyuukudasaidake	ご査収ください。だけ	ご査収ください。竹		用語集
+用語集の語	gosasyuukudasaishikanai	ご査収ください。しかない	ご査収ください。鹿内		用語集
+用語集の語	gosasyuukudasaimadeha	ご査収ください。までは	ご査収ください。間では		用語集
+用語集の語	sapuraiya-dake	サプライヤーだけ			用語集
+用語集の語	sapuraiya-shikanai	サプライヤーしかない			用語集
+用語集の語	sapuraiya-madeha	サプライヤーまでは			用語集
+用語集の語	konnsennsasudake	コンセンサスだけ			用語集
+用語集の語	konnsennsasushikanai	コンセンサスしかない			用語集
+用語集の語	konnsennsasumadeha	コンセンサスまでは			用語集
+用語集の語	o-je-thi-dake	OJTだけ			用語集
+用語集の語	o-je-thi-shikanai	OJTしかない			用語集
+用語集の語	o-je-thi-madeha	OJTまでは			用語集
+用語集の語	gennkasyoukyakudake	減価償却だけ			用語集
+用語集の語	gennkasyoukyakushikanai	減価償却しかない			用語集
+用語集の語	gennkasyoukyakumadeha	減価償却までは			用語集
+用語集の語	benefittodake	ベネフィットだけ			用語集
+用語集の語	benefittoshikanai	ベネフィットしかない			用語集
+用語集の語	benefittomadeha	ベネフィットまでは			用語集
+守り: 英字の名前+歯科	MTsika	MT歯科			
+守り: 英字の名前+歯科	MTsikano	MT歯科の			
+守り: 英字の名前+歯科	MTsikani	MT歯科に			
+守り: 英字の名前+歯科	MTsikade	MT歯科で			
+守り: 英字の名前+歯科	MTsikahe	MT歯科へ			
+守り: 英字の名前+歯科	MTsikadesu	MT歯科です			
+守り: 英字の名前+歯科	MTsikakurinikku	MT歯科クリニック			
+守り: 英字の名前+歯科	MTsikaiinn	MT歯科医院			
+守り: 英字の名前+歯科	MTsikaisi	MT歯科医師			
+守り: 英字の名前+歯科	MTsikaeiseisi	MT歯科衛生士			
+守り: 英字の名前+歯科	MTsikajosyu	MT歯科助手			
+守り: 英字の名前+歯科	MTsikakennsinn	MT歯科検診			
+守り: 英字の名前+歯科	MTsikagikousi	MT歯科技工士			
+守り: 英字の名前+歯科	MTsikasinnryou	MT歯科診療			
+守り: 英字の名前+歯科	MTsikatiryou	MT歯科治療			
+守り: 英字の名前+歯科	MTsikaniyoyaku	MT歯科に予約			
+守り: 英字の名前+歯科	MTsikaniiku	MT歯科に行く			
+守り: 英字の名前+歯科	MTsikawoyoyaku	MT歯科を予約			
+守り: 英字の名前+歯科	MTsikanoyoyaku	MT歯科の予約			
+守り: 英字の名前+歯科	MTsikanikayou	MT歯科に通う			
+守り: 英字の名前+歯科	ABCsika	ABC歯科			
+守り: 英字の名前+歯科	ABCsikano	ABC歯科の			
+守り: 英字の名前+歯科	ABCsikani	ABC歯科に			
+守り: 英字の名前+歯科	ABCsikade	ABC歯科で			
+守り: 英字の名前+歯科	ABCsikahe	ABC歯科へ			
+守り: 英字の名前+歯科	ABCsikadesu	ABC歯科です			
+守り: 英字の名前+歯科	ABCsikakurinikku	ABC歯科クリニック			
+守り: 英字の名前+歯科	ABCsikaiinn	ABC歯科医院			
+守り: 英字の名前+歯科	ABCsikaisi	ABC歯科医師			
+守り: 英字の名前+歯科	ABCsikaeiseisi	ABC歯科衛生士			
+守り: 英字の名前+歯科	ABCsikajosyu	ABC歯科助手			
+守り: 英字の名前+歯科	ABCsikakennsinn	ABC歯科検診			
+守り: 英字の名前+歯科	ABCsikagikousi	ABC歯科技工士			
+守り: 英字の名前+歯科	ABCsikasinnryou	ABC歯科診療			
+守り: 英字の名前+歯科	ABCsikatiryou	ABC歯科治療			
+守り: 英字の名前+歯科	ABCsikaniyoyaku	ABC歯科に予約			
+守り: 英字の名前+歯科	ABCsikaniiku	ABC歯科に行く			
+守り: 英字の名前+歯科	ABCsikawoyoyaku	ABC歯科を予約			
+守り: 英字の名前+歯科	ABCsikanoyoyaku	ABC歯科の予約			
+守り: 英字の名前+歯科	ABCsikanikayou	ABC歯科に通う			
+守り: 英字の名前+歯科	websika	web歯科			
+守り: 英字の名前+歯科	websikano	web歯科の			
+守り: 英字の名前+歯科	websikani	web歯科に			
+守り: 英字の名前+歯科	websikade	web歯科で			
+守り: 英字の名前+歯科	websikahe	web歯科へ			
+守り: 英字の名前+歯科	websikadesu	web歯科です			
+守り: 英字の名前+歯科	websikakurinikku	web歯科クリニック			
+守り: 英字の名前+歯科	websikaiinn	web歯科医院			
+守り: 英字の名前+歯科	websikaisi	web歯科医師			
+守り: 英字の名前+歯科	websikaeiseisi	web歯科衛生士			
+守り: 英字の名前+歯科	websikajosyu	web歯科助手			
+守り: 英字の名前+歯科	websikakennsinn	web歯科検診			
+守り: 英字の名前+歯科	websikagikousi	web歯科技工士			
+守り: 英字の名前+歯科	websikasinnryou	web歯科診療			
+守り: 英字の名前+歯科	websikatiryou	web歯科治療			
+守り: 英字の名前+歯科	websikaniyoyaku	web歯科に予約			
+守り: 英字の名前+歯科	websikaniiku	web歯科に行く			
+守り: 英字の名前+歯科	websikawoyoyaku	web歯科を予約			
+守り: 英字の名前+歯科	websikanoyoyaku	web歯科の予約			
+守り: 英字の名前+歯科	websikanikayou	web歯科に通う			
+守り: 英字の名前+歯科	smilesika	smile歯科			
+守り: 英字の名前+歯科	smilesikano	smile歯科の			
+守り: 英字の名前+歯科	smilesikani	smile歯科に			
+守り: 英字の名前+歯科	smilesikade	smile歯科で			
+守り: 英字の名前+歯科	smilesikahe	smile歯科へ			
+守り: 英字の名前+歯科	smilesikadesu	smile歯科です			
+守り: 英字の名前+歯科	smilesikakurinikku	smile歯科クリニック			
+守り: 英字の名前+歯科	smilesikaiinn	smile歯科医院			
+守り: 英字の名前+歯科	smilesikaisi	smile歯科医師			
+守り: 英字の名前+歯科	smilesikaeiseisi	smile歯科衛生士			
+守り: 英字の名前+歯科	smilesikajosyu	smile歯科助手			
+守り: 英字の名前+歯科	smilesikakennsinn	smile歯科検診			
+守り: 英字の名前+歯科	smilesikagikousi	smile歯科技工士			
+守り: 英字の名前+歯科	smilesikasinnryou	smile歯科診療			
+守り: 英字の名前+歯科	smilesikatiryou	smile歯科治療			
+守り: 英字の名前+歯科	smilesikaniyoyaku	smile歯科に予約			
+守り: 英字の名前+歯科	smilesikaniiku	smile歯科に行く			
+守り: 英字の名前+歯科	smilesikawoyoyaku	smile歯科を予約			
+守り: 英字の名前+歯科	smilesikanoyoyaku	smile歯科の予約			
+守り: 英字の名前+歯科	smilesikanikayou	smile歯科に通う			
+守り: 英字の名前+歯科	MTsikaniikanai	MT歯科に行かない			
+守り: 英字の名前+歯科	MTsikaniikenai	MT歯科に行けない			
+守り: 英字の名前+歯科	MTsikanihaikanai	MT歯科には行かない	MT歯科にはいかない	MT歯科にはいかない	
+守り: 英字の名前+歯科	MTsikanoyoyakugatorenai	MT歯科の予約が取れない			
+守り: 英字の名前+歯科	MTsikahahiraitenai	MT歯科は開いてない			
+守り: 英字の名前+歯科	MTsikagamitukaranai	MT歯科が見つからない			
+守り: 英字の名前+歯科	MTsikawoerabanai	MT歯科を選ばない			
+守り: 英字の名前+歯科	MTsikaheikanai	MT歯科へ行かない			
+守り: 英字の名前+歯科	MTsikahamadayattenai	MT歯科はまだやってない			
+守り: 英字の名前+歯科	ABCsikaniikanai	ABC歯科に行かない			
+守り: 英字の名前+歯科	ABCsikaniikenai	ABC歯科に行けない			
+守り: 英字の名前+歯科	ABCsikanihaikanai	ABC歯科には行かない	ABC歯科にはいかない	ABC歯科にはいかない	
+守り: 英字の名前+歯科	ABCsikanoyoyakugatorenai	ABC歯科の予約が取れない			
+守り: 英字の名前+歯科	ABCsikahahiraitenai	ABC歯科は開いてない			
+守り: 英字の名前+歯科	ABCsikagamitukaranai	ABC歯科が見つからない			
+守り: 英字の名前+歯科	ABCsikawoerabanai	ABC歯科を選ばない			
+守り: 英字の名前+歯科	ABCsikaheikanai	ABC歯科へ行かない			
+守り: 英字の名前+歯科	ABCsikahamadayattenai	ABC歯科はまだやってない			
+守り: 予定のメモの歯科	12/25shika	12/25歯科			登録
+守り: 予定のメモの歯科	12/25shikayoyaku	12/25歯科予約			登録
+守り: 予定のメモの歯科	12/25shikayoyakuzumi	12/25歯科予約済み	12/25然予約済み	12/25然予約済み	登録
+守り: 予定のメモの歯科	12/25shikaiku	12/25歯科行く	12/25視界区	12/25視界区	登録
+守り: 予定のメモの歯科	12/25shikaikanakya	12/25歯科行かなきゃ	12/25しかいかなきゃ	12/25しかいかなきゃ	登録
+守り: 予定のメモの歯科	12/25shikaikanaito	12/25歯科行かないと	12/25しか行かないと	12/25しか行かないと	登録
+守り: 予定のメモの歯科	10:30shikaikanakya	10:30歯科行かなきゃ	10:30しかいかなきゃ	10:30しかいかなきゃ	登録
+守り: 予定のメモの歯科	12/25shikayoyakushinakya	12/25歯科予約しなきゃ			登録
+守り: 予定のメモの歯科	12/25shikayoyakushinaito	12/25歯科予約しないと	12/25然予約しないと	12/25しか予約しないと	登録
+守り: 予定のメモの歯科	12/25shikayoyakutoranakya	12/25歯科予約取らなきゃ			登録
+守り: 予定のメモの歯科	12/25shikayoyakutoranaito	12/25歯科予約取らないと			登録
+守り: 予定のメモの歯科	12/25shikayoyakuirenaito	12/25歯科予約入れないと			登録
+守り: 予定のメモの歯科	12/25shikayoyakuwasurezuni	12/25歯科予約忘れずに			登録
+守り: 予定のメモの歯科	12/25shikayoyakuwasurenaiyouni	12/25歯科予約忘れないように			登録
+守り: 予定のメモの歯科	12/25shikayoyakukyannserushinakya	12/25歯科予約キャンセルしなきゃ			登録
+守り: 予定のメモの歯科	12/25shikajushin	12/25歯科受診			登録
+守り: 予定のメモの歯科	12/25shikajushinwasurezuni	12/25歯科受診忘れずに			登録
+守り: 予定のメモの歯科	12/25shikakenshinwasurezuni	12/25歯科検診忘れずに			登録
+守り: 予定のメモの歯科	12/25shikatuuin	12/25歯科通院			登録
+守り: 予定のメモの歯科	12/25shikadaiharawanakya	12/25歯科代払わなきゃ	12/25子課題払わなきゃ	12/25子課題払わなきゃ	登録
+守り: 予定のメモの歯科	12/25shikadaiwasurezuni	12/25歯科代忘れずに	12/25子課題忘れずに	12/25子課題忘れずに	登録
+守り: 予定のメモの歯科	10:30shikauketuke	10:30歯科受付			登録
+守り: 予定のメモの歯科	10:30shikashuugou	10:30歯科集合	10:30然集合	10:30然集合	登録
+守り: 予定のメモの歯科	10:30shikaokurenaiyouni	10:30歯科遅れないように	10:30しか遅れないように	10:30しか遅れないように	登録
+守り: 予定のメモの歯科	10:30shikachikokushinaiyouni	10:30歯科遅刻しないように	10:30然遅刻し内容に	10:30然遅刻し内容に	登録
+守り: 予定のメモの歯科	10:30shikananodederarenai	10:30歯科なので出られない			登録
+守り: 予定のメモの歯科	10:30shikadakaraikenai	10:30歯科だから行けない	10:30歯科だからいけない	10:30歯科だからいけない	登録
+守り: 予定のメモの歯科	10:30shikanandeikenai	10:30歯科なんで行けない	10:30然なんで行けない	10:30しかなんでいけない	登録
+守り: 予定のメモの歯科	12/25shikadeyasumenai	12/25歯科で休めない	12/25シカで休めない	12/25シカで休めない	登録
+守り: 予定のメモの歯科	12/25shikayasumi	12/25歯科休み			登録
+守り: 予定のメモの歯科	12/25shikanoyoyakuwasurenaide	12/25歯科の予約忘れないで			登録
+守り: 予定のメモの歯科	12/25shikanoyoyakutorenai	12/25歯科の予約取れない			登録
+守り: 予定のメモの歯科	12/25shikaniikanakya	12/25歯科に行かなきゃ			登録
+守り: 予定のメモの歯科	12/25shikahe	12/25歯科へ			登録
+守り: 予定のメモの歯科	12/25shikakuhenkoushinaito	12/25資格変更しないと			登録
+守り: 予定のメモの歯科	12/25shikakushikenwasurezuni	12/25資格試験忘れずに			登録
+守り: 予定のメモの歯科	12/25shikakukoushin	12/25資格更新			登録
+守り: 予定のメモの歯科	MTshikaikanakya	MT歯科行かなきゃ	MTしかいかなきゃ	MTしかいかなきゃ	登録
+守り: 予定のメモの歯科	MTshikayoyakushinakya	MT歯科予約しなきゃ			登録
+守り: 予定のメモの歯科	MTshikayoyakutoranaito	MT歯科予約取らないと			登録
+守り: 予定のメモの歯科	MTshikayoyakuwasurezuni	MT歯科予約忘れずに			登録
+守り: 予定のメモの歯科	MTshikajushinwasurezuni	MT歯科受診忘れずに			登録
+守り: 予定のメモの歯科	kousakashikaikanakya	香坂歯科行かなきゃ	香坂しかいかなきゃ	香坂しかいかなきゃ	登録
+守り: 予定のメモの歯科	kousakashikayoyakushinakya	香坂歯科予約しなきゃ			登録
+守り: 予定のメモの歯科	kousakashikayoyakuwasurezuni	香坂歯科予約忘れずに			登録
+守り: 予定のメモの歯科	12/25shikatuuinndeokuremasu.sumimasenn	12/25歯科通院で遅れます。すみません			登録
+守り: 予定のメモの歯科	12/25shikatuuinndeokuremasu.gomennnasai	12/25歯科通院で遅れます。ごめんなさい			登録
+守り: 予定のメモの歯科	12/25shikayoyakuarimasu.sankadekimasenn	12/25歯科予約あります。参加できません			登録
+守り: 予定のメモの歯科	12/25shikayoyakuarimasu,sumimasenn	12/25歯科予約あります、すみません			登録
+守り: 予定のメモの歯科	12/25shikayoyakuarimasu.mondainaidesuka?	12/25歯科予約あります。問題ないですか？			登録
+守り: 予定のメモの歯科	12/25shikayoyakusumimasenn	12/25歯科予約すみません			登録
+守り: 予定のメモの歯科	12/25shikayoyakukakuninnmousiwakenai	12/25歯科予約確認申し訳ない			登録
+守り: 予定のメモの歯科	12/25shikayoyakumousiwakearimasenn	12/25歯科予約申し訳ありません			登録
+守り: 予定のメモの歯科	12/25shikatuuinnyasumenai	12/25歯科通院休めない			登録
+守り: 予定のメモの歯科	12/25shikatuuinnsankadekimasenn	12/25歯科通院参加できません			登録
+守り: 予定のメモの歯科	12/25shikayoyakudane-	12/25歯科予約だねー			登録
+守り: 予定のメモの歯科	12/25shikayoyakudesune-	12/25歯科予約ですねー			登録
+守り: 予定のメモの歯科	12/25shikayoyakudanee	12/25歯科予約だねえ			登録
+守り: 予定のメモの歯科	12/25shikayoyakuiidesunee	12/25歯科予約いいですねえ			登録
+守り: 予定のメモの歯科	12/25shikayoyakukanarazu	12/25歯科予約必ず			登録
+守り: 予定のメモの歯科	12/25shikayoyakunohazu	12/25歯科予約のはず			登録
+守り: 予定のメモの歯科	12/25shikayoyakutoriaezu	12/25歯科予約とりあえず			登録
+守り: 予定のメモの歯科	12/25shikayoyakutoriaezu,	12/25歯科予約とりあえず、			登録
+守り: 予定のメモの歯科	12/25shikayoyakukamosirenai	12/25歯科予約かもしれない			登録
+守り: 予定のメモの歯科	12/25shikayoyakukamosiremasenn	12/25歯科予約かもしれません			登録
+守り: 予定のメモの歯科	12/25shikayoyakukamo.wakaranai	12/25歯科予約かも。わからない			登録
+守り: 予定のメモの歯科	12/25shikayoyakusukunai	12/25歯科予約少ない			登録
+守り: 予定のメモの歯科	12/25shikayoyakusukunaku	12/25歯科予約少なく			登録
+守り: 予定のメモの歯科	12/25shikayoyakumondainai	12/25歯科予約問題ない			登録
+守り: 予定のメモの歯科	12/25shikayoyakumondainasi	12/25歯科予約問題なし			登録
+守り: 予定のメモの歯科	12/25shikayoyakumatigainai	12/25歯科予約間違いない			登録
+守り: 予定のメモの歯科	12/25shikayoyakusikatanai	12/25歯科予約仕方ない			登録
+守り: 予定のメモの歯科	12/25shikayoyakusinasai	12/25歯科予約しなさい	12/25然予約しなさい	12/25しか予約しなさい	登録
+守り: 予定のメモの歯科	12/25shikajusinnsitekinasai	12/25歯科受診してきなさい	12/25然受診してきなさい	12/25しか受診してきなさい	登録
+守り: 予定のメモの歯科	12/25shikayoyakukyannserusinakute	12/25歯科予約キャンセルしなくて			登録
+守り: 予定のメモの歯科	12/25shikayoyakumottainai	12/25歯科予約もったいない			登録
+守り: 予定のメモの歯科	12/25shikayoyakuarigatougozaimasu.mondaiarimasenn	12/25歯科予約ありがとうございます。問題ありません			登録
+守り: 予定のメモの歯科	12/25shikayoyakuteisei,gonenn	12/25歯科予約訂正、ご縁	12/25歯科予約訂正、5年	12/25歯科予約訂正、5年	登録
+守り: 予定のメモの歯科	kousakashikayoyakuarimasu.sumimasenn	香坂歯科予約あります。すみません			登録
+守り: 予定のメモの歯科	MTshikayoyakushimashita.yasumimasenn	MT歯科予約しました。休みません	MT然予約しました。やすみません	MTしか予約しました。やすみません	登録
+守り: 予定のメモの歯科	MTshikajusinn.12jikaranaratukamaranai	MT歯科受診。12時からなら捕まらない	MT歯科受診。12次からなら捕まらない	MT歯科受診。12次からなら捕まらない	登録
+守り: 予定のメモの歯科	12/25shikakyannserusimasu.sumimasenn	12/25歯科キャンセルします。すみません	12/25然キャンセルします。すみません	12/25しかキャンセルします。すみません	登録
+守り: 予定のメモの歯科	12/25shikahennkousitakamo	12/25歯科変更したかも	12/25然変更したかも	12/25然変更したかも	登録
+守り: 予定のメモの歯科	12/25shikayasumidesu.renndekimasenn	12/25歯科休みです。連できません	12/25然休みです。恋できません	12/25しか休みです。恋できません	登録
+守り: 予定のメモの歯科	12/25shikayoyakuokurenaiyouni	12/25歯科予約遅れないように			登録
+守り: 予定のメモの歯科	12/25shikauketukezumi	12/25歯科受付済み	12/25然受付済み	12/25然受付済み	登録
+守り: 予定のメモの歯科	12/25shikarennrakumati.kaesemasenn	12/25歯科連絡待ち。返せません	12/25然連絡待ち。返せません	12/25しか連絡待ち。返せません	登録
+守り: 予定のメモの歯科	12/25shikayoyakuganai	12/25歯科予約がない	12/25然予約がない	12/25しか予約がない	登録
+守り: 予定のメモの歯科	12/25shikayoyakuarimasenn	12/25歯科予約ありません			登録
+守り: 予定のメモの歯科	12/25shikayoyakunonaiyou	12/25歯科予約の内容	12/25然予約の内容	12/25然予約の内容	登録
+守り: 予定のメモの歯科	12/25shikakuri-ninngudesu.derenakutesumimasenn	12/25歯科クリーニングです。出れなくてすみません			登録
+守り: 予定のメモの歯科	MTshikanohyoubannhawarukunai	MT歯科の評判は悪くない			登録
+守り: 予定のメモの歯科	MTshikashoukaisimasenn?	MT歯科紹介しません？	MT然紹介しません？	MTしか紹介しません？	登録
+守り: 予定のメモの歯科	kousakashikahokennshouwasureta	香坂歯科保険証忘れた			登録
+守り: 予定のメモの歯科	12/25shikajusinnhisuke	12/25歯科受診日付け	12/25歯科受信費助	12/25歯科受信費助	登録
+守り: 予定のメモの歯科	12/25shikarennrakukonai	12/25歯科連絡来ない			登録
+守り: 予定のメモの歯科	12/25shikarennrakugakonai	12/25歯科連絡が来ない			登録
+守り: 予定のメモの歯科	12/25shikarennrakuarimasenn	12/25歯科連絡ありません			登録
+守り: 予定のメモの歯科	12/25shikatantougainai	12/25歯科担当がいない			登録
+守り: 予定のメモの歯科	12/25shikayoyakujikannwakaranai	12/25歯科予約時間わからない			登録
+守り: 予定のメモの歯科	12/25shikayoyakumorenaku	12/25歯科予約漏れなく			登録
+守り: 予定のメモの歯科	12/25shikayoyakukaenaito	12/25歯科予約変えないと			登録
+守り: 予定のメモの歯科	12/25shikayoyakumousiwakegozaimasenn	12/25歯科予約申し訳ございません			登録
+守り: 予定のメモの歯科	12/25shikayoyakumatigaenaiyouni	12/25歯科予約間違えないように			登録
+守り: 予定のメモの歯科	12/25shikayoyakuokurenaide	12/25歯科予約遅れないで			登録
+守り: 予定のメモの歯科	12/25shikahennkousinaitoikenai	12/25歯科変更しないといけない			登録
+守り: 予定のメモの歯科	12/25shikasannkasinakute	12/25歯科参加しなくて			登録
+守り: 予定のメモの歯科	12/25shikahennkousinaide	12/25歯科変更しないで	12/25然変更し内で	12/25しか変更しないで	登録
+守り: 「しなければ」などの歯科	12/25sikayoyakusinaito	12/25歯科予約しないと	12/25然予約しないと	12/25しか予約しないと	
+守り: 「しなければ」などの歯科	12/25sikayoyakusinakya	12/25歯科予約しなきゃ			
+守り: 「しなければ」などの歯科	12/25sikayoyakusinakutya	12/25歯科予約しなくちゃ			
+守り: 「しなければ」などの歯科	12/25sikayoyakusinakerebanaranai	12/25歯科予約しなければならない			
+守り: 「しなければ」などの歯科	12/25sikayoyakusinaitoikenai	12/25歯科予約しないといけない			
+守り: 「しなければ」などの歯科	12/25sikayoyakusinaitokomaru	12/25歯科予約しないと困る			
+守り: 「しなければ」などの歯科	12/25sikayoyakusinakutemoii	12/25歯科予約しなくてもいい			
+守り: 「しなければ」などの歯科	12/25sikayoyakusezuni	12/25歯科予約せずに			
+守り: 「しなければ」などの歯科	12/25sikayoyakukimenaito	12/25歯科予約決めないと			
+守り: 「しなければ」などの歯科	12/25sikayoyakukimenakya	12/25歯科予約決めなきゃ			
+守り: 「しなければ」などの歯科	12/25sikayoyakukimenakutya	12/25歯科予約決めなくちゃ			
+守り: 「しなければ」などの歯科	12/25sikayoyakukimenakerebanaranai	12/25歯科予約決めなければならない			
+守り: 「しなければ」などの歯科	12/25sikayoyakukimenaitoikenai	12/25歯科予約決めないといけない			
+守り: 「しなければ」などの歯科	12/25sikayoyakukimenaitokomaru	12/25歯科予約決めないと困る			
+守り: 「しなければ」などの歯科	12/25sikayoyakukimenakutemoii	12/25歯科予約決めなくてもいい			
+守り: 「しなければ」などの歯科	12/25sikayoyakukimezuni	12/25歯科予約決めずに			
+守り: 「しなければ」などの歯科	12/25sikayoyakuirenaito	12/25歯科予約入れないと			
+守り: 「しなければ」などの歯科	12/25sikayoyakuirenakya	12/25歯科予約入れなきゃ			
+守り: 「しなければ」などの歯科	12/25sikayoyakuirenakutya	12/25歯科予約入れなくちゃ			
+守り: 「しなければ」などの歯科	12/25sikayoyakuirenakerebanaranai	12/25歯科予約入れなければならない			
+守り: 「しなければ」などの歯科	12/25sikayoyakuirenaitoikenai	12/25歯科予約入れないといけない			
+守り: 「しなければ」などの歯科	12/25sikayoyakuirenaitokomaru	12/25歯科予約入れないと困る			
+守り: 「しなければ」などの歯科	12/25sikayoyakuirenakutemoii	12/25歯科予約入れなくてもいい			
+守り: 「しなければ」などの歯科	12/25sikayoyakuirezuni	12/25歯科予約入れずに			
+守り: 「しなければ」などの歯科	12/25sikayoyakukaenaito	12/25歯科予約変えないと			
+守り: 「しなければ」などの歯科	12/25sikayoyakukaenakya	12/25歯科予約変えなきゃ			
+守り: 「しなければ」などの歯科	12/25sikayoyakukaenakutya	12/25歯科予約変えなくちゃ			
+守り: 「しなければ」などの歯科	12/25sikayoyakukaenakerebanaranai	12/25歯科予約変えなければならない			
+守り: 「しなければ」などの歯科	12/25sikayoyakukaenaitoikenai	12/25歯科予約変えないといけない			
+守り: 「しなければ」などの歯科	12/25sikayoyakukaenaitokomaru	12/25歯科予約変えないと困る			
+守り: 「しなければ」などの歯科	12/25sikayoyakukaenakutemoii	12/25歯科予約変えなくてもいい			
+守り: 「しなければ」などの歯科	12/25sikayoyakukaezuni	12/25歯科予約変えずに			
+守り: 「しなければ」などの歯科	12/25sikayoyakusirabenaito	12/25歯科予約調べないと			
+守り: 「しなければ」などの歯科	12/25sikayoyakusirabenakya	12/25歯科予約調べなきゃ			
+守り: 「しなければ」などの歯科	12/25sikayoyakusirabenakutya	12/25歯科予約調べなくちゃ			
+守り: 「しなければ」などの歯科	12/25sikayoyakusirabenakerebanaranai	12/25歯科予約調べなければならない			
+守り: 「しなければ」などの歯科	12/25sikayoyakusirabenaitoikenai	12/25歯科予約調べないといけない			
+守り: 「しなければ」などの歯科	12/25sikayoyakusirabenaitokomaru	12/25歯科予約調べないと困る			
+守り: 「しなければ」などの歯科	12/25sikayoyakusirabenakutemoii	12/25歯科予約調べなくてもいい			
+守り: 「しなければ」などの歯科	12/25sikayoyakusirabezuni	12/25歯科予約調べずに			
+守り: 「しなければ」などの歯科	12/25sikayoyakutoranaito	12/25歯科予約取らないと			
+守り: 「しなければ」などの歯科	12/25sikayoyakutoranakya	12/25歯科予約取らなきゃ			
+守り: 「しなければ」などの歯科	12/25sikayoyakutoranakutya	12/25歯科予約取らなくちゃ			
+守り: 「しなければ」などの歯科	12/25sikayoyakutoranakerebanaranai	12/25歯科予約取らなければならない			
+守り: 「しなければ」などの歯科	12/25sikayoyakutoranaitoikenai	12/25歯科予約取らないといけない			
+守り: 「しなければ」などの歯科	12/25sikayoyakutoranaitokomaru	12/25歯科予約取らないと困る			
+守り: 「しなければ」などの歯科	12/25sikayoyakutoranakutemoii	12/25歯科予約取らなくてもいい			
+守り: 「しなければ」などの歯科	12/25sikayoyakutorazuni	12/25歯科予約取らずに			
+守り: 「しなければ」などの歯科	12/25sikayoyakukakuninnsinaito	12/25歯科予約確認しないと			
+守り: 「しなければ」などの歯科	12/25sikayoyakukakuninnsinakya	12/25歯科予約確認しなきゃ			
+守り: 「しなければ」などの歯科	12/25sikayoyakukakuninnsinakutya	12/25歯科予約確認しなくちゃ			
+守り: 「しなければ」などの歯科	12/25sikayoyakukakuninnsinakerebanaranai	12/25歯科予約確認しなければならない			
+守り: 「しなければ」などの歯科	12/25sikayoyakukakuninnsinaitoikenai	12/25歯科予約確認しないといけない			
+守り: 「しなければ」などの歯科	12/25sikayoyakukakuninnsinaitokomaru	12/25歯科予約確認しないと困る			
+守り: 「しなければ」などの歯科	12/25sikayoyakukakuninnsinakutemoii	12/25歯科予約確認しなくてもいい			
+守り: 「しなければ」などの歯科	12/25sikayoyakukakuninnsezuni	12/25歯科予約確認せずに			
+守り: 「しなければ」などの歯科	12/25sikayoyakututaenaito	12/25歯科予約伝えないと			
+守り: 「しなければ」などの歯科	12/25sikayoyakututaenakya	12/25歯科予約伝えなきゃ			
+守り: 「しなければ」などの歯科	12/25sikayoyakututaenakutya	12/25歯科予約伝えなくちゃ			
+守り: 「しなければ」などの歯科	12/25sikayoyakututaenakerebanaranai	12/25歯科予約伝えなければならない			
+守り: 「しなければ」などの歯科	12/25sikayoyakututaenaitoikenai	12/25歯科予約伝えないといけない			
+守り: 「しなければ」などの歯科	12/25sikayoyakututaenaitokomaru	12/25歯科予約伝えないと困る			
+守り: 「しなければ」などの歯科	12/25sikayoyakututaenakutemoii	12/25歯科予約伝えなくてもいい			
+守り: 「しなければ」などの歯科	12/25sikayoyakututaezuni	12/25歯科予約伝えずに			
+守り: 「しなければ」などの歯科	12/25sikayoyakukyannserusinaito	12/25歯科予約キャンセルしないと			
+守り: 「しなければ」などの歯科	12/25sikayoyakukyannserusinakya	12/25歯科予約キャンセルしなきゃ			
+守り: 「しなければ」などの歯科	12/25sikayoyakukyannserusinakutya	12/25歯科予約キャンセルしなくちゃ			
+守り: 「しなければ」などの歯科	12/25sikayoyakukyannserusinakerebanaranai	12/25歯科予約キャンセルしなければならない			
+守り: 「しなければ」などの歯科	12/25sikayoyakukyannserusinaitoikenai	12/25歯科予約キャンセルしないといけない			
+守り: 「しなければ」などの歯科	12/25sikayoyakukyannserusinaitokomaru	12/25歯科予約キャンセルしないと困る			
+守り: 「しなければ」などの歯科	12/25sikayoyakukyannserusinakutemoii	12/25歯科予約キャンセルしなくてもいい			
+守り: 「しなければ」などの歯科	12/25sikayoyakukyannserusezuni	12/25歯科予約キャンセルせずに			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnsinaito	12/25歯科料金しないと			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnsinakya	12/25歯科料金しなきゃ			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnsinakutya	12/25歯科料金しなくちゃ			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnsinakerebanaranai	12/25歯科料金しなければならない			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnsinaitoikenai	12/25歯科料金しないといけない			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnsinaitokomaru	12/25歯科料金しないと困る			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnsinakutemoii	12/25歯科料金しなくてもいい			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnsezuni	12/25歯科料金せずに			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkimenaito	12/25歯科料金決めないと			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkimenakya	12/25歯科料金決めなきゃ			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkimenakutya	12/25歯科料金決めなくちゃ			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkimenakerebanaranai	12/25歯科料金決めなければならない			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkimenaitoikenai	12/25歯科料金決めないといけない			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkimenaitokomaru	12/25歯科料金決めないと困る			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkimenakutemoii	12/25歯科料金決めなくてもいい			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkimezuni	12/25歯科料金決めずに			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkaenaito	12/25歯科料金変えないと			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkaenakya	12/25歯科料金変えなきゃ			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkaenakutya	12/25歯科料金変えなくちゃ			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkaenakerebanaranai	12/25歯科料金変えなければならない			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkaenaitoikenai	12/25歯科料金変えないといけない			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkaenaitokomaru	12/25歯科料金変えないと困る			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkaenakutemoii	12/25歯科料金変えなくてもいい			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkaezuni	12/25歯科料金変えずに			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnsirabenaito	12/25歯科料金調べないと			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnsirabenakya	12/25歯科料金調べなきゃ			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnsirabenakutya	12/25歯科料金調べなくちゃ			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnsirabenakerebanaranai	12/25歯科料金調べなければならない			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnsirabenaitoikenai	12/25歯科料金調べないといけない			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnsirabenaitokomaru	12/25歯科料金調べないと困る			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnsirabenakutemoii	12/25歯科料金調べなくてもいい			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnsirabezuni	12/25歯科料金調べずに			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnharawanaito	12/25歯科料金払わないと			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnharawanakya	12/25歯科料金払わなきゃ			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnharawanakutya	12/25歯科料金払わなくちゃ			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnharawanakerebanaranai	12/25歯科料金払わなければならない			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnharawanaitoikenai	12/25歯科料金払わないといけない			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnharawanaitokomaru	12/25歯科料金払わないと困る			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnharawanakutemoii	12/25歯科料金払わなくてもいい			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnharawazuni	12/25歯科料金払わずに			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkakuninnsinaito	12/25歯科料金確認しないと			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkakuninnsinakya	12/25歯科料金確認しなきゃ			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkakuninnsinakutya	12/25歯科料金確認しなくちゃ			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkakuninnsinakerebanaranai	12/25歯科料金確認しなければならない			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkakuninnsinaitoikenai	12/25歯科料金確認しないといけない			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkakuninnsinaitokomaru	12/25歯科料金確認しないと困る			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkakuninnsinakutemoii	12/25歯科料金確認しなくてもいい			
+守り: 「しなければ」などの歯科	12/25sikaryoukinnkakuninnsezuni	12/25歯科料金確認せずに			
+守り: 「しなければ」などの歯科	12/25sikaryoukinntutaenaito	12/25歯科料金伝えないと			
+守り: 「しなければ」などの歯科	12/25sikaryoukinntutaenakya	12/25歯科料金伝えなきゃ			
+守り: 「しなければ」などの歯科	12/25sikaryoukinntutaenakutya	12/25歯科料金伝えなくちゃ			
+守り: 「しなければ」などの歯科	12/25sikaryoukinntutaenakerebanaranai	12/25歯科料金伝えなければならない			
+守り: 「しなければ」などの歯科	12/25sikaryoukinntutaenaitoikenai	12/25歯科料金伝えないといけない			
+守り: 「しなければ」などの歯科	12/25sikaryoukinntutaenaitokomaru	12/25歯科料金伝えないと困る			
+守り: 「しなければ」などの歯科	12/25sikaryoukinntutaenakutemoii	12/25歯科料金伝えなくてもいい			
+守り: 「しなければ」などの歯科	12/25sikaryoukinntutaezuni	12/25歯科料金伝えずに			
+守り: 「しなければ」などの歯科	12/25sikayoyakuhennkoudekimasennka	12/25歯科予約変更できませんか			
+守り: 「しなければ」などの歯科	12/25sikayoyakukyannserudekimasennka	12/25歯科予約キャンセルできませんか			
+守り: 「しなければ」などの歯科	12/25sikayoyakutoremasennka	12/25歯科予約取れませんか			
+守り: 「しなければ」などの歯科	12/25sikayoyakusezuniitta	12/25歯科予約せずに行った			
+守り: 「しなければ」などの歯科	12/25sikamasuisitetaberarenai	12/25歯科麻酔して食べられない			
+守り: 「しなければ」などの歯科	12/25sikamasuisitenomenai	12/25歯科麻酔して飲めない			
+守り: 「しなければ」などの歯科	12/25sikamasuisitehanasenai	12/25歯科麻酔して話せない			
+守り: 「しなければ」などの歯科	MTsikayoyakukimenaito	MT歯科予約決めないと			
+守り: 「しなければ」などの歯科	MTsikayoyakuirenakutya	MT歯科予約入れなくちゃ			
+守り: 「しなければ」などの歯科	MTsikayoyakusezuniitta	MT歯科予約せずに行った			
+守り: 「しなければ」などの歯科	12/25sikayoyakutorenaikakiku	12/25歯科予約取れないか聞く			
+守り: 「しなければ」などの歯科	12/25sikakyannserudekinaikakakuninn	12/25歯科キャンセルできないか確認			
+守り: 「しなければ」などの歯科	12/25sikahennkoudekinaikana	12/25歯科変更できないかな			
+守り: 「しなければ」などの歯科	12/25sikayoyakudekinaidesuka	12/25歯科予約できないですか			
+守り: 「しなければ」などの歯科	12/25sikayoyakudekinaidesyouka	12/25歯科予約できないでしょうか			
+守り: 「しなければ」などの歯科	12/25sikahokennsyoumottenakutemodaijoubu	12/25歯科保険証持ってなくても大丈夫			
+守り: 「しなければ」などの歯科	12/25sikahokennsyoumottenakuteii	12/25歯科保険証持ってなくていい|12/25歯科保険証もってなくていい			
+守り: 「しなければ」などの歯科	12/25sikahokennsyoumottenakutedaijoubu	12/25歯科保険証持ってなくて大丈夫			
+守り: 「しなければ」などの歯科	12/25sikayoyakuokuremasennyouni	12/25歯科予約遅れませんように			
+守り: 「しなければ」などの歯科	MTsikayoyakutorenaikakiku	MT歯科予約取れないか聞く			
+守り: 「しなければ」などの歯科	MTsikayoyakudekinaidesuka	MT歯科予約できないですか			
+守り: 登録語+普通の語	kousakashika	香坂歯科			登録
+守り: 登録語+普通の語	kousakashikaiin	香坂歯科医院			登録
+守り: 登録語+普通の語	kousakashikanoyoyaku	香坂歯科の予約			登録
+守り: 登録語+普通の語	kousakashikaniiku	香坂歯科に行く			登録
+守り: 登録語+普通の語	kousakashikaniikanai	香坂歯科に行かない			登録
+守り: 登録語+普通の語	kousakashikakurinikku	香坂歯科クリニック			登録
+守り: 登録語+普通の語	kousakasan	香坂さん	香坂山	香坂山	登録
+守り: 登録語+普通の語	kousakashokuji	香坂食事			登録
+守り: 登録語+普通の語	shokujinomikai	食事飲み会			登録
+守り: 登録語+普通の語	shokujitomodati	食事友達			登録
+守り: 登録語+普通の語	shokujikai	食事会	食事海	食事海	登録
+守り: 登録語+普通の語	shokujinosikata	食事の仕方			登録
+守り: 登録語+普通の語	shokujiikanai	食事行かない			登録
+守り: 登録語+普通の語	merutaiputomodati	Meltype友達			登録
+守り: 登録語+普通の語	merutaipudekaku	Meltypeで書く	Meltypeでかく	Meltypeでかく	登録
+守り: 登録語+普通の語	merutaipuwotukau	Meltypeを使う			登録
+守り: 登録語+普通の語	kousakainai	香坂いない			登録
+守り: 登録語+普通の語	kousakaikaga	香坂いかが			登録
+守り: 登録語+普通の語	kousakaninomitai	香坂に飲みたい			登録
+守り: 英単語+普通の語	awsshikaku	aws資格			
+守り: 英単語+普通の語	awsshikakushiken	aws資格試験			
+守り: 英単語+普通の語	itshikakuwotoru	it資格を取る			
+守り: 英単語+普通の語	webshikai	web司会|web歯科医|web視界			
+守り: 英単語+普通の語	webshikaisha	web司会者			
+守り: 英単語+普通の語	webshikake	web仕掛け			
+守り: 英単語+普通の語	zoomnomi	zoom飲み			
+守り: 英単語+普通の語	zoomnomikai	zoom飲み会			
+守り: 英単語+普通の語	linetomodati	line友達			
+守り: 英単語+普通の語	linetomodatituika	line友達追加			
+守り: 英単語+普通の語	webtomodati	web友達			
+守り: 英単語+普通の語	pdfsuraido	pdfスライド			
+守り: 英単語+普通の語	websuraidosho-	webスライドショー			
+守り: 英単語+普通の語	webkirikae	web切り替え			
+守り: 英単語+普通の語	webikaga	webいかが	うぇ日家が	うぇ日家が	
+守り: 英単語+普通の語	iphoneikagadesuka	iphoneいかがですか			
+守り: 英単語+普通の語	macikaga	macいかが			
+守り: 英単語+普通の語	webikari	web怒り	うぇ日仮	うぇ日仮	
+守り: 英単語+普通の語	aiikani	aiいかに	愛以下に	愛以下に	
+守り: 英単語+普通の語	useriinai	userいない	有せりいない	有せりいない	
+守り: 英単語+普通の語	userinaikara	userいないから	有せりないから	有せりないから	
+守り: 英単語+普通の語	serverinai	serverいない	serveリ内	serveリ内	
+守り: 英単語+普通の語	adminimasen	adminいません	あdmi似ません	あdmi似ません	
+守り: 英単語+普通の語	websaeki	web佐伯			
+守り: 英単語+普通の語	imedaken	ime打鍵	イメ駄犬	イメ駄犬	
+守り: 英単語+普通の語	imedakensuu	ime打鍵数	イメだけんすう	イメだけんすう	
+守り: 英単語+普通の語	webdaken	web打鍵			
+守り: 英単語+普通の語	linesikato	lineシカト			
+守り: 英単語+普通の語	githubsikata	github仕方			
+守り: 英単語+普通の語	macsikataganai	mac仕方がない			
+守り: 英単語+普通の語	iphonesikakerareta	iphone仕掛けられた			
+守り: 英単語+普通の語	webyoneda	web米田	うぇビョネダ	うぇビョネダ	
+守り: 英単語+普通の語	webnomimono	web飲み物			
+守り: 英単語+普通の語	webnomiya	web飲み屋			
+守り: 英単語+普通の語	winenomitai	wine飲みたい			
+守り: 英単語+普通の語	winenominiiku	wine飲みに行く	wineノミに行く	wineのみに行く	
+守り: 英単語+普通の語	beernomitai	beer飲みたい			
+守り: 英単語+普通の語	beernomimasu	beer飲みます			
+守り: 英単語+普通の語	beernomi	beer飲み			
+守り: 英単語+普通の語	webkasiramozi	web頭文字			
+守り: 英単語+普通の語	webnanoka	webなのか			
+守り: 英単語+普通の語	webnanohana	web菜の花			
+守り: 英単語+普通の語	testsikaku	test資格|test四角|test視覚			
+守り: 英単語+普通の語	webhodou	web歩道			
+守り: 英単語+普通の語	webkuraianto	webクライアント			
+守り: 英単語+普通の語	webikasu	web活かす|web生かす	うぇ日カス	うぇ日カス	
+守り: 同じ読みで始まる語	5kgdakenn	5kg打鍵			
+守り: 同じ読みで始まる語	5kgdakennsuu	5kg打鍵数			
+守り: 同じ読みで始まる語	5kgdakennonn	5kg打鍵音			
+守り: 同じ読みで始まる語	5kgdaketu	5kg妥結			
+守り: 同じ読みで始まる語	5kgsikaku	5kg資格|5kg四角|5kg視覚			
+守り: 同じ読みで始まる語	5kgsikakusikenn	5kg資格試験			
+守り: 同じ読みで始まる語	5kgsikakuwotoru	5kg資格を取る			
+守り: 同じ読みで始まる語	5kgsikakusyutoku	5kg資格取得			
+守り: 同じ読みで始まる語	5kgsikakui	5kg四角い			
+守り: 同じ読みで始まる語	5kgsikai	5kg歯科医|5kg司会|5kg視界			
+守り: 同じ読みで始まる語	5kgsikaisya	5kg司会者			
+守り: 同じ読みで始まる語	5kgsikaiinn	5kg歯科医院			
+守り: 同じ読みで始まる語	5kgsikake	5kg仕掛け			
+守り: 同じ読みで始まる語	5kgsikakeninn	5kg仕掛け人			
+守り: 同じ読みで始まる語	5kgsikakeru	5kg仕掛ける			
+守り: 同じ読みで始まる語	5kgsikata	5kg仕方			
+守り: 同じ読みで始まる語	5kgsikatanai	5kg仕方ない			
+守り: 同じ読みで始まる語	5kgsikataganai	5kg仕方がない			
+守り: 同じ読みで始まる語	5kgsikasi	5kgしかし			
+守り: 同じ読みで始まる語	5kgsikamo	5kgしかも			
+守り: 同じ読みで始まる語	5kgsikato	5kgシカト|5kgしかと			
+守り: 同じ読みで始まる語	5kgsikaru	5kg叱る			
+守り: 同じ読みで始まる語	5kgsikarubeki	5kgしかるべき|5kg然るべき			
+守り: 同じ読みで始まる語	5kgsikaniku	5kg鹿肉			
+守り: 同じ読みで始まる語	5kgsikayourenntogenn	5kg歯科用レントゲン	5kg歯科ようレントゲン	5kgしか要レントゲン	
+守り: 同じ読みで始まる語	5kgsikai,sinnkou	5kg司会、進行	5kg視界、進行	5kg視界、進行	
+守り: 同じ読みで始まる語	5kgnomikai	5kg飲み会			
+守り: 同じ読みで始まる語	5kgnomihoudai	5kg飲み放題			
+守り: 同じ読みで始まる語	5kgnomimono	5kg飲み物			
+守り: 同じ読みで始まる語	5kgnomiya	5kg飲み屋			
+守り: 同じ読みで始まる語	5kgnomikata	5kg飲み方	5kgの見方	5kgの見方	
+守り: 同じ読みで始まる語	5kgnomisugi	5kg飲み過ぎ|5kg飲みすぎ			
+守り: 同じ読みで始まる語	5kgnominiiku	5kg飲みに行く	5kgノミに行く	5kgのみに行く	
+守り: 同じ読みで始まる語	5kgnomitai	5kg飲みたい			
+守り: 同じ読みで始まる語	5kgnomimasu	5kg飲みます			
+守り: 同じ読みで始まる語	5kgnomikomu	5kg飲み込む			
+守り: 同じ読みで始まる語	5kgbakarika	5kgばかりか			
+守り: 同じ読みで始まる語	5kgikanai	5kg行かない			
+守り: 同じ読みで始まる語	5kgikanakya	5kg行かなきゃ			
+守り: 同じ読みで始まる語	5kgikasu	5kg活かす|5kg生かす			
+守り: 同じ読みで始まる語	5kgikasita	5kg活かした|5kg生かした			
+守り: 同じ読みで始まる語	5kgikaga	5kgいかが			
+守り: 同じ読みで始まる語	5kgikagadesuka	5kgいかがですか			
+守り: 同じ読みで始まる語	5kgikari	5kg怒り			
+守り: 同じ読みで始まる語	5kgikadaigaku	5kg医科大学			
+守り: 同じ読みで始まる語	5kgikani	5kgいかに		5kg以下に	
+守り: 同じ読みで始まる語	5kgikanimo	5kgいかにも		5kg以下にも	
+守り: 同じ読みで始まる語	5kgikann	5kgいかん|5kg遺憾	5kg移管	5kg移管	
+守り: 同じ読みで始まる語	5kgikamesi	5kgいかめし|5kgイカ飯		5kg以下メシ	
+守り: 同じ読みで始まる語	5kgikayaki	5kgいか焼き|5kgイカ焼き			
+守り: 同じ読みで始まる語	5kgikasumi	5kgイカスミ|5kgいか墨|5kgイカ墨			
+守り: 同じ読みで始まる語	5kginainoni	5kgいないのに			
+守り: 同じ読みで始まる語	5kginaihito	5kgいない人			
+守り: 同じ読みで始まる語	5kginaikara	5kgいないから			
+守り: 同じ読みで始まる語	5kginainode	5kgいないので			
+守り: 同じ読みで始まる語	5kginaitoki	5kgいない時|5kgいないとき			
+守り: 同じ読みで始まる語	5kginainnda	5kgいないんだ			
+守り: 同じ読みで始まる語	5kgsaeki	5kg佐伯			
+守り: 同じ読みで始まる語	5kgsaezuru	5kgさえずる	5kg囀る	5kg囀る	
+守り: 同じ読みで始まる語	5kgsaeru	5kg冴える			
+守り: 同じ読みで始まる語	5kgsaenai	5kg冴えない			
+守り: 同じ読みで始まる語	5kgsaegiru	5kg遮る			
+守り: 同じ読みで始まる語	5kgsuraido	5kgスライド			
+守り: 同じ読みで始まる語	5kgsuraidosyo-	5kgスライドショー			
+守り: 同じ読みで始まる語	5kgsuraidowotukuru	5kgスライドを作る			
+守り: 同じ読みで始まる語	5kgsurassyu	5kgスラッシュ			
+守り: 同じ読みで始まる語	5kgsuraimu	5kgスライム			
+守り: 同じ読みで始まる語	5kgsurannpu	5kgスランプ			
+守り: 同じ読みで始まる語	5kgsurasura	5kgスラスラ|5kgすらすら			
+守り: 同じ読みで始まる語	5kgkirikae	5kg切り替え			
+守り: 同じ読みで始まる語	5kgkirikaeru	5kg切り替える			
+守り: 同じ読みで始まる語	5kgkiritori	5kg切り取り			
+守り: 同じ読みで始まる語	5kgkiritoru	5kg切り取る			
+守り: 同じ読みで始まる語	5kgkirinuki	5kg切り抜き			
+守り: 同じ読みで始まる語	5kgkirigaii	5kgきりがいい|5kg切りがいい|5kgキリがいい			
+守り: 同じ読みで始まる語	5kgkirisuteru	5kg切り捨てる			
+守り: 同じ読みで始まる語	5kgkiriage	5kg切り上げ			
+守り: 同じ読みで始まる語	5kgkirinn	5kgキリン			
+守り: 同じ読みで始まる語	5kgtomodati	5kg友達|5kg友だち			
+守り: 同じ読みで始まる語	5kgtomodatituika	5kg友達追加			
+守り: 同じ読みで始まる語	5kgtomoni	5kg共に|5kgともに			
+守り: 同じ読みで始まる語	5kgtomonau	5kg伴う			
+守り: 同じ読みで始まる語	5kgtomokaku	5kgともかく			
+守り: 同じ読みで始まる語	5kgtomobataraki	5kg共働き			
+守り: 同じ読みで始まる語	5kgtomoe	5kg巴	5kgともえ	5kgともえ	
+守り: 同じ読みで始まる語	5kgmadeato	5kgまであと			
+守り: 同じ読みで始まる語	5kgnanoka	5kgなのか|5kg七日			
+守り: 同じ読みで始まる語	5kgnanoru	5kg名乗る			
+守り: 同じ読みで始まる語	5kgnanohana	5kg菜の花			
+守り: 同じ読みで始まる語	5kgnanoteku	5kgナノテク	5kg名乗てく	5kg名乗てく	
+守り: 同じ読みで始まる語	5kgyonedu	5kg米津			
+守り: 同じ読みで始まる語	5kgyoneda	5kg米田			
+守り: 同じ読みで始まる語	5kgkasiramoji	5kg頭文字			
+守り: 同じ読みで始まる語	5kghodou	5kg歩道			
+守り: 同じ読みで始まる語	5kghodoku	5kgほどく|5kg解く			
+守り: 同じ読みで始まる語	5kghodoyoi	5kg程よい|5kgほど良い|5kgほどよい			
+守り: 同じ読みで始まる語	5kgkuraiannto	5kgクライアント			
+守り: 同じ読みで始まる語	5kgkuraimakkusu	5kgクライマックス			
+守り: 同じ読みで始まる語	5kgkurai	5kg暗い|5kgくらい|5kg位			
+守り: 同じ読みで始まる語	5kggotou	5kg後藤			
+守り: 同じ読みで始まる語	5kggotouti	5kgご当地			
+守り: 同じ読みで始まる語	5kggotosi	5kg如し|5kgごとし			
+守り: 同じ読みで始まる語	5kgtomoni	5kg共に|5kgともに			
+守り: 同じ読みで始まる語	5kgyonedasann	5kg米田さん			
+守り: 同じ読みで始まる語	5kgnanoda	5kgなのだ			
+守り: 同じ読みで始まる語	5kgnomihosu	5kg飲み干す			
+守り: 同じ読みで始まる語	5kgnomikiru	5kg飲み切る			
+守り: 同じ読みで始まる語	5kgnomiowaru	5kg飲み終わる			
+守り: 同じ読みで始まる語	5kgnomimasita	5kg飲みました			
+守り: 同じ読みで始まる語	5kgnomimasu	5kg飲みます			
+守り: 同じ読みで始まる語	5kgnomeru	5kg飲める	5kgnomeル	5kgnomeル	
+守り: 同じ読みで始まる語	5kgnomitudukeru	5kg飲み続ける			
+守り: 同じ読みで始まる語	5kginaidesu	5kgいないです		5kg以内です	
+守り: 同じ読みで始まる語	5kginaiyo	5kgいないよ			
+守り: 同じ読みで始まる語	5kginaikamo	5kgいないかも			
+守り: 同じ読みで始まる語	5kgmadeniowaru	5kgまでに終わる			
+守り: 同じ読みで始まる語	5kgsikanoniku	5kg鹿の肉	5kg歯科の肉	5kg歯科の肉	
+守り: 同じ読みで始まる語	5kgsikaeiseisi	5kg歯科衛生士			
+守り: 同じ読みで始まる語	5kgdakedo	5kgだけど			
+守り: 同じ読みで始まる語	5kgdakeredo	5kgだけれど			
+守り: 同じ読みで始まる語	iphonedakenn	iphone打鍵			
+守り: 同じ読みで始まる語	iphonedakennsuu	iphone打鍵数			
+守り: 同じ読みで始まる語	iphonedakennonn	iphone打鍵音			
+守り: 同じ読みで始まる語	iphonedaketu	iphone妥結			
+守り: 同じ読みで始まる語	iphonesikaku	iphone資格|iphone四角|iphone視覚			
+守り: 同じ読みで始まる語	iphonesikakusikenn	iphone資格試験			
+守り: 同じ読みで始まる語	iphonesikakuwotoru	iphone資格を取る			
+守り: 同じ読みで始まる語	iphonesikakusyutoku	iphone資格取得			
+守り: 同じ読みで始まる語	iphonesikakui	iphone四角い			
+守り: 同じ読みで始まる語	iphonesikai	iphone歯科医|iphone司会|iphone視界			
+守り: 同じ読みで始まる語	iphonesikaisya	iphone司会者			
+守り: 同じ読みで始まる語	iphonesikaiinn	iphone歯科医院			
+守り: 同じ読みで始まる語	iphonesikake	iphone仕掛け			
+守り: 同じ読みで始まる語	iphonesikakeninn	iphone仕掛け人			
+守り: 同じ読みで始まる語	iphonesikakeru	iphone仕掛ける			
+守り: 同じ読みで始まる語	iphonesikata	iphone仕方			
+守り: 同じ読みで始まる語	iphonesikatanai	iphone仕方ない			
+守り: 同じ読みで始まる語	iphonesikataganai	iphone仕方がない			
+守り: 同じ読みで始まる語	iphonesikasi	iphoneしかし			
+守り: 同じ読みで始まる語	iphonesikamo	iphoneしかも			
+守り: 同じ読みで始まる語	iphonesikato	iphoneシカト|iphoneしかと			
+守り: 同じ読みで始まる語	iphonesikaru	iphone叱る			
+守り: 同じ読みで始まる語	iphonesikarubeki	iphoneしかるべき|iphone然るべき			
+守り: 同じ読みで始まる語	iphonesikaniku	iphone鹿肉			
+守り: 同じ読みで始まる語	iphonesikayourenntogenn	iphone歯科用レントゲン	iphone歯科ようレントゲン	iphone歯科ようレントゲン	
+守り: 同じ読みで始まる語	iphonesikai,sinnkou	iphone司会、進行	iphone視界、進行	iphone視界、進行	
+守り: 同じ読みで始まる語	iphonenomikai	iphone飲み会			
+守り: 同じ読みで始まる語	iphonenomihoudai	iphone飲み放題			
+守り: 同じ読みで始まる語	iphonenomimono	iphone飲み物			
+守り: 同じ読みで始まる語	iphonenomiya	iphone飲み屋			
+守り: 同じ読みで始まる語	iphonenomikata	iphone飲み方	iphoneの見方	iphoneの見方	
+守り: 同じ読みで始まる語	iphonenomisugi	iphone飲み過ぎ|iphone飲みすぎ			
+守り: 同じ読みで始まる語	iphonenominiiku	iphone飲みに行く	iphoneノミに行く	iphoneのみに行く	
+守り: 同じ読みで始まる語	iphonenomitai	iphone飲みたい			
+守り: 同じ読みで始まる語	iphonenomimasu	iphone飲みます			
+守り: 同じ読みで始まる語	iphonenomikomu	iphone飲み込む			
+守り: 同じ読みで始まる語	iphonebakarika	iphoneばかりか			
+守り: 同じ読みで始まる語	iphoneikanai	iphone行かない			
+守り: 同じ読みで始まる語	iphoneikanakya	iphone行かなきゃ			
+守り: 同じ読みで始まる語	iphoneikasu	iphone活かす|iphone生かす			
+守り: 同じ読みで始まる語	iphoneikasita	iphone活かした|iphone生かした			
+守り: 同じ読みで始まる語	iphoneikaga	iphoneいかが			
+守り: 同じ読みで始まる語	iphoneikagadesuka	iphoneいかがですか			
+守り: 同じ読みで始まる語	iphoneikari	iphone怒り			
+守り: 同じ読みで始まる語	iphoneikadaigaku	iphone医科大学			
+守り: 同じ読みで始まる語	iphoneikani	iphoneいかに			
+守り: 同じ読みで始まる語	iphoneikanimo	iphoneいかにも			
+守り: 同じ読みで始まる語	iphoneikann	iphoneいかん|iphone遺憾	iphone移管	iphone移管	
+守り: 同じ読みで始まる語	iphoneikamesi	iphoneいかめし|iphoneイカ飯			
+守り: 同じ読みで始まる語	iphoneikayaki	iphoneいか焼き|iphoneイカ焼き			
+守り: 同じ読みで始まる語	iphoneikasumi	iphoneイカスミ|iphoneいか墨|iphoneイカ墨			
+守り: 同じ読みで始まる語	iphoneinainoni	iphoneいないのに			
+守り: 同じ読みで始まる語	iphoneinaihito	iphoneいない人			
+守り: 同じ読みで始まる語	iphoneinaikara	iphoneいないから			
+守り: 同じ読みで始まる語	iphoneinainode	iphoneいないので			
+守り: 同じ読みで始まる語	iphoneinaitoki	iphoneいない時|iphoneいないとき			
+守り: 同じ読みで始まる語	iphoneinainnda	iphoneいないんだ			
+守り: 同じ読みで始まる語	iphonesaeki	iphone佐伯			
+守り: 同じ読みで始まる語	iphonesaezuru	iphoneさえずる	iphone囀る	iphone囀る	
+守り: 同じ読みで始まる語	iphonesaeru	iphone冴える			
+守り: 同じ読みで始まる語	iphonesaenai	iphone冴えない			
+守り: 同じ読みで始まる語	iphonesaegiru	iphone遮る			
+守り: 同じ読みで始まる語	iphonesuraido	iphoneスライド			
+守り: 同じ読みで始まる語	iphonesuraidosyo-	iphoneスライドショー			
+守り: 同じ読みで始まる語	iphonesuraidowotukuru	iphoneスライドを作る			
+守り: 同じ読みで始まる語	iphonesurassyu	iphoneスラッシュ			
+守り: 同じ読みで始まる語	iphonesuraimu	iphoneスライム			
+守り: 同じ読みで始まる語	iphonesurannpu	iphoneスランプ			
+守り: 同じ読みで始まる語	iphonesurasura	iphoneスラスラ|iphoneすらすら			
+守り: 同じ読みで始まる語	iphonekirikae	iphone切り替え			
+守り: 同じ読みで始まる語	iphonekirikaeru	iphone切り替える			
+守り: 同じ読みで始まる語	iphonekiritori	iphone切り取り			
+守り: 同じ読みで始まる語	iphonekiritoru	iphone切り取る			
+守り: 同じ読みで始まる語	iphonekirinuki	iphone切り抜き			
+守り: 同じ読みで始まる語	iphonekirigaii	iphoneきりがいい|iphone切りがいい|iphoneキリがいい			
+守り: 同じ読みで始まる語	iphonekirisuteru	iphone切り捨てる			
+守り: 同じ読みで始まる語	iphonekiriage	iphone切り上げ			
+守り: 同じ読みで始まる語	iphonekirinn	iphoneキリン			
+守り: 同じ読みで始まる語	iphonetomodati	iphone友達|iphone友だち			
+守り: 同じ読みで始まる語	iphonetomodatituika	iphone友達追加			
+守り: 同じ読みで始まる語	iphonetomoni	iphone共に|iphoneともに			
+守り: 同じ読みで始まる語	iphonetomonau	iphone伴う			
+守り: 同じ読みで始まる語	iphonetomokaku	iphoneともかく			
+守り: 同じ読みで始まる語	iphonetomobataraki	iphone共働き			
+守り: 同じ読みで始まる語	iphonetomoe	iphone巴	iphoneともえ	iphoneともえ	
+守り: 同じ読みで始まる語	iphonemadeato	iphoneまであと			
+守り: 同じ読みで始まる語	iphonenanoka	iphoneなのか|iphone七日			
+守り: 同じ読みで始まる語	iphonenanoru	iphone名乗る			
+守り: 同じ読みで始まる語	iphonenanohana	iphone菜の花			
+守り: 同じ読みで始まる語	iphonenanoteku	iphoneナノテク	iphone名乗てく	iphone名乗てく	
+守り: 同じ読みで始まる語	iphoneyonedu	iphone米津			
+守り: 同じ読みで始まる語	iphoneyoneda	iphone米田			
+守り: 同じ読みで始まる語	iphonekasiramoji	iphone頭文字			
+守り: 同じ読みで始まる語	iphonehodou	iphone歩道			
+守り: 同じ読みで始まる語	iphonehodoku	iphoneほどく|iphone解く			
+守り: 同じ読みで始まる語	iphonehodoyoi	iphone程よい|iphoneほど良い|iphoneほどよい			
+守り: 同じ読みで始まる語	iphonekuraiannto	iphoneクライアント			
+守り: 同じ読みで始まる語	iphonekuraimakkusu	iphoneクライマックス			
+守り: 同じ読みで始まる語	iphonekurai	iphone暗い|iphoneくらい|iphone位			
+守り: 同じ読みで始まる語	iphonegotou	iphone後藤			
+守り: 同じ読みで始まる語	iphonegotouti	iphoneご当地			
+守り: 同じ読みで始まる語	iphonegotosi	iphone如し|iphoneごとし			
+守り: 同じ読みで始まる語	iphonetomoni	iphone共に|iphoneともに			
+守り: 同じ読みで始まる語	iphoneyonedasann	iphone米田さん			
+守り: 同じ読みで始まる語	iphonenanoda	iphoneなのだ			
+守り: 同じ読みで始まる語	iphonenomihosu	iphone飲み干す			
+守り: 同じ読みで始まる語	iphonenomikiru	iphone飲み切る			
+守り: 同じ読みで始まる語	iphonenomiowaru	iphone飲み終わる			
+守り: 同じ読みで始まる語	iphonenomimasita	iphone飲みました			
+守り: 同じ読みで始まる語	iphonenomimasu	iphone飲みます			
+守り: 同じ読みで始まる語	iphonenomeru	iphone飲める			
+守り: 同じ読みで始まる語	iphonenomitudukeru	iphone飲み続ける			
+守り: 同じ読みで始まる語	iphoneinaidesu	iphoneいないです			
+守り: 同じ読みで始まる語	iphoneinaiyo	iphoneいないよ			
+守り: 同じ読みで始まる語	iphoneinaikamo	iphoneいないかも			
+守り: 同じ読みで始まる語	iphonemadeniowaru	iphoneまでに終わる			
+守り: 同じ読みで始まる語	iphonesikanoniku	iphone鹿の肉	iphone歯科の肉	iphone歯科の肉	
+守り: 同じ読みで始まる語	iphonesikaeiseisi	iphone歯科衛生士			
+守り: 同じ読みで始まる語	iphonedakedo	iphoneだけど			
+守り: 同じ読みで始まる語	iphonedakeredo	iphoneだけれど			
+守り: 同じ読みで始まる語	12/25dakenn	12/25打鍵			
+守り: 同じ読みで始まる語	12/25dakennsuu	12/25打鍵数			
+守り: 同じ読みで始まる語	12/25dakennonn	12/25打鍵音			
+守り: 同じ読みで始まる語	12/25daketu	12/25妥結			
+守り: 同じ読みで始まる語	12/25sikaku	12/25資格|12/25四角|12/25視覚			
+守り: 同じ読みで始まる語	12/25sikakusikenn	12/25資格試験			
+守り: 同じ読みで始まる語	12/25sikakuwotoru	12/25資格を取る			
+守り: 同じ読みで始まる語	12/25sikakusyutoku	12/25資格取得			
+守り: 同じ読みで始まる語	12/25sikakui	12/25四角い			
+守り: 同じ読みで始まる語	12/25sikai	12/25歯科医|12/25司会|12/25視界			
+守り: 同じ読みで始まる語	12/25sikaisya	12/25司会者			
+守り: 同じ読みで始まる語	12/25sikaiinn	12/25歯科医院			
+守り: 同じ読みで始まる語	12/25sikake	12/25仕掛け			
+守り: 同じ読みで始まる語	12/25sikakeninn	12/25仕掛け人			
+守り: 同じ読みで始まる語	12/25sikakeru	12/25仕掛ける			
+守り: 同じ読みで始まる語	12/25sikata	12/25仕方			
+守り: 同じ読みで始まる語	12/25sikatanai	12/25仕方ない			
+守り: 同じ読みで始まる語	12/25sikataganai	12/25仕方がない			
+守り: 同じ読みで始まる語	12/25sikasi	12/25しかし			
+守り: 同じ読みで始まる語	12/25sikamo	12/25しかも			
+守り: 同じ読みで始まる語	12/25sikato	12/25シカト|12/25しかと			
+守り: 同じ読みで始まる語	12/25sikaru	12/25叱る			
+守り: 同じ読みで始まる語	12/25sikarubeki	12/25しかるべき|12/25然るべき			
+守り: 同じ読みで始まる語	12/25sikaniku	12/25鹿肉			
+守り: 同じ読みで始まる語	12/25sikayourenntogenn	12/25歯科用レントゲン	12/25歯科ようレントゲン	12/25歯科ようレントゲン	
+守り: 同じ読みで始まる語	12/25sikai,sinnkou	12/25司会、進行	12/25視界、進行	12/25視界、進行	
+守り: 同じ読みで始まる語	12/25nomikai	12/25飲み会			
+守り: 同じ読みで始まる語	12/25nomihoudai	12/25飲み放題			
+守り: 同じ読みで始まる語	12/25nomimono	12/25飲み物			
+守り: 同じ読みで始まる語	12/25nomiya	12/25飲み屋			
+守り: 同じ読みで始まる語	12/25nomikata	12/25飲み方	12/25の見方	12/25の見方	
+守り: 同じ読みで始まる語	12/25nomisugi	12/25飲み過ぎ|12/25飲みすぎ			
+守り: 同じ読みで始まる語	12/25nominiiku	12/25飲みに行く	12/25ノミに行く	12/25のみに行く	
+守り: 同じ読みで始まる語	12/25nomitai	12/25飲みたい			
+守り: 同じ読みで始まる語	12/25nomimasu	12/25飲みます			
+守り: 同じ読みで始まる語	12/25nomikomu	12/25飲み込む			
+守り: 同じ読みで始まる語	12/25bakarika	12/25ばかりか			
+守り: 同じ読みで始まる語	12/25ikanai	12/25行かない			
+守り: 同じ読みで始まる語	12/25ikanakya	12/25行かなきゃ			
+守り: 同じ読みで始まる語	12/25ikasu	12/25活かす|12/25生かす			
+守り: 同じ読みで始まる語	12/25ikasita	12/25活かした|12/25生かした			
+守り: 同じ読みで始まる語	12/25ikaga	12/25いかが			
+守り: 同じ読みで始まる語	12/25ikagadesuka	12/25いかがですか			
+守り: 同じ読みで始まる語	12/25ikari	12/25怒り			
+守り: 同じ読みで始まる語	12/25ikadaigaku	12/25医科大学			
+守り: 同じ読みで始まる語	12/25ikani	12/25いかに			
+守り: 同じ読みで始まる語	12/25ikanimo	12/25いかにも			
+守り: 同じ読みで始まる語	12/25ikann	12/25いかん|12/25遺憾	12/25移管	12/25移管	
+守り: 同じ読みで始まる語	12/25ikamesi	12/25いかめし|12/25イカ飯			
+守り: 同じ読みで始まる語	12/25ikayaki	12/25いか焼き|12/25イカ焼き			
+守り: 同じ読みで始まる語	12/25ikasumi	12/25イカスミ|12/25いか墨|12/25イカ墨			
+守り: 同じ読みで始まる語	12/25inainoni	12/25いないのに			
+守り: 同じ読みで始まる語	12/25inaihito	12/25いない人			
+守り: 同じ読みで始まる語	12/25inaikara	12/25いないから			
+守り: 同じ読みで始まる語	12/25inainode	12/25いないので			
+守り: 同じ読みで始まる語	12/25inaitoki	12/25いない時|12/25いないとき			
+守り: 同じ読みで始まる語	12/25inainnda	12/25いないんだ			
+守り: 同じ読みで始まる語	12/25saeki	12/25佐伯			
+守り: 同じ読みで始まる語	12/25saezuru	12/25さえずる	12/25囀る	12/25囀る	
+守り: 同じ読みで始まる語	12/25saeru	12/25冴える			
+守り: 同じ読みで始まる語	12/25saenai	12/25冴えない			
+守り: 同じ読みで始まる語	12/25saegiru	12/25遮る			
+守り: 同じ読みで始まる語	12/25suraido	12/25スライド			
+守り: 同じ読みで始まる語	12/25suraidosyo-	12/25スライドショー			
+守り: 同じ読みで始まる語	12/25suraidowotukuru	12/25スライドを作る			
+守り: 同じ読みで始まる語	12/25surassyu	12/25スラッシュ			
+守り: 同じ読みで始まる語	12/25suraimu	12/25スライム			
+守り: 同じ読みで始まる語	12/25surannpu	12/25スランプ			
+守り: 同じ読みで始まる語	12/25surasura	12/25スラスラ|12/25すらすら			
+守り: 同じ読みで始まる語	12/25kirikae	12/25切り替え			
+守り: 同じ読みで始まる語	12/25kirikaeru	12/25切り替える			
+守り: 同じ読みで始まる語	12/25kiritori	12/25切り取り			
+守り: 同じ読みで始まる語	12/25kiritoru	12/25切り取る			
+守り: 同じ読みで始まる語	12/25kirinuki	12/25切り抜き			
+守り: 同じ読みで始まる語	12/25kirigaii	12/25きりがいい|12/25切りがいい|12/25キリがいい			
+守り: 同じ読みで始まる語	12/25kirisuteru	12/25切り捨てる			
+守り: 同じ読みで始まる語	12/25kiriage	12/25切り上げ			
+守り: 同じ読みで始まる語	12/25kirinn	12/25キリン			
+守り: 同じ読みで始まる語	12/25tomodati	12/25友達|12/25友だち			
+守り: 同じ読みで始まる語	12/25tomodatituika	12/25友達追加			
+守り: 同じ読みで始まる語	12/25tomoni	12/25共に|12/25ともに			
+守り: 同じ読みで始まる語	12/25tomonau	12/25伴う			
+守り: 同じ読みで始まる語	12/25tomokaku	12/25ともかく			
+守り: 同じ読みで始まる語	12/25tomobataraki	12/25共働き			
+守り: 同じ読みで始まる語	12/25tomoe	12/25巴	12/25ともえ	12/25ともえ	
+守り: 同じ読みで始まる語	12/25madeato	12/25まであと			
+守り: 同じ読みで始まる語	12/25nanoka	12/25なのか|12/25七日			
+守り: 同じ読みで始まる語	12/25nanoru	12/25名乗る			
+守り: 同じ読みで始まる語	12/25nanohana	12/25菜の花			
+守り: 同じ読みで始まる語	12/25nanoteku	12/25ナノテク	12/25名乗てく	12/25名乗てく	
+守り: 同じ読みで始まる語	12/25yonedu	12/25米津			
+守り: 同じ読みで始まる語	12/25yoneda	12/25米田			
+守り: 同じ読みで始まる語	12/25kasiramoji	12/25頭文字			
+守り: 同じ読みで始まる語	12/25hodou	12/25歩道			
+守り: 同じ読みで始まる語	12/25hodoku	12/25ほどく|12/25解く			
+守り: 同じ読みで始まる語	12/25hodoyoi	12/25程よい|12/25ほど良い|12/25ほどよい			
+守り: 同じ読みで始まる語	12/25kuraiannto	12/25クライアント			
+守り: 同じ読みで始まる語	12/25kuraimakkusu	12/25クライマックス			
+守り: 同じ読みで始まる語	12/25kurai	12/25暗い|12/25くらい|12/25位			
+守り: 同じ読みで始まる語	12/25gotou	12/25後藤			
+守り: 同じ読みで始まる語	12/25gotouti	12/25ご当地			
+守り: 同じ読みで始まる語	12/25gotosi	12/25如し|12/25ごとし			
+守り: 同じ読みで始まる語	12/25tomoni	12/25共に|12/25ともに			
+守り: 同じ読みで始まる語	12/25yonedasann	12/25米田さん			
+守り: 同じ読みで始まる語	12/25nanoda	12/25なのだ			
+守り: 同じ読みで始まる語	12/25nomihosu	12/25飲み干す			
+守り: 同じ読みで始まる語	12/25nomikiru	12/25飲み切る			
+守り: 同じ読みで始まる語	12/25nomiowaru	12/25飲み終わる			
+守り: 同じ読みで始まる語	12/25nomimasita	12/25飲みました			
+守り: 同じ読みで始まる語	12/25nomimasu	12/25飲みます			
+守り: 同じ読みで始まる語	12/25nomeru	12/25飲める			
+守り: 同じ読みで始まる語	12/25nomitudukeru	12/25飲み続ける			
+守り: 同じ読みで始まる語	12/25inaidesu	12/25いないです			
+守り: 同じ読みで始まる語	12/25inaiyo	12/25いないよ			
+守り: 同じ読みで始まる語	12/25inaikamo	12/25いないかも			
+守り: 同じ読みで始まる語	12/25madeniowaru	12/25までに終わる			
+守り: 同じ読みで始まる語	12/25sikanoniku	12/25鹿の肉	12/25歯科の肉	12/25歯科の肉	
+守り: 同じ読みで始まる語	12/25sikaeiseisi	12/25歯科衛生士			
+守り: 同じ読みで始まる語	12/25dakedo	12/25だけど			
+守り: 同じ読みで始まる語	12/25dakeredo	12/25だけれど			
+守り: 同じ読みで始まる語	10:30dakenn	10:30打鍵			
+守り: 同じ読みで始まる語	10:30dakennsuu	10:30打鍵数			
+守り: 同じ読みで始まる語	10:30dakennonn	10:30打鍵音			
+守り: 同じ読みで始まる語	10:30daketu	10:30妥結			
+守り: 同じ読みで始まる語	10:30sikaku	10:30資格|10:30四角|10:30視覚			
+守り: 同じ読みで始まる語	10:30sikakusikenn	10:30資格試験			
+守り: 同じ読みで始まる語	10:30sikakuwotoru	10:30資格を取る			
+守り: 同じ読みで始まる語	10:30sikakusyutoku	10:30資格取得			
+守り: 同じ読みで始まる語	10:30sikakui	10:30四角い			
+守り: 同じ読みで始まる語	10:30sikai	10:30歯科医|10:30司会|10:30視界			
+守り: 同じ読みで始まる語	10:30sikaisya	10:30司会者			
+守り: 同じ読みで始まる語	10:30sikaiinn	10:30歯科医院			
+守り: 同じ読みで始まる語	10:30sikake	10:30仕掛け			
+守り: 同じ読みで始まる語	10:30sikakeninn	10:30仕掛け人			
+守り: 同じ読みで始まる語	10:30sikakeru	10:30仕掛ける			
+守り: 同じ読みで始まる語	10:30sikata	10:30仕方			
+守り: 同じ読みで始まる語	10:30sikatanai	10:30仕方ない			
+守り: 同じ読みで始まる語	10:30sikataganai	10:30仕方がない			
+守り: 同じ読みで始まる語	10:30sikasi	10:30しかし			
+守り: 同じ読みで始まる語	10:30sikamo	10:30しかも			
+守り: 同じ読みで始まる語	10:30sikato	10:30シカト|10:30しかと			
+守り: 同じ読みで始まる語	10:30sikaru	10:30叱る			
+守り: 同じ読みで始まる語	10:30sikarubeki	10:30しかるべき|10:30然るべき			
+守り: 同じ読みで始まる語	10:30sikaniku	10:30鹿肉			
+守り: 同じ読みで始まる語	10:30sikayourenntogenn	10:30歯科用レントゲン	10:30歯科ようレントゲン	10:30歯科ようレントゲン	
+守り: 同じ読みで始まる語	10:30sikai,sinnkou	10:30司会、進行	10:30視界、進行	10:30視界、進行	
+守り: 同じ読みで始まる語	10:30nomikai	10:30飲み会			
+守り: 同じ読みで始まる語	10:30nomihoudai	10:30飲み放題			
+守り: 同じ読みで始まる語	10:30nomimono	10:30飲み物			
+守り: 同じ読みで始まる語	10:30nomiya	10:30飲み屋			
+守り: 同じ読みで始まる語	10:30nomikata	10:30飲み方	10:30の見方	10:30の見方	
+守り: 同じ読みで始まる語	10:30nomisugi	10:30飲み過ぎ|10:30飲みすぎ			
+守り: 同じ読みで始まる語	10:30nominiiku	10:30飲みに行く	10:30ノミに行く	10:30のみに行く	
+守り: 同じ読みで始まる語	10:30nomitai	10:30飲みたい			
+守り: 同じ読みで始まる語	10:30nomimasu	10:30飲みます			
+守り: 同じ読みで始まる語	10:30nomikomu	10:30飲み込む			
+守り: 同じ読みで始まる語	10:30bakarika	10:30ばかりか			
+守り: 同じ読みで始まる語	10:30ikanai	10:30行かない			
+守り: 同じ読みで始まる語	10:30ikanakya	10:30行かなきゃ			
+守り: 同じ読みで始まる語	10:30ikasu	10:30活かす|10:30生かす			
+守り: 同じ読みで始まる語	10:30ikasita	10:30活かした|10:30生かした			
+守り: 同じ読みで始まる語	10:30ikaga	10:30いかが			
+守り: 同じ読みで始まる語	10:30ikagadesuka	10:30いかがですか			
+守り: 同じ読みで始まる語	10:30ikari	10:30怒り			
+守り: 同じ読みで始まる語	10:30ikadaigaku	10:30医科大学			
+守り: 同じ読みで始まる語	10:30ikani	10:30いかに			
+守り: 同じ読みで始まる語	10:30ikanimo	10:30いかにも			
+守り: 同じ読みで始まる語	10:30ikann	10:30いかん|10:30遺憾	10:30移管	10:30移管	
+守り: 同じ読みで始まる語	10:30ikamesi	10:30いかめし|10:30イカ飯			
+守り: 同じ読みで始まる語	10:30ikayaki	10:30いか焼き|10:30イカ焼き			
+守り: 同じ読みで始まる語	10:30ikasumi	10:30イカスミ|10:30いか墨|10:30イカ墨			
+守り: 同じ読みで始まる語	10:30inainoni	10:30いないのに			
+守り: 同じ読みで始まる語	10:30inaihito	10:30いない人			
+守り: 同じ読みで始まる語	10:30inaikara	10:30いないから			
+守り: 同じ読みで始まる語	10:30inainode	10:30いないので			
+守り: 同じ読みで始まる語	10:30inaitoki	10:30いない時|10:30いないとき			
+守り: 同じ読みで始まる語	10:30inainnda	10:30いないんだ			
+守り: 同じ読みで始まる語	10:30saeki	10:30佐伯			
+守り: 同じ読みで始まる語	10:30saezuru	10:30さえずる	10:30囀る	10:30囀る	
+守り: 同じ読みで始まる語	10:30saeru	10:30冴える			
+守り: 同じ読みで始まる語	10:30saenai	10:30冴えない			
+守り: 同じ読みで始まる語	10:30saegiru	10:30遮る			
+守り: 同じ読みで始まる語	10:30suraido	10:30スライド			
+守り: 同じ読みで始まる語	10:30suraidosyo-	10:30スライドショー			
+守り: 同じ読みで始まる語	10:30suraidowotukuru	10:30スライドを作る			
+守り: 同じ読みで始まる語	10:30surassyu	10:30スラッシュ			
+守り: 同じ読みで始まる語	10:30suraimu	10:30スライム			
+守り: 同じ読みで始まる語	10:30surannpu	10:30スランプ			
+守り: 同じ読みで始まる語	10:30surasura	10:30スラスラ|10:30すらすら			
+守り: 同じ読みで始まる語	10:30kirikae	10:30切り替え			
+守り: 同じ読みで始まる語	10:30kirikaeru	10:30切り替える			
+守り: 同じ読みで始まる語	10:30kiritori	10:30切り取り			
+守り: 同じ読みで始まる語	10:30kiritoru	10:30切り取る			
+守り: 同じ読みで始まる語	10:30kirinuki	10:30切り抜き			
+守り: 同じ読みで始まる語	10:30kirigaii	10:30きりがいい|10:30切りがいい|10:30キリがいい			
+守り: 同じ読みで始まる語	10:30kirisuteru	10:30切り捨てる			
+守り: 同じ読みで始まる語	10:30kiriage	10:30切り上げ			
+守り: 同じ読みで始まる語	10:30kirinn	10:30キリン			
+守り: 同じ読みで始まる語	10:30tomodati	10:30友達|10:30友だち			
+守り: 同じ読みで始まる語	10:30tomodatituika	10:30友達追加			
+守り: 同じ読みで始まる語	10:30tomoni	10:30共に|10:30ともに			
+守り: 同じ読みで始まる語	10:30tomonau	10:30伴う			
+守り: 同じ読みで始まる語	10:30tomokaku	10:30ともかく			
+守り: 同じ読みで始まる語	10:30tomobataraki	10:30共働き			
+守り: 同じ読みで始まる語	10:30tomoe	10:30巴	10:30ともえ	10:30ともえ	
+守り: 同じ読みで始まる語	10:30madeato	10:30まであと			
+守り: 同じ読みで始まる語	10:30nanoka	10:30なのか|10:30七日			
+守り: 同じ読みで始まる語	10:30nanoru	10:30名乗る			
+守り: 同じ読みで始まる語	10:30nanohana	10:30菜の花			
+守り: 同じ読みで始まる語	10:30nanoteku	10:30ナノテク	10:30名乗てく	10:30名乗てく	
+守り: 同じ読みで始まる語	10:30yonedu	10:30米津			
+守り: 同じ読みで始まる語	10:30yoneda	10:30米田			
+守り: 同じ読みで始まる語	10:30kasiramoji	10:30頭文字			
+守り: 同じ読みで始まる語	10:30hodou	10:30歩道			
+守り: 同じ読みで始まる語	10:30hodoku	10:30ほどく|10:30解く			
+守り: 同じ読みで始まる語	10:30hodoyoi	10:30程よい|10:30ほど良い|10:30ほどよい			
+守り: 同じ読みで始まる語	10:30kuraiannto	10:30クライアント			
+守り: 同じ読みで始まる語	10:30kuraimakkusu	10:30クライマックス			
+守り: 同じ読みで始まる語	10:30kurai	10:30暗い|10:30くらい|10:30位			
+守り: 同じ読みで始まる語	10:30gotou	10:30後藤			
+守り: 同じ読みで始まる語	10:30gotouti	10:30ご当地			
+守り: 同じ読みで始まる語	10:30gotosi	10:30如し|10:30ごとし			
+守り: 同じ読みで始まる語	10:30tomoni	10:30共に|10:30ともに			
+守り: 同じ読みで始まる語	10:30yonedasann	10:30米田さん			
+守り: 同じ読みで始まる語	10:30nanoda	10:30なのだ			
+守り: 同じ読みで始まる語	10:30nomihosu	10:30飲み干す			
+守り: 同じ読みで始まる語	10:30nomikiru	10:30飲み切る			
+守り: 同じ読みで始まる語	10:30nomiowaru	10:30飲み終わる			
+守り: 同じ読みで始まる語	10:30nomimasita	10:30飲みました			
+守り: 同じ読みで始まる語	10:30nomimasu	10:30飲みます			
+守り: 同じ読みで始まる語	10:30nomeru	10:30飲める			
+守り: 同じ読みで始まる語	10:30nomitudukeru	10:30飲み続ける			
+守り: 同じ読みで始まる語	10:30inaidesu	10:30いないです			
+守り: 同じ読みで始まる語	10:30inaiyo	10:30いないよ			
+守り: 同じ読みで始まる語	10:30inaikamo	10:30いないかも			
+守り: 同じ読みで始まる語	10:30madeniowaru	10:30までに終わる			
+守り: 同じ読みで始まる語	10:30sikanoniku	10:30鹿の肉	10:30歯科の肉	10:30歯科の肉	
+守り: 同じ読みで始まる語	10:30sikaeiseisi	10:30歯科衛生士			
+守り: 同じ読みで始まる語	10:30dakedo	10:30だけど			
+守り: 同じ読みで始まる語	10:30dakeredo	10:30だけれど			
+守り: 紛らわしい語	iphonesurakku	iphoneスラック	iphoneSlack	iphoneSlack	
+守り: 紛らわしい語	iphonesuraisu	iphoneスライス			
+守り: 紛らわしい語	iphonesuraida-	iphoneスライダー			
+守り: 紛らわしい語	iphonesuranngu	iphoneスラング			
+守り: 紛らわしい語	iphonesaeteru	iphone冴えてる			
+守り: 紛らわしい語	iphonesaeko	iphone冴子|iphoneサエコ|iphone紗江子|iphone佐江子			
+守り: 紛らわしい語	iphonenanoburokku	iphoneナノブロック	iphone名のブロック	iphone名のブロック	
+守り: 紛らわしい語	iphonenanoryousyuusyo	iphone名乗領収書|iphoneなのりょうしゅうしょ	iphone名の領収書	iphone名の領収書	
+守り: 紛らわしい語	iphonenanoni	iphoneなのに			
+守り: 紛らわしい語	iphoneyonekura	iphone米倉			
+守り: 紛らわしい語	iphoneyonezawa	iphone米沢			
+守り: 紛らわしい語	iphonekasiramoji	iphone頭文字			
+守り: 紛らわしい語	iphonekasirani	iphone頭に			
+守り: 紛らわしい語	iphonedakedo	iphoneだけど			
+守り: 紛らわしい語	iphonedakeredomo	iphoneだけれども			
+守り: 紛らわしい語	iphonemadeno	iphoneまでの			
+守り: 紛らわしい語	iphonemademodoru	iphoneまで戻る			
+守り: 紛らわしい語	iphonesikasi	iphoneしかし			
+守り: 紛らわしい語	iphonesikamo	iphoneしかも			
+守り: 紛らわしい語	iphonesikaketai	iphone仕掛けたい			
+守り: 紛らわしい語	iphonesikataganai	iphone仕方がない			
+守り: 紛らわしい語	iphonesikararenai	iphone叱られない			
+守り: 紛らわしい語	iphonesikakenai	iphone仕掛けない			
+守り: 紛らわしい語	iphonesikakuganai	iphone資格がない|iphone視覚がない|iphone四角がない			
+守り: 紛らわしい語	iphonesikaigawarukunai	iphone視界が悪くない			
+守り: 紛らわしい語	iphonesikakuwotoranai	iphone資格を取らない			
+守り: 紛らわしい語	iphonesikaiwosinai	iphone司会をしない	iphone視界をしない	iphone視界をしない	
+守り: 紛らわしい語	iphonesikaniikanai	iphone歯科に行かない			
+守り: 紛らわしい語	iphonesikanoyoyakugatorenai	iphone歯科の予約が取れない			
+守り: 紛らわしい語	iphonesikahakikanai	iphone歯科は効かない|iphone歯科は聞かない	iphone歯科は聴かない	iphone歯科は聴かない	
+守り: 紛らわしい語	iphonesikawoerabanai	iphone歯科を選ばない			
+守り: 紛らわしい語	iphonesikadenai	iphoneしか出ない	iphone歯科でない		
+守り: 紛らわしい語	iphonesikademasenn	iphoneしか出ません	iphone然出ません		
+守り: 紛らわしい語	iphonesikatukawanai	iphoneしか使わない			
+守り: 紛らわしい語	iphonesikatukaenakatta	iphoneしか使えなかった			
+守り: 紛らわしい語	iphonesikasiranai	iphoneしか知らない			
+守り: 紛らわしい語	iphonesikamimasenn	iphoneしか見ません			
+守り: 紛らわしい語	iphonesikataberarezu	iphoneしか食べられず			
+守り: 紛らわしい語	iphonesikauketukenai	iphoneしか受け付けない			
+守り: 紛らわしい語	iphonesikairanai	iphoneしかいらない			
+守り: 紛らわしい語	iphonesikawakarann	iphoneしか分からん|iphoneしかわからん	iphone然わからん		
+守り: 紛らわしい語	iphoneikasumi	iphoneイカスミ|iphoneいか墨|iphoneイカ墨|iphoneイカ炭			
+守り: 紛らわしい語	iphoneikada	iphoneいかだ|iphone筏			
+守り: 紛らわしい語	iphoneikageso	iphoneイカゲソ|iphoneイカげそ			
+守り: 紛らわしい語	5kgsurakku	5kgスラック	5kgSlack	5kgSlack	
+守り: 紛らわしい語	5kgsuraisu	5kgスライス			
+守り: 紛らわしい語	5kgsuraida-	5kgスライダー			
+守り: 紛らわしい語	5kgsuranngu	5kgスラング			
+守り: 紛らわしい語	5kgsaeteru	5kg冴えてる			
+守り: 紛らわしい語	5kgsaeko	5kg冴子|5kgサエコ|5kg紗江子|5kg佐江子			
+守り: 紛らわしい語	5kgnanoburokku	5kgナノブロック	5kg名のブロック	5kg名のブロック	
+守り: 紛らわしい語	5kgnanoryousyuusyo	5kg名乗領収書|5kgなのりょうしゅうしょ	5kg名の領収書	5kg名の領収書	
+守り: 紛らわしい語	5kgnanoni	5kgなのに			
+守り: 紛らわしい語	5kgyonekura	5kg米倉			
+守り: 紛らわしい語	5kgyonezawa	5kg米沢			
+守り: 紛らわしい語	5kgkasiramoji	5kg頭文字			
+守り: 紛らわしい語	5kgkasirani	5kg頭に			
+守り: 紛らわしい語	5kgdakedo	5kgだけど			
+守り: 紛らわしい語	5kgdakeredomo	5kgだけれども			
+守り: 紛らわしい語	5kgmadeno	5kgまでの			
+守り: 紛らわしい語	5kgmademodoru	5kgまで戻る			
+守り: 紛らわしい語	5kgsikasi	5kgしかし			
+守り: 紛らわしい語	5kgsikamo	5kgしかも			
+守り: 紛らわしい語	5kgsikaketai	5kg仕掛けたい			
+守り: 紛らわしい語	5kgsikataganai	5kg仕方がない			
+守り: 紛らわしい語	5kgsikararenai	5kg叱られない			
+守り: 紛らわしい語	5kgsikakenai	5kg仕掛けない			
+守り: 紛らわしい語	5kgsikakuganai	5kg資格がない|5kg視覚がない|5kg四角がない			
+守り: 紛らわしい語	5kgsikaigawarukunai	5kg視界が悪くない			
+守り: 紛らわしい語	5kgsikakuwotoranai	5kg資格を取らない			
+守り: 紛らわしい語	5kgsikaiwosinai	5kg司会をしない	5kg視界をしない	5kg視界をしない	
+守り: 紛らわしい語	5kgsikaniikanai	5kg歯科に行かない			
+守り: 紛らわしい語	5kgsikanoyoyakugatorenai	5kg歯科の予約が取れない			
+守り: 紛らわしい語	5kgsikahakikanai	5kg歯科は効かない|5kg歯科は聞かない	5kg歯科は聴かない	5kgしか破棄かない	
+守り: 紛らわしい語	5kgsikawoerabanai	5kg歯科を選ばない			
+守り: 紛らわしい語	5kgsikadenai	5kgしか出ない	5kg歯科でない		
+守り: 紛らわしい語	5kgsikademasenn	5kgしか出ません	5kg然出ません		
+守り: 紛らわしい語	5kgsikatukawanai	5kgしか使わない			
+守り: 紛らわしい語	5kgsikatukaenakatta	5kgしか使えなかった			
+守り: 紛らわしい語	5kgsikasiranai	5kgしか知らない			
+守り: 紛らわしい語	5kgsikamimasenn	5kgしか見ません			
+守り: 紛らわしい語	5kgsikataberarezu	5kgしか食べられず			
+守り: 紛らわしい語	5kgsikauketukenai	5kgしか受け付けない			
+守り: 紛らわしい語	5kgsikairanai	5kgしかいらない			
+守り: 紛らわしい語	5kgsikawakarann	5kgしか分からん|5kgしかわからん	5kg然わからん		
+守り: 紛らわしい語	5kgikasumi	5kgイカスミ|5kgいか墨|5kgイカ墨|5kgイカ炭			
+守り: 紛らわしい語	5kgikada	5kgいかだ|5kg筏		5kg以下だ	
+守り: 紛らわしい語	5kgikageso	5kgイカゲソ|5kgイカげそ			
+守り: 紛らわしい語	MTsurakku	MTスラック	MTSlack	MTSlack	
+守り: 紛らわしい語	MTsuraisu	MTスライス			
+守り: 紛らわしい語	MTsuraida-	MTスライダー			
+守り: 紛らわしい語	MTsuranngu	MTスラング			
+守り: 紛らわしい語	MTsaeteru	MT冴えてる			
+守り: 紛らわしい語	MTsaeko	MT冴子|MTサエコ|MT紗江子|MT佐江子			
+守り: 紛らわしい語	MTnanoburokku	MTナノブロック	MT名のブロック	MT名のブロック	
+守り: 紛らわしい語	MTnanoryousyuusyo	MT名乗領収書|MTなのりょうしゅうしょ	MT名の領収書	MT名の領収書	
+守り: 紛らわしい語	MTnanoni	MTなのに			
+守り: 紛らわしい語	MTyonekura	MT米倉			
+守り: 紛らわしい語	MTyonezawa	MT米沢			
+守り: 紛らわしい語	MTkasiramoji	MT頭文字			
+守り: 紛らわしい語	MTkasirani	MT頭に			
+守り: 紛らわしい語	MTdakedo	MTだけど			
+守り: 紛らわしい語	MTdakeredomo	MTだけれども			
+守り: 紛らわしい語	MTmadeno	MTまでの			
+守り: 紛らわしい語	MTmademodoru	MTまで戻る			
+守り: 紛らわしい語	MTsikasi	MTしかし			
+守り: 紛らわしい語	MTsikamo	MTしかも			
+守り: 紛らわしい語	MTsikaketai	MT仕掛けたい			
+守り: 紛らわしい語	MTsikataganai	MT仕方がない			
+守り: 紛らわしい語	MTsikararenai	MT叱られない			
+守り: 紛らわしい語	MTsikakenai	MT仕掛けない			
+守り: 紛らわしい語	MTsikakuganai	MT資格がない|MT視覚がない|MT四角がない			
+守り: 紛らわしい語	MTsikaigawarukunai	MT視界が悪くない			
+守り: 紛らわしい語	MTsikakuwotoranai	MT資格を取らない			
+守り: 紛らわしい語	MTsikaiwosinai	MT司会をしない	MT視界をしない	MT視界をしない	
+守り: 紛らわしい語	MTsikaniikanai	MT歯科に行かない			
+守り: 紛らわしい語	MTsikanoyoyakugatorenai	MT歯科の予約が取れない			
+守り: 紛らわしい語	MTsikahakikanai	MT歯科は効かない|MT歯科は聞かない	MT歯科は聴かない	MT歯科は聴かない	
+守り: 紛らわしい語	MTsikawoerabanai	MT歯科を選ばない			
+守り: 紛らわしい語	MTsikadenai	MTしか出ない	MT歯科でない		
+守り: 紛らわしい語	MTsikademasenn	MTしか出ません	MT然出ません		
+守り: 紛らわしい語	MTsikatukawanai	MTしか使わない			
+守り: 紛らわしい語	MTsikatukaenakatta	MTしか使えなかった			
+守り: 紛らわしい語	MTsikasiranai	MTしか知らない			
+守り: 紛らわしい語	MTsikamimasenn	MTしか見ません			
+守り: 紛らわしい語	MTsikataberarezu	MTしか食べられず			
+守り: 紛らわしい語	MTsikauketukenai	MTしか受け付けない			
+守り: 紛らわしい語	MTsikairanai	MTしかいらない			
+守り: 紛らわしい語	MTsikawakarann	MTしか分からん|MTしかわからん	MT然わからん		
+守り: 紛らわしい語	MTikasumi	MTイカスミ|MTいか墨|MTイカ墨|MTイカ炭			
+守り: 紛らわしい語	MTikada	MTいかだ|MT筏			
+守り: 紛らわしい語	MTikageso	MTイカゲソ|MTイカげそ			

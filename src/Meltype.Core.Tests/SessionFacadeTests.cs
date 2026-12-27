@@ -697,6 +697,7 @@ internal static class SessionFacadeTests
         [
             "com.github.wez.wezterm", "com.raphaelamorim.rio", "co.zeit.hyper", "com.jetbrains.PhpStorm", "com.jetbrains.rubymine",
             "com.jetbrains.datagrip", "com.google.android.studio", "com.jetbrains.intellij.ce", "com.jetbrains.pycharm.ce", "com.vscodium",
+            "com.google.antigravity-ide",
         ];
         foreach (var id in added)
         {
@@ -710,6 +711,12 @@ internal static class SessionFacadeTests
         lower.SetApp("com.jetbrains.phpstorm");
         Assert.Equal(AppProfile.Code, lower.AppProfile);
         Assert.True(lower.Direct, "小文字の com.jetbrains.phpstorm でもコードで英数から (大文字小文字は区別しない)");
+
+        // 名前の似た Antigravity は、エディターではない別のアプリなので一般のまま (要件 154)
+        var agents = CreateWith(new Settings { AppRules = [] });
+        agents.SetApp("com.google.antigravity");
+        Assert.Equal(AppProfile.General, agents.AppProfile);
+        Assert.True(!agents.Direct, "com.google.antigravity は一般で、日本語から");
     }
 
     [Test]
