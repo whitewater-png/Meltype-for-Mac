@@ -51,11 +51,11 @@ public sealed partial class CompositionDetector
     {
         var text = run.Text;
         // 続きを打つまで待つ。大文字が続くなら略語 (3DCG・4KTV)
-        if (text.Length < 2 || !char.IsAsciiLetter(text[0]) || char.IsAsciiLetterUpper(text[1]) && listed == 0) return listed;
-        // 60Hz は正しい書き方。cc は同じ字の重なり。RTX4070Ti のような 3 桁以上の数 + Ti は製品名
+        if (text.Length < 2 || char.IsAsciiLetterUpper(text[1]) && listed == 0) return listed;
+        // 60Hz は正しい書き方。cc は同じ字の重なり (50cc|hai を 50c|chai にしない)。RTX4070Ti のような 3 桁以上の数 + Ti は製品名
         if (text.StartsWith("Hz", StringComparison.Ordinal) || text.StartsWith("cc", StringComparison.OrdinalIgnoreCase) || run.Number.Length > 2 && text.StartsWith("Ti", StringComparison.Ordinal)) return listed;
-        if (listed > 0) return text.Length == listed ? listed : ShorterUnitLength(run, listed);
-        if (!run.Upper && LongUnitBeforeSuffix(run) is var length and > 0) return length;
+        if (listed > 0) return ShorterUnitLength(run, listed);
+        if (LongUnitBeforeSuffix(run) is var length and > 0) return length;
         return IsOneLetterUnit(text[0]) && text[0] != 'X' && IsLoneUnit(run) ? 1 : 0;
     }
 
@@ -67,7 +67,7 @@ public sealed partial class CompositionDetector
     {
         foreach (var length in CompositionText.UnitLengths(run.Text))
         {
-            if (length < 3 || length >= run.Text.Length || FollowAfterLongUnit(run, length, honorific: false) is not { StartsWithSuffixWord: true, Unknown: false } rest) continue;
+            if (length < 3 || FollowAfterLongUnit(run, length, honorific: false) is not { StartsWithSuffixWord: true, Unknown: false } rest) continue;
             // 5min以下 と 5mini + 角煮・カメラ: 以下 の後ろは、終わりか助詞だけ
             if (ReadLetters(run.Text[length..], run.Final, run.LongVowel).Kana is ['い', 'か', var next, ..] && !UnitWordLists.ParticleHeads.Contains(next)) continue;
             if (FollowAfterNumber(run) is var plain && (plain.Unknown || plain.Cost - rest.Cost >= 0.9)) return length;
@@ -92,7 +92,7 @@ public sealed partial class CompositionDetector
             var rest = FollowAfterLongUnit(run, length, honorific);
             if (!rest.Broken && rest.Cost + (written ? 0.6 : 0.05) < bestRest.Cost) (best, bestRest) = (length, rest);
         }
-        if (!IsOneLetterUnit(text[0]) || text[0] == 'X' || !(listed == 2 || run.Typical && listed == 3 && letter is 'd' or 'p')) return best;
+        if (!IsOneLetterUnit(text[0]) || !(listed == 2 || run.Typical && listed == 3 && letter is 'd' or 'p')) return best;
 
         var shortest = FollowAfterLetter(run);
         // 読めない英字が残る綴り (4k|gopro・4k|gem) は、単位の後ろが決まった語でなければ今のまま

@@ -256,6 +256,32 @@ internal static class OneLetterUnit146Tests
         }
     }
 
+    /// <summary>単位の区切りの条件を 1 つずつ外したときに、変わる打鍵 (道具で選んだので、ふだん打たない組も入っている)。条件を消すときは、ここが落ちないかを見る。</summary>
+    [Test]
+    public static void Req146_EachCondition_IsNeeded()
+    {
+        foreach (var (typed, expected) in new[]
+        {
+            ("720ptokurabete", "720pとくらべて"), ("2Pinchde", "2Pinchで"), ("800mhasiru", "800mはしる"), ("8kyahatike-", "8kやはちけー"), ("2duturu", "2dうつる"), ("45Lnohukuro", "45Lのふくろ"),
+            ("100gooi", "100gおおい"), ("4Kwhat", "4Kwhat"), ("4tchou", "4tちょう"), ("5taitai", "5たいたい"), ("5gyouma", "5ぎょうま"), ("40Anisita", "40Aにした"), ("4Kgurabo", "4Kぐらぼ"),
+            ("50mimport", "50mimport"), ("200vinputto", "200vいんぷっと"), ("500gglasseswo", "500gglassesを"), ("24ptosusowake", "24ptおすそわけ"), ("10tni", "10tに"), ("4kka", "4kか"),
+            ("2Atte", "2Aって"), ("100Vvrha", "100Vvrは"), ("5myane", "5mやね"), ("2zyanai", "2じゃない"), ("3daisou", "3だいそう"), ("3gbaito", "3gばいと"), ("50mokini", "50mおきに"), ("24hokure", "24hおくれ"),
+            ("6Kmakuro", "6Kまくろ"), ("60Wadaputa", "60Wあだぷた"), ("1080Pplandesu", "1080Pplanです"), ("4Tyasusugi", "4Tやすすぎ"), ("3Peatwonerau", "3Peatをねらう"),
+            ("4tsyagahairenaimiti", "4tしゃがはいれないみち"), ("2Xno", "2Xの"), ("200mue", "200mうえ"), ("1Two", "1Tを"), ("3cwo", "3cを"), ("10Hop", "10Hop"), ("8xno", "8xの"), ("30Cya", "30Cや"),
+            ("10xda", "10xだ"), ("2Line", "2Line"), ("2Date", "2Date"), ("10Tijou", "10Tいじょう"), ("10waro-", "10わろー"), ("4tyori", "4tより"), ("10tscan", "10tscan"), ("3doops", "3doops"),
+            ("5sijou", "5sいじょう"), ("60wharu", "60whある"), ("48hhare", "48hはれ"), ("4ttumu", "4tつむ"), ("1080Psika", "1080Pしか"), ("2Msika", "2Mしか"), ("4Ksika", "4Kしか"), ("1Tauto", "1Tauto"),
+            ("8kigai", "8kいがい"), ("10twind", "10twind"), ("4kanime", "4kあにめ"), ("720ptodou", "720pとどう"), ("3Atones", "3Atones"), ("200gareba", "200gあれば"), ("60Wtaipu", "60Wたいぷ"),
+            ("5.7keizou", "5.7kえいぞう"), ("8kureru", "8くれる"), ("1080ppunch", "1080ppunch"), ("500mmonai", "500mもない"), ("200gizyou", "200gいじょう"), ("300ghetta", "300gへった"),
+            ("24haiteru", "24hあいてる"), ("100forowa-", "100ふぉろわー"), ("65Whodono", "65Wほどの"), ("1Theatha", "1Theatは"), ("8kkomede", "8っこめで"), ("12ptonabe", "12ptおなべ"), ("3dlensde", "3dlensで"),
+            ("10msiikamo", "10msいいかも"), ("2lexpelwo", "2lexpelを"), ("10ttunerwo", "10ttunerを"), ("8hyatteru", "8hやってる"), ("5cmiseebi", "5cmいせえび"), ("10minokigae", "10minおきがえ"),
+            ("30ptohatike-", "30pとはちけー"), ("8Kmoudeteru", "8Kもうでてる"), ("24ptukaisuru", "24ptうかいする"), ("4Kbulbwokau", "4Kbulbをかう"), ("100moverridesde", "100moverridesで"),
+            ("60ptimelapsewo", "60ptimelapseを"), ("3dabstractionno", "3dabstractionの"), ("8khamadairanaikana", "8kはまだいらないかな")
+        })
+        {
+            Assert.Equal(expected, Commit(typed), typed);
+        }
+    }
+
     // ---- 大きな表: 今も正しい形が、単位の区切りのせいで変わらないこと ----
     // 1 件ずつ入力欄まで打つと時間がかかるので、CompositionText に 1 文字ずつ入れて、確定のときの単位 (英字のまま残す字と、かな) を見る。
 
