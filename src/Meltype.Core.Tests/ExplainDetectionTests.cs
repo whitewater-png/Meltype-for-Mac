@@ -212,6 +212,9 @@ internal static class ExplainDetectionTests
         var variant = Variant(result, "before-english");
         Assert.True(variant is { } && variant[2] == "EN:repo" && variant[3] == "1", "前の文字が英語なら結果が変わる: " + string.Join("\t", variant ?? []));
         Assert.Equal("EN:repo", Segments(Explain("repo", empty, before: "meeting")), "実際に前が英語なら、1 行目もその答え");
+        // demo は、英単語にくっつけると でも (要件 147)。英単語と空白の後ろなら demo のまま、と出す
+        var demo = Variant(Explain("demo", empty), "before-english");
+        Assert.True(demo is { } && demo[2] == "EN:demo" && demo[3] == "1", "demo も、前の文字が英語なら変わる: " + string.Join("\t", demo ?? []));
     }
 
     [Test]
