@@ -70,6 +70,13 @@ internal sealed partial record SuffixAfterWord(string Reading, string Answer, Re
     /// <summary>頼み直した答え (text) を採用するか。産後の → さん後の のような答えは使わない。</summary>
     public bool Accepts(string text) => text.StartsWith(Answer, StringComparison.Ordinal) && Following().IsMatch(text[Answer.Length..]);
 
+    /// <summary>
+    /// 登録した語の読みごと頼んだ答え (whole) が、山・川の名前か (<see cref="MayBePlaceName"/>)。登録した字のすぐ後ろが今の答えの頭の字 (筑波|山) なら、後ろの文の字が違ってもよい
+    /// (筑波山の超上から と 山の頂上から)。登録した字と違う字で答えたとき (登録した字が ひらがな の ふじ で、答えが 富士山に) は、後ろが今の答えと全部同じときだけ。
+    /// </summary>
+    public static bool IsPlaceName(string whole, string shown, RegisteredWord word) =>
+        whole.StartsWith(word.Text + shown[0], StringComparison.Ordinal) || whole.EndsWith(shown, StringComparison.Ordinal);
+
     // ---- 今の答えの条件 (Wrong) ----
 
     /// <summary>1 文字の漢字のすぐ後ろが、助詞・「です」など・句読点・終わり (山は・番です)。山頂・番組・葉緑素 のような語には合わない。</summary>

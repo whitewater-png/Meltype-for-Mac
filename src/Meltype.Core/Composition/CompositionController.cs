@@ -2791,7 +2791,7 @@ public sealed partial class CompositionController
             return null;
         }
         if (found.KeepsShown(shown, before)) return null;
-        if (EngineClauses(TypedWordHead + kana, null) is not { } asked || WithoutHead(asked, TypedWordHead, TypedWordHead) is not { Count: > 0 } answer) return null;
+        if (EngineClauses(TypedWordHead + kana, null) is not { } asked || WithoutHead(asked, TypedWordHead) is not { Count: > 0 } answer) return null;
         if (!found.Accepts(Shown(answer), shown, before)) return null;
         follower = found;
         return answer;
@@ -2807,20 +2807,20 @@ public sealed partial class CompositionController
         if (SuffixAfterWord.Find(kana, shown, _registeredBefore, typedBefore) is not { } suffix) return null;
         if (EngineClauses(suffix.Head.Reading + kana, null) is not { } asked || WithoutHead(asked, suffix.Head.Reading, suffix.Head.Text) is not { Count: > 0 } answer) return null;
         if (!suffix.Accepts(string.Concat(answer.Select(c => c.Text)))) return null;
-        if (suffix.MayBePlaceName && _registeredBefore is { } word && EngineClauses(word.Reading + kana, null) is { } whole
-            && string.Concat(whole.Select(c => c.Text)).EndsWith(shown, StringComparison.Ordinal)) return null;
-        return answer;
+        return suffix.MayBePlaceName && _registeredBefore is { } word && EngineClauses(word.Reading + kana, null) is { } whole
+            && SuffixAfterWord.IsPlaceName(string.Concat(whole.Select(c => c.Text)), shown, word) ? null : answer;
     }
 
     /// <summary>頼み直すときに、読みの頭に付ける字。打った語をそのまま付けると、数字で終わる語 (h264・iphone15) の後ろで 岳・子か になるので、いつも同じ英字にする。</summary>
     private const string TypedWordHead = "A";
 
     /// <summary>
-    /// 読み head (字は headText) を付けて頼んだ答えから、head の分を外す (Aだけ=Aだけ → だけ=だけ、A=A|しかない=しかない → しかない=しかない、たなかしは=田中氏は → しは=氏は)。
+    /// 読み head (字は headText。省くと head と同じ) を付けて頼んだ答えから、head の分を外す (Aだけ=Aだけ → だけ=だけ、A=A|しかない=しかない → しかない=しかない、たなかしは=田中氏は → しは=氏は)。
     /// head が別の字に変わっていて外せなければ null。
     /// </summary>
-    private static List<ConversionClause>? WithoutHead(IReadOnlyList<ConversionClause> clauses, string head, string headText)
+    private static List<ConversionClause>? WithoutHead(IReadOnlyList<ConversionClause> clauses, string head, string? headText = null)
     {
+        headText ??= head;
         if (clauses.Count == 0) return null;
         var first = clauses[0];
         var text = NormalizeHalfWidth(first.Text, first.Reading);
