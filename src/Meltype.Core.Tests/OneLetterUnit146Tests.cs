@@ -85,7 +85,7 @@ internal static class OneLetterUnit146Tests
         Check(
             ("500gijou", "500gいじょう"), ("100mijou", "100mいじょう"), ("100Vijou", "100Vいじょう"), ("65Wijou", "65Wいじょう"), ("2Lijou", "2Lいじょう"), ("100minai", "100mいない"), ("500gika", "500gいか"), ("100moki", "100mおき"), ("500gamari", "500gあまり"), ("1matari", "1mあたり"),
             ("3Deizou", "3Dえいぞう"), ("24heigyou", "24hえいぎょう"), ("5Gantena", "5Gあんてな"), ("3Danime", "3Dあにめ"), ("4Kippan", "4Kいっぱん"), ("2Lotya", "2Lおちゃ"), ("65Wosusume", "65Wおすすめ"), ("500giri", "500gいり"), ("500gireta", "500gいれた"), ("500gatta", "500gあった"),
-            ("100maruita", "100mあるいた"), ("100mitta", "100mいった"), ("100moyoida", "100mおよいだ"), ("100mushironi", "100mうしろに"), ("24hiranai", "24hいらない"), ("24ho-punn", "24hおーぷん"));
+            ("100maruita", "100mあるいた"), ("100mitta", "100mいった"), ("100moyoida", "100mおよいだ"), ("100mushironi", "100mうしろに"), ("24hiranai", "24hいらない"));
         Check(
             ("500gga", "500gが"), ("500ggurai", "500gぐらい"), ("500ggoto", "500gごと"), ("4kkara", "4kから"), ("10tto", "10tと"), ("10ttorakku", "10tとらっく"), ("3ddake", "3dだけ"), ("3dde", "3dで"), ("5sshika", "5sしか"),
             ("4Kwo", "4Kを"), ("4kwo", "4kを"), ("4Kwomiru", "4Kをみる"), ("10two", "10tを"), ("4Kya", "4Kや"), ("100mya", "100mや"), ("4Kyori", "4Kより"), ("100myori", "100mより"), ("100myoko", "100mよこ"), ("500gyori", "500gより"), ("5hyatta", "5hやった"), ("3dha", "3dは"));
@@ -228,7 +228,7 @@ internal static class OneLetterUnit146Tests
         あ a い i う u え e お o か ka き ki く ku け ke こ ko さ sa し shi す su せ se そ so た ta ち chi つ tsu て te と to な na に ni ぬ nu ね ne の no は ha ひ hi ふ fu へ he ほ ho
         ま ma み mi む mu め me も mo や ya ゆ yu よ yo ら ra り ri る ru れ re ろ ro わ wa を wo が ga ぎ gi ぐ gu げ ge ご go ざ za じ ji ず zu ぜ ze ぞ zo だ da ぢ di づ du で de ど do
         ば ba び bi ぶ bu べ be ぼ bo ぱ pa ぴ pi ぷ pu ぺ pe ぽ po ー - きゃ kya きゅ kyu きょ kyo しゃ sha しゅ shu しょ sho ちゃ cha ちゅ chu ちょ cho にゃ nya にゅ nyu にょ nyo ひゃ hya ひゅ hyu ひょ hyo
-        みゃ mya みゅ myu みょ myo りゃ rya りゅ ryu りょ ryo ぎゃ gya ぎゅ gyu ぎょ gyo じゃ ja じゅ ju じょ jo びゃ bya びゅ byu びょ byo ぴゃ pya ぴゅ pyu ぴょ pyo ふぁ fa ふぃ fi ふぇ fe ふぉ fo てぃ thi でぃ dhi うぃ wi うぇ we
+        みゃ mya みゅ myu みょ myo りゃ rya りゅ ryu りょ ryo ぎゃ gya ぎゅ gyu ぎょ gyo じゃ ja じゅ ju じょ jo びゃ bya びゅ byu びょ byo ぴゃ pya ぴゅ pyu ぴょ pyo ふぁ fa ふぃ fi ふぇ fe ふぉ fo てぃ thi でぃ dhi うぃ wi うぇ we ゔぁ va ゔぃ vi ゔぇ ve ゔぉ vo くぉ kuxo
         """);
 
     // し si・ち ti・つ tu・ふ hu・じ zi と打つ人の綴り
@@ -356,6 +356,18 @@ internal static class OneLetterUnit146Tests
             (from counter in Words("っこ っかい っさい っさつ っしゅう っしゅうねん っしょく っせん っそく っちゃく っとう っぷん っぽん っぱつ っぺーじ っけん っかげつ っかしょ") from tail in new[] { "", "は", "も", "め", "まえ", "いじょう", "ください" } select counter + tail).ToList());
         CheckUnchanged("3 日・3 つ", [("3", "")], Words("っか っかめ っつ っつめ っつの"));
     }
+
+    /// <summary>
+    /// 2 文字目が ー のカタカナ語 (3フェーズ・24ホール・3ヴァージョン) は、変わらない。ー を打った所で決めるので、続き (ず・る) を見ても戻らない。
+    /// 24h オープン (24ho-punn) は 24ホール と区別できないので、今までどおり 24ほーぷん。
+    /// </summary>
+    [Test]
+    public static void Req146_LoanwordsStay() => CheckUnchanged("数字 + カタカナ語", from number in new[] { "1", "2", "3", "4", "5", "8", "10", "24", "30", "60", "100" } select (number, ""), Words("""
+        ふぇーず ふぇーずいこう ふぇーど ふぇーす ふぇーん ふぁーむ ふぁーすと ふぉーむ ふぉーく ふぉーす ふぃーと ふぃーるど ふーど ふーぷ ゔぁーじょん ゔぇーる ゔぃーがん ほーる ほーるめ ほーむらん ほーす へーぜる ひーたー ひーろー はーと はーふ はーどる
+        ぼーる ぼーど ぼーなす ぼーと ばー ばーこーど ばーじょん ばーがー びーる びーむ びーず ぶーす ぶーつ べーす べーこん ぺーぱー ぺーじ ぱーつ ぱーてぃー ぱーせんと ぴーす ぷーる ぽーと ぽーず かーど かーぶ かーとん きー くーる くーぽん けーす けーぶる けーき こーす こーど こーなー こーひー
+        がーど がーる げーと げーむ ごーる ごーるど ぎーく ぐーぐる さーばー さーびす しーと しーずん しーん すーぷ せーる せーぶ そーす そーと たーん ちーむ ちーず つーる てーぶる てーぷ てーま とーくん とーすと とーん でーた でーと どーる どーむ どーなつ だーす だーつ
+        まーく めーかー めーとる めーる もーど もーる みーる むーぶ わーど くぉーたー ちゃーと じゅーす しょーと びゅー みゅーと
+        """));
 
     /// <summary>単位を打っていない、数字 + 日本語は、変わらない。よく使う語の一覧に無い語 (足りない・フォント) も。</summary>
     [Test]

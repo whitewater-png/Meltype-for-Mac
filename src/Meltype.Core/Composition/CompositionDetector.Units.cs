@@ -172,6 +172,8 @@ public sealed partial class CompositionDetector
         var letter = run.Letter;
         var (kana, broken, growing) = ReadLetters(run.Text, run.Final, run.LongVowel);
         if (broken && !follow.Natural) return false;
+        // かな 1 音 + ー (3|ふぇーず・24|ほーる・3|ゔぁーじょん) は、カタカナ語の頭。続き (ず・る) を見て決め直せないので、日本語のままにする
+        if (run.LongVowel && IsLongSound(kana)) return false;
         if (kana.StartsWith('っ') && letter is 'k' or 's' or 't' or 'p' && IsSokuonCounter(kana[1..], run, follow, growing)) return false;
         if (!broken && IsUnitFirstWord(run)) return true;
         if (!follow.Natural || !follow.FirstIsSuffix && follow.FirstLength < 2) return false;
@@ -179,8 +181,8 @@ public sealed partial class CompositionDetector
         if (follow.English && !broken) return false;
         var plain = FollowAfterNumber(run);
         if (vowel && follow.OnlyPrefix && follow.Cost >= 1) return run.LongVowel && plain.Unknown;
-        // 数えることば + よく続く語 (2|ほ|くれた・3|ぎょう|いらない) は、決まった数字でなければ日本語
-        if (!run.Typical && UnitWordLists.Counters.Any(c => kana.Length > c.Length + 2 && kana.StartsWith(c, StringComparison.Ordinal) && UnitWordLists.AfterCounter.Any(w => w.Length >= 2 && kana.AsSpan(c.Length).StartsWith(w)))) return false;
+        // 数えることば + よく続く語 (2|ほ|くれた・3|ぎょう|いらない) は、決まった数字でなければ日本語。2 文字以上の数えることば (5|ぎが|いじょう) は、どの数字でも
+        if (UnitWordLists.Counters.Any(c => (!run.Typical || c.Length >= 2) && kana.Length > c.Length + (c.Length >= 2 ? 1 : 2) && kana.StartsWith(c, StringComparison.Ordinal) && UnitWordLists.AfterCounter.Any(w => w.Length >= 2 && kana.AsSpan(c.Length).StartsWith(w)))) return false;
         // 10|してみた・5|しらない は、10s|いて…・5s|いらない より日本語
         if (letter == 's' && kana is ['し', 'て' or 'た' or 'ま' or 'な' or 'よ' or 'ら' or 'り' or 'る' or 'ろ', ..]) return false;
         var moreNatural = follow.Cost + 0.05 < plain.Cost;
@@ -188,8 +190,6 @@ public sealed partial class CompositionDetector
         if (follow.FirstIsSuffix && follow.FirstLength >= 3 && (run.Typical || !plain.StartsWithWord || plain.FirstLength < 3) && moreNatural) return true;
         // 2 文字以上の助詞から始まれば日本語 (3|だけ|だと、5|だけ|じゃ|だめ)
         if (NounEndings.Any(w => w.Length >= 2 && kana.StartsWith(w, StringComparison.Ordinal))) return false;
-        // 24ho- は 24h|おーぷん
-        if (run.LongVowel && run.Typical && follow.OnlyPrefix && follow.Cost < 1) return true;
         if (ReadsAsCounted(kana, growing)) return false;
         if (!follow.FirstIsSuffix)
         {
@@ -204,6 +204,10 @@ public sealed partial class CompositionDetector
         if (plain.StartsWithWord || growing && plain.OnlyPrefix) return false;
         return follow.FirstIsSuffix && !(vowel && follow.FirstLength < 2) && moreNatural;
     }
+
+    /// <summary>かな 1 音 + ー (ふぇー・ほー・くぉー) か。小さいかな・を・ぢ・づ で始まる音 (10lo- = 10ぉー、4wo- = 4をー) は、カタカナ語の頭にならないので除く。</summary>
+    private static bool IsLongSound(string kana) =>
+        kana.Length > 1 && !"っぁぃぅぇぉゃゅょゕゖをぢづ".Contains(kana[0]) && kana.AsSpan(1).TrimStart("ぁぃぅぇぉゃゅょ") is "ー";
 
     /// <summary><see cref="UnitWordLists.UnitFirstWords"/> の語が続くか (500g|以上・100m|歩いた・500g|入り)。</summary>
     private bool IsUnitFirstWord(UnitRun run)
