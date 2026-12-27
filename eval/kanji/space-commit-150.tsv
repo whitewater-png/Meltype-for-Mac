@@ -2,10 +2,11 @@
 # 打鍵と正解は、要件 150 のために作ったもの。「漢字変換の正解表の文」だけは、kanji-cases.tsv・bench-homophones.tsv・bench-mixed.tsv の文 (出典は各ファイルの頭) の後ろに英字を付けた。打った文字・利用者の辞書は使っていない。
 # 列: 組 / 打鍵 (この後に Space を 1 つ打つ) / 正解 (| 区切りで複数許容。末尾の空白は書かない) / 前の答え / 今の答え / 条件。前の答えと今の答えは、正解と同じなら空。
 #   前の答え = main f579d2fc (要件 150 の前)、今の答え = 要件 150 の実装。どちらも 2026-12-27 に、製品の本体と azooKey を入力欄なしで動かし、打って Space を押して確定した字 (Zenzai OFF・既定の設定)。
-#   条件: 空 = 既定のまま。登録 = 次を登録: こうさか→香坂、たなか→田仲、わたなべ→渡邉、りょう→リョウ、めるたいぷ→Meltype、ゆーちゅーぶ→YouTube、うぃんどうず→Windows。
-#   「記号の入った数字+円・人など」の正解は、前の答えをそのまま写したもの (いま正しい形が、悪くならないかを見る)。
+#   条件: 空 = 既定のまま。登録 = 次を登録: こうさか→香坂、たなか→田仲、わたなべ→渡邉、りょう→リョウ、めるたいぷ→Meltype、ゆーちゅーぶ→YouTube、うぃんどうず→Windows。学習 = 次を 1 回ずつ覚えさせた: まい→舞、だい→大、けん→犬、えん→縁、かい→海、ばん→晩、にん→忍、ほん→奔、まん→満、てん→天、ねん→念、さつ→札、こ→子、ぷん→噴。
+#   打鍵の中の ⏎ は Enter (3 を確定してから続けて打つ)。
+#   「記号の入った数字+円・人など」と「数えることば (同じ読みの別の字を覚えている)」の正解は、前の答えをそのまま写したもの (いま正しい形が、悪くならないかを見る)。「許容」は、表示と Enter が前から別の字になる形で、確定もそれにそろう。
 # 使い方: 確定の決まり (CommitBeforeEnglish) やライブ変換を変えたら全部打ち、下の数を下回らないことを見る。
-# 正解の数 (前 → 今): 登録した語+助詞 70 行 18 → 49、短い読み (3 文字まで) 252 行 198 → 200、漢字変換の正解表の文 372 行 283 → 293、登録した語+さん・版など 78 行 22 → 67、記号の入った数字+円・人など 54 行 54 → 50
+# 正解の数 (前 → 今): 登録した語+助詞 70 行 18 → 49、短い読み (3 文字まで) 252 行 198 → 200、漢字変換の正解表の文 372 行 283 → 293、登録した語+さん・版など 78 行 22 → 67、記号の入った数字+円・人など 54 行 54 → 50、短い数字+数えることば 70 行 70 → 70、許容 14 行 14 → 3
 登録した語+助詞	merutaipunoiphone	Meltypeのiphone	メルタイプのiphone		登録
 登録した語+助詞	merutaipuhagithub	Meltypeはgithub	メルタイプはgithub		登録
 登録した語+助詞	merutaipuga200ml	Meltypeが200ml	メルタイプが200ml		登録
@@ -832,3 +833,87 @@
 記号の入った数字+円・人など	3.5ninngithub	3.5人github			
 記号の入った数字+円・人など	1,980ennnoipad	1,980円のipad			
 記号の入った数字+円・人など	1,980ennwogoogle	1,980円をgoogle			
+短い数字+数えることば (同じ読みの別の字を覚えている)	1maiiphone	1枚iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	1daiiphone	1台iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	1kenniphone	1件iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	1enniphone	1円iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	1kaiiphone	1回iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	1banniphone	1番iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	1ninniphone	1人iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	1honniphone	1本iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	1manniphone	1万iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	1teniphone	1手にphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	1neniphone	1子にphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	1satuiphone	1冊iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	1koiphone	1個iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	1punniphone	1分iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3maiiphone	3枚iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3daiiphone	3台iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3kenniphone	3件iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3enniphone	3円iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3kaiiphone	3回iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3banniphone	3番iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3ninniphone	3人iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3honniphone	3本iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3manniphone	3万iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3teniphone	3手にphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3neniphone	3子にphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3satuiphone	3冊iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3koiphone	3個iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3punniphone	3分iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	5maiiphone	5枚iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	5daiiphone	5台iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	5kenniphone	5件iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	5enniphone	5円iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	5kaiiphone	5回iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	5banniphone	5番iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	5ninniphone	5人iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	5honniphone	5本iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	5manniphone	5万iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	5teniphone	5手にphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	5neniphone	5子にphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	5satuiphone	5冊iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	5koiphone	5個iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	5punniphone	5分iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3⏎maiiphone	3枚iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	iphone3maigoogle	iphone3枚google			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3⏎daiiphone	3台iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	iphone3daigoogle	iphone3台google			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3⏎kenniphone	3件iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	iphone3kenngoogle	iphone3件google			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3⏎enniphone	3円iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	iphone3enngoogle	iphone3円google			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3⏎kaiiphone	3回iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	iphone3kaigoogle	iphone3回google			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3⏎banniphone	3番iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	iphone3banngoogle	iphone3番google			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3⏎ninniphone	3人iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	iphone3ninngoogle	iphone3人google			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3⏎honniphone	3本iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	iphone3honngoogle	iphone3本google			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3⏎manniphone	3万iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	iphone3manngoogle	iphone3万google			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3⏎teniphone	3手にphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	iphone3tengoogle	iphone3点google			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3⏎neniphone	3根にphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	iphone3nengoogle	iphone3年google			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3⏎satuiphone	3冊iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	iphone3satugoogle	iphone3冊google			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3⏎koiphone	3個iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	iphone3kogoogle	iphone3個google			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	3⏎punniphone	3分iphone			学習
+短い数字+数えることば (同じ読みの別の字を覚えている)	iphone3punngoogle	iphone3分google			学習
+許容: 4 文字からの数字+数えることば (同じ読みの別の字を覚えている)	10maiiphone	10枚iphone		10舞iphone	学習
+許容: 4 文字からの数字+数えることば (同じ読みの別の字を覚えている)	10daiiphone	10台iphone		10大iphone	学習
+許容: 4 文字からの数字+数えることば (同じ読みの別の字を覚えている)	10kenniphone	10件iphone		10犬iphone	学習
+許容: 4 文字からの数字+数えることば (同じ読みの別の字を覚えている)	10enniphone	10円iphone		10縁iphone	学習
+許容: 4 文字からの数字+数えることば (同じ読みの別の字を覚えている)	10kaiiphone	10回iphone		10海iphone	学習
+許容: 4 文字からの数字+数えることば (同じ読みの別の字を覚えている)	10banniphone	10番iphone		10晩iphone	学習
+許容: 4 文字からの数字+数えることば (同じ読みの別の字を覚えている)	10ninniphone	10人iphone		10忍iphone	学習
+許容: 4 文字からの数字+数えることば (同じ読みの別の字を覚えている)	10honniphone	10本iphone		10奔iphone	学習
+許容: 4 文字からの数字+数えることば (同じ読みの別の字を覚えている)	10manniphone	10万iphone		10満iphone	学習
+許容: 4 文字からの数字+数えることば (同じ読みの別の字を覚えている)	10teniphone	10手にphone			学習
+許容: 4 文字からの数字+数えることば (同じ読みの別の字を覚えている)	10neniphone	10子にphone			学習
+許容: 4 文字からの数字+数えることば (同じ読みの別の字を覚えている)	10satuiphone	10冊iphone		10札iphone	学習
+許容: 4 文字からの数字+数えることば (同じ読みの別の字を覚えている)	10koiphone	10個iphone			学習
+許容: 4 文字からの数字+数えることば (同じ読みの別の字を覚えている)	10punniphone	10分iphone		10噴iphone	学習
