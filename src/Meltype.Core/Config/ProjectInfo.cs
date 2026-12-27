@@ -9,7 +9,7 @@ namespace Meltype.Config;
 /// <summary>Windows 版・Mac 版・Linux 版で共通の、プロジェクトの情報と不具合報告の URL。</summary>
 public static class ProjectInfo
 {
-    public const string SourceUrl = "https://github.com/yksr-melt/Meltype";
+    public const string SourceUrl = "https://github.com/meltype/Meltype";
 
     /// <summary>Mac 版のリポジトリ。Mac 版の不具合は本家ではなく、こちらの Issue で受け付ける。</summary>
     public const string MacSourceUrl = "https://github.com/whitewater-png/Meltype-for-Mac";

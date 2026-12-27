@@ -1,6 +1,6 @@
 # 本家 main との比較表 (施策 3-2)
 
-Meltype for Mac を、本家 (Windows 版 `yksr-melt/Meltype` の main) と並べて測り、リリースごとに更新する表です。計画書 [STRATEGY_2026-10.md](STRATEGY_2026-10.md) の柱 A「測って下回らない」を続けるための運用枠で、**この文書は内部用です。README には載せず、push もしていません** (公開は §8 の 8 の決定 (a) にもとづき、リョウさんの許可を得てから)。
+Meltype for Mac を、本家 (Windows 版 `meltype/Meltype` の main) と並べて測り、リリースごとに更新する表です。計画書 [STRATEGY_2026-10.md](STRATEGY_2026-10.md) の柱 A「測って下回らない」を続けるための運用枠で、**この文書は内部用です。README には載せず、push もしていません** (公開は §8 の 8 の決定 (a) にもとづき、リョウさんの許可を得てから)。
 
 ## 1. 目的と読み方
 
@@ -38,7 +38,7 @@ Meltype for Mac を、本家 (Windows 版 `yksr-melt/Meltype` の main) と並�
 リリースの前に、次を順に行います。表の更新は、この文書の §2 と §4 を書き換えます。
 
 1. [ ] 本家 main を取る。
-   - 初回: `git clone https://github.com/yksr-melt/Meltype.git <置き場所>` (完全な履歴が要るので `--depth 1` は不可。置き場所は Mac 版のツリーの外)。
+   - 初回: `git clone https://github.com/meltype/Meltype.git <置き場所>` (完全な履歴が要るので `--depth 1` は不可。置き場所は Mac 版のツリーの外)。
    - 2 回目以降: `git -C <置き場所> fetch origin` → `git -C <置き場所> merge --ff-only origin/main` (ローカルの clone は読むだけで、本家には何も送らない)。
    - `git -C <置き場所> log -1 --format='%H %ad %s' --date=short origin/main` を控える。
 2. [ ] 本家の新しい修正を候補にする (取り込み作業の前段): `export MELTYPE_UPSTREAM=<置き場所>` → `python3 tools/upstream_watch.py` ([DEVELOPMENT.md](DEVELOPMENT.md) の「本家追従」)。`docs/UPSTREAM_WATCH.md` の「取り込み」が「未」の行を確かめ、取り込むものは今までの取り込み手順 (1 項目ずつ・独立査読) で行う。**取り込み前に比較表だけ更新して「下回っている」と記録するのは構いません** (むしろ現状を正直に書く)。

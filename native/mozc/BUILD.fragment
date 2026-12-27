@@ -1,4 +1,4 @@
-# Meltype (https://github.com/yksr-melt/Meltype) 用の変換ヘルパー。標準入出力で変換結果を返す。
+# Meltype (https://github.com/meltype/Meltype) 用の変換ヘルパー。標準入出力で変換結果を返す。
 mozc_cc_binary(
     name = "meltype_mozc_helper",
     srcs = ["meltype_mozc_helper.cc"],

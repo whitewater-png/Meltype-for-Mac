@@ -5,7 +5,7 @@
 //   node tools/make-manifests.mjs <版> <Windows の zip> [Mac の zip]
 //   例: node tools/make-manifests.mjs 1.0.0 dist/Meltype-1.0.0-windows.zip dist/Meltype-1.0.0-mac.zip
 // zip は GitHub のリリースに同じ名前で上げたもの。SHA-256 をここで計算する。
-//   Windows の zip: 本家 yksr-melt/Meltype のリリース v<版>
+//   Windows の zip: 本家 meltype/Meltype のリリース v<版>
 //   Mac の zip (Homebrew cask): この Mac 版 whitewater-png/Meltype-for-Mac のリリース v<版>-mac (Meltype-mac-<版>.zip)
 // Scoop・winget は Windows 版 (Mac 版では使わない)。この Mac 版の配布では Homebrew の部分だけを使う。
 // できたものは dist/manifests/ に置く。出し方は docs/RELEASE.md。
@@ -18,7 +18,7 @@ if (!version || !windowsZip) {
   console.error('使い方: node tools/make-manifests.mjs <版> <Windows の zip> [Mac の zip]');
   process.exit(1);
 }
-const repo = 'https://github.com/yksr-melt/Meltype';
+const repo = 'https://github.com/meltype/Meltype';
 const release = `${repo}/releases/download/v${version}`;
 const macRepo = 'https://github.com/whitewater-png/Meltype-for-Mac';
 const macRelease = `${macRepo}/releases/download/v${version}-mac`;
