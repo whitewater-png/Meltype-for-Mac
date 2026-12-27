@@ -616,7 +616,8 @@ public sealed partial class CompositionDetector
             // っ の単位が前の英語の区間の最後の文字 (push|hash の h、github|branch の b) なら、英単語の境目なので止めない (査読で見つけた)。
             var splitsGeminate = !kanaInput && SplitsGeminate(units, i) && PrecededByEnglish(i) != true;
             // 数字の前が英語 (ffmpeg -r 60fps|demo) か、前の英語の区間が数字を含む名前 (example.com/60fps|demo) なら、後ろも英語の続き
-            var followsUnit = !kanaInput && i > 0 && UnitAfterNumber(units, i - 1) is var before && before.End == i && !numberAfterEnglish &&
+            var before = !kanaInput && i > 0 ? UnitAfterNumber(units, i - 1) : (Start: -1, End: -1);
+            var followsUnit = i > 0 && before.End == i && !numberAfterEnglish &&
                 !(PrecededByEnglish(i) == true && segments[^1].Raw.Length > i - before.Start);
             // 英単語のすぐ後ろか (Zoom を確定した後の made も)。コード系アプリの確定した語は、前の行の語かもしれないので除く (startsWord)
             var attached = !kanaInput && PrecededByEnglish(i) == true && (i > 0 || !startsWord);
@@ -656,6 +657,13 @@ public sealed partial class CompositionDetector
                     (i > 0 ? units[i - 1].Raw is [.., var letter] && char.IsAsciiLetter(letter) : afterLetter)) continue;
                 // lan・laos・lagos は、泣き声や ふぁ などの形、長い英単語の頭なら、ここでは英語の区間にしない (要件 124)
                 if (!kanaInput && KeepsSmallKana(units, i, table.Raw(i, j) + (j == n ? pending : ""), j < n ? table.Raw(j, n) + pending : "", PrecededByEnglish(i) == true, final)) continue;
+                // 1 文字の単位のすぐ後ろの、一覧の英単語 (4K|monitor|を)。手動のときは、今までどおり英字にしない (要件 146)
+                if (followsUnit && before.End - before.Start == 1 && level != DetectionLevel.Manual && IsWordAfterOneLetterUnit(units, table, i, j, pending) is { } isWord)
+                {
+                    if (!isWord) continue;
+                    found = j;
+                    break;
+                }
                 var english = kanaInput
                     ? IsEnglishSpanKana(table.Raw(i, j), table.Kana(i, j), atEnd: j == n, BeforeScore(i), after, level, final)
                     : IsEnglishSpan(table.Raw(i, j) + (j == n ? pending : ""), atEnd: j == n, BeforeScore(i), after, startOfInput: i == 0, level, final, endsWord: symbolsAfter,
@@ -1108,6 +1116,7 @@ public sealed partial class CompositionDetector
         var word = (table.Raw(i, j) + tail).ToLowerInvariant();
         // 小文字に直した大文字の単位 (FindSpansAfterUnits。Typed がある) は単位と分かっているので、すぐ後ろから一覧の語 (1TB|ssd) が始まるなら、またぐ綴り (tbs) にしない
         if (i == start && HasTyped(units, start, end) && ListedWordFrom(units, table, end, pending)) return true;
+        if (end == start + 1) return JoinsOneLetterUnit(units, table, j, end, pending, tail, word);
         if (table.HasUnreadable(end, j) || tail.Length > 0 && _romaji.AnalyzeFragment(tail.ToLowerInvariant()) is not { IsValid: true, Partial: "" or "n" }) return false;
         // っ に読んだ子音で終わる区間は、単位の続きの英字 (5|mins|shika の s、60|kmh|hodo の h、10|kbit|chotto の t)。って (5min|tte) は日本語
         if (tail.Length == 0 && j < units.Count && units[j - 1] is { Kana: "っ", Raw.Length: 1 } && (word.EndsWith("bit", StringComparison.Ordinal) || units[j].Raw != "te" && j == end + 1)) return false;
@@ -1209,6 +1218,7 @@ public sealed partial class CompositionDetector
     {
         string Word(int from) => (Raw(units, from, j) + tail).ToLowerInvariant();
         bool Upper(int k) => char.IsAsciiLetterUpper(units[k].Raw[0]);
+        if (end == start + 1) return IsCapitalWordAfterNumber(units, start, j, tail);
         var kana = Kana(units, end, j) + (tail is "n" or "nn" ? "ん" : "");
         if (IsNounEnding(kana)) return false;
         var part = Word(end);
@@ -1245,6 +1255,7 @@ public sealed partial class CompositionDetector
         var (start, end) = unit;
         var stop = end;
         while (stop < units.Count && units[stop].Raw is [var letter, ..] && char.IsAsciiLetter(letter)) stop++;
+        if (end == start + 1 && LeavesNameFragment(units, pending, segments, end, stop)) return false;
         var japanese = false;
         foreach (var (segment, first, last, tail) in WithUnits(units, pending, segments))
         {
@@ -1320,23 +1331,29 @@ public sealed partial class CompositionDetector
 
     private static bool IsDigit(CompositionUnit unit) => unit.Raw is [var digit] && char.IsAsciiDigit(digit);
 
-    /// <summary>単位 i が、数字のすぐ後ろで英字のまま残した単位 (50|c|c|ば、5|k|g) の中にあれば、その単位の範囲。無ければ (-1, -1)。</summary>
-    private static (int Start, int End) UnitAfterNumber(IReadOnlyList<CompositionUnit> units, int i)
+    /// <summary>単位 i が、数字のすぐ後ろで英字のまま残した単位 (50|c|c|ば、5|k|g、4|K|も) の中にあれば、その単位の範囲。無ければ (-1, -1)。</summary>
+    private (int Start, int End) UnitAfterNumber(IReadOnlyList<CompositionUnit> units, int i)
     {
         static bool IsLetter(CompositionUnit unit) => unit.Raw is [var c] && char.IsAsciiLetter(c) && unit.Kana == unit.Raw;
         var start = i;
         while (start >= 0 && i - start < CompositionText.MaxUnitWordLength && IsLetter(units[start])) start--;
         if (start == i || start < 0 || !IsDigit(units[start])) return (-1, -1);
         start++;
-        var length = 0;
-        foreach (var word in CompositionText.UnitWords)
+        var letters = "";
+        for (var k = start; k < units.Count && letters.Length < CompositionText.MaxUnitWordLength && IsLetter(units[k]); k++) letters += units[k].Typed ?? units[k].Raw;
+        foreach (var length in CompositionText.UnitLengths(letters))
         {
-            if (word.Length <= length || word.Length <= i - start || start + word.Length > units.Count) continue;
-            var k = 0;
-            while (k < word.Length && IsLetter(units[start + k]) && char.ToLowerInvariant(units[start + k].Raw[0]) == word[k]) k++;
-            if (k == word.Length) length = word.Length;
+            if (length > i - start) return (start, start + length);
         }
-        return length > 0 ? (start, start + length) : (-1, -1);
+        // 名前 + 数字の後ろの英単語 (iPhone16|Pro) は、型番の続きで、単位ではない
+        if (i == start && IsOneLetterUnit(letters[0]))
+        {
+            var number = start - 1;
+            while (number >= 0 && units[number].Raw is [var c] && (char.IsAsciiDigit(c) || c == '.')) number--;
+            if (StartsWithNameWord(string.Concat(units.Skip(start).TakeWhile(u => u.Raw.Length > 0 && u.Raw.All(char.IsAsciiLetter)).Select(u => u.Raw)), string.Concat(units.Skip(number + 1).Take(start - number - 1).Select(u => u.Raw)), IsNameBefore(units, number))) return (-1, -1);
+        }
+        // 1 文字の単位 (4|K、100|m。要件 146)。すぐ後ろに大文字か読めない英字が続くなら略語 (3|DCG・4|kvm) なので、一覧の英単語 (4|K|stream) のときだけ
+        return i == start && IsOneLetterUnit(letters[0]) && (letters.Length == 1 || StartsBundledWord(units, start + 1)) ? (start, start + 1) : (-1, -1);
     }
 
     /// <summary>
@@ -1369,7 +1386,7 @@ public sealed partial class CompositionDetector
         return false;
     }
 
-    private static readonly string[] NounEndings =
+    internal static readonly string[] NounEndings =
     [
         "が", "を", "に", "で", "と", "の", "は", "も", "へ", "や", "か", "ね", "よ", "から", "まで", "より", "だけ", "しか", "なら", "など", "ごと", "ずつ", "ほど", "くらい", "ぐらい", "って", "けど",
         "だ", "です", "でした", "だった",
