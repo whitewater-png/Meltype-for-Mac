@@ -1,6 +1,6 @@
 ---
 title: 略語 + 日本語 + 英字を続けて打つと、全部ローマ字になるのを直す (AWS資格もってますgithub → AWSsikakumottemasugithub)
-status: draft   # draft | approved | done。approved にするのは人
+status: approved   # draft | approved | done。approved にするのは人 (2026-12-27 リョウさんがチャットで「案 C で承認」)
 source: 2026-12-27、要件 150 の計測の途中で見つかった (前からある動き)
 scope: core
 ---
@@ -174,3 +174,4 @@ scope: core
 
 ## 記録 (ループが書く)
 - 2026-12-27 下書き。別の査読員 2 人が確認し、「止める」は合わせて 3 種類。試作を直した: 長い入力で固まる・3 文字の語で表示と確定の食い違いが新しくできる・`URLparams` や `PCreboot` が崩れる。試作は測定用で、製品のコードには入れていない。
+- 2026-12-27 リョウさん「案 C で承認」。
