@@ -123,7 +123,7 @@ Meltype キーボードの使用中は Windows の IME を OFF にしている�
 - 「コード」のアプリでも、チャット・AI への入力欄 (VS Code の Copilot Chat、Claude Code の画面など。UI Automation の名前に chat / copilot / claude / prompt / message などが入るもの) は一般として扱う。VS Code・Cursor などの Electron 製のエディターは入力欄の種類が多いので、エディター・ターミナル・検索と分かるものだけをコードとする
 - ターミナルで動く AI の入力行 (Claude Code・Gemini CLI の「> 」、Codex の「› 」) は日本語を判定する。ターミナルでは改行のたびにプロンプト (出力) を読み直す。ターミナルで 半角/全角 を押して日本語にしたら、別の場所に移るまで日本語のまま
 - IME 自動切替モードでも、コードの中では判定しない
-- Mac: コード系アプリ (Terminal・iTerm2・WezTerm・VS Code・VSCodium・Cursor・Antigravity IDE・Xcode・IntelliJ IDEA・PyCharm・WebStorm・PhpStorm・RubyMine・DataGrip・CLion・GoLand・Rider・Android Studio など。RustRover・Fleet・EAP 版は入っていない) は英数から始まる。その入力欄でキーを打ったあとに、英数・かなキー・入力メニュー・Caps Lock でモードを変えると、そのアプリの分を覚え、ほかのアプリから戻ったときもそのモードのまま (覚えるのは Meltype が動いている間だけ。再起動すると英数から)。ターミナルのパスワードの前には、英数キーで英数にする (Terminal・iTerm2 の「セキュアキーボード入力」を ON にすると、ON のあいだは Meltype が働かず、そのアプリでは日本語を打てない。コードからの判断で、実機では確かめていない)
+- Mac: コード系アプリ (Terminal・iTerm2・WezTerm・VS Code・VSCodium・Cursor・Antigravity IDE・Xcode・IntelliJ IDEA・PyCharm・WebStorm・PhpStorm・RubyMine・DataGrip・CLion・GoLand・Rider・Android Studio など。RustRover・Fleet・EAP 版は入っていない) に入っても、英数には切り替わらない。覚えたモードが無ければ、今選んでいる入力モードのまま (日本語を選んでいれば日本語)。その入力欄でキーを打ったあとに、英数・かなキー・入力メニュー・Caps Lock でモードを変えると、そのアプリの分を覚え、ほかのアプリから戻ったときもそのモードのまま (覚えるのは Meltype が動いている間だけ。再起動すると覚えは消える。英数を覚えた場合は、実機では未確認)。ターミナルに入っただけでは英数にならないので、パスワードを打つ直前に英数キー (無いキーボードでは Caps Lock か入力メニュー) で英数にする (Terminal・iTerm2 の「セキュアキーボード入力」を ON にすると、ON のあいだは Meltype が働かず、そのアプリでは日本語を打てない。コードからの判断で、実機では確かめていない)
 
 ### 絵文字・顔文字
 
