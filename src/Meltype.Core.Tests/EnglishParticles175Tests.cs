@@ -48,7 +48,7 @@ internal static class EnglishParticles175Tests
     [Test]
     public static void SentencesAndConversion()
     {
-        foreach (var (keys, expected) in new[] { ("usershaooi", "usersはおおい"), ("filesha3tsu", "filesは3つ"), ("tarrieddesuka", "tarriedですか"), ("kyouhausershausersha", "きょうはusersはusersは") })
+        foreach (var (keys, expected) in new[] { ("usershaooi", "usersはおおい"), ("usershanai", "usersはない"), ("usershakaite", "usersはかいて"), ("filesha3tsu", "filesは3つ"), ("tarrieddesuka", "tarriedですか"), ("kyouhausershausersha", "きょうはusersはusersは") })
             Assert.Equal(expected, Commit(new CompositionTests.Keyboard(), keys), keys);
         var live = new CompositionTests.Keyboard(live: true);
         Assert.Equal("usersは", Commit(live, "usersha"), "ライブ変換");
@@ -62,7 +62,8 @@ internal static class EnglishParticles175Tests
     public static void Japanese_IsNotSplit()
     {
         foreach (var (keys, expected) in new[] { ("kaisha", "かいしゃ"), ("jitensha", "じてんしゃ"), ("jibunshaha", "じぶんしゃは"), ("densha", "でんしゃ"), ("beddodesu", "べっどです"), ("o-punsha", "おーぷんしゃ"), ("tonichatta", "とにちゃった"), ("himetesha", "ひめてしゃ"), ("tsutometedde", "つとめてっで"), ("hissha", "ひっしゃ"), ("konohisshaha", "このひっしゃは"),
-                     ("karedemodeshabaru", "かれでもでしゃばる"), ("koredemodeshaberu", "これでもでしゃべる"), ("kamiganobiteshashin", "かみがのびてしゃしん"), ("comichan", "こみちゃん"), ("sonichanga", "そにちゃんが"), ("aromashawa-", "あろましゃわー"), ("monoreposhashin", "ものれぽしゃしん") })
+                     ("karedemodeshabaru", "かれでもでしゃばる"), ("koredemodeshaberu", "これでもでしゃべる"), ("kamiganobiteshashin", "かみがのびてしゃしん"), ("comichan", "こみちゃん"), ("sonichanga", "そにちゃんが"), ("aromashawa-", "あろましゃわー"), ("monoreposhashin", "ものれぽしゃしん"),
+                     ("kyouhaeventshashinwotoru", "きょうはeventしゃしんをとる"), ("groupshain", "groupしゃいん"), ("usershachoudesu", "userしゃちょうです"), ("teamshabette", "teamしゃべって"), ("panichan", "ぱにちゃん"), ("magichanga", "まぎちゃんが") })
             Assert.Equal(expected, Commit(new CompositionTests.Keyboard(), keys), keys);
     }
 
@@ -72,5 +73,18 @@ internal static class EnglishParticles175Tests
     {
         foreach (var (keys, expected) in new[] { ("https://x.jp/usersha", "https://x.jp/usersha"), ("www.x.com/filesha", "www.x.com/filesha"), ("src/usersha", "src/usersha"), ("publicharts", "publicharts"), ("metrichart", "metrichart"), ("vchairu", "vcはいる") })
             Assert.Equal(expected, Commit(new CompositionTests.Keyboard(), keys), keys);
+    }
+
+    /// <summary>1 音確定 (Shift+↓) の後に続けて打っても、見えていた分け方を変えない。</summary>
+    [Test]
+    public static void ShiftDown_KeepsWhatWasShown()
+    {
+        var k = new CompositionTests.Keyboard();
+        k.Type("usersha");
+        k.Host.PhysicalShift = true;
+        k.Press(VirtualKeys.Down);
+        k.Host.PhysicalShift = false;
+        k.Type("ooi\n");
+        Assert.Equal("usersはおおい", k.Host.Document);
     }
 }

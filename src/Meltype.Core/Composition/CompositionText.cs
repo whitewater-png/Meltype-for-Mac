@@ -450,6 +450,8 @@ public sealed class CompositionText
             var split = !joined && _units[i] is { Raw: "ha", Kana: "は" } && _units[i - 1] is { Raw: "s", Kana: "s" } or { Raw: "c", Kana: "c" };
             if (!joined && !split) continue;
             var end = joined ? i : i - 1;
+            // 1 音確定 (Shift+↓) で見え方を固定した所は、決め直さない
+            if (_frozen is not null && end < FrozenCount(_units)) return;
             var consonant = joined ? _units[i].Raw[..1] : _units[end].Raw;
             var start = end;
             while (start > 0 && InRun(_units[start - 1])) start--;
@@ -457,7 +459,7 @@ public sealed class CompositionText
             if (split)
             {
                 // 略語の c と は (vc|hairu、public|ha) は、別の決まり (EndsWithListedAbbreviation) で分けてあるので戻さない
-                if (consonant == "c" && !Enumerable.Range(start, end - start).Any(k => IsEnglishBeforeHa(k, end, consonant) && !_detector.IsListedEnglishWord(Letters(k, end) + consonant))) return;
+                if (consonant == "c" && !Enumerable.Range(start, end - start).Any(k => IsEnglishBeforeHa(k, end, consonant) && !(_detector.IsListedEnglishWord(Letters(k, end) + consonant) && !_detector.Romaji.Analyze(Letters(k, end) + consonant).IsValid))) return;
                 _units[end] = new CompositionUnit(consonant == "s" ? "しゃ" : "ちゃ", consonant + "ha");
                 _units.RemoveAt(i);
                 return;
@@ -494,16 +496,21 @@ public sealed class CompositionText
                 if (_detector.IsBundledEnglishWord(Letters(k, end) + longer)) return false;
             }
         }
+        var mora = consonant == "s" ? "しゃ" : "ちゃ";
+        // 最後の n は ん とみる (group|shain は、Enter で しゃいん になる)
+        var next = string.Concat(_units.Skip(after).Select(u => u.Kana)) + (_pending is { Length: > 0 } && _pending[0] == 'n' ? "ん" : "");
+        // 〜ちゃん・〜ちゃった (panic|han)
+        if (consonant == "c" && next is ['っ' or 'ん', ..]) return false;
+        // 英単語 + しゃ から始まる日本語 (event|しゃしん、group|しゃいん)。s を取っても英単語のときだけ
+        if (consonant == "s" && _detector.IsBundledEnglishWord(Letters(word, end)) && StartsWithShaWord(mora + next)) return false;
         if (_detector.Romaji.AnalyzeFragment(Letters(word, end) + consonant + "ha") is not { IsValid: true, Partial: "" }) return true;
         // しゃ まで付けてローマ字として読める綴り (tens・modes・comic・hiss|ha = ひっしゃ)
-        var mora = consonant == "s" ? "しゃ" : "ちゃ";
-        var next = string.Concat(_units.Skip(after).Select(u => u.Kana));
         // 助詞の後ろの、助詞で始まる綴り (それで|modes の も|で|しゃべる) は、助詞が続いたもの
         if (word > start && CompositionDetector.EndsWithParticleKana(_units[word].Kana)) return false;
         // 前がよく使う日本語 (きょうは) と読めないなら、カタカナ語の途中 (ぼーどさぽ|と|pass) のことがある
         if (word > start && _detector.IsCommonJapanese?.Invoke(Letters(start, word)) != true) return false;
         // 〜しゃは (てんしゃは)・〜ちゃった・〜ちゃん・しゃー・しゃわー
-        if (next is ['は' or 'っ' or 'ん' or 'ー' or '-', ..] or ['わ', 'ー' or '-', ..] || consonant == "c" && _pending.Length > 0 && _pending[0] == 'n') return false;
+        if (next is ['は' or 'っ' or 'ん' or 'ー' or '-', ..] or ['わ', 'ー' or '-', ..]) return false;
         // しゃ・ちゃ から始まる日本語の語 (しゃしん・しゃべって) が続く
         var tail = mora + next;
         for (var length = 3; length <= tail.Length; length++)
@@ -525,6 +532,23 @@ public sealed class CompositionText
             if (_detector.IsJapaneseReading(Kana(k, end) + tail) || k > word && _detector.IsCommonJapanese?.Invoke(Letters(k, end) + typed) == true) return false;
         }
         return true;
+    }
+
+    /// <summary>英単語のすぐ後ろに付けて使う、しゃ から始まる語。しゃない (社内) は、は + ない のほうがずっと多いので入れない。</summary>
+    private static readonly string[] ShaWords = ["しゃしん", "しゃいん", "しゃちょう", "しゃかい", "しゃりょう", "しゃどう", "しゃつ", "しゃわー"];
+
+    /// <summary>しゃ から始まる語 (しゃしん) か、それに助詞などが付いた形 (しゃしんを・しゃしんです) か。しゃかい|て (は + かいて)・しゃつ|かう (は + つかう) は違う。しゃべ は、活用するので続きを見ない。</summary>
+    private static bool StartsWithShaWord(string kana)
+    {
+        if (kana.StartsWith("しゃべ", StringComparison.Ordinal)) return true;
+        kana = kana.Replace('-', 'ー');
+        foreach (var word in ShaWords)
+        {
+            if (!kana.StartsWith(word, StringComparison.Ordinal)) continue;
+            var rest = kana[word.Length..];
+            if (rest.Length == 0 || CompositionDetector.EndsWithParticleKana(rest[..1]) || rest[0] is 'や' or 'へ' or 'だ' or 'な' || rest.StartsWith("から", StringComparison.Ordinal)) return true;
+        }
+        return false;
     }
 
     /// <summary>単位 [start, end) の打った綴り。</summary>
@@ -832,6 +856,13 @@ public sealed class CompositionText
 
     /// <summary>1 音 (または 1 文字) 消す。入力途中の子音があればそれを 1 文字消す。</summary>
     public void RemoveLast()
+    {
+        RemoveLastCore();
+        // 消した後の綴りでも、直接打ったときと同じ所で分ける (要件 175)
+        if (!KanaInput) SplitEnglishBeforeHa();
+    }
+
+    private void RemoveLastCore()
     {
         // 1 音確定で固定した見え方は、消した単位から後ろを捨てる (消したあとに打った文字は、固定した英字と綴りが同じでも判定し直す)。
         // 入力途中の子音だけを消したときは、子音の固定は残す (Japan の n を消して n を打ち直しても n。別の文字なら子音が違うので使われない)。
