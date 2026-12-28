@@ -212,6 +212,8 @@ public sealed class MeltypeSession
             CodeApp = () => session?.AppProfile == AppProfile.Code,
             // 確定した直後の語を直す Ctrl+' / Ctrl+J。既定は OFF (Ctrl+J はターミナルの改行と重なる)。
             ToggleLastWordCtrlKeys = () => shared.Current.ToggleLastWordCtrlKeys,
+            // 入力メニューの「学習を一時停止」(要件 164)。設定ファイルには残さず、プロセスが動いている間だけ。
+            LearningPaused = () => LearningPause.IsOn,
             AutoCorrect = () => shared.Current is { AutoCorrectAfterCommit: true, DetectionLevel: not DetectionLevel.Manual },
             Level = () => shared.Current.DetectionLevel,
             // かな入力 (JIS)。設定の「入力方式」。既定はローマ字入力なので、変えなければ今までどおり。
