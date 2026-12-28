@@ -104,6 +104,13 @@ public sealed class CompositionText
 
     public void Append(char c)
     {
+        AppendCore(c);
+        // 長音 (aromashawa-) は英字の経路を通らないので、ここで決め直す (要件 175)
+        if (c == '-' && !KanaInput) SplitEnglishBeforeHa();
+    }
+
+    private void AppendCore(char c)
+    {
         // カスタムローマ字表に記号入りのキー (; : [ など) があり、打った記号でキーが揃う (または伸びる) ときだけ、表を優先する。
         // 表が無い・OFF・記号入りのキーが無い・キーに届かない記号は、これまでの規則 (全角化・z+記号・区切り) のまま。
         if (TryAppendTableSymbol(c)) return;
@@ -430,74 +437,106 @@ public sealed class CompositionText
 
     /// <summary>
     /// 英単語の最後の s・c と は (users|ha、class|ha、mystic|ha) が 1 音 (しゃ・ちゃ) にまとまると、区切りは単位の境目にしか置けないので、全部が英字か全部がかなになる。
-    /// 同梱の一覧の英単語 + は のときだけ、子音 + は に割り直す (要件 175)。読み全体が日本語の語 (かいしゃ・じてんしゃ・しゅっぱんしゃ) なら割らない。
-    /// 続きを打って別の英単語になったら (file|sharing、mar|shall)、元の 1 音に戻す。
+    /// 同梱の一覧の英単語 + は なら、子音 + は に割る (要件 175)。1 打鍵ごとに、続きも見て決め直す: 別の英単語 (file|sharing) や日本語 (これで|も|でしゃばる) になったら 1 音に戻す。
+    /// 決め直すのは、最後の英字の並びの中の、最後の sha・cha だけ。
     /// </summary>
     private void SplitEnglishBeforeHa()
     {
         if (EffectiveLevel == DetectionLevel.Manual) return;
-        RejoinHaInLongerWord();
-        if (_pending.Length > 0 || _units.Count < 2 || _units[^1].Raw is not ("sha" or "cha")) return;
-        var last = _units[^1].Raw[..1];
-        var start = _units.Count - 1;
-        while (start > 0 && _units[start - 1].Raw is { Length: > 0 } raw && raw.All(c => char.IsAsciiLetterLower(c) || c == '-')) start--;
-        // 日本語の語 (じ|てんしゃ の tens) と、日本語の語 + しゃ・ちゃ (じぶん|しゃ の buns) は割らない。英単語の頭か、それより前から始まる日本語だけを見る
-        // (balloons の途中の おん では止めない)
-        var english = -1;
-        for (var k = start; k < _units.Count - 1 && english < 0; k++)
+        static bool InRun(CompositionUnit unit) => unit.Raw.Length > 0 && unit.Raw.All(c => char.IsAsciiLetterLower(c) || c == '-');
+        for (var i = _units.Count - 1; i > 0 && InRun(_units[i]); i--)
         {
-            var stem = string.Concat(_units.Skip(k).Take(_units.Count - 1 - k).Select(u => u.Kana));
-            if (_detector.IsJapaneseReading(stem) || _detector.IsJapaneseReading(stem + _units[^1].Kana)) return;
-            // 日本語のすぐ後ろなら、助詞の後ろ (きょうは|users) だけ (ひ|metes は割らない)
-            if ((k == start || CompositionDetector.EndsWithParticleKana(_units[k - 1].Kana)) && IsEnglishBeforeHa(k, _units.Count - 1, last)) english = k;
-            // 活用した日本語の途中 (な|が|metes の ながめて) も割らない
-            else if (_detector.IsInflectedJapanese(_units, k, _units.Count - 1)) return;
-        }
-        if (english < 0) return;
-        _units[^1] = new CompositionUnit(last, last);
-        _units.Add(new CompositionUnit("は", "ha"));
-    }
-
-    /// <summary>最後に割り直した所の続きが、別の英単語 (file|sharing) か、しゃ で終わる日本語 + は なら、元の 1 音に戻す。</summary>
-    private void RejoinHaInLongerWord()
-    {
-        for (var i = _units.Count - 1; i > 0; i--)
-        {
-            if (_units[i].Raw != "ha" || _units[i - 1] is not { Raw: "s" or "c" } consonant || consonant.Kana != consonant.Raw) continue;
-            var rest = consonant.Raw + "ha" + string.Concat(_units.Skip(i + 1).TakeWhile(u => u.Raw.Length > 0 && u.Raw.All(char.IsAsciiLetterLower)).Select(u => u.Raw)) + _pending;
-            if (rest.Length <= 3) return;
-            // 英単語 + は で割った所だけ戻す。略語の c と は (vc|hairu) は、別の決まりで分けてある
-            if (!Enumerable.Range(0, i - 1).Any(k => IsEnglishBeforeHa(k, i - 1, consonant.Raw))) return;
-            // 〜しゃは (てんしゃは) は、しゃ で終わる日本語 + は。〜ちゃった (tonic|hatta) も日本語
-            if (rest[3..].StartsWith("ha", StringComparison.Ordinal) || i + 1 < _units.Count && _units[i + 1].Kana == "っ") { JoinConsonantAndHa(i); return; }
-            var joined = rest;
-            var tail = (consonant.Raw == "s" ? "しゃ" : "ちゃ") + string.Concat(_units.Skip(i + 1).TakeWhile(u => u.Raw.Length > 0 && u.Raw.All(char.IsAsciiLetterLower)).Select(u => u.Kana));
-            var isWord = rest.Length >= 5 && _detector.IsBundledEnglishWord(rest);
-            for (var k = i - 2; k >= 0 && !isWord && _units[k].Raw.Length > 0 && _units[k].Raw.All(char.IsAsciiLetterLower); k--)
+            var joined = _units[i] is { Raw: "sha", Kana: "しゃ" } or { Raw: "cha", Kana: "ちゃ" };
+            var split = !joined && _units[i] is { Raw: "ha", Kana: "は" } && _units[i - 1] is { Raw: "s", Kana: "s" } or { Raw: "c", Kana: "c" };
+            if (!joined && !split) continue;
+            var end = joined ? i : i - 1;
+            var consonant = joined ? _units[i].Raw[..1] : _units[end].Raw;
+            var start = end;
+            while (start > 0 && InRun(_units[start - 1])) start--;
+            if (IsEnglishAndHa(start, end, consonant, i + 1) == split) return;
+            if (split)
             {
-                joined = _units[k].Raw + joined;
-                tail = _units[k].Kana + tail;
-                // 続きまで読むと日本語の語 (ほ|しゃく) なら、日本語に戻す
-                isWord = _detector.IsBundledEnglishWord(joined) || _pending.Length == 0 && _detector.IsJapaneseReading(tail);
+                // 略語の c と は (vc|hairu、public|ha) は、別の決まり (EndsWithListedAbbreviation) で分けてあるので戻さない
+                if (consonant == "c" && !Enumerable.Range(start, end - start).Any(k => IsEnglishBeforeHa(k, end, consonant) && !_detector.IsListedEnglishWord(Letters(k, end) + consonant))) return;
+                _units[end] = new CompositionUnit(consonant == "s" ? "しゃ" : "ちゃ", consonant + "ha");
+                _units.RemoveAt(i);
+                return;
             }
-            if (!isWord) return;
-            JoinConsonantAndHa(i);
+            _units[i] = new CompositionUnit("は", "ha");
+            _units.Insert(i, new CompositionUnit(consonant, consonant));
             return;
         }
     }
 
-    /// <summary>割り直した子音 (i - 1) と は (i) を、元の 1 音に戻す。</summary>
-    private void JoinConsonantAndHa(int i)
+    /// <summary>
+    /// 英字の並び [start, end) + 子音 + ha + 続き (after から) が、英単語 + は か。
+    /// ローマ字として読めない英単語 (users) は、続きが英単語でなければ は とみる。読める英単語 (files・modes) は、日本語として読めるなら日本語にする。
+    /// </summary>
+    private bool IsEnglishAndHa(int start, int end, string consonant, int after)
     {
-        var consonant = _units[i - 1].Raw;
-        _units[i - 1] = new CompositionUnit(consonant == "s" ? "しゃ" : "ちゃ", consonant + "ha");
-        _units.RemoveAt(i);
+        // URL・パス・メールアドレス・識別子の中 (x.jp/usersha、src/usersha) は英字のまま
+        if (start > 0 && _units[start - 1].Raw is "/" or "\\" or "@" or "_" or "#" or "=" or "&") return false;
+        // 日本語のすぐ後ろなら、助詞の後ろ (きょうは|users) だけ (ひ|metes は割らない)
+        var word = -1;
+        for (var k = start; k < end && word < 0; k++)
+        {
+            if ((k == start || CompositionDetector.EndsWithParticleKana(_units[k - 1].Kana)) && IsEnglishBeforeHa(k, end, consonant)) word = k;
+        }
+        if (word < 0) return false;
+        var letters = Letters(after, _units.Count) + _pending;
+        if (letters.Length > 0)
+        {
+            // 続けて別の英単語 (file|sharing、marshall)
+            var longer = consonant + "ha" + letters;
+            if (longer.Length >= 5 && _detector.IsBundledEnglishWord(longer)) return false;
+            for (var k = end - 1; k >= start; k--)
+            {
+                if (_detector.IsBundledEnglishWord(Letters(k, end) + longer)) return false;
+            }
+        }
+        if (_detector.Romaji.AnalyzeFragment(Letters(word, end) + consonant + "ha") is not { IsValid: true, Partial: "" }) return true;
+        // しゃ まで付けてローマ字として読める綴り (tens・modes・comic・hiss|ha = ひっしゃ)
+        var mora = consonant == "s" ? "しゃ" : "ちゃ";
+        var next = string.Concat(_units.Skip(after).Select(u => u.Kana));
+        // 助詞の後ろの、助詞で始まる綴り (それで|modes の も|で|しゃべる) は、助詞が続いたもの
+        if (word > start && CompositionDetector.EndsWithParticleKana(_units[word].Kana)) return false;
+        // 前がよく使う日本語 (きょうは) と読めないなら、カタカナ語の途中 (ぼーどさぽ|と|pass) のことがある
+        if (word > start && _detector.IsCommonJapanese?.Invoke(Letters(start, word)) != true) return false;
+        // 〜しゃは (てんしゃは)・〜ちゃった・〜ちゃん・しゃー・しゃわー
+        if (next is ['は' or 'っ' or 'ん' or 'ー' or '-', ..] or ['わ', 'ー' or '-', ..] || consonant == "c" && _pending.Length > 0 && _pending[0] == 'n') return false;
+        // しゃ・ちゃ から始まる日本語の語 (しゃしん・しゃべって) が続く
+        var tail = mora + next;
+        for (var length = 3; length <= tail.Length; length++)
+        {
+            if (_detector.IsJapaneseReading(tail[..length])) return false;
+        }
+        var typed = consonant + "ha" + Letters(after, _units.Count);
+        if (next.Length > 0 && _detector.IsCommonJapanese?.Invoke(typed) == true) return false;
+        // 英単語の頭か、それより前から始まる日本語 (じ|てんしゃ の tens、じぶん|しゃ の buns、ながめて|しゃ の metes)
+        for (var k = start; k <= word; k++)
+        {
+            var stem = Kana(k, end);
+            if (_detector.IsJapaneseReading(stem) || _detector.IsJapaneseReading(stem + mora)) return false;
+            if (k < word && _detector.IsInflectedJapanese(_units, k, end)) return false;
+        }
+        // 続きまで読むと日本語の語 (で|しゃばる、ほ|しゃく)
+        for (var k = start; k < end && next.Length > 0; k++)
+        {
+            if (_detector.IsJapaneseReading(Kana(k, end) + tail) || k > word && _detector.IsCommonJapanese?.Invoke(Letters(k, end) + typed) == true) return false;
+        }
+        return true;
     }
+
+    /// <summary>単位 [start, end) の打った綴り。</summary>
+    private string Letters(int start, int end) => string.Concat(_units.Skip(start).Take(end - start).Select(u => u.Raw));
+
+    /// <summary>単位 [start, end) の読み。</summary>
+    private string Kana(int start, int end) => string.Concat(_units.Skip(start).Take(end - start).Select(u => u.Kana));
 
     /// <summary>単位 [i, end) に last を足した綴りが、同梱の一覧の英単語 (4 文字以上。ローマ字として読めない綴りは 3 文字以上) か。</summary>
     private bool IsEnglishBeforeHa(int i, int end, string last)
     {
-        var word = string.Concat(_units.Skip(i).Take(end - i).Select(u => u.Raw)) + last;
+        var word = Letters(i, end) + last;
         return word.Length >= 3 && _detector.IsBundledEnglishWord(word) &&
             (word.Length >= 4 || !_detector.Romaji.AnalyzeFragment(word[..^1]).IsValid);
     }

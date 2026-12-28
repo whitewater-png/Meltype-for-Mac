@@ -61,7 +61,16 @@ internal static class EnglishParticles175Tests
     [Test]
     public static void Japanese_IsNotSplit()
     {
-        foreach (var (keys, expected) in new[] { ("kaisha", "かいしゃ"), ("jitensha", "じてんしゃ"), ("jibunshaha", "じぶんしゃは"), ("densha", "でんしゃ"), ("beddodesu", "べっどです"), ("o-punsha", "おーぷんしゃ"), ("tonichatta", "とにちゃった"), ("himetesha", "ひめてしゃ"), ("tsutometedde", "つとめてっで") })
+        foreach (var (keys, expected) in new[] { ("kaisha", "かいしゃ"), ("jitensha", "じてんしゃ"), ("jibunshaha", "じぶんしゃは"), ("densha", "でんしゃ"), ("beddodesu", "べっどです"), ("o-punsha", "おーぷんしゃ"), ("tonichatta", "とにちゃった"), ("himetesha", "ひめてしゃ"), ("tsutometedde", "つとめてっで"), ("hissha", "ひっしゃ"), ("konohisshaha", "このひっしゃは"),
+                     ("karedemodeshabaru", "かれでもでしゃばる"), ("koredemodeshaberu", "これでもでしゃべる"), ("kamiganobiteshashin", "かみがのびてしゃしん"), ("comichan", "こみちゃん"), ("sonichanga", "そにちゃんが"), ("aromashawa-", "あろましゃわー"), ("monoreposhashin", "ものれぽしゃしん") })
+            Assert.Equal(expected, Commit(new CompositionTests.Keyboard(), keys), keys);
+    }
+
+    /// <summary>URL・パスの中と、もとからの決まりで分けた略語 (vc|hairu、public|ha) は変えない。</summary>
+    [Test]
+    public static void UrlsAndAbbreviations_StayAsBefore()
+    {
+        foreach (var (keys, expected) in new[] { ("https://x.jp/usersha", "https://x.jp/usersha"), ("www.x.com/filesha", "www.x.com/filesha"), ("src/usersha", "src/usersha"), ("publicharts", "publicharts"), ("metrichart", "metrichart"), ("vchairu", "vcはいる") })
             Assert.Equal(expected, Commit(new CompositionTests.Keyboard(), keys), keys);
     }
 }

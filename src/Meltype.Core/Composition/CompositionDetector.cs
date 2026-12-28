@@ -2537,9 +2537,17 @@ public sealed partial class CompositionDetector
     /// </summary>
     private bool EndsWithDBeforeDe(IReadOnlyList<CompositionUnit> units, SpanTable table, int i, int j) =>
         j < units.Count && j - i >= 2 && units[j - 1] is { Kana: "っ", Raw: "d" } && units[j].Raw == "de" &&
-        (i == 0 || !char.IsAsciiLetter(units[i - 1].Raw[^1]) || EndsWithParticleKana(units[i - 1].Kana)) &&
+        (i == 0 || !char.IsAsciiLetter(units[i - 1].Raw[^1]) || EndsWithParticleKana(units[i - 1].Kana) && IsAfterCommonJapanese(units, i)) &&
         table.Raw(i, j) is { Length: >= 4 } word && IsBundledEnglishWord(word) && !IsJapaneseReading(table.Kana(i, j - 1)) && !IsJapaneseReading(table.Kana(i, j + 1)) &&
         !JapaneseRunsInto(units, i, j - 1);
+
+    /// <summary>i の前の、英字の並びの全体が、よく使う日本語か (きょうは|foamed)。語の途中の も (も|metedde = もめてっで) は違う。</summary>
+    private bool IsAfterCommonJapanese(IReadOnlyList<CompositionUnit> units, int i)
+    {
+        var start = i;
+        while (start > 0 && units[start - 1].Raw.Length > 0 && units[start - 1].Raw.All(c => char.IsAsciiLetterLower(c) || c == '-')) start--;
+        return IsInflectedJapanese(units, start, i);
+    }
 
     /// <summary>i より前から始まり end で終わる、よく使う日本語があるか (つと|めて の つとめて)。英単語の前の助詞に見える 1 音 (と) が、語の途中のときに使う。</summary>
     private bool JapaneseRunsInto(IReadOnlyList<CompositionUnit> units, int i, int end)
