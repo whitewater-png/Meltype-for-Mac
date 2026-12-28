@@ -2562,7 +2562,7 @@ public sealed partial class CompositionController
     /// <summary>
     /// 日本語のかなを変換エンジンで文節に区切って変換する。各文節の最初の候補は次の順で決める:
     ///   1. 文脈の手がかり辞書 (前後に 気温 があれば あつい → 暑い)
-    ///   2. ユーザーが前に選び直した変換 (学習)。単位・英単語・登録した語のすぐ後ろの助詞と決めた文節では、別の語 (しか → 鹿) は使わない (要件 144)
+    ///   2. ユーザーが前に選び直した変換 (学習)。単位・英単語・登録した語のすぐ後ろの助詞と決めた文節では、別の語 (しか → 鹿) は使わない (要件 144)。数字のすぐ後ろの数えることばでも、別の字 (まい → 舞) は使わない (要件 155)
     ///   3. 変換エンジンの結果 (入力欄のキャレットの前の文字を文脈として渡している)
     /// </summary>
     private List<Clause> ConvertWithEngine(string kana, bool fullCandidates = true) => ConvertWithEngine(kana, out _, fullCandidates);
