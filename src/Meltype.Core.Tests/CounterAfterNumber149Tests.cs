@@ -299,15 +299,16 @@ internal static class CounterAfterNumber149Tests
         foreach (var before in new[] { "A4", "iPhone15", "v3.5", "#3", "10kg", "10 ", "10、", "これ" }) AfterCommitted(before, ("enn", "塩"));
     }
 
+    /// <summary>覚えた変換・登録した語は、数えることばに譲る (要件 155 で変えた。149 では先に出していた)。数えることばでない登録語 (香坂) は今までどおり。</summary>
     [Test]
-    public static void Req149_LearnedAndRegisteredWords_ComeFirst()
+    public static void Req149_LearnedAndRegisteredWords_YieldToCounters()
     {
         var history = new ConversionHistory(null);
         history.Remember("えん", "縁");
-        Assert.Equal("1,980縁", Convert("1,980enn", history: history), "覚えた変換");
+        Assert.Equal("1,980円", Convert("1,980enn", history: history), "覚えた変換");
         var words = new UserDictionary(null, builtIn: false);
         Assert.True(words.Add("えん", "園") is null, "登録できる");
-        Assert.Equal("1,980園", Convert("1,980enn", words: words), "登録した語");
+        Assert.Equal("1,980円", Convert("1,980enn", words: words), "登録した語");
         Assert.True(words.Add("こうさか", "香坂") is null, "登録できる");
         Assert.Equal("1,980香坂任", Convert("1,980kousakaninn", words: words), "数字の後ろに登録した語があれば、その後ろは数えることばではない");
     }
