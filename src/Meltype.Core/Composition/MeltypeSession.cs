@@ -280,6 +280,85 @@ public sealed class MeltypeSession
         "com.google.android.studio", "com.vscodium",
     ];
 
+    /// <summary>MacCodeApps のうち、アプリ全体がターミナルのもの。</summary>
+    internal static readonly string[] MacTerminalApps =
+    [
+        "com.apple.Terminal", "com.googlecode.iterm2", "dev.warp.Warp-Stable", "com.mitchellh.ghostty", "net.kovidgoyal.kitty", "org.alacritty",
+        "com.github.wez.wezterm", "com.raphaelamorim.rio", "co.zeit.hyper",
+    ];
+
+    // ---- コードの行の文脈 (要件 168 の試作。設定 CodeLineContext が ON のときだけ) ----
+
+    /// <summary>次のキーで、キャレットの前の長い文字列 (<see cref="LineBefore"/>) を使うか。変換ボックスが空で、コードエディターの日本語入力のときだけ。</summary>
+    /// <remarks>
+    /// ターミナルは対象にしない: 前の文字が安定して読めず、改行や Ctrl+C が IME に届かないこともあるので、行の頭を追えない (K69)。コマンドの保護 (K79・要件 139・145) のままにする。
+    /// </remarks>
+    public bool WantsLineBefore => _settings().CodeLineContext && !Direct && AppEnabled && _settings().Enabled && !_controller.IsComposing
+        && AppProfile == AppProfile.Code && !MacTerminalApps.Contains(AppName, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 次のキーを打つ位置より前の文字列 (前の行も含めて長めに)。OS 側が HandleKey の直前に入れる。使ったら捨てる。
+    /// null と空は「分からない」で、今までどおり日本語にする (前の文字を返さないエディターで、日本語が打てなくならないように)。
+    /// </summary>
+    public string? LineBefore { get; set; }
+
+    /// <summary>コードの行でも日本語にする (日本語入力のまま、もう一度かなキーを押したとき)。別の場所へ移るまで続ける。</summary>
+    private bool _japaneseLine;
+
+    /// <summary>変換ボックスを開いたとき、文字列 ("…") の中だったなら、その位置より前の文字列。閉じの引用符を見分けるのに使う。</summary>
+    private string? _openString;
+
+    /// <summary>かなキーが押された。日本語入力になっていれば、今の行を日本語で打ちたいという合図とみなす。</summary>
+    public void PreferJapaneseLine()
+    {
+        if (!Direct) _japaneseLine = true;
+    }
+
+    /// <summary>コードの行なので、このキーを変換せずにアプリへ渡すか。文字のキーだけを見る (改行・矢印などは今までどおり)。</summary>
+    private bool PassesAsCode(char? ch, bool modifier, string? line)
+    {
+        _openString = null;
+        if (string.IsNullOrEmpty(line) || modifier || ch is not { } c || char.IsControl(c)) return false;
+        var kind = LineContext.ClassifyText(line);
+        // # の直後は、次の字でコメント (「# 」「##」) か、色・id・指令 (#fff・#include) かが決まる
+        if (kind == LineKind.Comment && line[^1] == '#') kind = LineContext.ClassifyText(line + c);
+        if (kind == LineKind.String)
+        {
+            _openString = line;
+            // 文字列を始める引用符そのもの (Swift の #" の ")
+            if (LineContext.ClassifyText(line) != LineKind.String) return true;
+            // 空の文字列を閉じる (変換ボックスは空のまま)
+            return ClosesString(line, c);
+        }
+        return kind == LineKind.Code && !_japaneseLine && !HasJapaneseOutsideQuotes(line);
+    }
+
+    /// <summary>今の行の、引用符の外に日本語があるか。文章 (Markdown の本文・エディターの中のチャット欄) で、2 語目から英字にならないように。</summary>
+    private static bool HasJapaneseOutsideQuotes(string text)
+    {
+        char? quote = null;
+        for (var i = text.LastIndexOfAny(['\r', '\n']) + 1; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (quote is { } open)
+            {
+                if (c == '\\') i++;
+                else if (c == open) quote = null;
+            }
+            else if (c is '"' or '`' || c == '\'' && !(i > 0 && char.IsLetterOrDigit(text[i - 1]))) quote = c;
+            else if (c is (>= 'ぁ' and <= 'ヿ') or (>= '㐀' and <= '鿿') or '。' or '、') return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// line の続きに c を打つと、文字列が閉じるか。複数行の文字列 ("""・''') の中 (改行しても文字列のまま) では、同じ種類の引用符は閉じの一部とみて打ったまま渡す。
+    /// かな入力では、引用符のキーはかな (ゃ・ふ など) なので、閉じとはみない。
+    /// </summary>
+    private bool ClosesString(string line, char c) =>
+        c is '"' or '\'' or '`' && !_options.KanaInput() && LineContext.ClassifyText(line) == LineKind.String &&
+        (LineContext.ClassifyText(line + c) == LineKind.Code || c != '`' && LineContext.ClassifyText(line + '\n') == LineKind.String && LineContext.ClassifyText(line + new string(c, 3) + '\n') == LineKind.Code);
+
     /// <summary>今のアプリ (bundle ID)。分からなければ null。</summary>
     public string? AppName { get; private set; }
 
@@ -296,6 +375,8 @@ public sealed class MeltypeSession
     public void SetApp(string? appName)
     {
         var settings = _settings();
+        _japaneseLine = false;
+        _openString = null;
         AppName = string.IsNullOrEmpty(appName) ? null : appName;
         AppProfile = settings.ProfileFor(AppName);
         if (AppProfile == AppProfile.General && AppName is not null && !settings.HasAppRule(AppName) &&
@@ -477,6 +558,24 @@ public sealed class MeltypeSession
             _controller.ResetContext();
             return _host.Result(consumed: false);
         }
+        // コードの行の文脈 (要件 168 の試作)
+        var line = WantsLineBefore ? LineBefore : null;
+        LineBefore = null;
+        if (!_controller.IsComposing && PassesAsCode(ch, modifier, line))
+        {
+            _controller.ForgetLastCommit();
+            _controller.ResetContext();
+            return _host.Result(consumed: false);
+        }
+        // 文字列の中で打っていた日本語は、閉じの引用符で確定して、引用符はそのままアプリへ渡す
+        if (_openString is { } opened && _controller.IsComposing && !modifier && ch is { } quote && ClosesString(opened, quote))
+        {
+            _openString = null;
+            _controller.CommitPending();
+            _controller.Pump();
+            _controller.ForgetLastCommit();
+            return _host.Result(consumed: false);
+        }
         // 確定した直後の語を 1 キーで直す: F10 = 英字、F6 = かな (設定が ON なら Ctrl+' / Ctrl+J も)。
         // 変換ボックスが無く、直せる語があるときだけキーを使う。無ければ、素通し (Ctrl の読み替えは素通し判定より前に行う。R41-9)。
         if (!_controller.IsComposing && ToggleDirection(vk, shift, control, alt, command) is { } toEnglish
@@ -513,6 +612,8 @@ public sealed class MeltypeSession
         // アプリに渡したキーでキャレットが動くかもしれないので、確定し直しの記録は捨てる (Windows の MeltypeEngine と同じ)。
         if (!consumed && !VirtualKeys.IsModifier(vk))
         {
+            // 別の場所へ移るキー (矢印・Tab・Esc・Ctrl などの操作) をアプリに渡したら、「この行は日本語」をやめる。改行では続ける
+            if (modifier || vk is VirtualKeys.Tab or VirtualKeys.Escape or >= 0x21 and <= 0x28) _japaneseLine = false;
             _controller.ForgetLastCommit();
             // Cmd+Return・Ctrl+Return などは、アプリの操作で改行が入るとは限らないので足さない (既存仕様で文脈も維持)。
             // Shift+Return は足す (チャットアプリは Enter が送信で、改行は Shift+Enter。Hermes の実機のトレースで見つかった)。Shift+Tab は足さない。
@@ -557,6 +658,8 @@ public sealed class MeltypeSession
     /// <summary>キャレットが動いたかもしれないとき (マウスのクリックなど)。直前の語は確定し直さず、直前の文脈も捨てる (要件 090)。変換中の文字には触らない。</summary>
     public void ForgetLastCommit()
     {
+        _japaneseLine = false;
+        _openString = null;
         _controller.ForgetLastCommit();
         _controller.ResetContext();
     }
