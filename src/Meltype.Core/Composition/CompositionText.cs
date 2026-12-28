@@ -501,8 +501,10 @@ public sealed class CompositionText
         var next = string.Concat(_units.Skip(after).Select(u => u.Kana)) + (_pending is { Length: > 0 } && _pending[0] == 'n' ? "ん" : "");
         // 〜ちゃん・〜ちゃった (panic|han)
         if (consonant == "c" && next is ['っ' or 'ん', ..]) return false;
-        // 英単語 + しゃ から始まる日本語 (event|しゃしん、group|しゃいん)。s を取っても英単語のときだけ
-        if (consonant == "s" && _detector.IsBundledEnglishWord(Letters(word, end)) && StartsWithShaWord(mora + next)) return false;
+        // 英単語 + しゃ から始まる日本語 (event|しゃしん、user|しゃかいじん)。s を取っても英単語のときだけ。
+        // users|は + ない・かいて とも読めるが、字だけでは決まらないので、前からの しゃ のままにする (リョウさんが選んだ案 A)
+        if (consonant == "s" && _detector.IsBundledEnglishWord(Letters(word, end)) &&
+            (StartsWithReading(mora + next) || next is ['べ', 'ら' or 'り' or 'る' or 'れ' or 'ろ' or 'っ', ..])) return false;
         if (_detector.Romaji.AnalyzeFragment(Letters(word, end) + consonant + "ha") is not { IsValid: true, Partial: "" }) return true;
         // しゃ まで付けてローマ字として読める綴り (tens・modes・comic・hiss|ha = ひっしゃ)
         // 助詞の後ろの、助詞で始まる綴り (それで|modes の も|で|しゃべる) は、助詞が続いたもの
@@ -513,10 +515,7 @@ public sealed class CompositionText
         if (next is ['は' or 'っ' or 'ん' or 'ー' or '-', ..] or ['わ', 'ー' or '-', ..]) return false;
         // しゃ・ちゃ から始まる日本語の語 (しゃしん・しゃべって) が続く
         var tail = mora + next;
-        for (var length = 3; length <= tail.Length; length++)
-        {
-            if (_detector.IsJapaneseReading(tail[..length])) return false;
-        }
+        if (StartsWithReading(tail)) return false;
         var typed = consonant + "ha" + Letters(after, _units.Count);
         if (next.Length > 0 && _detector.IsCommonJapanese?.Invoke(typed) == true) return false;
         // 英単語の頭か、それより前から始まる日本語 (じ|てんしゃ の tens、じぶん|しゃ の buns、ながめて|しゃ の metes)
@@ -534,19 +533,12 @@ public sealed class CompositionText
         return true;
     }
 
-    /// <summary>英単語のすぐ後ろに付けて使う、しゃ から始まる語。しゃない (社内) は、は + ない のほうがずっと多いので入れない。</summary>
-    private static readonly string[] ShaWords = ["しゃしん", "しゃいん", "しゃちょう", "しゃかい", "しゃりょう", "しゃどう", "しゃつ", "しゃわー"];
-
-    /// <summary>しゃ から始まる語 (しゃしん) か、それに助詞などが付いた形 (しゃしんを・しゃしんです) か。しゃかい|て (は + かいて)・しゃつ|かう (は + つかう) は違う。しゃべ は、活用するので続きを見ない。</summary>
-    private static bool StartsWithShaWord(string kana)
+    /// <summary>読みが、3 文字以上の同梱の日本語 (しゃかい・しゃしん・ちゃわん) で始まるか。</summary>
+    private bool StartsWithReading(string kana)
     {
-        if (kana.StartsWith("しゃべ", StringComparison.Ordinal)) return true;
-        kana = kana.Replace('-', 'ー');
-        foreach (var word in ShaWords)
+        for (var length = 3; length <= kana.Length; length++)
         {
-            if (!kana.StartsWith(word, StringComparison.Ordinal)) continue;
-            var rest = kana[word.Length..];
-            if (rest.Length == 0 || CompositionDetector.EndsWithParticleKana(rest[..1]) || rest[0] is 'や' or 'へ' or 'だ' or 'な' || rest.StartsWith("から", StringComparison.Ordinal)) return true;
+            if (_detector.IsJapaneseReading(kana[..length])) return true;
         }
         return false;
     }
