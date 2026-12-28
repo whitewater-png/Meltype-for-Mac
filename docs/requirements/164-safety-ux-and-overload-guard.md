@@ -42,7 +42,7 @@ scope: swift
 - [x] `Meltype --self-test`: 休む回数・長さ・上限・元に戻る条件・打つ速さによらないこと、メニューの行、知らせの文
 - [x] `Meltype --zenzai-self-test --weights … --cases …`: 自動・手動で戻る、前の予約が次の休みを終わらせない、OFF の間の表示、`loadFailed` は戻らない、休む → 戻すの繰り返しで落ちず毎回組版を捨てる
 - [x] `tools/zenzai-suspend-crash.sh … repro cycle`: 落ちた 0
-- [ ] `tools/zenzai-suspend-crash.sh … load 20`: 落ちた 0/80 (CPU に強い負荷をかけるので、リョウさんに知らせてから流す。docs/LESSONS.md 2026-11-30)
+- [x] `tools/zenzai-suspend-crash.sh … load 20`: 落ちた 0/80 (CPU に強い負荷をかけるので、リョウさんに知らせてから流す。docs/LESSONS.md 2026-11-30)
 - [x] Core のテスト全件通過・`tools/eval-compare.sh` の broken 0・`MeltypeDictionary --self-test`・`tools/check-mac-aot-settings.py`
 - [x] 独立した査読で、止める・直すの指摘が 0
 
@@ -62,4 +62,4 @@ scope: swift
 - 着手: 2026-12-28
 - 査読: 2 周。1 周目は止める 0・直す 4 (テストの穴・キーの見分け・文書 2 件)、2 周目は止める 0・直す 0。どちらも上位のモデル
 - 数字: Core 2098 / 2098、正解表 2233 / 2334 (broken 0)、`Meltype --self-test` 411 件、`MeltypeDictionary --self-test` 449 件、`--zenzai-self-test` すべて PASS、`repro cycle` (result・key・append) 落ちた 0/117
-- 負荷の計測: 1 周目の版で 0/32 (キー操作が戻ったので中断)。直した版は計測中 (結果は PR に書く)
+- 負荷の計測: 直した版で 0/80 (リョウさんのキー操作が無い時間だけ流した。入力メニューの IME のクラッシュレポートは増えていない)。1 周目の版でも 0/32。`repro cycle` も直した版で 0/117
