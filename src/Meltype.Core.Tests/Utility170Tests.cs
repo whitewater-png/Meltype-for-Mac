@@ -136,6 +136,26 @@ internal static class Utility170Tests
             Assert.Equal(expected, space.Host.View!.Candidates[0], keys + " " + word + ": Space の 1 番目");
             Assert.True(space.Host.View.Candidates.Any(c => c.Contains("月") && c.EndsWith(')')), keys + ": 日付も出る: " + Join(space.Host.View.Candidates));
         }
+        // 英字のすぐ後ろの数字には、覚えた ③ を使わない (要件 141)
+        foreach (var (keys, expected) in new[] { ("file3nichimae", "file3日前"), ("file12gatsu8nichi", "file12がつ8日"), ("step3kagetsumae", "step3か月前") })
+        {
+            var history = new ConversionHistory(null);
+            history.Remember("3", "③");
+            history.Remember("12", "⑫");
+            var file = new CompositionTests.Keyboard(history: history, converter: new SplittingConverter(), now: () => Monday);
+            file.Type(keys + " \n");
+            Assert.Equal(expected, file.Host.Document, keys + ": 覚えた丸数字");
+        }
+        // Space で直して確定した字は、次のライブ変換の Enter でも使う
+        var fixedOnce = new ConversionHistory(null);
+        var words = new CompositionTests.Keyboard(live: true, history: fixedOnce, converter: new SplittingConverter(), now: () => Monday, moreCandidates: r => r == "こんげつまつ" ? ["今月末"] : []);
+        words.Type("kongetsumatsu ");
+        for (var i = 0; i < 40 && words.Showing != "今月末"; i++) words.Press(VirtualKeys.Down);
+        words.Type("\n");
+        Assert.Equal("今月末", words.Host.Document, "Space で直す");
+        var liveAgain = new CompositionTests.Keyboard(live: true, history: fixedOnce, converter: new SplittingConverter(), now: () => Monday);
+        liveAgain.Type("kongetsumatsu\n");
+        Assert.Equal("今月末", liveAgain.Host.Document, "次のライブ変換の Enter");
         // ← → は文節を選ぶキーなので、まとめない (金曜日 だけを選び直せる)
         var arrow = new CompositionTests.Keyboard(converter: new SplittingConverter(), now: () => Monday);
         arrow.Type("raishuunokinnyoubi");

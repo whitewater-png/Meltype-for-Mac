@@ -2244,9 +2244,10 @@ public sealed partial class CompositionController
             var before = PrecedingWordText + string.Concat(clauses.Select(c => c.Text));
             try { japanese = WithTypedBefore(before, () => WithoutRightContext(more, () => ConvertJapanese(segment.Kana))); }
             finally { _offerEngineClause = false; }
-            if (!selectingClause) japanese = JoinDateReading(segment.Kana, japanese);
             // 英語の区間のすぐ後ろの数字 (file1) には、数字だけで覚えた変換 (1 → ①) を使わない (要件 141)
             MarkAfterEnglish(japanese, s > 0 && segments[s - 1].IsEnglish);
+            // 上の印を付けた後につなぐ: 先につなぐと、英字のすぐ後ろの数字に覚えた ③ が残る (file③日前)
+            if (!selectingClause) japanese = JoinDateReading(segment.Kana, japanese);
             // 数字のすぐ後ろの , (きょうは100,) は、変換エンジンに渡さず , のまま残した文節を、表示と同じ読点にする (要件 081)
             if (s == segments.Count - 1 && japanese.Count > 0) ApplyTrailingNumberCommaMark(japanese[^1]);
             // 英単語 + する (push|した、deploy|しよう): 変換エンジンは英語の後ろの「した」だけを見て 下・死体・使用 にしてしまう。かなのまま
@@ -2306,6 +2307,7 @@ public sealed partial class CompositionController
     {
         if (clauses.Count < 2 || !UtilityCandidates.IsDateReading(kana, _options.Now())) return clauses;
         var joined = JapaneseClause(kana, string.Concat(clauses.Select(c => c.Text)));
+        joined.AfterEnglish = clauses[0].AfterEnglish;
         if (_options.History?.Get(kana) is { } learned) Prefer(joined, learned);
         return [joined];
     }
@@ -2379,6 +2381,8 @@ public sealed partial class CompositionController
 
     private List<Clause> ConvertJapaneseCore(string kana, bool fullCandidates)
     {
+        // Space では日付の言い方を 1 つにまとめて選ぶ (JoinDateReading) ので、直して覚えた字 (こんげつまつ → 今月末) を、ライブ変換でも読み全体で使う (要件 170)
+        if (!fullCandidates && UtilityCandidates.IsDateReading(kana, _options.Now()) && _options.History?.Get(kana) is { } whole && !_hiddenConversions.Contains(kana, whole)) return [new Clause(kana, false, [whole])];
         // ローマ字として読めずに残った英字 (こほぃc の c) と半角の記号 (... @) は、変換エンジンに渡すと別の記号 (© ．．． ＠) にされるので、
         // そのままの文節にする。数字は、記号・英字とつながっていればそのまま (3.0 の 3 を 1 文字だけ渡すと ❸ にされる)、
         // それ以外は変換エンジンに渡す (2026ねん → 2026年)。
