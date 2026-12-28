@@ -38,9 +38,9 @@ internal static partial class UtilityCandidates
         if (LatexSymbols.TryGetValue(raw, out var symbols)) return [.. symbols, raw];
         if (FunctionForm().Match(raw) is { Success: true } function)
             return Function(function.Groups["name"].Value.ToLowerInvariant(), function.Groups["args"].Value.Trim(), now) is { } values ? [.. values, raw] : null;
-        if (ClockRange().Match(raw) is { Success: true } range) return Duration(raw, range);
+        if (ClockRange().Match(raw) is { Success: true } range) return Duration(raw, range) is { } spans ? [.. spans, CompositionText.ToFullWidth(raw)] : null;
         // 日付は、分数・品番などのただの数字かもしれないので、打ったままを 1 番目にする
-        if (SlashDate().Match(raw) is { Success: true } slash) return Dates(Number(slash, "m"), Number(slash, "d"), now) is { } dates ? [raw, .. dates.Where(d => d != raw)] : null;
+        if (SlashDate().Match(raw) is { Success: true } slash) return Dates(Number(slash, "m"), Number(slash, "d"), now) is { } dates ? [raw, .. dates.Where(d => d != raw), CompositionText.ToFullWidth(raw)] : null;
         if (CompactDate().Match(raw) is { Success: true } compact && TryDate(2000 + Number(compact, "y"), Number(compact, "m"), Number(compact, "d")) is { } date)
             return [raw, .. FullDates(date)];
         return null;
@@ -53,7 +53,8 @@ internal static partial class UtilityCandidates
     {
         int h1 = Number(match, "h1"), m1 = Number(match, "m1"), h2 = Number(match, "h2"), m2 = Number(match, "m2");
         if (h1 > 24 || h2 > 24 || m1 > 59 || m2 > 59 || h1 == 24 && m1 > 0 || h2 == 24 && m2 > 0) return null;
-        var minutes = (h2 * 60 + m2 - h1 * 60 - m1 + 24 * 60) % (24 * 60);
+        var minutes = h2 * 60 + m2 - h1 * 60 - m1;
+        if (minutes < 0) minutes += 24 * 60;
         if (minutes == 0) return null;
         var text = (minutes / 60, minutes % 60) switch
         {
@@ -90,6 +91,13 @@ internal static partial class UtilityCandidates
     /// <summary>UNIX 時刻と ISO 8601。引数なしは今。数 (10 桁までは秒、13 桁までは ms) は日時に、日付・日時は UNIX 時刻にする。</summary>
     private static List<string>? Timestamp(string name, string args, DateTime now)
     {
+        // 0001-01-01 のような端の日付は、時差を足し引きすると範囲を外れる
+        try { return TimestampCore(name, args, now); }
+        catch (ArgumentOutOfRangeException) { return null; }
+    }
+
+    private static List<string>? TimestampCore(string name, string args, DateTime now)
+    {
         DateTimeOffset time;
         var numeric = false;
         if (args.Length == 0) time = new DateTimeOffset(now);
@@ -110,10 +118,10 @@ internal static partial class UtilityCandidates
     [GeneratedRegex("^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")]
     private static partial Regex HexArgs();
 
-    [GeneratedRegex(@"^(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})$")]
+    [GeneratedRegex(@"^([0-9]{1,3})\s*,\s*([0-9]{1,3})\s*,\s*([0-9]{1,3})$")]
     private static partial Regex RgbArgs();
 
-    [GeneratedRegex(@"^(\d{1,3})\s*,\s*(\d{1,3})%\s*,\s*(\d{1,3})%$")]
+    [GeneratedRegex(@"^([0-9]{1,3})\s*,\s*([0-9]{1,3})%\s*,\s*([0-9]{1,3})%$")]
     private static partial Regex HslArgs();
 
     private static (byte R, byte G, byte B)? HexColor(string args)
@@ -208,7 +216,7 @@ internal static partial class UtilityCandidates
     [GeneratedRegex("^(?<n>[0-9０-９]{1,3})(?<unit>にち|しゅうかん|かげつ|ねん)(?<way>ご|まえ)$")]
     private static partial Regex OffsetReading();
 
-    [GeneratedRegex("^(?<week>せんしゅう|こんしゅう|らいしゅう|さらいしゅう)の(?<day>げつ|か|すい|もく|きん|ど|にち)よう(?:び)?$")]
+    [GeneratedRegex("^(?<week>せんしゅう|こんしゅう|らいしゅう|さらいしゅう)の(?<day>げつ|か|すい|もく|きん|ど|にち)ようび$")]
     private static partial Regex WeekdayReading();
 
     [GeneratedRegex("^(?<m>[0-9０-９]{1,2})がつ(?<d>[0-9０-９]{1,2})にち$")]
@@ -220,7 +228,7 @@ internal static partial class UtilityCandidates
     /// 日付の言い方の読みか。変換エンジンが文節に分けても (3にち|ご)、1 つの文節にして日付の候補を付けるために使う。
     /// きょう・あした などは、今までの候補 (CompositionController.TimeCandidates) のまま。
     /// </summary>
-    public static bool IsDateReading(string reading) => reading.Length is >= 4 and <= 14 && FromReading(reading, DateTime.Today) is not null;
+    public static bool IsDateReading(string reading, DateTime now) => reading.Length is >= 4 and <= 14 && FromReading(reading, now) is not null;
 
     /// <summary>日付の言い方の読みから作る候補。変換エンジンの答え (3日後) の後ろに足す。対象でなければ null。</summary>
     public static IReadOnlyList<string>? FromReading(string reading, DateTime now)
@@ -297,7 +305,10 @@ internal static partial class UtilityCandidates
         var year = calendar.GetYear(date);
         var month = calendar.GetMonth(date);
         // 閏月は、前の月と同じ月として数える (GetMonth は閏月より後ろを 1 つ多く返す)
-        var leap = calendar.GetLeapMonth(year, calendar.GetEra(date));
+        int leap;
+        // 改元の年は、旧暦の年と元号が食い違う日 (1989-01-08〜02-05) に例外になる
+        try { leap = calendar.GetLeapMonth(year, calendar.GetEra(date)); }
+        catch (ArgumentOutOfRangeException) { return null; }
         if (leap > 0 && month >= leap) month--;
         return new[] { "大安", "赤口", "先勝", "友引", "先負", "仏滅" }[(month + calendar.GetDayOfMonth(date)) % 6];
     }

@@ -1969,7 +1969,7 @@ public sealed partial class CompositionController
     /// <summary>変換前に矢印キーを押したとき: 文節に区切って、← なら最後の文節、→ なら最初の文節を選ぶ。</summary>
     private void EnterClauseSelection(int vk)
     {
-        StartConversion();
+        StartConversion(selectingClause: vk is VirtualKeys.Left or VirtualKeys.Right);
         if (!_converting) return;
         var shift = _swallowedShift.Count > 0;
         var next = vk == VirtualKeys.Left ? _clauses.Count - 1 : _headCount;
@@ -2179,7 +2179,8 @@ public sealed partial class CompositionController
     /// 英語区間はそのまま、日本語区間は文脈を付けて変換エンジンで文節に区切って変換する。
     /// 英語区間も、ローマ字として読めれば日本語の候補 (go → 語 ご ゴ) を後ろに足す。preferJapanese (Shift+Space) なら前に出す。
     /// </summary>
-    private void StartConversion(bool preferJapanese = false)
+    /// <param name="selectingClause">← → で文節を選ぶための変換か。日付の言い方も 1 つにまとめず、文節ごとに選べるままにする (要件 170)。</param>
+    private void StartConversion(bool preferJapanese = false, bool selectingClause = false)
     {
         _spaceBeforeNext = null;
         _tabStartedConversion = false;
@@ -2200,7 +2201,9 @@ public sealed partial class CompositionController
         // 数字だけの 261208 は、今までの候補の後ろに足す (下の AddTypedDates)
         if (preferJapanese && _headCount == 0 && !_text.KanaInput && _text.Mode == DisplayMode.Auto && !_text.Raw.All(char.IsAsciiDigit) && UtilityCandidates.Typed(_text.Raw, _options.Now()) is { } typed)
         {
-            _clauses = [new Clause(_text.Raw, true, Distinct([.. typed])) { Raw = _text.Raw }];
+            // 日付・時間の幅・記号は英語の語ではない (12/8(火) を確定した後の made を まで にする)。どれも覚えない
+            var isFunction = _text.Raw.EndsWith(')');
+            _clauses = [new Clause(_text.Raw, isFunction, Distinct([.. typed])) { Raw = _text.Raw, DateTimeTexts = isFunction ? null : [.. typed] }];
             _selectedClause = 0;
             _converting = true;
             return;
@@ -2241,6 +2244,7 @@ public sealed partial class CompositionController
             var before = PrecedingWordText + string.Concat(clauses.Select(c => c.Text));
             try { japanese = WithTypedBefore(before, () => WithoutRightContext(more, () => ConvertJapanese(segment.Kana))); }
             finally { _offerEngineClause = false; }
+            if (!selectingClause) japanese = JoinDateReading(segment.Kana, japanese);
             // 英語の区間のすぐ後ろの数字 (file1) には、数字だけで覚えた変換 (1 → ①) を使わない (要件 141)
             MarkAfterEnglish(japanese, s > 0 && segments[s - 1].IsEnglish);
             // 数字のすぐ後ろの , (きょうは100,) は、変換エンジンに渡さず , のまま残した文節を、表示と同じ読点にする (要件 081)
@@ -2291,6 +2295,19 @@ public sealed partial class CompositionController
             words.Remove(often);
         }
         clause.Candidates.AddRange(words);
+    }
+
+    /// <summary>
+    /// 日付の言い方 (3にち|ご、らいしゅうの|きんようび) が文節に分かれていたら、日付の候補を付けるために 1 つの文節にする (要件 170)。
+    /// Space などで変換を始めたときだけ (ライブ変換の Enter は変えない)。登録した語・覚えた変換・文脈の規則を当て終えた字をつなぐので、1 番目に見える字は分かれていたときと同じ。
+    /// まとめた形で選び直して覚えた字があれば、それを 1 番目にする。
+    /// </summary>
+    private List<Clause> JoinDateReading(string kana, List<Clause> clauses)
+    {
+        if (clauses.Count < 2 || !UtilityCandidates.IsDateReading(kana, _options.Now())) return clauses;
+        var joined = JapaneseClause(kana, string.Concat(clauses.Select(c => c.Text)));
+        if (_options.History?.Get(kana) is { } learned) Prefer(joined, learned);
+        return [joined];
     }
 
     /// <summary>数字だけの 6 桁 (261208) の候補の後ろに、日付 (12月8日(火)) を足す。日付は覚えない (要件 170)。</summary>
@@ -2778,7 +2795,7 @@ public sealed partial class CompositionController
         // 数字のすぐ後ろの 万・億・兆 + 助詞 (3マンの → 3万の。要件 155)
         if (!failed) parts = ScalesAfterNumber(kana, parts);
         // 読み全体が補助辞書・絵文字の辞書の語 (かんがえるかお → 🤔) なら、文節に分けずに 1 つの文節にして候補を出す。
-        if (parts.Count > 1 && (_options.Candidates?.Contains(kana) == true || UtilityCandidates.IsDateReading(kana)))
+        if (parts.Count > 1 && _options.Candidates?.Contains(kana) == true)
         {
             parts = [new ConversionClause(kana, string.Concat(parts.Select(p => p.Text)))];
         }
