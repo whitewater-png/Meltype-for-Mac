@@ -55,10 +55,12 @@ scope: dictionary   # dictionaries/misspellings.txt とテストだけ。製品�
 - [x] 文書: `docs/KNOWN_LIMITS.md` に残る形 (K134)
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
-- [ ] TextEdit: `abogadoroteisuu` → 「もしかして」が出ない。Tab を押しても あぼかど… にならない
-- [ ] TextEdit: `teishutsu`・`janpu` → 「もしかして」が出ない
-- [ ] TextEdit: `abogado` → 「もしかして: アボカド」が出て、Tab で あぼかど に直る (今までどおり)
-- [ ] TextEdit: `buresureddo` → 「もしかして: ブレスレット」が出る (今までどおり)
+実機の結果 (2026-12-28): 打った分は期待どおり。AI の画面操作 (リョウさんのデータの写し、普段の設定。main 703e3aa5 の版)。`abogadorokku` + Tab → アボカドロック も見た。
+
+- [ ] TextEdit: `abogadoroteisuu` → 「もしかして」が出ない。Tab を押しても あぼかど… にならない (2026-12-28: 「もしかして」は出なかった。Tab は押していない)
+- [x] TextEdit: `teishutsu`・`janpu` → 「もしかして」が出ない
+- [x] TextEdit: `abogado` → 「もしかして: アボカド」が出て、Tab で あぼかど に直る (今までどおり)
+- [x] TextEdit: `buresureddo` → 「もしかして: ブレスレット」が出る (今までどおり)
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - 語を足すだけでは止まらず、`Find` の探し方を変えないと成り立たない。
