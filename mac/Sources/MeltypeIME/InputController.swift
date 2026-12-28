@@ -416,9 +416,23 @@ final class MeltypeInputController: IMKInputController {
 
     override func menu() -> NSMenu! {
         let menu = NSMenu()
+        // 今の状態 (要件 164)。知らせるだけの行は action を付けないので押せない
+        let zenzai = InputMenuStatus.zenzai(enabled: NativeCore.shared.zenzaiEnabled, suspension: ZenzaiModel.shared.suspension,
+                                            ready: ZenzaiModel.shared.isReady, busy: ZenzaiModel.shared.isBusy)
+        let status = InputMenuStatus.lines(zenzai: zenzai, learningPaused: NativeCore.shared.learningPaused)
+        for line in status {
+            let action: Selector?
+            switch line.action {
+            case .none: action = nil
+            case .resumeZenzai: action = #selector(resumeZenzai(_:))
+            case .resumeLearning: action = #selector(toggleLearningPause(_:))
+            }
+            menu.addItem(withTitle: line.title, action: action, keyEquivalent: "")
+        }
+        if !status.isEmpty { menu.addItem(.separator()) }
         // メニューを開いたとき、前の確認から 24 時間たっていれば裏で確認する (OFF のときは何もしない。メニューは待たせない)
         UpdateManager.shared.checkIfDue()
-        // 新しい版が見つかっていれば先頭に出す (選ぶと確認のダイアログ。自動では入れない)
+        // 新しい版が見つかっていれば上のほうに出す (選ぶと確認のダイアログ。自動では入れない)
         if let offer = UpdateManager.shared.offer {
             menu.addItem(withTitle: "新しい版があります (v\(offer.version))…", action: #selector(startUpdate(_:)), keyEquivalent: "")
             menu.addItem(.separator())
@@ -433,7 +447,12 @@ final class MeltypeInputController: IMKInputController {
         // 画面は別のアプリ「Meltype 辞書」で開く。ユーザー辞書・専門用語集の一覧・登録・編集・削除もそこで行う
         menu.addItem(withTitle: "設定・辞書…", action: #selector(openDictionaryManager(_:)), keyEquivalent: "")
         menu.addItem(withTitle: "選択中の文字をユーザー辞書に登録…", action: #selector(registerWord(_:)), keyEquivalent: "")
-        menu.addItem(withTitle: "辞書の登録提案の履歴を消去", action: #selector(clearSuggestions(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: "絵文字と記号…", action: #selector(openCharacterPalette(_:)), keyEquivalent: "")
+        if NativeCore.shared.supportsLearningPause {
+            let pauseToggle = menu.addItem(withTitle: "学習を一時停止", action: #selector(toggleLearningPause(_:)), keyEquivalent: "")
+            pauseToggle.state = NativeCore.shared.learningPaused ? .on : .off
+        }
+        menu.addItem(withTitle: "辞書の登録提案の履歴を消去…", action: #selector(clearSuggestions(_:)), keyEquivalent: "")
         menu.addItem(withTitle: "学習データをすべて消去…", action: #selector(clearLearningData(_:)), keyEquivalent: "")
         let updateToggle = menu.addItem(withTitle: "更新を確認する", action: #selector(toggleUpdateCheck(_:)), keyEquivalent: "")
         updateToggle.state = UpdateManager.shared.isEnabled ? .on : .off
@@ -454,6 +473,21 @@ final class MeltypeInputController: IMKInputController {
             NSApp.activate(ignoringOtherApps: true)
             failure.runModal()
         }
+    }
+
+    /// 遅さで休んでいる Zenzai を、待たずに戻す。
+    @objc private func resumeZenzai(_ sender: Any?) {
+        MeltypeConverter.shared.resumeZenzaiNow()
+    }
+
+    /// 「学習を一時停止」の ON/OFF。すべての入力欄に効く。保存しないので、Meltype を起動し直すと OFF に戻る。
+    @objc private func toggleLearningPause(_ sender: Any?) {
+        NativeCore.shared.setLearningPaused(!NativeCore.shared.learningPaused)
+    }
+
+    /// macOS の「絵文字と記号」(文字ビューア) を開く。
+    @objc private func openCharacterPalette(_ sender: Any?) {
+        NSApp.orderFrontCharacterPalette(nil)
     }
 
     @objc private func startUpdate(_ sender: Any?) {
@@ -517,8 +551,18 @@ final class MeltypeInputController: IMKInputController {
         )
     }
 
+    /// 登録提案の履歴を消す (確認あり)。
     @objc private func clearSuggestions(_ sender: Any?) {
         SuggestionPanel.shared.hide()
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "辞書の登録提案の履歴を消去しますか？"
+        alert.informativeText = "登録の提案と、提案のために数えた回数、「登録しない」にした記録を消します。元に戻せません。ユーザー辞書と変換の学習は消えません。"
+        // 取り消せない操作なので、Return で押される先頭のボタンはキャンセルにする。
+        alert.addButton(withTitle: "キャンセル")
+        alert.addButton(withTitle: "消去")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertSecondButtonReturn else { return }
         NativeCore.shared.clearSuggestions(session)
     }
 
@@ -593,8 +637,11 @@ final class MeltypeInputController: IMKInputController {
                 self.isRegisteringWord = false
                 guard let reading else { return }
                 // osascript のダイアログは、渡した文字の濁点を分けた形 (こ + U+3099) で返す (実機で確かめた)。登録の検証は合成した形だけを通すので、そろえてから登録する。
-                if let error = NativeCore.shared.addUserWord(self.session, reading: QuickAddWord.normalized(reading), word: QuickAddWord.normalized(word)) {
+                let registered = QuickAddWord.normalized(word)
+                if let error = NativeCore.shared.addUserWord(self.session, reading: QuickAddWord.normalized(reading), word: registered) {
                     self.showSelectionError(error)
+                } else if let client = self.client() as? IMKTextInput {
+                    SuggestionHint.shared.show(QuickAddWord.registeredMessage(word: registered), near: client)
                 }
             }
         }
