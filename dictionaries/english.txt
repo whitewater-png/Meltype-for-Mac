@@ -284,3 +284,13 @@ lan laos lagos
 
 # --- 〜info のうち、頭の子音が残って hうぃんふぉ・hいんふぉ になっていた語 (本家 #3535。要件 127。info 単独は いんふぉ のまま。英字にするかは人が決める) ---
 hwinfo hyinfo
+# --- 小文字で打つ略語・製品名 (要件 169。vtuber → vつべr・isbn → isbん のように割れていた) ---
+# loanwords.txt・brands.txt の英字の語のうち、ローマ字として読み切れないものから、日本語の入力と 1 打鍵の打ち間違いの補正を壊さないと測れた語だけ
+# 入れない: nhk・rss・cgi・ntt・faq・dna・sos・toeic など (nhkasu → ぬかす・kucgi → くち・arufaqbetto → あるふぁべっと のような打ち間違いの補正が効かなくなる)、
+# diy・qanon・osint・pfas・ldap・hazkey・epg・mnp・pnp (語のつなぎ目の打ち間違い demoqanone → でもあのね・nihonjinmnppoi → にほんじんっぽい が直らなくなる)、
+# topix・ajax・pix (っ を xtu と打つ topixtukusu → とぴっくす が壊れる)、tel (見出しでない Tel, は てl、 のまま、という決まり)
+elecom logicool azookey mozkey isdn isbn ielts activex upsert amoled eeprom eof eprom winrar weblio
+ubereats apec fft ftth mvno lng llc aiff atm adv avif oled qol kddi covid
+cdn cmos jasrac gnp stuffit directx dll vtuber youtuber vtol vod voip vdi vpe vsop
+bcc bbc byod ppv fdd unicef uhf usmca uwb ramdac tnt toefl netbios haccp paas
+posix
