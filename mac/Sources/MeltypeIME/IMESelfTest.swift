@@ -849,5 +849,33 @@ enum IMESelfTest {
               && CompanionBridgeLogic.effectiveModeName(appKind: .disabled, currentMode: "jp", kanaInput: false, romanModeID: "roman") == "disabled"
               && CompanionBridgeLogic.effectiveModeName(appKind: .general, currentMode: "jp", kanaInput: true, romanModeID: "roman") == "kana",
               "実効モード名の分類")
+
+        // 要件 161 (U4・U14・K80): 意味パネルの即表示デバウンスと注釈 (view.notes) 結合・デコード互換
+        check(AnnotationContent.showDelay > 0 && AnnotationContent.showDelay <= 0.2, "極小デバウンス (0 < showDelay <= 0.2s)")
+        check(AnnotationContent.selectedNote(notes: nil, selectedIndex: 0) == nil, "notes が nil なら nil")
+        check(AnnotationContent.selectedNote(notes: ["英訳", nil, "  "], selectedIndex: 0) == "英訳", "選択位置の注釈を返す")
+        check(AnnotationContent.selectedNote(notes: ["英訳", nil, "  "], selectedIndex: 1) == nil, "注釈が nil の位置は nil")
+        check(AnnotationContent.selectedNote(notes: ["英訳", nil, "  "], selectedIndex: 2) == nil, "空白だけの注釈は nil")
+        check(AnnotationContent.selectedNote(notes: ["英訳"], selectedIndex: 5) == nil, "範囲外の index は nil")
+        check(AnnotationContent.selectedNote(notes: ["英訳"], selectedIndex: -1) == nil, "負の index は nil")
+        check(AnnotationContent.compose(note: nil, meaning: nil) == nil, "両方空なら nil")
+        check(AnnotationContent.compose(note: "全角", meaning: nil) == "全角", "注釈のみ")
+        check(AnnotationContent.compose(note: nil, meaning: "川を渡る構造物") == "川を渡る構造物", "意味のみ")
+        check(AnnotationContent.compose(note: "英訳", meaning: "複雑な") == "英訳\n複雑な", "注釈と意味を 2 行に結合")
+        check(AnnotationContent.compose(note: "英訳", meaning: "英訳") == "英訳", "完全一致の重複は 1 つにまとめる")
+        check(AnnotationContent.compose(note: "英訳", meaning: "英訳: complex") == "英訳: complex", "先頭一致の重複も 1 つにまとめる")
+        check(AnnotationContent.compose(note: "英訳", meaning: "英訳：complex") == "英訳：complex", "全角コロン先頭一致の重複もまとめる")
+        check(AnnotationContent.cacheKey(selectedIndex: 0, note: nil, meaning: nil, dictionaryWord: nil) == nil, "表示内容無しなら key は nil")
+        let keyA = AnnotationContent.cacheKey(selectedIndex: 0, note: "英訳", meaning: nil, dictionaryWord: "bridge")
+        let keyB = AnnotationContent.cacheKey(selectedIndex: 0, note: nil, meaning: nil, dictionaryWord: "bridge")
+        let keyC = AnnotationContent.cacheKey(selectedIndex: 0, note: "a|m:b", meaning: nil, dictionaryWord: nil)
+        let keyD = AnnotationContent.cacheKey(selectedIndex: 0, note: "a", meaning: "b", dictionaryWord: nil)
+        check(keyA != nil && keyB != nil && keyA != keyB && keyC != keyD, "CacheKey が note の有無・区切り記号で衝突しない")
+        let jsonWithNotes = #"{"text":"橋","converting":true,"selectedIndex":1,"selectedClause":0,"hint":"","candidates":["橋","bridge"],"clauses":["橋"],"meaning":null,"predictions":[],"selectedPrediction":-1,"notes":[null,"英訳"]}"#
+        let viewWithNotes = try? JSONDecoder().decode(CompositionView.self, from: Data(jsonWithNotes.utf8))
+        check(viewWithNotes != nil && AnnotationContent.selectedNote(in: viewWithNotes!) == "英訳", "notes 付き JSON をデコードして注釈を取れる")
+        let jsonWithoutNotes = #"{"text":"橋","converting":true,"selectedIndex":0,"selectedClause":0,"hint":"","candidates":["橋"],"clauses":["橋"],"meaning":"川を渡る","predictions":[],"selectedPrediction":-1}"#
+        let viewWithoutNotes = try? JSONDecoder().decode(CompositionView.self, from: Data(jsonWithoutNotes.utf8))
+        check(viewWithoutNotes != nil && viewWithoutNotes?.notes == nil && AnnotationContent.selectedNote(in: viewWithoutNotes!) == nil, "notes なしの旧 JSON も後方互換で読める")
     }
 }
