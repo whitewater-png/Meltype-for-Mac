@@ -31,7 +31,7 @@ scope: core
 - 同梱の一覧に無い語 (macOS のスペルチェッカーだけが知っている語)。
 
 ## 残る形
-- `usershanai` (usersはない)・`usershakaite`・`usershatsukau` は、しゃない (社内)・しゃかい・しゃつ とも読めるので、main と同じ userしゃない などのまま。
+- は の後ろが い・か・こ・つ・ない・どう などで始まる形 (`usershaii` = usersはいい、`usershakantan`、`usershakoko`、`usershatsukau`、`usershanai`、`usershadou`) は、しゃい・しゃか・しゃこ・しゃつ・しゃない・しゃどう とも読めるので、main と同じ userしゃいい などのまま。10 語 × 続き 40 種で、分かれたのは 180/400 (main は 0/400。査読員の測定)。
 - `eventshajitsu` (event写実) のように、同梱の一覧に無い しゃ の語は eventsはじつ になる。
 - 英単語 + は とも、カタカナ語 + しゃ とも読める形は、英単語 + は になる: `aromasha` → aromasは、`thisha` → thisは、`baresha` → baresは。同じ形の後ろに しゃわー・しゃしん などが続けば日本語のまま。
 - 人名の `marsha` は marsは になる (一覧に無い名前)。
@@ -60,12 +60,12 @@ scope: core
 - 測る道具は一時フォルダーで使い、リポジトリに入れていない。
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [ ] 正解表 `eval/cases/english-particles-175.tsv`
-- [ ] 英単語 + 助詞の 3 万問で、main より悪くなった問題 0。`は` が 96% 以上、で・です が 96% 以上
-- [ ] 守る日本語 (読み + しゃ・ちゃ・っで の約 10 万通りと、その打ち間違い・つなぎ目) で、main でかなだけだった入力の変化を数え、残すものは残る形に書く
-- [ ] `tools/eval-compare.sh` の broken 0、境界例 light の日本語の損失 0
-- [ ] Core のテスト全件通過、`mac/build.sh --no-install` と自己テスト
-- [ ] 独立した査読で、止める・直すの指摘が 0
+- [x] 正解表 `eval/cases/english-particles-175.tsv`
+- [x] 英単語 + 助詞の 3 万問で、main より悪くなった問題 0。`は` が 96% 以上、で・です が 96% 以上
+- [x] 守る日本語 (読み + しゃ・ちゃ・っで の約 10 万通りと、その打ち間違い・つなぎ目) で、main でかなだけだった入力の変化を数え、残すものは残る形に書く
+- [x] `tools/eval-compare.sh` の broken 0、境界例 light の日本語の損失 0
+- [x] Core のテスト全件通過、`mac/build.sh --no-install` と自己テスト
+- [x] 独立した査読で、止める・直すの指摘が 0
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 - [ ] TextEdit: `kyouhausershaooi` + Enter → 今日はusersは多い (漢字になってもよい)
@@ -82,3 +82,4 @@ scope: core
 - 査読 1 周目: 止める 2 (`koredemodeshaberu`・`comichan` などが割れる)・直す 5 (URL の中・`publicharts`・カスタム表・人名・文書)。1 回割って終わりの作りをやめ、打つたびに続きを見て決め直す作りにした。直す途中で `hissha` (筆者) が割れるのも見つけて直した
 - 査読 2 周目: 止める 2 (`eventshashin` が割れる・`panichan` が割れたまま)・直す 2 (Shift+↓ の後の見え方・は の数字の書き方)。直して測り直した
 - 査読 3 周目: 止める 1 (一覧の外の `usershakaijin`・`eventshashinshuu` が割れる)・直す 1。3 周で指摘 0 に届かなかったので、CLAUDE.md §5 により PR の前で止めた。「案 A に直して、aromasha の類は例外として認めて、もう 1 周の査読で指摘が無ければ PR にしてもいい?」と聞き、リョウさんの返事は「OK, 進めて」(2026-12-28)
+- 査読 4 周目: 止める 0・直す 0。最後の版の検証: Core 2094/2094、broken 0 / fixed 13、境界例 light の変化 0、自己テスト 381 / 449 件
