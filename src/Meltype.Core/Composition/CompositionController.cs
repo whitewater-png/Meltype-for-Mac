@@ -2778,7 +2778,7 @@ public sealed partial class CompositionController
             var learned = _options.History?.Get(clauses[i].Reading);
             if (i == 0 && learned is not null && follower?.PrefersLearned(learned) == false) learned = null;
             // 数字のすぐ後ろの数えることば (10|枚) には、同じ読みで覚えた別の字 (まい → 舞) を使わない。候補の 2 番目に残す (要件 155)
-            var yielded = learned is not null && WordAfterNumber.Yields(clauses[i].Reading, clauses[i].Text, learned) && !WordAfterNumber.StartsWithPersonName(kana[start..]) && LearnedYieldsAfter(_typedBefore + kana[..start]) ? learned : null;
+            var yielded = learned is not null && WordAfterNumber.Yields(clauses[i].Reading, clauses[i].Text, learned) && !WordAfterNumber.StartsWithPersonName(clauses[i].Reading) && !WordAfterNumber.StartsWithPersonName(kana[start..]) && LearnedYieldsAfter(_typedBefore + kana[..start]) ? learned : null;
             if (yielded is not null) learned = null;
             var preferred = math ?? _options.ContextRules?.Choose(clauses[i].Reading, surrounding) ?? learned;
             // 変換エンジンは、文節が「から」だけだと記号 (～) にしてしまう。記号だけの変換結果は、ひらがなの後ろに回す。
