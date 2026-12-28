@@ -45,6 +45,9 @@ NativeCore.shared.initialize()
 // Zenzai (ニューラル変換) のモデル。設定が ON のときだけ、必要なら取得する (既定 OFF のあいだは通信しない)。
 ZenzaiModel.shared.start()
 
+// 変換エンジンの辞書を、最初のキーより先に読んでおく (要件 167)。起動の処理が落ち着いてから 1 回だけ。先に打ち始めていれば何もしない。
+DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MeltypeConverter.shared.warmUpIfUnused() }
+
 // 新しい版の確認 (既定 ON。起動 5 分後から、24 時間に 1 回。OFF のときは通信しない)。
 UpdateManager.shared.start()
 

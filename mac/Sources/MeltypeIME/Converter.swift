@@ -163,13 +163,22 @@ final class MeltypeConverter {
             return cached
         }
         let filtered = rawMainResults(for: hiragana, context: context, rightContext: rightContext)
-        if resultCacheOrder.count >= MeltypeConverter.resultCacheLimit {
-            resultCache.removeValue(forKey: resultCacheOrder.removeFirst())
-        }
-        resultCacheOrder.append(key)
-        resultCache[key] = filtered
+        store(filtered, key: key)
         return filtered
     }
+
+    private func store(_ results: [Candidate], key: String) {
+        if resultCache.updateValue(results, forKey: key) != nil { return }
+        resultCacheOrder.append(key)
+        if resultCacheOrder.count > MeltypeConverter.resultCacheLimit {
+            resultCache.removeValue(forKey: resultCacheOrder.removeFirst())
+        }
+    }
+
+    /// 予測の要求の答えに入っているふつうの変換結果を、同じ読みのライブ変換に使い回すか (要件 167)。計測が、使い回さない動きと比べるときだけ false にする。
+    var sharesPredictionResults = true
+    /// 使い回す読みの長さの下限 (Core がライブ変換を始める長さと同じ)。
+    private static let sharedReadingLength = 4
 
     /// Zenzai の推論の始まりと終わりを、連携のブリッジへ伝える (文字は渡さない)。
     var onZenzaiInferring: ((Bool) -> Void)?
@@ -231,6 +240,19 @@ final class MeltypeConverter {
     private var lastRequestAt = Date.distantPast
     /// 先読みは、最後の変換要求からこの時間 (秒) 以上たっているときだけ (入力の無いとき)。
     private static let zenzaiIdleSeconds = 1.5
+
+    /// 起動のあと、まだ 1 回も変換していなければ、辞書を読む最初の 1 回を先に済ませる (要件 167)。変換エンジンは最初の変換で辞書を読むので、
+    /// そのままだと最初のキーが待つ。1 回でも変換の要求が来ていれば何もしない (打っている途中の組版に触らない)。
+    /// Zenzai の設定に関係なく、Zenzai なしの要求だけをする (Zenzai の lattice を作らない。要件 061)。メインスレッドから呼ぶ。
+    func warmUpIfUnused() {
+        guard lastRequestAt == .distantPast else { return }
+        _ = predictions(for: "あ")
+        endComposition()
+        clearCaches()
+        predictionCandidates.removeAll()
+        // 利用者の変換ではないので、Zenzai の先読み (最後の要求から間が空くのを待つ) を遅らせない
+        lastRequestAt = .distantPast
+    }
 
     /// Zenzai の準備ができたあと、モデルの読み込み (数百 ms〜数秒、最初の 1 回) を、入力の無いときに先に済ませる。
     /// 読み込みはメインスレッドで起きる (KanaKanjiConverter はスレッドセーフではない) ので、最初のキーの変換で起きると、そのキーが待たされる。
@@ -338,11 +360,14 @@ final class MeltypeConverter {
         var composing = ComposingText()
         composing.insertAtCursorPosition(hiragana, inputStyle: .direct)
         let results = requestCandidates(composing, reading: hiragana, context: context, rightContext: rightContext)
-        let count = hiragana.count
-        // 入力 (ひらがな) をすべて使った候補だけ (.direct で入れたので、入力の文字数 = ひらがなの文字数)
-        let filtered = results.mainResults.filter { $0.composingCount == .inputCount(count) || $0.composingCount == .surfaceCount(count) }
+        let filtered = Self.wholeResults(results, count: hiragana.count)
         remember(filtered, for: hiragana)
         return filtered
+    }
+
+    /// 入力 (ひらがな) をすべて使った候補だけ (.direct で入れたので、入力の文字数 = ひらがなの文字数)
+    private static func wholeResults(_ results: ConversionResult, count: Int) -> [Candidate] {
+        results.mainResults.filter { $0.composingCount == .inputCount(count) || $0.composingCount == .surfaceCount(count) }
     }
 
     /// azooKey の学習データ (メモリ上と学習のファイル) をすべて消す (メインスレッドから呼ぶ)。azooKey 側のユーザー辞書は消さない。
@@ -423,6 +448,14 @@ final class MeltypeConverter {
         var composing = ComposingText()
         composing.insertAtCursorPosition(hiragana, inputStyle: .direct)
         let results = requestCandidates(composing, reading: hiragana, context: nil, prediction: true)
+        // Core は 1 キーのうちに、同じ読みを予測 → ライブ変換の順で頼む。azooKey は予測 (.manualMix) を mainResults に混ぜないので、Zenzai を使わないときは、
+        // ここの変換結果を覚えておいて 2 回目の要求を省く (要件 167)。Zenzai を使うときは答えが違うので使わない (鍵も別)。
+        // 次の 2 つは除く。差分変換の答えが、それまでの打ち方で変わるため (要件 167 の査読で見つかった。どちらも第一候補は同じ):
+        // 数字の入った読み (1234 の 3 番目以降) と、3 文字までの読み (「にも」と打って消し、「にい」と打ったときの 13 番目以降)。
+        // Core のライブ変換は 4 文字からなので、短い読みを除いても、省ける要求はほとんど減らない。
+        if sharesPredictionResults, !zenzaiActive, hiragana.count >= Self.sharedReadingLength, !hiragana.contains(where: \.isNumber) {
+            store(Self.wholeResults(results, count: hiragana.count), key: hiragana)
+        }
         var seen = Set<String>()
         var list: [String] = []
         var candidates: [String: Candidate] = [:]
