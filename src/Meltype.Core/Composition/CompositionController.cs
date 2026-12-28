@@ -309,6 +309,9 @@ public sealed class CompositionOptions
     /// </summary>
     public Func<bool> AlphanumericKeyStartsAsTyped { get; init; } = () => false;
 
+    /// <summary>すべて小文字で打った英語の固有名詞を正しい大文字・小文字に自動で整えるか (設定、要件 162)。既定は OFF。</summary>
+    public Func<bool> ProperNounAutoCase { get; init; } = () => false;
+
     /// <summary>確定するときに、日本語と英単語の間に半角スペースを入れるか (設定)。</summary>
     public Func<bool> SpaceAroundEnglish { get; init; } = () => false;
 
@@ -506,6 +509,9 @@ public sealed partial class CompositionController
         _text.Braces = () => _options.Braces();
         _text.ZSymbolConversion = () => _options.ZSymbolConversion();
         _text.SlashAsNakaguro = () => _options.SlashAsNakaguro();
+        _text.ProperNounAutoCase = () => _options.ProperNounAutoCase();
+        _text.QuoteContext = () => PrecedingForConversion;
+        _text.TrailingContext = () => SuffixText;
     }
 
     /// <summary>変換ボックスに入力中か、英数状態で打ち始めの語を判定中か。</summary>
@@ -1309,7 +1315,13 @@ public sealed partial class CompositionController
                     var text = FixEnglishTypo(_text.RenderSegments(final: true, _options.LiveConversion() ? CommitBeforeEnglish : null));
                     CommitText(TakeFixedClauses() + text + SuffixText + " ", english: !SuffixHasJapanese, _text.TypedRaw, ChosenByUser(clausesInUse: false), hasEnglish: true, hasJapanese: SuffixHasJapanese || _text.Segments(final: true).Any(s => !s.IsEnglish), SegmentRaws(converting: false));
                 }
-                else if (_text.Mode == DisplayMode.Auto && _detector.IsEnglishAtWordEnd(_text.Raw, _options.Level())) CommitText(TakeFixedClauses() + FixEnglishTypo(_text.Raw) + SuffixText + " ", english: !SuffixHasJapanese, _text.Raw, ChosenByUser(clausesInUse: false), hasEnglish: true, hasJapanese: SuffixHasJapanese);
+                else if (_text.Mode == DisplayMode.Auto && _detector.IsEnglishAtWordEnd(_text.Raw, _options.Level()))
+                {
+                    var word = _options.ProperNounAutoCase()
+                        ? ProperNounCase.Apply(_text.Raw, _detector.ProperNouns, PrecedingForConversion, null, SuffixText.Length > 0 ? SuffixText : null)
+                        : _text.Raw;
+                    CommitText(TakeFixedClauses() + FixEnglishTypo(word) + SuffixText + " ", english: !SuffixHasJapanese, _text.Raw, ChosenByUser(clausesInUse: false), hasEnglish: true, hasJapanese: SuffixHasJapanese);
+                }
                 else
                 {
                     // Space で変換した = 語の後に空白を打とうとした、とも取れる (確定し直して英語にするときに空白を足す)。
@@ -2209,12 +2221,29 @@ public sealed partial class CompositionController
         TrimToFixedClauses();
         var clauses = new List<Clause>();
         var segments = _text.ConversionSegments();
+        var autoCase = _options.ProperNounAutoCase();
+        var caseState = autoCase ? ProperNounCase.ContextState.From(PrecedingForConversion) : default;
+        var trailingAfter = autoCase && SuffixText.Length > 0 ? SuffixText : null;
         for (var s = 0; s < segments.Count; s++)
         {
             var segment = segments[s];
             if (segment.IsEnglish)
             {
-                var english = EnglishCandidates(segment.Raw);
+                string? preferred = null;
+                if (autoCase)
+                {
+                    if (!segment.Protected && !segment.FileName)
+                    {
+                        var afterInComp = CompositionText.NextSegmentPreview(segments, s, trailingAfter);
+                        var recased = ProperNounCase.Apply(segment.Raw, _detector.ProperNouns, ref caseState, afterInComp.AsSpan());
+                        if (recased != segment.Raw) preferred = recased;
+                    }
+                    else
+                    {
+                        caseState.Advance(segment.Raw.AsSpan());
+                    }
+                }
+                var english = EnglishCandidates(segment.Raw, preferred);
                 var romaji = RomajiCandidates(segment.Raw);
                 clauses.Add(new Clause(segment.Raw, true, preferJapanese && romaji.Count > 0
                     ? Distinct([.. romaji, .. english])
@@ -2246,6 +2275,7 @@ public sealed partial class CompositionController
                 AddOldKana(clause);
                 AddTranslations(clause);
                 AddRawCandidates(clause);
+                if (autoCase) caseState.Advance(clause.Text.AsSpan());
             }
             clauses.AddRange(japanese);
         }
@@ -3514,12 +3544,12 @@ public sealed partial class CompositionController
     /// </summary>
     private static bool IsDateTimeChoice(Clause clause) => clause.DateTimeTexts?.Contains(clause.Text) == true;
 
-    /// <summary>英語の文節の候補: 打ったまま → 固有名詞の正しい形 (GitHub) → 先頭だけ大文字 → すべて大文字 → 全角。</summary>
-    private List<string> EnglishCandidates(string raw)
+    /// <summary>英語の文節の候補: (自動補正があれば補正後 →) 打ったまま → 固有名詞の正しい形 (GitHub) → 先頭だけ大文字 → すべて大文字 → 全角。</summary>
+    private List<string> EnglishCandidates(string raw, string? preferred = null)
     {
         var lower = raw.ToLowerInvariant();
         var capitalized = raw.Length > 0 ? char.ToUpperInvariant(raw[0]) + raw[1..] : raw;
-        return Distinct(raw, _detector.ProperNouns.Canonical(lower), capitalized, raw.ToUpperInvariant(), CompositionText.ToFullWidth(raw));
+        return Distinct(preferred, raw, _detector.ProperNouns.Canonical(lower), capitalized, raw.ToUpperInvariant(), CompositionText.ToFullWidth(raw));
     }
 
     /// <summary>選んでいる候補の意味: 日本語の意味 (ウィクショナリー)、無ければ英訳 (JMdict)。</summary>

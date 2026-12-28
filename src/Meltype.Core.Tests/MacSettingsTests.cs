@@ -117,7 +117,7 @@ internal static class MacSettingsTests
         var expected = string.Join(" / ", new[]
         {
             "変換の基本: LiveConversion Zenzai InputStyle CustomRomajiTable Prediction PredictionMinLength DownSelectsPrediction ContinueAfterConversion",
-            "英語と日本語の判定: DetectionLevel KanaInJapaneseMode KeepEnglishNameAfterEnglish DoubleSpaceToJapanese SpaceAroundEnglish ContextualLearning AutoCorrectAfterCommit CorrectTypos LaughterAfterKana",
+            "英語と日本語の判定: DetectionLevel KanaInJapaneseMode KeepEnglishNameAfterEnglish DoubleSpaceToJapanese SpaceAroundEnglish ContextualLearning AutoCorrectAfterCommit CorrectTypos LaughterAfterKana ProperNounAutoCase",
             "キー操作: TokMode TabConversion TabGridCandidates DeleteClauseOnBackspace ShiftEnterNewline EscStepsBack EnterCommitsAsShown AlphanumericKeyStartsAsTyped TypeDigitsAfterConversion ToggleLastWordCtrlKeys",
             "記号・句読点: Punctuation SymbolWidth FullWidthSymbols Parentheses Braces ZSymbolConversion SlashAsNakaguro",
             "候補に出すもの: TranslationCandidates CalculatorCandidates ConsonantAbbreviations ClipboardCandidates ShowCandidateMeanings",

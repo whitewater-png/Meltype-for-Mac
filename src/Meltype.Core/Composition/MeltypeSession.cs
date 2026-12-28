@@ -257,6 +257,7 @@ public sealed class MeltypeSession
             EscStepsBack = () => shared.Current.EscStepsBack,
             EnterCommitsAsShown = () => shared.Current.EnterCommitsAsShown,
             AlphanumericKeyStartsAsTyped = () => shared.Current.AlphanumericKeyStartsAsTyped,
+            ProperNounAutoCase = () => shared.Current.ProperNounAutoCase,
             TranslationHistory = TranslationHistory.Shared(AppPaths.TranslationHistoryFile),
         };
         return session = new MeltypeSession(detector, converter, options, () => shared.Current, clipboard) { ReadingProvider = reader };
