@@ -192,6 +192,24 @@ public static unsafe class Exports
     }
 
     /// <summary>
+    /// 少し待ってまとめている学習データの保存を、今書く (要件 166)。入力欄を離れるときと、終了の合図を受けたときに Swift が呼ぶ。
+    /// どのスレッドからでも呼べる。関数を足しただけなので、FFI の版数は変えない (古い本体には無い)。
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_flush_learning")]
+    public static void FlushLearning()
+    {
+        try
+        {
+            // データフォルダーが消されたあと (アンインストールでデータも消したとき) に、作り直して書かない
+            if (Directory.Exists(Config.AppPaths.DataDirectory)) LearningData.Flush();
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log.Warn($"学習データの保存をまとめて書けませんでした: {ex.Message}");
+        }
+    }
+
+    /// <summary>
     /// 学習データ (変換・登録提案・英語/日本語・英訳・ユーザーモデル) をすべて消す。ユーザー辞書と設定は消さない。
     /// メモリ上の共有インスタンスも空にする。全部消せたら 1、一部でも失敗したら 0 (失敗はログに残る)。
     /// </summary>

@@ -334,6 +334,7 @@ final class MeltypeInputController: IMKInputController {
         meaningKey = nil
         Self.trace("deactivateServer bundle=\(bundleID ?? "nil")")
         commitComposition(sender)
+        LearningFlush.flushInBackground()
         hideCandidateWindows()
         SuggestionHint.misspelling.hide()
         AnnotationPanel.shared.hide()
