@@ -57,9 +57,9 @@ scope: docs (第 1 段) / swift (第 2 段。実機必須)
 - コードのコメント (`InputController.swift`・`NativeCore.swift` の「英数から始める」) は、第 2 段で直す。第 2 段をしないと決まったら、コメントだけの PR で直す。
 
 完成条件:
-- [ ] `grep -nE "英数( \(直接入力\))? ?から|覚えていないアプリは英数" README.md mac/README.md docs/USAGE.md docs/HOST_COMPAT.md` で当たる行が無い (直す前は 4 行が当たる)
-- [ ] `git diff origin/main --stat -- src mac/Sources mac/build.sh eval tools` が空 (コード・正解表・道具は変えない)
-- [ ] Core のテストが全件通る
+- [x] `grep -nE "英数( \(直接入力\))? ?から|覚えていないアプリは英数" README.md mac/README.md docs/USAGE.md docs/HOST_COMPAT.md` で当たる行が無い (直す前は 4 行が当たる)
+- [x] `git diff origin/main --stat -- src mac/Sources mac/build.sh eval tools` が空 (コード・正解表・道具は変えない)
+- [x] Core のテストが全件通る (2063/2063)
 
 ### 第 2 段: 起動し直した直後もそろえる (後で。別の PR)
 1. コード系アプリで覚えたモードが無いとき、`setApp` の後に、直前に当てていたモード (`currentMode ?? currentInputSourceID()`) をもう一度当てる。`selectMode` は呼ばない。当てられないとき (モードが分からない・Meltype の日本語でも英数でもない) は、今までどおり本体も `currentMode` も英数のままにする。
