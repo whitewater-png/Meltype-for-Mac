@@ -449,7 +449,7 @@ public sealed class CompositionText
             var stem = string.Concat(_units.Skip(k).Take(_units.Count - 1 - k).Select(u => u.Kana));
             if (_detector.IsJapaneseReading(stem) || _detector.IsJapaneseReading(stem + _units[^1].Kana)) return;
             // 日本語のすぐ後ろなら、助詞の後ろ (きょうは|users) だけ (ひ|metes は割らない)
-            if ((k == start || CompositionDetector.EndsWithParticleKana(_units[k - 1].Kana)) && IsEnglishBeforeHa(k, last)) english = k;
+            if ((k == start || CompositionDetector.EndsWithParticleKana(_units[k - 1].Kana)) && IsEnglishBeforeHa(k, _units.Count - 1, last)) english = k;
             // 活用した日本語の途中 (な|が|metes の ながめて) も割らない
             else if (_detector.IsInflectedJapanese(_units, k, _units.Count - 1)) return;
         }
@@ -466,6 +466,8 @@ public sealed class CompositionText
             if (_units[i].Raw != "ha" || _units[i - 1] is not { Raw: "s" or "c" } consonant || consonant.Kana != consonant.Raw) continue;
             var rest = consonant.Raw + "ha" + string.Concat(_units.Skip(i + 1).TakeWhile(u => u.Raw.Length > 0 && u.Raw.All(char.IsAsciiLetterLower)).Select(u => u.Raw)) + _pending;
             if (rest.Length <= 3) return;
+            // 英単語 + は で割った所だけ戻す。略語の c と は (vc|hairu) は、別の決まりで分けてある
+            if (!Enumerable.Range(0, i - 1).Any(k => IsEnglishBeforeHa(k, i - 1, consonant.Raw))) return;
             // 〜しゃは (てんしゃは) は、しゃ で終わる日本語 + は。〜ちゃった (tonic|hatta) も日本語
             if (rest[3..].StartsWith("ha", StringComparison.Ordinal) || i + 1 < _units.Count && _units[i + 1].Kana == "っ") { JoinConsonantAndHa(i); return; }
             var joined = rest;
@@ -492,10 +494,10 @@ public sealed class CompositionText
         _units.RemoveAt(i);
     }
 
-    /// <summary>単位 i から最後の 1 つ前までに last を足した綴りが、同梱の一覧の英単語 (4 文字以上。ローマ字として読めない綴りは 3 文字以上) か。</summary>
-    private bool IsEnglishBeforeHa(int i, string last)
+    /// <summary>単位 [i, end) に last を足した綴りが、同梱の一覧の英単語 (4 文字以上。ローマ字として読めない綴りは 3 文字以上) か。</summary>
+    private bool IsEnglishBeforeHa(int i, int end, string last)
     {
-        var word = string.Concat(_units.Skip(i).Take(_units.Count - 1 - i).Select(u => u.Raw)) + last;
+        var word = string.Concat(_units.Skip(i).Take(end - i).Select(u => u.Raw)) + last;
         return word.Length >= 3 && _detector.IsBundledEnglishWord(word) &&
             (word.Length >= 4 || !_detector.Romaji.AnalyzeFragment(word[..^1]).IsValid);
     }
