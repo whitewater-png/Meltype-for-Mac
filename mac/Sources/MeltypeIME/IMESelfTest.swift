@@ -849,5 +849,41 @@ enum IMESelfTest {
               && CompanionBridgeLogic.effectiveModeName(appKind: .disabled, currentMode: "jp", kanaInput: false, romanModeID: "roman") == "disabled"
               && CompanionBridgeLogic.effectiveModeName(appKind: .general, currentMode: "jp", kanaInput: true, romanModeID: "roman") == "kana",
               "実効モード名の分類")
+
+        // 要件 160 (Q2): BenchStats・BenchReport JSON
+        check(BenchStats.percentile(sorted: [], p: 0.5) == 0, "空配列のパーセンタイルは 0")
+        check(BenchStats.percentile(sorted: [10], p: 0.95) == 10, "1 要素のパーセンタイルはその値")
+        check(BenchStats.percentile(sorted: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], p: 0.50) == 5
+              && BenchStats.percentile(sorted: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], p: 0.95) == 10
+              && BenchStats.percentile(sorted: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], p: 0.0) == 1
+              && BenchStats.percentile(sorted: [1, 2, 3], p: -0.5) == 1
+              && BenchStats.percentile(sorted: [1, 2, 3], p: 1.5) == 3
+              && BenchStats.percentile(sorted: [1, 2, 3], p: .nan) == 0
+              && BenchStats.percentile(sorted: [1, 2, 3], p: .infinity) == 0,
+              "nearest-rank パーセンタイル計算と境界・非有限値ガード")
+        let s = BenchStats.summarize([3.0, 1.0, .nan, 2.0, .infinity, 4.0])
+        check(s.mean == 2.5 && s.p50 == 2.0 && s.max == 4.0 && s.total == 10.0, "summarize の集計と非有限値除外")
+        let sEmpty = BenchStats.summarize([.nan, .infinity])
+        check(sEmpty.mean == 0 && sEmpty.total == 0, "有効値が無い summarize は 0")
+        check(BenchStats.parseJsonOption([]) == .text, "引数なしは .text")
+        check(BenchStats.parseJsonOption(["--json"]) == .jsonStdout, "--json のみは .jsonStdout")
+        check(BenchStats.parseJsonOption(["--json", "/tmp/out.json"]) == .jsonFile("/tmp/out.json"), "--json <path> は .jsonFile")
+        check(BenchStats.parseJsonOption(["--json=/tmp/out.json"]) == .jsonFile("/tmp/out.json"), "--json=<path> も .jsonFile")
+        if case .invalid = BenchStats.parseJsonOption(["--json", ""]) { check(true, "空パスは invalid") } else { check(false, "空パスは invalid") }
+        if case .invalid = BenchStats.parseJsonOption(["--json="]) { check(true, "--json= の空パスは invalid") } else { check(false, "--json= の空パスは invalid") }
+        if case .invalid = BenchStats.parseJsonOption(["--json", "--other"]) { check(true, "次がフラグなら invalid") } else { check(false, "次がフラグなら invalid") }
+        if case .invalid = BenchStats.parseJsonOption(["--jsno"]) { check(true, "未知フラグは invalid") } else { check(false, "未知フラグは invalid") }
+        if case .invalid = BenchStats.parseJsonOption(["--json", "a", "b"]) { check(true, "余剰引数は invalid") } else { check(false, "余剰引数は invalid") }
+        let sampleReport = BenchReport(
+            schemaVersion: 1,
+            converterInitMs: 12.5,
+            coldFirstKeyMs: 45.0,
+            perKey: [BenchReport.PerKeyEntry(chars: 100, mode: "new", meanMs: 2.1, p50Ms: 1.9, p95Ms: 4.5, maxMs: 8.2, totalMs: 210.0)],
+            paths: BenchReport.PathStats(allFreshMs: 5.0, changedMs: 2.0, noChangeMs: 1.0, samples: 20),
+            correctness: BenchReport.CorrectnessStats(passed: true, conversionMismatches: 0)
+        )
+        let encodedReport = sampleReport.encodedJson()
+        let decodedReport = encodedReport.flatMap { try? JSONDecoder().decode(BenchReport.self, from: Data($0.utf8)) }
+        check(decodedReport == sampleReport, "BenchReport の JSON 往復一致")
     }
 }
