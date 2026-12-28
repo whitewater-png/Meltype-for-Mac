@@ -25,6 +25,7 @@ internal static class MisspellingOtherWords155Tests
             "じゃんぷ", "じゃんぷする", "じゃんぷかっと", "とらいばる", "とらいばんど",
             "いんふるえんさー", "いんふるえんさーが", "ばずわーど", "えこーばっく", "しょるだーはっく", "どっとばっくふぁいる",
             "かすけーどぽーと", "あてさきぽーと", "どうてきぽーと", "てこぎぼーと",
+            "めーかーていしゅつ", "はいぱーじゃんぷ", "おーなーていじゅう", "ふぇりーていはく", "ゆーざーいんふるえんさー",
         })
             Assert.Equal(null, Right(reading), $"{reading}: 正しい語なので、もしかしては出さない");
     }
@@ -51,7 +52,8 @@ internal static class MisspellingOtherWords155Tests
     {
         foreach (var reading in new[] { "どらいばーるーむ", "こんでぃしょなーるい", "ていしゅうにゅう", "あぼかどをたべる", "ぱすわーど", "いんふるえんざ", "しゃんぷー", "えこばっぐ",
             "あぼかどろ", "あぼかどろー", "あぼかどろーる", "あぼかどろーすと", "あぼかどろーすとびーふ", "あぼかどろっく", "あぼかどろこもこ",
-            "あてさきほどおくりました", "あてさきほとんど", "てこぎほどはやくない", "どうてきほど", "じどうてきほど", "とうてきほど" })
+            "あてさきほどおくりました", "あてさきほとんど", "てこぎほどはやくない", "どうてきほど", "じどうてきほど", "とうてきほど",
+            "くりーみーあぼかどろーすと", "ばたーあぼかどろーる", "さーばーあぼがどろていすう" })
             Assert.Equal(null, Right(reading), reading);
     }
 
@@ -62,7 +64,7 @@ internal static class MisspellingOtherWords155Tests
         foreach (var (typed, wrongFix) in new[]
         {
             ("abogadoroteisuu", "あぼかど"), ("teishutsu", "てぃっしゅ"), ("janpu", "しゃんぷー"), ("teihaku", "てぃーばっぐ"),
-            ("abokadoro-suto", "あぼがどろ"), ("atesakihodookurimasita", "ぽーと"), ("tekogihodohayakunai", "ぼーと"),
+            ("abokadoro-suto", "あぼがどろ"), ("kuri-mi-abokadoro-suto", "くりーみあぼ"), ("atesakihodookurimasita", "ぽーと"), ("tekogihodohayakunai", "ぼーと"),
         })
         {
             var k = new CompositionTests.Keyboard();
