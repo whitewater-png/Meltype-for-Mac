@@ -98,3 +98,5 @@ holoX
 pedia protopedia protopedias wikipedias conservapedia
 # 要件 085 (本家 Issue #2621、PR #2622): uBlock。ublockwo が ublockを (大文字小文字が変わらない) だったので、正しい形で出す
 uBlock
+# 要件 163 (本家 propernouns.txt): 数値入りの技術略語・化学式 (i18n → い18ん、h2o → h2お の崩れを防ぐ) と開発固有名詞
+i18n l10n g11n m17n p13n a11y o11y k8s e2e E2EE o2o p2p b2b b2c c2c m2m w3c h2o n8n RDS Redshift
