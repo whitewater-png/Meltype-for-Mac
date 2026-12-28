@@ -261,7 +261,7 @@ Shift+Space と、設定「Tab で変換」が ON の Tab で始めた変換は�
 4. - [x] ターミナル: `gpg --version` → 打ったまま (gpg が無ければ「command not found」でよい)
 5. - [x] ターミナル: `echo x` + Space + Enter → 1 回目の Enter は確定だけで、実行されない (今までどおり。要件 145 の版では、末尾に空白が付く)
 6. - [ ] ターミナル: `ls file2` + Space + Tab → `file2` の後ろに空白が入り、続きの補完になる (2026-12-28 までに、窓も格子も出ず、空白が入ることは確認。続きの補完が始まるかは未確認)
-7. - [ ] ターミナルの Claude Code の入力欄 (送信しない): `API v2 de kaku` + Enter 1 回 → `API v2 で書く`。`plan b no hou ga ii` + Enter 1 回 → `plan b の方がいい`。`Claude Code no v2 wo tsukau` + Enter 1 回 → `Claude Code のv2 を使う` (`no` が の に変わる) (はじめの 2 つは期待どおり。3 つ目は、確定した語が後から書き換わる所をまだ見ていない)
+7. - [ ] ターミナルの Claude Code の入力欄 (送信しない): `API v2 de kaku` + Enter 1 回 → `API v2 で書く`。`plan b no hou ga ii` + Enter 1 回 → `plan b の方がいい`。`Claude Code no v2 wo tsukau` + Enter 1 回 → `Claude Code のv2 を使う` (`no` が の に変わる) (はじめの 2 つは期待どおり。3 つ目は、確定した語が後から書き換わる所を、ターミナルではまだ見ていない。「コード」扱いにしたテキストエディットでは、確定した `to` が と に替わった (要件 145 の結果))
 8. - [x] VS Code (日本語入力にしてから): `cp file1 file2` → 打ったまま
 9. - [x] テキストエディット: `plan b de iku` → `plan bで行く` (今までどおり)
 
