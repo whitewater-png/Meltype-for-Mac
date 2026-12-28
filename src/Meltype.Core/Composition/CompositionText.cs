@@ -1775,6 +1775,7 @@ public sealed class CompositionText
     {
         var adjusted = HalfWidthOpenersCore(segments);
         if (HalfWidthWikiLinks(adjusted ?? (IReadOnlyList<CompositionUnit>)_units) is { } linked) adjusted = linked;
+        if (HalfWidthMarkdownLinks(adjusted ?? (IReadOnlyList<CompositionUnit>)_units) is { } marked) adjusted = marked;
         if (HalfWidthAddressSymbols(adjusted ?? (IReadOnlyList<CompositionUnit>)_units, segments) is { } addressed) adjusted = addressed;
         return HalfWidthLeadingBang(adjusted ?? (IReadOnlyList<CompositionUnit>)_units, segments, final) is { } banged ? banged : adjusted;
     }
@@ -1899,10 +1900,70 @@ public sealed class CompositionText
             if (closing < 0) continue;
             adjusted ??= [.. units];
             foreach (var at in new[] { i, i + 1, closing, closing + 1 }) adjusted[at] = units[at] with { Kana = units[at].Raw };
+            // 埋め込み (![[画像.png]]) の ! も半角 (要件 168)
+            if (i > 0 && units[i - 1].Raw == "!") adjusted[i - 1] = units[i - 1] with { Kana = "!" };
             i = closing + 1;
         }
         return adjusted;
     }
+
+    /// <summary>
+    /// Markdown のリンク [文](行き先) と画像 ![文](行き先) は、記号を半角に、行き先を打ったままの英字にした単位の並びを返す。変えなければ null (要件 168)。
+    /// 行き先が URL・パス・見出し (#…)・拡張子のある名前と分かるときだけ (<see cref="IsLinkTarget"/>)。[kagi](kagi) は今までどおり 「かぎ」(かぎ)。
+    /// 文 ([ ] の中) は今の判定どおり (日本語はかな・漢字)。閉じていない・行き先に空白がある形も、今までどおり。
+    /// </summary>
+    private List<CompositionUnit>? HalfWidthMarkdownLinks(IReadOnlyList<CompositionUnit> units)
+    {
+        if (KanaInput) return null;
+        List<CompositionUnit>? adjusted = null;
+        for (var middle = 1; middle + 2 < units.Count; middle++)
+        {
+            if (units[middle].Raw != "]" || units[middle + 1].Raw != "(") continue;
+            var open = middle - 1;
+            while (open >= 0 && units[open].Raw is not ("[" or "]")) open--;
+            if (open < 0 || units[open].Raw != "[" || open > 0 && units[open - 1].Raw == "[") continue;
+            var target = new StringBuilder();
+            var close = middle + 2;
+            for (; close < units.Count && units[close].Raw != ")"; close++) target.Append(units[close].Raw);
+            if (close == units.Count || !IsLinkTarget(target.ToString())) continue;
+            adjusted ??= [.. units];
+            var start = open > 0 && units[open - 1].Raw == "!" ? open - 1 : open;
+            for (var at = start; at <= close; at++)
+            {
+                if (at <= open || at >= middle) adjusted[at] = units[at] with { Kana = units[at].Raw };
+            }
+            middle = close;
+        }
+        return adjusted;
+    }
+
+    /// <summary>リンクの行き先と分かる文字列か: https:// などの URL・/ ./ ../ # で始まる・半角の「名前.拡張子」(よくある拡張子・ドメインだけ)。空白と半角でない文字があれば違う。</summary>
+    private static bool IsLinkTarget(string text)
+    {
+        if (text.Length < 2 || text.Any(c => c is <= ' ' or > '~')) return false;
+        if (text[0] is '#' or '/' || text.StartsWith("./", StringComparison.Ordinal) || text.StartsWith("../", StringComparison.Ordinal)) return true;
+        if (text.IndexOf("://", StringComparison.Ordinal) > 0 || text.StartsWith("mailto:", StringComparison.Ordinal)) return true;
+        // 裸の名前 (a.png・example.com) は、後ろがよくある拡張子・ドメインのときだけ。文の区切り (kyou.hareta → きょう。はれた) を英字にしない
+        // フォルダーつき (images/a.png) は最後の部分、ドメインつき (example.com/ka) は最初の部分で見る
+        var parts = text.Split('#', '?')[0].Split('/');
+        return HasLinkSuffix(parts[0]) || HasLinkSuffix(parts[^1]);
+
+        static bool HasLinkSuffix(string name)
+        {
+            var dot = name.LastIndexOf('.');
+            return dot > 0 && char.IsAsciiLetterOrDigit(name[dot - 1]) && LinkSuffixes.Contains(name[(dot + 1)..].ToLowerInvariant());
+        }
+    }
+
+    /// <summary>
+    /// リンクの行き先の、よくある拡張子とドメイン (要件 168)。ローマ字として読み切れるもの (io・me・co・ai・go・java) は、日本語の文と見分けられないので入れない
+    /// (https:// や ./ を付ければ効く)。
+    /// </summary>
+    private static readonly HashSet<string> LinkSuffixes =
+    [
+        "md", "markdown", "txt", "pdf", "png", "jpg", "jpeg", "gif", "svg", "webp", "html", "htm", "css", "js", "ts", "tsx", "jsx", "json", "yaml", "yml", "csv", "tsv", "xml",
+        "py", "rb", "rs", "swift", "cpp", "cs", "sh", "zip", "mp3", "mp4", "mov", "wav", "docx", "xlsx", "pptx", "com", "net", "org", "jp", "dev", "app",
+    ];
 
     private List<CompositionUnit>? HalfWidthOpenersCore(IReadOnlyList<CompositionSegment> segments)
     {
