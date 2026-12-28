@@ -153,7 +153,7 @@ scope: core
 - [x] 文書: `docs/KNOWN_LIMITS.md` に、残る形を 1 行 (番号は台帳で取る)
 
 ### 実装の結果 (2026-12-27。main `c3f583d3` を取り込んだ状態)
-**実機は未確認。** 下の打鍵は、製品の本体と変換エンジンを、入力欄を通さずに動かしたもの。
+実機の結果は、チェックリストの下。ここの打鍵は、製品の本体と変換エンジンを、入力欄を通さずに動かしたもの。
 - テスト `SuffixAfterWord152Tests` 24 件。先にテストを足して、直す形の 9 件が落ち、守りが通ることを確かめてから実装した (エンジンを通さない決まりのテスト 5 件と、長い読み・前の入力が残らないことのテストは、実装の後に足した)。
 - 条件を 60 通り、1 つずつ壊すと、59 はテストが落ちる。落ちない 1 つ (長い読みの 2 つ目の区切り) は、壊しても動きが変わらない形 (査読員も同じ判断)。
 - Core の全テスト 1,983 / 1,983。`tools/eval-compare.sh` は main との比較で broken 0。`mac/build.sh --no-install` は成功。`Meltype --self-test` 293 件 PASS、`MeltypeDictionary --self-test` 318 件 PASS (本体を通す操作は飛ばした)。
@@ -164,14 +164,16 @@ scope: core
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 前提: 香坂 (こうさか)・YouTube (ゆーちゅーぶ)・阿蘇 (あそ) を登録する。Zenzai は OFF。
-- [ ] 1. TextEdit: `kousakasannha` → 打っている間も 香坂さんは。Enter で 香坂さんは
-- [ ] 2. TextEdit: `kousakasannto`・`kousakasamani` (どれも + Space、Enter) → 香坂さんと・香坂様に
-- [ ] 3. TextEdit: `yu-tyu-bubannno`・`yu-tyu-buyouno`・`yu-tyu-butyuuni` (+ Space、Enter) → YouTube版の・YouTube用の・YouTube中に
-- [ ] 4. TextEdit: `syokujitukino`・`PDFbannno` (+ Space、Enter) → 食事付きの・PDF版の
-- [ ] 5. TextEdit (今と同じ): `asosannni` (+ Space、Enter) → 阿蘇山に
-- [ ] 6. TextEdit: `kousakasannha` + Space、→ で「さんは」を選び Space → 2 番目に「山は」がある
+- [x] 1. TextEdit: `kousakasannha` → 打っている間も 香坂さんは。Enter で 香坂さんは
+- [x] 2. TextEdit: `kousakasannto`・`kousakasamani` (どれも + Space、Enter) → 香坂さんと・香坂様に
+- [x] 3. TextEdit: `yu-tyu-bubannno`・`yu-tyu-buyouno`・`yu-tyu-butyuuni` (+ Space、Enter) → YouTube版の・YouTube用の・YouTube中に
+- [x] 4. TextEdit: `syokujitukino`・`PDFbannno` (+ Space、Enter) → 食事付きの・PDF版の
+- [x] 5. TextEdit (今と同じ): `asosannni` (+ Space、Enter) → 阿蘇山に
+- [x] 6. TextEdit: `kousakasannha` + Space、→ で「さんは」を選び Space → 2 番目に「山は」がある
 - [ ] 7. Safari のフォーム・ターミナル (日本語入力中): 1 と 4
-- [ ] 8. Zenzai を ON にして 1 と 3
+- [x] 8. Zenzai を ON にして 1 と 3
+
+実機の結果 (2026-12-28): AI の画面操作 (テキストエディット、リョウさんのデータの写し、main 45aa62b4 の版)。期待と違うものは無かった。登録は写しの辞書だけ。1〜6 は、写しの設定で Zenzai を OFF、変換エンジンの学習を空にして打った。8 は普段の設定 (ON)。7 は未確認。
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - 要件 043・044・144 のテストの期待を変えないと通らない。
@@ -185,3 +187,6 @@ scope: core
 - 査読 2 周目 (同じ査読員。直した所だけ、新しい約 200 打鍵): 止める 0・直す 2・任意 4。直す 2 つ (食事付きの料金・付きで3000円 の取りこぼし、つき の一覧の書き漏れ) と、任意のうち 晩 の 1 つを反映し、数を取り直した (この最後の直しは、書いた人が打ち直して確かめた)。
 - 計測の道具・試作・打鍵の材料は、リポジトリの外の共有メモ `local_e77966fb-e81e-42e3-bb66-4af73d18ef91/152-tools/` に置いた。空のデータだけを使い、普段のデータと通信は塞いだ。
 - 計測でしていないこと: 実機の入力欄、かな入力、カスタムローマ字表、専門用語集を入れた状態、変換エンジン自身の学習が進んだ状態。
+- 2026-12-27 19:00 main に統合 (9901ef8a)。
+- 2026-12-27 リョウさん「このままでよい」: 「Netflix月で3000円」のつもりの打鍵が「Netflix付きで3000円」になる損は、そのまま受け入れる。動きは変えない。
+- 2026-12-28 8:06 に、main 45aa62b4 の版を普段の IME に入れ (リョウさん「始めてよい」)、実機で 8 項目のうち 7 を確かめた。残りは 7 (Safari のフォームとターミナル)。

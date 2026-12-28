@@ -245,21 +245,25 @@ scope: core
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 ライブ変換は ON (既定)。どの項目も、見終わったら確定せずに Esc で消す (変換の学習を増やさないため)。
-- [ ] TextEdit: `4Kmo` → 4Kも、`4Kgashitsu` + Space → 4K画質、`4Kmonita-wokau` + Space → 4Kモニターを買う
-- [ ] TextEdit: `100mmade` → 100mまで、`10msaki` + Space → 10m先、`100mijou` + Space → 100m以上、`100maruita` + Space → 100m歩いた
-- [ ] TextEdit: `1080pto` → 1080pと、`60ptaiou` + Space → 60p対応
-- [ ] TextEdit: `5Gtaiou` + Space → 5G対応、`4Kkara` → 4Kから、`4Kwomiru` + Space → 4Kを見る
-- [ ] TextEdit: `65Wijou` + Space → 65W以上、`100Vkara` → 100Vから、`2Lpettobotoru` + Space → 2Lペットボトル
-- [ ] TextEdit: `500gijou` + Space → 500g以上、`10ttorakku` + Space → 10tトラック
-- [ ] TextEdit: `100Mbpsha` → 100Mbpsは、`500mAijou` + Space → 500mA以上
-- [ ] TextEdit: `4Kmonitorwokau` + Space → 4Kmonitorを買う
-- [ ] TextEdit (変わらないこと): `5kmoyogu` + Space → 5km泳ぐ、`5kgotoshita` + Space → 5kg落とした、`100mlijou` + Space → 100ml以上
-- [ ] TextEdit (変わらないこと): `3byougo` + Space → 3秒後、`3kookutta` + Space → 3個送った
-- [ ] TextEdit (変わらないこと): `1kko`・`8ssai`・`10ppunn`・`3byou`・`5kai` → 1っこ・8っさい・10っぷん・3びょう・5かい (漢字に変わってもよい)
-- [ ] TextEdit (変わらないこと): `4kmovie`・`3dlogo`・`1Take`・`7Eleven` → 英字のまま
-- [ ] TextEdit: `8kga` → 8kが と見えたら ⌫ → 8k (見えている文字のとおりに消えること)
-- [ ] Safari のフォーム: `4Kmo` → 4Kも、`5Gtaiou` + Space → 5G対応
-- [ ] ターミナル (zsh。英数で始まるので、かなキーを押してから): `4Kmo` → 4Kも、`100mmade` → 100mまで
+- [x] TextEdit: `4Kmo` → 4Kも、`4Kgashitsu` + Space → 4K画質、`4Kmonita-wokau` + Space → 4Kモニターを買う
+- [x] TextEdit: `100mmade` → 100mまで、`10msaki` + Space → 10m先、`100mijou` + Space → 100m以上、`100maruita` + Space → 100m歩いた
+- [x] TextEdit: `1080pto` → 1080pと、`60ptaiou` + Space → 60p対応
+- [x] TextEdit: `5Gtaiou` + Space → 5G対応、`4Kkara` → 4Kから、`4Kwomiru` + Space → 4Kを見る
+- [x] TextEdit: `65Wijou` + Space → 65W以上、`100Vkara` → 100Vから、`2Lpettobotoru` + Space → 2Lペットボトル
+- [x] TextEdit: `500gijou` + Space → 500g以上、`10ttorakku` + Space → 10tトラック
+- [x] TextEdit: `100Mbpsha` → 100Mbpsは、`500mAijou` + Space → 500mA以上
+- [x] TextEdit: `4Kmonitorwokau` + Space → 4Kmonitorを買う
+- [x] TextEdit (変わらないこと): `5kmoyogu` + Space → 5km泳ぐ、`5kgotoshita` + Space → 5kg落とした、`100mlijou` + Space → 100ml以上
+- [x] TextEdit (変わらないこと): `3byougo` + Space → 3秒後、`3kookutta` + Space → 3個送った
+- [x] TextEdit (変わらないこと): `1kko`・`8ssai`・`10ppunn`・`3byou`・`5kai` → 1っこ・8っさい・10っぷん・3びょう・5かい (漢字に変わってもよい)
+- [x] TextEdit (変わらないこと): `4kmovie`・`3dlogo`・`1Take`・`7Eleven` → 英字のまま
+- [x] TextEdit: `8kga` → 8kが と見えたら ⌫ → 8k (見えている文字のとおりに消えること)
+- [ ] Safari のフォーム: `4Kmo` → 4Kも、`5Gtaiou` + Space → 5G対応 (2026-12-28: `4Kmo` は期待どおり。`5Gtaiou` も 5G対応 と出たが、Space の変換をはさまずに確定していた。下の結果)
+- [x] ターミナル (zsh。英数で始まるので、かなキーを押してから): `4Kmo` → 4Kも、`100mmade` → 100mまで
+
+実機の結果 (2026-12-28): 期待と違う字は無かった。
+- TextEdit の 13 行は、AI の画面操作 (リョウさんのデータの写し、main 45aa62b4 の版)。普段の設定 (Zenzai ON)。`10ppunn` は 10ップん、`3byou` は 3秒 と出た。どちらも前の版 (main f520a9e1) と同じ (入力欄を通さずに打ち比べた)。
+- Safari とターミナルは、リョウさんの手打ち (普段のデータ、main 4a35414e の版)。返事は「期待通りの結果です」。ただし Safari の `5Gtaiou` は、IME のログでは、7 打鍵 (文字の数と同じ) のすぐ後に確定していて、Space で変換した跡が無い。ライブ変換の字が同じなので、見える字では区別できない。Safari での Space の変換は未確認。
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - Swift の変更が要る。
@@ -299,7 +303,7 @@ scope: core
 - 速さ: 64 文字の文で 1 打鍵 0.26 ミリ秒。
 
 ## 測れていないこと
-- 実機の入力欄での表示と変換。外れの数は、Core に macOS のスペルチェッカーの答えを差し込んで測ったもの。漢字変換は、製品のコードを入力欄なしで 74 通り動かして見ただけ (Zenzai は OFF)。
+- チェックリストに無い形の、実機の入力欄での表示と変換。外れの数は、Core に macOS のスペルチェッカーの答えを差し込んで測ったもの。漢字変換は、製品のコードを入力欄なしで 74 通り動かして見ただけ (Zenzai は OFF)。
 - 標本は人が思いつく形と辞書から作ったもので、実際に打たれる割合は分からない。
 - スペルチェッカーの答えは、macOS の版と、利用者が覚えさせた綴りで変わることがある (測ったのは macOS 27.2.1 の 1 台)。
 - 正解表は同梱の一覧で測る。
@@ -318,3 +322,4 @@ scope: core
 - 2026-12-27 査読員が見ていなかった最後の直しを、別の査読員が読み直した: 止める 0・直す 2・任意 5。5Page目に・5Scoreから・4K60P録画 と、3Storeに参加 を直し、2 か所にあった同じ条件を 1 つにまとめた。
 - 2026-12-27 main f579d2fc (要件 149) を取り込み。読み直しの確認: 止める 0・直す 2 (3D cadで・HD60 Pro買った)。両方直した。
 - 2026-12-27 最後の確認: 止める 0・直す 0。
+- 2026-12-27 22:38 main に統合 (45aa62b4、PR #169)。2026-12-28 8:06 に普段の IME に入れ (リョウさん「始めてよい」)、実機で 15 項目のうち 14 を確かめた (結果はチェックリストの下)。残りは、Safari での Space の変換。

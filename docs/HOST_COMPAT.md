@@ -52,15 +52,21 @@ Meltype for Mac が、どのアプリの入力欄で何まで効くかの一覧�
 - **Hermes のチャット欄**: 以前 `We'うぇへれすし` になった記録 (K32) は、今回の 8 項目では再現しませんでした。
 - **ターミナル**: 英数・かなの切り替えで、入力メニューの表示と動きがずれる件 (K34) は出ませんでした。
 
-## VS Code・Cursor・Slack は、打鍵表をまだ試していません
+## VS Code・Cursor・Antigravity IDE・Slack は、打鍵表をまだ試していません
 
-VS Code は、日本語入力のまま `make 2>&1` と `run.py` を打って、打ったまま確定することだけ確かめました (2026-12-25・26)。
+VS Code は、日本語入力のまま `make 2>&1`・`run.py`・`cp file3 file4` を打って、打ったまま確定することを確かめました (2026-12-25・26・28。28 日の版は 1.142.0)。`Claude Code to tsukau` も試しましたが、`to` の後の空白なしで打たれていたので、確定した語が直るか (打鍵表の 3) は、まだ分かりません。
+
+Antigravity IDE (2.10.0) は、次のことを確かめました (2026-12-28、main の 4a35414)。
+
+- かなキーを押した後の `cp file3 file4` は、打ったまま確定します。日本語も打てます。
+- ほかのアプリに移って戻っても、日本語のまま始まります。
+- 開いた直後は英数から始まるはずですが、日本語入力で始まっていました。`hello` のような英単語は英字のまま出ますが、下線が付くので、Enter で確定します。
 
 Cursor (3.32.25) は、次の 2 つだけ確かめました (2026-12-27、main の f520a9e)。
 
 - `cp file3 file4` は、打ったまま確定します。
 - `Claude Code to tsukau` と打って Enter を押すと、前の `to` が「と」に直らず、`to` のまま残ります。Cursor が、カーソルの前の文字を少ししか IME に見せないためだと推測しています。Enter で確定した語 (打鍵表の 3) がどうなるかは、まだ試していません。
 
-Slack はまだ何も試していません。VS Code・Cursor・Slack を使っている方は、上の打鍵表の結果を [Issue](https://github.com/whitewater-png/Meltype-for-Mac/issues) で教えてもらえると助かります。
+Slack はまだ何も試していません。VS Code・Cursor・Antigravity IDE・Slack を使っている方は、上の打鍵表の結果を [Issue](https://github.com/whitewater-png/Meltype-for-Mac/issues) で教えてもらえると助かります。
 
 既知の制限の全体は [KNOWN_LIMITS.md](KNOWN_LIMITS.md) にあります。
