@@ -35,7 +35,7 @@ internal static class MisspellingOtherWords155Tests
     {
         foreach (var (reading, right) in new[]
         {
-            ("あぼがど", "アボカド"), ("あぼがどをたべる", "アボカド"), ("あぼがどさらだ", "アボカド"),
+            ("あぼがど", "アボカド"), ("あぼがどをたべる", "アボカド"), ("あぼがどさらだ", "アボカド"), ("あぼがどろーすと", "アボカドロー"),
             ("てぃしゅ", "ティッシュ"), ("ていっしゅ", "ティッシュ"), ("てぃーばっく", "ティーバッグ"),
             ("しゃんぷ", "シャンプー"), ("じゃんぷー", "シャンプー"), ("とらいばー", "ドライバー"),
             ("いんふるえんさ", "インフルエンザ"), ("ばすわーど", "パスワード"), ("ぱずわーど", "パスワード"),
@@ -49,7 +49,9 @@ internal static class MisspellingOtherWords155Tests
     [Test]
     public static void Req155_AddedWords_DoNotFlagOtherWords()
     {
-        foreach (var reading in new[] { "どらいばーるーむ", "こんでぃしょなーるい", "ていしゅうにゅう", "あぼかどをたべる", "ぱすわーど", "いんふるえんざ", "しゃんぷー", "えこばっぐ" })
+        foreach (var reading in new[] { "どらいばーるーむ", "こんでぃしょなーるい", "ていしゅうにゅう", "あぼかどをたべる", "ぱすわーど", "いんふるえんざ", "しゃんぷー", "えこばっぐ",
+            "あぼかどろ", "あぼかどろー", "あぼかどろーる", "あぼかどろーすと", "あぼかどろーすとびーふ", "あぼかどろっく", "あぼかどろこもこ",
+            "あてさきほどおくりました", "あてさきほとんど", "てこぎほどはやくない", "どうてきほど", "じどうてきほど", "とうてきほど" })
             Assert.Equal(null, Right(reading), reading);
     }
 
@@ -60,6 +62,7 @@ internal static class MisspellingOtherWords155Tests
         foreach (var (typed, wrongFix) in new[]
         {
             ("abogadoroteisuu", "あぼかど"), ("teishutsu", "てぃっしゅ"), ("janpu", "しゃんぷー"), ("teihaku", "てぃーばっぐ"),
+            ("abokadoro-suto", "あぼがどろ"), ("atesakihodookurimasita", "ぽーと"), ("tekogihodohayakunai", "ぼーと"),
         })
         {
             var k = new CompositionTests.Keyboard();
