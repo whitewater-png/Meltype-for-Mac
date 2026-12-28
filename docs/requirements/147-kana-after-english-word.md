@@ -213,22 +213,27 @@ macOS のスペルチェッカーの本物の答えを、Core のテスト用キ
 ライブ変換は ON (既定)。「→」の左を打って、右の表示を見る。確定と書いた項目のほかは、見終わったら Esc で消す (学習を増やさないため)。
 
 直ったこと (いまは英字のまま)
-- [ ] テキストエディット: `PDFmade` + Space → PDFまで のまま変換の形。Enter で確定
-- [ ] テキストエディット: `Googlekana` → Googleかな、`projectgoto` → projectごと、`iPhonedashi` → iPhoneだし
-- [ ] テキストエディット: `Zoom` Enter `demo` Enter → Zoomでも。続けて `Google` Enter → ZoomでもGoogle (でも が demo に戻らない)
-- [ ] テキストエディット: `iPhone15kara` → iPhone15から
-- [ ] Safari の入力欄: `webmade` + Space → webまで
-- [ ] ターミナル (かなキーを押してから): `open PDFmade` → PDFまで
+- [x] テキストエディット: `PDFmade` + Space → PDFまで のまま変換の形。Enter で確定
+- [x] テキストエディット: `Googlekana` → Googleかな、`projectgoto` → projectごと、`iPhonedashi` → iPhoneだし
+- [x] テキストエディット: `Zoom` Enter `demo` Enter → Zoomでも。続けて `Google` Enter → ZoomでもGoogle (でも が demo に戻らない)
+- [x] テキストエディット: `iPhone15kara` → iPhone15から
+- [ ] Safari の入力欄: `webmade` + Space → webまで (2026-12-28: webまで と出たが、Space の変換をはさまずに確定していた。下の結果)
+- [x] ターミナル (かなキーを押してから): `open PDFmade` → PDFまで
 
 損 (案 A で受け入れた変化。見え方が許せるかを見る)
-- [ ] テキストエディット: `livedemo` + Space → liveでも (変換の形)。F10 で livedemo に戻り、Enter で確定
-- [ ] テキストエディット: `Livedemo` → Liveでも
-- [ ] テキストエディット: `livedemo` Space `is` → 「liveでも」が確定して、空白が入らない
+- [x] テキストエディット: `livedemo` + Space → liveでも (変換の形)。F10 で livedemo に戻り、Enter で確定
+- [x] テキストエディット: `Livedemo` → Liveでも
+- [x] テキストエディット: `livedemo` Space `is` → 「liveでも」が確定して、空白が入らない (2026-12-28: 「変換後も続けて入力」が ON なので、確定せずに `liveでもいs` と続いた。空白は入らない)
 
 変わらないこと (直す前と同じ)
-- [ ] テキストエディット: `I made it`・`Homemade cookies`・`the custommade one`・`The Livedemo is ready` → 打ったまま
-- [ ] テキストエディット: `live-demo`・`childnode`・`#livedemo` → 打ったまま
-- [ ] ターミナル: `cd livedemo` → 打ったまま
+- [x] テキストエディット: `I made it`・`Homemade cookies`・`the custommade one`・`The Livedemo is ready` → 打ったまま
+- [x] テキストエディット: `live-demo`・`childnode`・`#livedemo` → 打ったまま
+- [x] ターミナル: `cd livedemo` → 打ったまま (2026-12-28: `cd fontmade` に替えて確認。下の結果)
+
+実機の結果 (2026-12-28): 期待と違う字は無かった。
+- テキストエディットの項目は、AI の画面操作 (リョウさんのデータの写し、main 45aa62b4 の版)。普段の設定 (Zenzai ON)。リョウさんは `demo` を日本語と覚えているので、写しからその覚えを外して打った。
+- Safari とターミナルは、リョウさんの手打ち (普段のデータ)。返事は「期待通りの結果です」。Safari は main 4a35414e の版、ターミナルの 2 つは、補助アプリ連携を足した版 (45aa62b4 が元) で打たれていた (IME のログの時刻)。`cd livedemo` は、`demo` の覚えで答えが変わるので `cd fontmade` に替えた。
+- Safari の `webmade` は、IME のログでは、7 打鍵 (文字の数と同じ) のすぐ後に確定していて、Space で変換の形になった跡が無い。ライブ変換の字が同じなので、見える字では区別できない。Safari での Space の変換は未確認。
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - 日本語だけの入力で、いま正しい確定が変わったとき。
@@ -247,7 +252,7 @@ macOS のスペルチェッカーの本物の答えを、Core のテスト用キ
 - 下書きのときに別の査読員が作った標本 868 通り (人名・地名・型番・複数形・記号入り × 7 語尾): いま正しく日本語になるものが崩れた数 0。
 
 ## 測れていないこと
-- 実機の入力欄での表示と変換。ターミナルは、Core のテスト用キーボードをコード系アプリにして見ただけ。
+- チェックリストに無い形の、実機の入力欄での表示と変換。
 - チャットで、2 回目の Enter が送信になるか。
 - 会話の文で、かな・だし をどれくらい使うか。
 - `livedemo` のような綴りを、実際にどれくらい打つか。146 の綴りは思いつくものを並べたもので、使う頻度は見ていない。
@@ -261,3 +266,4 @@ macOS のスペルチェッカーの本物の答えを、Core のテスト用キ
 - 2026-12-27 実装の査読 (差分と要件の照合。別のエージェント): 止める 0・直す 4・任意 9。点でつないだ名前 (`com.example.webdemo`) と、文の区切りの後ろ (`I love Google. Livedemo is ready`) が、要件に無い形で崩れていた。前後に空白を入れる設定のとき、確定直後の F10 で覚えていた。どれも直し、日付の後ろ (`10/5` Enter `made`)・`log-in`・再変換の英文・「判定を調べる」の見本も直した。直した後の再確認は、止める 0・直す 3 (どれも文書の数と説明)。
 - 2026-12-27 実装の査読 (自分で標本を作った打ち比べ、約 39 万行。別のエージェント): 止める 0・直す 2・任意 3。`MyHandmade` → MyHandまで と、`It's Livedemo` → It's Liveでも を直した。どちらも今ある条件を狭めただけ。日本語の文は、期待をつけた標本のうち main で正しい 23,813 行で崩れ 0。実物の英文 12,017 行のうち main で打ったまま残る 6,085 行の崩れ 0、実物のコード 9,000 行 (コード系) は違い 0。
 - 2026-12-27 PR #161 を作った。実機は未確認。
+- 2026-12-27 18:02 main に統合 (2f3ca607)。2026-12-28 8:06 に、main 45aa62b4 の版を普段の IME に入れ (リョウさん「始めてよい」)、実機で 12 項目のうち 11 を確かめた (結果はチェックリストの下)。残りは、Safari での Space の変換。

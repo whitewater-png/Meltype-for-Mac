@@ -199,17 +199,19 @@ Space で変換したときと、ライブ変換の表示に出る。「だけ�
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 **先に設定で Zenzai を OFF にする** (ON では、直す前から正しい答えが出るため)。10 の後で元に戻す。
-- [ ] 1. TextEdit: `5kgdake` → 打っている間も 5kgだけ。Enter で 5kgだけ
-- [ ] 2. TextEdit: `16GBshikatundenai` + Space、Enter → 16GBしか積んでない
-- [ ] 3. TextEdit: `5kgikanonimotu` + Space、Enter → 5kg以下の荷物
-- [ ] 4. TextEdit: `iphonedakenokinou` + Space、Enter → iphoneだけの機能
-- [ ] 5. TextEdit: `shokujidake` + Space、Enter → 食事だけ
-- [ ] 6. TextEdit (今と同じ): `MTshikanoyoyaku` + Space、Enter → MT歯科の予約。`mizuwo500mlnomi,neru` + Space、Enter → 水を500ml飲み、寝る。`12/25shikayoyakushinakya` + Space、Enter → 12/25歯科予約しなきゃ
-- [ ] 7. TextEdit・Safari のフォーム・ターミナル: `5kg` Enter の後、続けて `dakeno` + Space、Enter → 5kgだけの (確定した文字を前の語として見る所。アプリごとに違うことがある)
-- [ ] 8. TextEdit: `5kgdake` + Space、→ で「だけ」を選び Space → 2 番目に 竹 がある
-- [ ] 9. TextEdit: `5kggotonosettei` + Space、Enter → 5kgごとの設定
-- [ ] 10. 登録した苗字と、覚えた名前 (今と同じ): 苗字を 1 つ登録し、名前 (智也 など) を候補から選んで確定した後、苗字 + 名前を続けて打つ → 名前がかなにならない
-- [ ] 11. Zenzai を ON に戻して `5kgdake` → 5kgだけ (今と同じ)
+- [x] 1. TextEdit: `5kgdake` → 打っている間も 5kgだけ。Enter で 5kgだけ
+- [x] 2. TextEdit: `16GBshikatundenai` + Space、Enter → 16GBしか積んでない
+- [x] 3. TextEdit: `5kgikanonimotu` + Space、Enter → 5kg以下の荷物
+- [x] 4. TextEdit: `iphonedakenokinou` + Space、Enter → iphoneだけの機能
+- [x] 5. TextEdit: `shokujidake` + Space、Enter → 食事だけ
+- [x] 6. TextEdit (今と同じ): `MTshikanoyoyaku` + Space、Enter → MT歯科の予約。`mizuwo500mlnomi,neru` + Space、Enter → 水を500ml飲み、寝る。`12/25shikayoyakushinakya` + Space、Enter → 12/25歯科予約しなきゃ
+- [ ] 7. TextEdit・Safari のフォーム・ターミナル: `5kg` Enter の後、続けて `dakeno` + Space、Enter → 5kgだけの (確定した文字を前の語として見る所。アプリごとに違うことがある) (2026-12-28: TextEdit は期待どおり。Safari・ターミナルは未確認)
+- [x] 8. TextEdit: `5kgdake` + Space、→ で「だけ」を選び Space → 2 番目に 竹 がある
+- [x] 9. TextEdit: `5kggotonosettei` + Space、Enter → 5kgごとの設定
+- [ ] 10. 登録した苗字と、覚えた名前 (今と同じ): 苗字を 1 つ登録し、名前 (智也 など) を候補から選んで確定した後、苗字 + 名前を続けて打つ → 名前がかなにならない (2026-12-28: 1 番目に出た 友也 をそのまま確定した後では、香坂友也。選び直して覚えた名前では未確認)
+- [x] 11. Zenzai を ON に戻して `5kgdake` → 5kgだけ (今と同じ)
+
+実機の結果 (2026-12-28): テキストエディットで、AI の画面操作 (リョウさんのデータの写し、main 45aa62b4 の版)。期待と違うものは無かった。1〜10 は、写しの設定で Zenzai を OFF、変換エンジンの学習を空にし、苗字の 香坂 を写しの辞書に登録して打った。4 の `iphone` は、確定した後に macOS の自動修正が `iPhone` にした。11 は、普段の設定 (Zenzai ON)。
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - 変えたくない形で、上に書いたもの以外に悪くなるものが出て、表の条件では防げない。
@@ -251,3 +253,4 @@ Space で変換したときと、ライブ変換の表示に出る。「だけ�
 - 2026-12-27 PR #165 を作った (main への統合は未決)。
 - 計測の道具・試作・テストの下書き・打鍵の材料は、リポジトリの外の共有メモ `local_ed5a9671-69c6-4618-aaa3-326ebc7456b1/144-tools/` に置いた (`ViewProbe.swift.txt` も写した)。計測には、空のデータ・既定の設定と、計測用に作った登録語だけを使った (普段のデータは読み書きできないように塞いだ)。
 - 計測でしていないこと: 実機の入力欄、かな入力、カスタムローマ字表、公開版 1.5.0 そのもの。追加で頼む 1 回の時間は、ほかの計測と同時に流した参考の値 (中央値 4.6 ms) しか無い。
+- 2026-12-27 18:38 main に統合 (c3f583d3)。2026-12-28 8:06 に、main 45aa62b4 の版を普段の IME に入れ (リョウさん「始めてよい」)、実機で 11 項目のうち 9 を確かめた。残りは 7 と 10 の一部 (チェックリストのかっこ)。
