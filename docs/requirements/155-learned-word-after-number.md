@@ -123,14 +123,16 @@ scope: core
 - 新しい正解表 `eval/kanji/learned-after-number-155.tsv` (3,156 行): 数量の後ろ 872 行は 534 → 872、万・億・兆 300 行は 115 → 225、守り 1,984 行のうち悪化は 9 行 (「損」4・5 の形)。
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
+実機の結果 (2026-12-28): 1・2・5 が期待どおり。AI の画面操作 (リョウさんのデータの写し、普段の設定。main 973e9cf4 に要件 157 を足した版)。3・4・6・8 は打っていない。
+
 前提: `mai` を変換して 舞 を選び、1 回確定しておく。けん → 健、かいと → 海斗 を登録しておく。
-- [ ] 1. TextEdit: `10mai` + Space → 10枚。候補の 2 番目に 舞
-- [ ] 2. TextEdit: `mai` + Space → 舞 (今と同じ)
+- [x] 1. TextEdit: `10mai` + Space → 10枚。候補の 2 番目に 舞
+- [x] 2. TextEdit: `mai` + Space → 舞 (今と同じ)
 - [ ] 3. TextEdit: `3kennmitukatta` + Space → 3件見つかった か 3軒見つかった (健 でない)
 - [ ] 4. TextEdit: `3kaitoasobu` + Space → 3海斗遊ぶ (今と同じ)
-- [ ] 5. TextEdit: `3mannno`・`3okuno` + Space → 3万の・3億の
+- [x] 5. TextEdit: `3mannno`・`3okuno` + Space → 3万の・3億の
 - [ ] 6. TextEdit: `kai` で 階 を選んで確定した後、`3kai` + Space → 3階
-- [ ] 7. TextEdit: `10maiiphone` + Space → 10枚iphone と空白
+- [ ] 7. TextEdit: `10maiiphone` + Space → 10枚iphone と空白 (2026-12-28: 10枚iPhone になったのは見たが (大文字の P は macOS の自動修正)、舞 を覚えさせる前に打った)
 - [ ] 8. Safari のフォーム・ターミナル (日本語入力中): 1 と 5
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
