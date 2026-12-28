@@ -2373,6 +2373,23 @@ public sealed partial class CompositionController
             return result;
         }
         if (_options.UserDictionary?.Split(kana) is not { } pieces) return ConvertWithEngine(kana, fullCandidates);
+        pieces = WithoutWordsAfterNumber(kana, pieces, fullCandidates, out var yielded);
+        var converted = ConvertPieces(kana, pieces, fullCandidates);
+        if (!fullCandidates || yielded.Count == 0) return converted;
+        // 数えることばに譲った登録語 (3|件と の 健と) は、候補の 2 番目に残す
+        var offset = 0;
+        foreach (var clause in converted)
+        {
+            if (yielded.TryGetValue(offset, out var word) && clause.Reading.StartsWith(word.Reading, StringComparison.Ordinal)) OfferSecond(clause, word.Text + clause.Reading[word.Reading.Length..]);
+            offset += clause.Reading.Length;
+        }
+        return converted;
+    }
+
+    /// <summary>登録した語で割った読み (pieces) を、文節にする。語の部分は登録した語、残りは変換エンジンの答え。</summary>
+    private List<Clause> ConvertPieces(string kana, List<(string Reading, string? Word)> pieces, bool fullCandidates)
+    {
+        if (pieces.All(p => p.Word is null)) return ConvertWithEngine(kana, fullCandidates);
         pieces = AlignUserWords(kana, pieces, out var wholeByEngine, out var longerAt, fullCandidates);
         if (wholeByEngine is not null) return wholeByEngine;
         var clauses = new List<Clause>();
@@ -2545,7 +2562,7 @@ public sealed partial class CompositionController
     /// <summary>
     /// 日本語のかなを変換エンジンで文節に区切って変換する。各文節の最初の候補は次の順で決める:
     ///   1. 文脈の手がかり辞書 (前後に 気温 があれば あつい → 暑い)
-    ///   2. ユーザーが前に選び直した変換 (学習)。単位・英単語・登録した語のすぐ後ろの助詞と決めた文節では、別の語 (しか → 鹿) は使わない (要件 144)
+    ///   2. ユーザーが前に選び直した変換 (学習)。単位・英単語・登録した語のすぐ後ろの助詞と決めた文節では、別の語 (しか → 鹿) は使わない (要件 144)。数字のすぐ後ろの数えることばでも、別の字 (まい → 舞) は使わない (要件 155)
     ///   3. 変換エンジンの結果 (入力欄のキャレットの前の文字を文脈として渡している)
     /// </summary>
     private List<Clause> ConvertWithEngine(string kana, bool fullCandidates = true) => ConvertWithEngine(kana, out _, fullCandidates);
@@ -2735,6 +2752,8 @@ public sealed partial class CompositionController
         if (!failed) parts = ConvertAfterTypedWord(kana, parts, _typedBefore, out follower) ?? parts;
         // 数字のすぐ後ろの 円・人・個 も、同じように頼み直す (1,980塩 → 1,980円。要件 149)
         if (!failed && follower is null) parts = ConvertAfterNumber(kana, parts, context) ?? parts;
+        // 数字のすぐ後ろの 万・億・兆 + 助詞 (3マンの → 3万の。要件 155)
+        if (!failed) parts = ScalesAfterNumber(kana, parts);
         // 読み全体が補助辞書・絵文字の辞書の語 (かんがえるかお → 🤔) なら、文節に分けずに 1 つの文節にして候補を出す。
         if (parts.Count > 1 && _options.Candidates?.Contains(kana) == true)
         {
@@ -2748,7 +2767,8 @@ public sealed partial class CompositionController
                 ? JapaneseClause(p.Reading, normalized)
                 : new Clause(p.Reading, false, Distinct(normalized) is { Count: > 0 } single ? single : [p.Reading]);
         }).ToList();
-        for (var i = 0; i < clauses.Count; i++)
+        var start = 0;
+        for (var i = 0; i < clauses.Count; start += clauses[i].Reading.Length, i++)
         {
             var others = string.Concat(clauses.Where((_, k) => k != i).Select(c => c.Text));
             var surrounding = (PrecedingForConversion ?? "") + others + (_followingText ?? "");
@@ -2757,6 +2777,9 @@ public sealed partial class CompositionController
             // 助詞と決めた文節 (16GB|しか) には、同じ読みで覚えた変換 (しか → 鹿) を使わない。使ってよい覚えた変換 (迄・紗英) は TypedWordFollower の表にある (要件 144)
             var learned = _options.History?.Get(clauses[i].Reading);
             if (i == 0 && learned is not null && follower?.PrefersLearned(learned) == false) learned = null;
+            // 数字のすぐ後ろの数えることば (10|枚) には、同じ読みで覚えた別の字 (まい → 舞) を使わない。候補の 2 番目に残す (要件 155)
+            var yielded = learned is not null && WordAfterNumber.Yields(clauses[i].Reading, clauses[i].Text, learned) && !WordAfterNumber.StartsWithPersonName(clauses[i].Reading) && !WordAfterNumber.StartsWithPersonName(kana[start..]) && LearnedYieldsAfter(_typedBefore + kana[..start]) ? learned : null;
+            if (yielded is not null) learned = null;
             var preferred = math ?? _options.ContextRules?.Choose(clauses[i].Reading, surrounding) ?? learned;
             // 変換エンジンは、文節が「から」だけだと記号 (～) にしてしまう。記号だけの変換結果は、ひらがなの後ろに回す。
             preferred ??= IsSymbolOnly(clauses[i].Text) && clauses[i].Reading.All(c => c is >= 'ぁ' and <= 'ゖ') ? clauses[i].Reading : null;
@@ -2771,6 +2794,7 @@ public sealed partial class CompositionController
             preferred ??= clauses[i].Reading.StartsWith("がち", StringComparison.Ordinal) && clauses[i].Text.StartsWith("勝ち", StringComparison.Ordinal)
                 ? "ガチ" + clauses[i].Text["勝ち".Length..] : null;
             if (preferred is not null) Prefer(clauses[i], preferred);
+            if (yielded is not null && fullCandidates) OfferSecond(clauses[i], yielded);
         }
         return clauses;
     }
@@ -2849,6 +2873,75 @@ public sealed partial class CompositionController
         if (!CounterAfterNumber.Asks(kana, parts, kind, _options.WideConversionContext())) return null;
         var asked = context is null ? EngineClauses(CounterAfterNumber.Head + kana, null) : ConvertWithContext(CounterAfterNumber.Head + kana, context);
         return asked is not null && WithoutHead(asked, CounterAfterNumber.Head) is { Count: > 0 } answer && CounterAfterNumber.Accepts(parts, answer, kind) ? answer : null;
+    }
+
+    /// <summary>数量の数字のすぐ後ろの 万・億・兆 + 助詞の文節を直した文節 (要件 155)。変換エンジンには頼まない。決まりは <see cref="WordAfterNumber.Scale"/>。</summary>
+    private IReadOnlyList<ConversionClause> ScalesAfterNumber(string kana, IReadOnlyList<ConversionClause> parts)
+    {
+        List<ConversionClause>? result = null;
+        var start = 0;
+        for (var i = 0; i < parts.Count; start += parts[i].Reading.Length, i++)
+        {
+            var (reading, text) = (parts[i].Reading, parts[i].Text);
+            // 数字と 1 つの文節になっていることもある (3まんまで)
+            var digits = reading.TakeWhile(char.IsAsciiDigit).Count();
+            if (text.Length < digits) continue;
+            if (WordAfterNumber.Scale(reading[digits..], text[digits..], i + 1 < parts.Count ? parts[i + 1].Text : "") is not { } scale) continue;
+            if ((CounterBefore(_typedBefore + kana[..(start + digits)]) & NumberKind.Amount) == 0) continue;
+            result ??= [.. parts];
+            result[i] = new ConversionClause(reading, text[..digits] + scale);
+        }
+        return result ?? parts;
+    }
+
+    /// <summary>
+    /// 登録した語で割った読み (pieces) から、数量の数字のすぐ後ろの数えることばに当たった語 (3|健|と) を外す (要件 155)。外した語は、前後の読みとつなげて変換エンジンに渡す。
+    /// 外すのは、読みが数えることばとちょうど同じで、すぐ後ろが敬称でなく、変換エンジンの答えが数えることば (3|件と) のときだけ。
+    /// 先に確定した数字の後ろでは外さない (名前が続くこともあり、見分けられない)。
+    /// </summary>
+    /// <param name="yielded">外した語。鍵は読みの中の位置。</param>
+    private List<(string Reading, string? Word)> WithoutWordsAfterNumber(string kana, List<(string Reading, string? Word)> pieces, bool fullCandidates, out Dictionary<int, (string Reading, string Text)> yielded)
+    {
+        yielded = [];
+        List<Clause>? engine = null;
+        var end = 0;
+        foreach (var (reading, word) in pieces)
+        {
+            var start = end;
+            end += reading.Length;
+            if (word is null || !WordAfterNumber.IsCounterReading(reading) || WordAfterNumber.StartsWithPersonName(kana[start..]) || (CounterBefore(_typedBefore + kana[..start]) & NumberKind.Amount) == 0) continue;
+            engine ??= ConvertWithEngine(kana, fullCandidates);
+            var at = 0;
+            var clause = engine.FirstOrDefault(c => (at += c.Reading.Length) - c.Reading.Length == start);
+            if (clause is not null && clause.Reading.StartsWith(reading, StringComparison.Ordinal) && WordAfterNumber.Yields(clause.Reading, clause.Text, word + clause.Reading[reading.Length..])) yielded[start] = (reading, word);
+        }
+        if (yielded.Count == 0) return pieces;
+        var result = new List<(string Reading, string? Word)>();
+        end = 0;
+        foreach (var (reading, word) in pieces)
+        {
+            var kept = yielded.ContainsKey(end) ? null : word;
+            end += reading.Length;
+            if (kept is null && result.Count > 0 && result[^1].Word is null) result[^1] = (result[^1].Reading + reading, null);
+            else result.Add((reading, kept));
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// すぐ前の文字 (before) が、覚えた変換より数えることばを優先する数字で終わるか (要件 155): 整数・小数・量の範囲。先に確定した整数・小数も含む (西暦は除く)。
+    /// 分数 (1/2) と月日に見える小数 (12.25) は、日付のことがある (1/2健と会う) ので含まない。
+    /// </summary>
+    private bool LearnedYieldsAfter(string before) =>
+        CounterBefore(before) is not (NumberKind.None or NumberKind.Year) && (CounterAfterNumber.Before(before, committed: false) & NumberKind.Amount) != 0;
+
+    /// <summary>候補の 2 番目に text を置く。候補の一覧を広げても、変換エンジンの候補の後ろに回さない。Delete で外した語は出さない。</summary>
+    private void OfferSecond(Clause clause, string text)
+    {
+        if (clause.Text == text || _hiddenConversions.Contains(clause.Reading, text)) return;
+        clause.Candidates.Remove(text);
+        clause.Candidates.Insert(Math.Min(1, clause.Candidates.Count), text);
+        (clause.Raised ??= []).Add(text);
     }
 
     /// <summary>すぐ前の文字 (before) の、終わりの数字の種類。すべて確定済みの文字なら、量とは限らない (iOS 18 この問題)。</summary>

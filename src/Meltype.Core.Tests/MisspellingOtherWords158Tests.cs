@@ -7,15 +7,15 @@ using Meltype.Input;
 namespace Meltype.Tests;
 
 /// <summary>
-/// 要件 155: 正しく打った別の語 (アボガドロ定数・提出・ジャンプ) に、「もしかして: アボカド・ティッシュ・シャンプー」を出さない。
-/// 文書: docs/requirements/155-misspelling-other-words.md
+/// 要件 158: 正しく打った別の語 (アボガドロ定数・提出・ジャンプ) に、「もしかして: アボカド・ティッシュ・シャンプー」を出さない。
+/// 文書: docs/requirements/158-misspelling-other-words.md
 /// </summary>
-internal static class MisspellingOtherWords155Tests
+internal static class MisspellingOtherWords158Tests
 {
     private static string? Right(string reading) => MisspellingDictionary.Load(null).Find(reading)?.Right;
 
     [Test]
-    public static void Req155_OtherWords_AreNotMisspellings()
+    public static void Req158_OtherWords_AreNotMisspellings()
     {
         foreach (var reading in new[]
         {
@@ -32,7 +32,7 @@ internal static class MisspellingOtherWords155Tests
 
     /// <summary>足した語のせいで、今まで見つけていた書き間違いを見落とさない・勧める語を変えない。</summary>
     [Test]
-    public static void Req155_RealMisspellings_AreStillFound()
+    public static void Req158_RealMisspellings_AreStillFound()
     {
         foreach (var (reading, right) in new[]
         {
@@ -48,7 +48,7 @@ internal static class MisspellingOtherWords155Tests
 
     /// <summary>足した語が、別の正しい語に新しい「もしかして」を出さない (トライバル を足すと ドライバールーム に出ていた、など)。</summary>
     [Test]
-    public static void Req155_AddedWords_DoNotFlagOtherWords()
+    public static void Req158_AddedWords_DoNotFlagOtherWords()
     {
         foreach (var reading in new[] { "どらいばーるーむ", "こんでぃしょなーるい", "ていしゅうにゅう", "あぼかどをたべる", "ぱすわーど", "いんふるえんざ", "しゃんぷー", "えこばっぐ",
             "あぼかどろ", "あぼかどろー", "あぼかどろーる", "あぼかどろーすと", "あぼかどろーすとびーふ", "あぼかどろっく", "あぼかどろこもこ",
@@ -59,7 +59,7 @@ internal static class MisspellingOtherWords155Tests
 
     /// <summary>打鍵から。案内が出ず、Tab を押しても読みが書き換わらない。</summary>
     [Test]
-    public static void Req155_Typed_NoSuggestion_AndTabKeepsReading()
+    public static void Req158_Typed_NoSuggestion_AndTabKeepsReading()
     {
         foreach (var (typed, wrongFix) in new[]
         {

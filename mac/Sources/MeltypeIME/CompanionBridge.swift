@@ -5,99 +5,111 @@ import AppKit
 import Carbon.HIToolbox
 import Foundation
 
-/// 同じ Mac の同じユーザー内で動く任意のローカル補助アプリと、疎結合・プライバシー優先で連携する汎用プロトコル定数と純粋ロジック。
-/// 特定の補助アプリ名は一切ハードコードせず、相手が不在・終了したときは自動で通知と一時上書きをすべて止めて単体動作に戻る。
+// 同じ Mac の補助アプリとの連携 (既定 OFF。入力メニューの「補助アプリとの連携」)。要件 157。
+//
+// 通り道は分散通知 (DistributedNotificationCenter)。送り主を確かめられず、送った中身は同じ利用者のほかのアプリも受け取れる。
+// だから、ここでは次の 2 つを守る。
+//   1. 打った文字・選んだ文字・登録した語を、1 文字も送らない。
+//   2. 入力欄・辞書・学習・設定を変える命令を、1 つも受けない。
+// 受けるものと送るものは CompanionPolicy の一覧だけで決まる。足すときは、上の 2 つに当たらないかを先に確かめる。
+
 enum CompanionProtocol {
     static let eventNotification = Notification.Name("io.github.yksr-melt.Meltype.companion.event")
     static let commandNotification = Notification.Name("io.github.yksr-melt.Meltype.companion.command")
     static let pingNotification = Notification.Name("io.github.yksr-melt.Meltype.companion.ping")
-    static let dictionaryCommandNotification = Notification.Name("io.github.yksr-melt.Meltype.dictionary.command")
     static let protocolVersion = 1
 }
 
-/// 相手アプリの生存管理 (ping の TTL + プロセス終了で即クリア)。純粋構造体 (`--self-test` 対象)。
-struct CompanionPresence: Equatable {
-    static let defaultTTL: TimeInterval = 45.0
+/// 連携で受けてよい命令と、送ってよい知らせの一覧。純粋な関数 (`--self-test` 対象)。
+enum CompanionPolicy {
+    /// 受ける命令。ここに無い名前は、知らない名前も含めて全部捨てる。
+    static let acceptedActions: Set<String> = ["health_ping"]
 
-    struct Peer: Equatable {
-        var pid: Int32
-        var bundleID: String
-        var capabilities: Set<String>
-        var lastPing: Date
-    }
+    /// 送る知らせと、その項目。ここに無い知らせは送らず、無い項目は落とす。どの項目にも、打った文字・選んだ文字・登録した語を入れない。
+    static let eventFields: [String: Set<String>] = [
+        "lifecycle": ["state", "version"],
+        "secure": ["active"],
+        "session": ["active", "appKind", "bundleID"],
+        "mode": ["effectiveMode", "zenzaiState", "zenzaiBypassed", "bundleID"],
+        "caret": ["rect", "typing", "composing", "zenzaiActive", "obstacles", "bundleID"],
+        "rhythm": ["state", "commits", "chars"],
+        "zenzai_inferring": ["active"],
+        "health_reply": ["version", "zenzaiEnabled", "zenzaiReady", "zenzaiSuspended", "zenzaiBypassed",
+                         "zenzaiState", "liveConversion", "detectionLevel"],
+    ]
 
-    private(set) var peers: [Int32: Peer] = [:]
+    static func accepts(action: String) -> Bool { acceptedActions.contains(action) }
 
-    mutating func receivePing(pid: Int32, bundleID: String, capabilities: Set<String>, now: Date) {
-        guard pid > 0 else { return }
-        peers[pid] = Peer(pid: pid, bundleID: bundleID, capabilities: capabilities, lastPing: now)
-    }
-
-    /// 相手プロセスが終了したときに即座に取り除く。取り除いたら true。
-    @discardableResult
-    mutating func remove(pid: Int32) -> Bool {
-        peers.removeValue(forKey: pid) != nil
-    }
-
-    /// TTL 切れの相手を掃除する。1 件以上消したら true。
-    @discardableResult
-    mutating func prune(now: Date, ttl: TimeInterval = defaultTTL) -> Bool {
-        let before = peers.count
-        peers = peers.filter { now.timeIntervalSince($0.value.lastPing) < ttl }
-        return peers.count != before
-    }
-
-    func isAlive(now: Date, ttl: TimeInterval = defaultTTL) -> Bool {
-        peers.values.contains { now.timeIntervalSince($0.lastPing) < ttl }
-    }
-
-    func hasCapability(_ capability: String, now: Date, ttl: TimeInterval = defaultTTL) -> Bool {
-        peers.values.contains {
-            now.timeIntervalSince($0.lastPing) < ttl && $0.capabilities.contains(capability)
-        }
+    /// 送る中身。連携が OFF・一覧に無い知らせなら nil (送らない)。
+    static func payload(kind: String, fields: [String: Any], enabled: Bool) -> [String: Any]? {
+        guard enabled, let allowed = eventFields[kind] else { return nil }
+        var payload = fields.filter { allowed.contains($0.key) }
+        payload["kind"] = kind
+        payload["v"] = CompanionProtocol.protocolVersion
+        return payload
     }
 }
 
-/// 実行時のみの専門用語集一時上書き (TTL つき。config.json は書き換えない)。純粋構造体。
-struct RuntimeDomainOverrideState: Equatable {
-    static let maxTTL: TimeInterval = 180.0
-    private(set) var domains: [String] = []
-    private(set) var expiresAt: Date?
+/// companion.json の中身 (連携の ON / OFF)。保存場所は update.json と同じ Application Support/Meltype。
+struct CompanionSettings: Equatable {
+    /// 既定 OFF。ファイルが無い・読めない・壊れている・型が違うときも OFF。
+    var enabled = false
 
-    /// 新しい一時追加分野を適用する。実効の分野一覧が変わったら true。
-    mutating func set(domains raw: [String], ttl: TimeInterval, now: Date) -> Bool {
-        let cleaned = Array(Set(raw.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })).sorted()
-        let clampedTTL = min(max(ttl, 0), Self.maxTTL)
-        let prev = activeDomains(now: now)
-        if cleaned.isEmpty || clampedTTL <= 0 {
-            domains = []
-            expiresAt = nil
-        } else {
-            domains = cleaned
-            expiresAt = now.addingTimeInterval(clampedTTL)
+    init(enabled: Bool = false) { self.enabled = enabled }
+
+    init(data: Data?) {
+        guard let data, let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let number = object["enabled"] as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else { return }
+        enabled = number.boolValue
+    }
+
+    func encoded() -> Data? {
+        try? JSONSerialization.data(withJSONObject: ["enabled": enabled], options: [.prettyPrinted, .sortedKeys])
+    }
+
+    static func load(from file: URL) -> CompanionSettings { CompanionSettings(data: try? Data(contentsOf: file)) }
+
+    /// 一時ファイルに書いてから置き換える (途中で止まっても元のファイルを壊さない)。フォルダーは 0700、ファイルは 0600。保存できたら true。
+    func save(to file: URL) -> Bool {
+        guard let data = encoded() else { return false }
+        let manager = FileManager.default
+        let directory = file.deletingLastPathComponent()
+        let temp = directory.appendingPathComponent("companion.\(UUID().uuidString).tmp")
+        do {
+            try manager.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        } catch { return false }
+        guard manager.createFile(atPath: temp.path, contents: data, attributes: [.posixPermissions: 0o600]) else { return false }
+        guard rename(temp.path, file.path) == 0 else {
+            try? manager.removeItem(at: temp)
+            return false
         }
-        return activeDomains(now: now) != prev
+        return true
+    }
+}
+
+/// 相手のアプリがいるか (ping から TTL の間、またはプロセスが終わるまで)。純粋な構造体 (`--self-test` 対象)。
+/// ping は自己申告で、誰でも名乗れる。無駄な知らせを減らすためだけに使い、相手を信じてよいかの判断には使わない。
+struct CompanionPresence: Equatable {
+    static let defaultTTL: TimeInterval = 45.0
+    static let maxPeers = 16
+
+    private(set) var lastPing: [Int32: Date] = [:]
+
+    mutating func receivePing(pid: Int32, now: Date) {
+        guard pid > 0, lastPing[pid] != nil || lastPing.count < Self.maxPeers else { return }
+        lastPing[pid] = now
     }
 
-    /// TTL 切れならクリアして true を返す。
-    mutating func expireIfNeeded(now: Date) -> Bool {
-        guard let exp = expiresAt, now >= exp else { return false }
-        let had = !domains.isEmpty
-        domains = []
-        expiresAt = nil
-        return had
+    mutating func remove(pid: Int32) { lastPing.removeValue(forKey: pid) }
+
+    mutating func prune(now: Date, ttl: TimeInterval = defaultTTL) {
+        lastPing = lastPing.filter { now.timeIntervalSince($0.value) < ttl }
     }
 
-    mutating func clear() -> Bool {
-        let had = !domains.isEmpty || expiresAt != nil
-        domains = []
-        expiresAt = nil
-        return had
-    }
+    mutating func removeAll() { lastPing.removeAll() }
 
-    func activeDomains(now: Date) -> [String] {
-        guard let exp = expiresAt, now < exp else { return [] }
-        return domains
+    func isAlive(now: Date, ttl: TimeInterval = defaultTTL) -> Bool {
+        lastPing.values.contains { now.timeIntervalSince($0) < ttl }
     }
 }
 
@@ -152,23 +164,7 @@ struct WritingRhythmTracker: Equatable {
     }
 }
 
-/// ペースト衝突ガードの一時学習抑制タイマー。純粋構造体。
-struct PasteGuardState: Equatable {
-    static let maxSuppressSeconds: TimeInterval = 5.0
-    private(set) var until: Date?
-
-    mutating func arm(seconds: TimeInterval, now: Date) {
-        let clamped = min(max(seconds, 0), Self.maxSuppressSeconds)
-        until = clamped > 0 ? now.addingTimeInterval(clamped) : nil
-    }
-
-    func isSuppressed(now: Date) -> Bool {
-        guard let until else { return false }
-        return now < until
-    }
-}
-
-/// 矩形・ペイロードのサニタイズ純粋ヘルパー。
+/// 矩形と入力モードの名前を作る純粋な関数。
 enum CompanionBridgeLogic {
     static func encodeRect(_ r: NSRect?) -> [Double]? {
         guard let r, r.origin.x.isFinite, r.origin.y.isFinite, r.width.isFinite, r.height.isFinite,
@@ -180,22 +176,6 @@ enum CompanionBridgeLogic {
         rects.compactMap(encodeRect)
     }
 
-    static func nextDetectionLevel(after current: String) -> String {
-        let order = ["Aggressive", "Balanced", "Conservative", "Manual"]
-        guard let idx = order.firstIndex(of: current) else { return "Balanced" }
-        return order[(idx + 1) % order.count]
-    }
-
-    static func detectionLevelLabel(_ value: String) -> String {
-        switch value {
-        case "Aggressive": return "積極的"
-        case "Balanced": return "標準"
-        case "Conservative": return "慎重"
-        case "Manual": return "手動"
-        default: return value
-        }
-    }
-
     static func effectiveModeName(appKind: AppKind, currentMode: String?, kanaInput: Bool, romanModeID: String) -> String {
         if appKind == .disabled { return "disabled" }
         if currentMode == romanModeID {
@@ -205,571 +185,262 @@ enum CompanionBridgeLogic {
     }
 }
 
-/// 汎用ローカル補助アプリ連携ブリッジ (シングルトン・メインスレッド専用)。
+/// 秘匿入力の知らせを、入ったときの 1 回だけにする。純粋な構造体。
+struct SecureInputNotice: Equatable {
+    private var reported = false
+
+    /// 今の状態を渡す。知らせてよいとき (秘匿入力に入って初めて) だけ true。秘匿入力でなくなると戻る。
+    mutating func shouldReport(secure: Bool) -> Bool {
+        defer { reported = secure }
+        return secure && !reported
+    }
+}
+
+/// 状態の返事の間隔をあける。純粋な構造体。
+struct ReplyLimiter: Equatable {
+    static let interval: TimeInterval = 1.0
+    private var last: Date?
+
+    mutating func allow(now: Date) -> Bool {
+        if let last, now.timeIntervalSince(last) >= 0, now.timeIntervalSince(last) < Self.interval { return false }
+        last = now
+        return true
+    }
+}
+
+/// 補助アプリとの連携 (シングルトン・メインスレッド専用)。
 final class CompanionBridge: NSObject {
     static let shared = CompanionBridge()
 
-    weak var activeController: MeltypeInputController?
-
-    private var started = false
+    private(set) var isEnabled = false
     private var presence = CompanionPresence()
-    private var runtimeDomains = RuntimeDomainOverrideState()
     private var rhythm = WritingRhythmTracker()
-    private var pasteGuard = PasteGuardState()
+    private var secureNotice = SecureInputNotice()
+    private var replyLimiter = ReplyLimiter()
+    /// 今の入力欄。相手が現れたときに、今の入力モードを知らせ直すために使う。
+    weak var activeController: MeltypeInputController?
     private var maintenanceTimer: Timer?
     private var terminateObserver: NSObjectProtocol?
-    private var pendingFallbacks: [String: DispatchWorkItem] = [:]
     private var lastCaretSentAt: TimeInterval = 0
-    private var lastSuggestionsSignature = ""
     private var lastEffectiveMode = ""
     private var lastZenzaiState = ""
     private var lastBundleID = ""
-    private var activeBundleID: String?
 
     private override init() { super.init() }
 
-    var isPeerAlive: Bool {
-        presence.isAlive(now: Date())
+    private var settingsFile: URL {
+        let directory = NativeCore.shared.dataDirectory.map { URL(fileURLWithPath: $0, isDirectory: true) }
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Meltype", isDirectory: true)
+        return directory.appendingPathComponent("companion.json")
     }
 
-    var isPasteSuppressed: Bool {
-        pasteGuard.isSuppressed(now: Date())
-    }
+    /// 連携が ON で、相手がいる。
+    var isPeerAlive: Bool { isEnabled && presence.isAlive(now: Date()) }
 
-    var currentRuntimeDomains: [String] {
-        runtimeDomains.activeDomains(now: Date())
-    }
-
+    /// IME の起動時に 1 回呼ぶ。設定が ON のときだけ動き出す。
     func start() {
-        guard !started else { return }
-        started = true
+        if CompanionSettings.load(from: settingsFile).enabled { activate() }
+    }
 
-        let dc = DistributedNotificationCenter.default()
-        dc.addObserver(
-            self,
-            selector: #selector(onPing(_:)),
-            name: CompanionProtocol.pingNotification,
-            object: nil,
-            suspensionBehavior: .deliverImmediately
-        )
-        dc.addObserver(
-            self,
-            selector: #selector(onCommand(_:)),
-            name: CompanionProtocol.commandNotification,
-            object: nil,
-            suspensionBehavior: .deliverImmediately
-        )
+    /// ON / OFF を保存して切り替える。保存できなければ false (そのとき、必ず OFF になる)。
+    func setEnabled(_ on: Bool) -> Bool {
+        let saved = CompanionSettings(enabled: on).save(to: settingsFile)
+        if on && saved { activate() } else { deactivate() }
+        return saved
+    }
 
-        // 補助アプリが終了・クラッシュしたら、実行時一時上書き（Zenzai バイパス・一時専門用語集）を即解除して単体状態へ戻す
+    private func activate() {
+        guard !isEnabled else { return }
+        isEnabled = true
+        let center = DistributedNotificationCenter.default()
+        center.addObserver(self, selector: #selector(onPing(_:)), name: CompanionProtocol.pingNotification,
+                           object: nil, suspensionBehavior: .deliverImmediately)
+        center.addObserver(self, selector: #selector(onCommand(_:)), name: CompanionProtocol.commandNotification,
+                           object: nil, suspensionBehavior: .deliverImmediately)
         terminateObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didTerminateApplicationNotification,
-            object: nil,
-            queue: .main
+            forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main
         ) { [weak self] note in
-            guard let self,
-                  let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
-            if self.presence.remove(pid: app.processIdentifier), !self.isPeerAlive {
-                self.clearTransientOverrides()
-            }
+            guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+            self?.presence.remove(pid: app.processIdentifier)
         }
-
-        // TTL の掃除と執筆リズムの pause 検出（相手がいるときだけ軽く走る）
-        let timer = Timer(timeInterval: 3.0, repeats: true) { [weak self] _ in
-            self?.maintenanceTick()
-        }
+        // 期限切れの相手の掃除と、執筆リズムの休止の検出
+        let timer = Timer(timeInterval: 3.0, repeats: true) { [weak self] _ in self?.maintenanceTick() }
         timer.tolerance = 0.5
         RunLoop.main.add(timer, forMode: .common)
         maintenanceTimer = timer
-
-        MeltypeConverter.shared.onZenzaiInferring = { [weak self] inferring in
-            self?.emitZenzaiInferring(inferring)
-        }
-
+        MeltypeConverter.shared.onZenzaiInferring = { [weak self] in self?.emitZenzaiInferring($0) }
         emitLifecycle("launch")
     }
 
-    func stop() {
-        guard started else { return }
-        started = false
-        emitLifecycle("terminate")
-        clearTransientOverrides()
+    /// OFF にする。相手の表示が変換中のまま残らないよう、直前に 1 回だけ「入力欄を離れた」と知らせる (アプリの名前は入れない)。
+    /// そのあとは何も送らない。相手は、知らせが来なくなったことで単体の動きに戻る。
+    private func deactivate() {
+        guard isEnabled else { return }
+        postEvent("session", fields: ["active": false])
+        isEnabled = false
+        DistributedNotificationCenter.default().removeObserver(self)
+        if let terminateObserver { NSWorkspace.shared.notificationCenter.removeObserver(terminateObserver) }
+        terminateObserver = nil
         maintenanceTimer?.invalidate()
         maintenanceTimer = nil
-        if let terminateObserver {
-            NSWorkspace.shared.notificationCenter.removeObserver(terminateObserver)
-            self.terminateObserver = nil
-        }
-        DistributedNotificationCenter.default().removeObserver(self)
-        for (_, work) in pendingFallbacks { work.cancel() }
-        pendingFallbacks.removeAll()
+        MeltypeConverter.shared.onZenzaiInferring = nil
+        presence.removeAll()
+        rhythm.reset()
+        secureNotice = SecureInputNotice()
     }
 
-    // MARK: - 送信ヘルパー
+    // MARK: - 送る (どれも文字を含まない。中身は CompanionPolicy が絞る)
 
     private func postEvent(_ kind: String, fields: [String: Any] = [:], requirePeer: Bool = true) {
         if requirePeer && !isPeerAlive { return }
-        var payload = fields
-        payload["v"] = CompanionProtocol.protocolVersion
-        payload["kind"] = kind
+        guard var payload = CompanionPolicy.payload(kind: kind, fields: fields, enabled: isEnabled) else { return }
         payload["pid"] = Int(ProcessInfo.processInfo.processIdentifier)
         payload["ts"] = Date().timeIntervalSince1970
-        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: []),
+        guard let data = try? JSONSerialization.data(withJSONObject: payload),
               let json = String(data: data, encoding: .utf8) else { return }
         DistributedNotificationCenter.default().postNotificationName(
-            CompanionProtocol.eventNotification,
-            object: nil,
-            userInfo: ["json": json],
-            deliverImmediately: true
-        )
+            CompanionProtocol.eventNotification, object: nil, userInfo: ["json": json], deliverImmediately: true)
     }
+
+    private var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
 
     private func emitLifecycle(_ state: String) {
-        let ver = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.5.0"
-        postEvent("lifecycle", fields: ["state": state, "version": ver], requirePeer: false)
+        postEvent("lifecycle", fields: ["state": state, "version": version], requirePeer: false)
     }
 
-    /// 秘匿入力（パスワード欄）中は一切の座標・状態を出さず、抑制合図のみ送る
+    /// 秘匿入力 (パスワード欄など) の間は、隠していることだけを知らせる。
     func emitSecureInput() {
+        guard isPeerAlive, secureNotice.shouldReport(secure: true) else { return }
         rhythm.reset()
         postEvent("secure", fields: ["active": true])
     }
 
     func emitSession(active: Bool, bundleID: String?, appKind: AppKind) {
-        activeBundleID = active ? bundleID : nil
-        if !active {
-            lastCaretSentAt = 0
+        if !active { lastCaretSentAt = 0 }
+        guard isPeerAlive else { return }
+        // 秘匿入力の欄に入ったことは知らせない。離れたことは、アプリの種類と名前なしで知らせる (相手の表示を残さないため)。
+        let secure = IsSecureEventInputEnabled()
+        if !secure { _ = secureNotice.shouldReport(secure: false) }
+        if active && secure { return }
+        var fields: [String: Any] = ["active": active]
+        if !secure {
+            fields["appKind"] = appKind.rawValue
+            if let bundleID { fields["bundleID"] = bundleID }
         }
-        var fields: [String: Any] = ["active": active, "appKind": appKind.rawValue]
-        if let bundleID { fields["bundleID"] = bundleID }
         postEvent("session", fields: fields)
     }
 
     func emitMode(effectiveMode: String, bundleID: String?, force: Bool = false) {
-        let zState = currentZenzaiStateTag()
-        let bid = bundleID ?? ""
-        if !force, effectiveMode == lastEffectiveMode, zState == lastZenzaiState, bid == lastBundleID { return }
+        guard isPeerAlive, !IsSecureEventInputEnabled() else { return }
+        let zenzai = zenzaiStateTag
+        if !force, effectiveMode == lastEffectiveMode, zenzai == lastZenzaiState, bundleID ?? "" == lastBundleID { return }
         lastEffectiveMode = effectiveMode
-        lastZenzaiState = zState
-        lastBundleID = bid
-        var fields: [String: Any] = [
-            "effectiveMode": effectiveMode,
-            "zenzaiState": zState,
-            "zenzaiBypassed": MeltypeConverter.shared.isZenzaiBypassed,
-        ]
+        lastZenzaiState = zenzai
+        lastBundleID = bundleID ?? ""
+        var fields: [String: Any] = ["effectiveMode": effectiveMode, "zenzaiState": zenzai, "zenzaiBypassed": false]
         if let bundleID { fields["bundleID"] = bundleID }
         postEvent("mode", fields: fields)
     }
 
     func emitZenzaiStatusChanged() {
-        emitMode(effectiveMode: lastEffectiveMode.isEmpty ? "jp" : lastEffectiveMode, bundleID: activeBundleID, force: true)
+        activeController?.notifyCompanionMode(force: true)
     }
 
-    func emitZenzaiInferring(_ inferring: Bool) {
+    private func emitZenzaiInferring(_ inferring: Bool) {
         guard isPeerAlive, !IsSecureEventInputEnabled() else { return }
         postEvent("zenzai_inferring", fields: ["active": inferring])
     }
 
-    /// キャレット座標・障害物矩形・変換中フラグを通知する（文字内容は一切含まない）。
+    /// 入力位置を今知らせるか。入力欄のアプリに位置を聞く前に確かめる (捨てる分まで聞いて、打鍵を遅らせないため)。
+    func wantsCaret(force: Bool) -> Bool {
+        guard isPeerAlive, !IsSecureEventInputEnabled() else { return false }
+        return force || ProcessInfo.processInfo.systemUptime - lastCaretSentAt >= 0.08
+    }
+
+    /// 入力位置・避けてほしい窓の枠・変換中かどうか。
     func emitCaret(rect: NSRect?, typing: Bool, composing: Bool, obstacles: [NSRect], bundleID: String?, force: Bool = false) {
-        guard isPeerAlive, !IsSecureEventInputEnabled() else { return }
-        let now = ProcessInfo.processInfo.systemUptime
-        if !force && now - lastCaretSentAt < 0.08 { return }
-        lastCaretSentAt = now
+        guard wantsCaret(force: force) else { return }
+        lastCaretSentAt = ProcessInfo.processInfo.systemUptime
         var fields: [String: Any] = [
             "typing": typing,
             "composing": composing,
             "zenzaiActive": MeltypeConverter.shared.zenzaiActive,
             "obstacles": CompanionBridgeLogic.encodeRects(obstacles),
         ]
-        if let encoded = CompanionBridgeLogic.encodeRect(rect) {
-            fields["rect"] = encoded
-        }
+        if let encoded = CompanionBridgeLogic.encodeRect(rect) { fields["rect"] = encoded }
         if let bundleID { fields["bundleID"] = bundleID }
         postEvent("caret", fields: fields)
     }
 
-    func emitRecommit(fromLength: Int, toLength: Int, bundleID: String?) {
-        guard isPeerAlive, !IsSecureEventInputEnabled() else { return }
-        var fields: [String: Any] = ["fromLen": fromLength, "toLen": toLength, "canUndo": true]
-        if let bundleID { fields["bundleID"] = bundleID }
-        postEvent("recommit", fields: fields)
-    }
-
+    /// 確定した文字の数だけを受け取る (文字は受け取らない)。
     func noteCommitted(charCount: Int) {
         guard isPeerAlive, !IsSecureEventInputEnabled() else { return }
-        let res = rhythm.recordCommit(chars: charCount, now: Date())
-        if res.changed || res.state == .flowing {
-            postEvent("rhythm", fields: ["state": res.state.rawValue, "commits": res.commits, "chars": res.chars])
-        }
+        let result = rhythm.recordCommit(chars: charCount, now: Date())
+        if result.changed || result.state == .flowing { emitRhythm(result.state, commits: result.commits, chars: result.chars) }
     }
 
-    func emitSuggestionsIfChanged(_ items: [SuggestionItem]) {
-        guard isPeerAlive, !IsSecureEventInputEnabled() else { return }
-        let top = Array(items.prefix(10))
-        let sig = top.map { "\($0.reading)\t\($0.word)" }.joined(separator: "\n")
-        guard sig != lastSuggestionsSignature else { return }
-        lastSuggestionsSignature = sig
-        let encoded = top.map { ["reading": $0.reading, "word": $0.word] }
-        postEvent("suggestions_ready", fields: ["items": encoded])
+    private func emitRhythm(_ state: WritingRhythmTracker.State, commits: Int, chars: Int) {
+        postEvent("rhythm", fields: ["state": state.rawValue, "commits": commits, "chars": chars])
     }
 
-    func emitHintClear() {
-        guard isPeerAlive else { return }
-        postEvent("hint_clear")
-    }
-
-    func emitUpdateOffer(version: String, releaseUrl: String) {
-        postEvent("update_offer", fields: ["version": version, "releaseUrl": releaseUrl])
-    }
-
-    // MARK: - Ack つき UI 委譲（不在・タイムアウト時は即座に Meltype 標準 UI へフォールバック）
-
-    /// 候補の意味を補助アプリ吹き出しへ委譲する。相手が無効・180ms 以内に Ack 無しなら fallback() を実行する。
-    func offerMeaning(_ text: String, fallback: @escaping () -> Void) {
-        guard !IsSecureEventInputEnabled(),
-              presence.hasCapability("bubbleHints", now: Date()) else {
-            fallback()
-            return
-        }
-        delegateWithAck(kind: "hint_meaning", fields: ["text": String(text.prefix(240))], timeout: 0.18, fallback: fallback)
-    }
-
-    /// 書き間違い（「もしかして」）を補助アプリ吹き出しへ委譲する。相手が無効・180ms 以内に Ack 無しなら fallback() を実行する。
-    func offerMisspelling(_ text: String, fallback: @escaping () -> Void) {
-        guard !IsSecureEventInputEnabled(),
-              presence.hasCapability("bubbleHints", now: Date()) else {
-            fallback()
-            return
-        }
-        delegateWithAck(kind: "hint_misspelling", fields: ["text": String(text.prefix(240))], timeout: 0.18, fallback: fallback)
-    }
-
-    /// クイック語句登録を補助アプリのネイティブ小窓へ委譲する。相手が無効・200ms 以内に Ack 無しなら osascript fallback() を実行する。
-    func offerQuickAdd(word: String, reading: String, fallback: @escaping () -> Void) {
-        guard !IsSecureEventInputEnabled(),
-              presence.hasCapability("quickAdd", now: Date()) else {
-            fallback()
-            return
-        }
-        let userDomains = NativeCore.shared.termDomains
-            .filter { $0.isUser }
-            .map { ["id": $0.id, "name": $0.name] }
-        delegateWithAck(
-            kind: "quick_add_request",
-            fields: ["word": word, "reading": reading, "userDomains": userDomains],
-            timeout: 0.20,
-            fallback: fallback
-        )
-    }
-
-    private func delegateWithAck(kind: String, fields: [String: Any], timeout: TimeInterval, fallback: @escaping () -> Void) {
-        let reqID = UUID().uuidString
-        var payload = fields
-        payload["requestID"] = reqID
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.pendingFallbacks.removeValue(forKey: reqID)
-            fallback()
-        }
-        pendingFallbacks[reqID] = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: work)
-        postEvent(kind, fields: payload)
-    }
-
-    // MARK: - 受信（ping / command）
-
-    @objc private func onPing(_ note: Notification) {
-        guard let json = decodePayload(note) else { return }
-        DispatchQueue.main.async { [weak self] in
-            self?.handlePing(json)
-        }
-    }
-
-    @objc private func onCommand(_ note: Notification) {
-        guard let json = decodePayload(note) else { return }
-        DispatchQueue.main.async { [weak self] in
-            self?.handleCommand(json)
-        }
-    }
-
-    private func decodePayload(_ note: Notification) -> [String: Any]? {
-        guard let str = note.userInfo?["json"] as? String,
-              let data = str.data(using: .utf8),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
-        return obj
-    }
-
-    private func handlePing(_ json: [String: Any]) {
-        let pid = Int32((json["pid"] as? Int) ?? 0)
-        guard pid > 0 else { return }
-        let bundleID = (json["bundleID"] as? String) ?? ""
-        let caps = Set((json["capabilities"] as? [String]) ?? [])
-        let wasAlive = isPeerAlive
-        presence.receivePing(pid: pid, bundleID: bundleID, capabilities: caps, now: Date())
-        if !wasAlive {
-            emitLifecycle("alive")
-            if let offer = UpdateManager.shared.offer {
-                emitUpdateOffer(version: offer.version, releaseUrl: offer.releaseUrl.absoluteString)
-            }
-            if !lastEffectiveMode.isEmpty {
-                emitMode(effectiveMode: lastEffectiveMode, bundleID: activeBundleID, force: true)
-            }
-        }
-        if let reqID = json["requestID"] as? String {
-            emitHealthReply(requestID: reqID)
-        }
-    }
-
-    private func handleCommand(_ json: [String: Any]) {
-        guard let action = json["action"] as? String else { return }
-        let reqID = json["requestID"] as? String
-
-        switch action {
-        case "ack":
-            if let reqID, let work = pendingFallbacks.removeValue(forKey: reqID) {
-                work.cancel()
-            }
-
-        case "health_ping":
-            emitHealthReply(requestID: reqID)
-
-        case "zenzai_bypass":
-            let ttl = (json["ttlSec"] as? Double) ?? 90.0
-            MeltypeConverter.shared.setZenzaiBypass(ttlSeconds: ttl)
-            emitZenzaiStatusChanged()
-
-        case "zenzai_resume":
-            MeltypeConverter.shared.setZenzaiBypass(ttlSeconds: 0)
-            emitZenzaiStatusChanged()
-
-        case "zenzai_warmup":
-            if !IsSecureEventInputEnabled() {
-                MeltypeConverter.shared.warmUpZenzaiIfIdle(force: true)
-            }
-
-        case "set_runtime_domains":
-            let domains = (json["domains"] as? [String]) ?? []
-            let ttl = (json["ttlSec"] as? Double) ?? 120.0
-            if runtimeDomains.set(domains: domains, ttl: ttl, now: Date()) {
-                NativeCore.shared.setRuntimeTermDomains(runtimeDomains.activeDomains(now: Date()))
-            }
-
-        case "quick_add_submit":
-            let word = QuickAddWord.normalized((json["word"] as? String) ?? "")
-            let reading = QuickAddWord.normalized((json["reading"] as? String) ?? "")
-            let domainID = (json["domainID"] as? String) ?? ""
-            let error: String?
-            if !domainID.isEmpty {
-                error = NativeCore.shared.addUserTermWord(domainID: domainID, reading: reading, word: word)
-            } else {
-                error = activeController?.handleBridgeAddUserWord(reading: reading, word: word)
-                    ?? addUserWordWithoutSession(reading: reading, word: word)
-            }
-            sendCommandResult(requestID: reqID, action: action, ok: error == nil, message: error ?? "「\(word)」を登録しました。")
-
-        case "suggestion_decision":
-            let decision = (json["decision"] as? String) ?? ""
-            let reading = (json["reading"] as? String) ?? ""
-            let word = (json["word"] as? String) ?? ""
-            guard !reading.isEmpty, !word.isEmpty else { return }
-            if decision == "accept" {
-                let err = activeController?.handleBridgeAcceptSuggestion(reading: reading, word: word)
-                    ?? addUserWordWithoutSession(reading: reading, word: word)
-                sendCommandResult(requestID: reqID, action: action, ok: err == nil, message: err ?? "「\(word)」を辞書に登録しました。")
-            } else if decision == "reject" {
-                activeController?.handleBridgeRejectSuggestion(reading: reading, word: word)
-                sendCommandResult(requestID: reqID, action: action, ok: true, message: "「\(word)」を見送りました。")
-            }
-
-        case "open_suggestions":
-            activeController?.handleBridgeOpenSuggestions()
-
-        case "undo_recommit":
-            let ok = activeController?.handleBridgeUndoRecommit() ?? false
-            sendCommandResult(requestID: reqID, action: action, ok: ok, message: ok ? "直前の変換を戻しました。" : "戻せる変換がありません。")
-
-        case "accept_misspelling":
-            let ok = activeController?.handleBridgeAcceptMisspelling() ?? false
-            sendCommandResult(requestID: reqID, action: action, ok: ok, message: ok ? "修正しました。" : "")
-
-        case "learn_language":
-            let word = ((json["word"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let english = (json["english"] as? Bool) ?? true
-            guard !word.isEmpty else {
-                sendCommandResult(requestID: reqID, action: action, ok: false, message: "学習する語が空です。")
-                return
-            }
-            let err = NativeCore.shared.setLearnedWord(word, english: english)
-            let label = english ? "英字のまま" : "かなにする"
-            sendCommandResult(requestID: reqID, action: action, ok: err == nil, message: err ?? "「\(word)」を\(label)として覚えました。")
-
-        case "open_judge":
-            let word = (json["word"] as? String) ?? ""
-            let before = (json["before"] as? String) ?? ""
-            let after = (json["after"] as? String) ?? ""
-            DictionaryApp.open(tab: "judge", word: word, before: before, after: after) { _ in }
-
-        case "open_dict":
-            let tab = json["tab"] as? String
-            DictionaryApp.open(tab: tab) { _ in }
-
-        case "quick_add":
-            activeController?.handleBridgeQuickAddTrigger()
-
-        case "reconvert":
-            let ok = activeController?.handleBridgeReconvert() ?? false
-            sendCommandResult(requestID: reqID, action: action, ok: ok, message: ok ? "再変換を開始しました。" : "再変換できる選択がありません。")
-
-        case "toggle_live":
-            let current = NativeCore.shared.settingBool(key: "LiveConversion", default: true)
-            let next = !current
-            let err = NativeCore.shared.setSetting(key: "LiveConversion", jsonLiteral: next ? "true" : "false")
-            sendCommandResult(requestID: reqID, action: action, ok: err == nil,
-                              message: err ?? "ライブ変換を \(next ? "ON" : "OFF") にしました。")
-
-        case "toggle_zenzai":
-            let current = NativeCore.shared.zenzaiEnabled
-            let next = !current
-            let ok = NativeCore.shared.setZenzaiEnabled(next)
-            if ok { ZenzaiModel.shared.poll(enabled: next) }
-            sendCommandResult(requestID: reqID, action: action, ok: ok,
-                              message: ok ? "Zenzai を \(next ? "ON" : "OFF") にしました。" : "Zenzai の設定を変更できませんでした。")
-
-        case "cycle_detection_level":
-            let current = NativeCore.shared.settingString(key: "DetectionLevel", default: "Balanced")
-            let next = CompanionBridgeLogic.nextDetectionLevel(after: current)
-            let err = NativeCore.shared.setSetting(key: "DetectionLevel", jsonLiteral: "\"\(next)\"")
-            sendCommandResult(requestID: reqID, action: action, ok: err == nil,
-                              message: err ?? "自動判定の強さを「\(CompanionBridgeLogic.detectionLevelLabel(next))」にしました。")
-
-        case "toggle_domain":
-            guard let id = json["domainID"] as? String, !id.isEmpty else { return }
-            let enabled = (json["enabled"] as? Bool) ?? true
-            let ok = NativeCore.shared.setTermDomain(id, enabled: enabled)
-            sendCommandResult(requestID: reqID, action: action, ok: ok,
-                              message: ok ? "専門用語集（\(id)）を \(enabled ? "ON" : "OFF") にしました。" : "分野を切り替えられませんでした。")
-
-        case "import_term_domain":
-            guard let path = json["path"] as? String, !path.isEmpty else { return }
-            let err = NativeCore.shared.importTermDomain(path: path)
-            sendCommandResult(requestID: reqID, action: action, ok: err == nil,
-                              message: err ?? "専門用語集を取り込みました。")
-
-        case "prepare_paste":
-            let suppress = (json["suppressSec"] as? Double) ?? 2.0
-            pasteGuard.arm(seconds: suppress, now: Date())
-            activeController?.handleBridgePreparePaste()
-            if let reqID {
-                postEvent("paste_ready", fields: ["requestID": reqID])
-            }
-
-        case "request_recent_text":
-            guard let reqID else { return }
-            if IsSecureEventInputEnabled() {
-                postEvent("recent_text_reply", fields: ["requestID": reqID, "text": "", "source": "secure"])
-                return
-            }
-            if let recent = activeController?.handleBridgeRecentText(), !recent.text.isEmpty {
-                var fields: [String: Any] = [
-                    "requestID": reqID,
-                    "text": recent.text,
-                    "source": recent.source,
-                ]
-                if let bid = activeBundleID { fields["bundleID"] = bid }
-                postEvent("recent_text_reply", fields: fields)
-            } else {
-                postEvent("recent_text_reply", fields: ["requestID": reqID, "text": "", "source": "none"])
-            }
-
-        case "replace_recent_text":
-            guard let reqID else { return }
-            let original = (json["original"] as? String) ?? ""
-            let replacement = (json["replacement"] as? String) ?? ""
-            let source = (json["source"] as? String) ?? "committed"
-            let ok = !IsSecureEventInputEnabled()
-                && !original.isEmpty
-                && !replacement.isEmpty
-                && (activeController?.handleBridgeReplaceRecentText(original: original, replacement: replacement, source: source) ?? false)
-            postEvent("replace_recent_result", fields: ["requestID": reqID, "ok": ok])
-
-        case "check_update":
-            UpdateManager.shared.checkNow()
-
-        case "prompt_update":
-            UpdateManager.shared.promptUpdate()
-
-        default:
-            break
-        }
-    }
-
-    private func sendCommandResult(requestID: String?, action: String, ok: Bool, message: String) {
-        var fields: [String: Any] = ["action": action, "ok": ok, "message": message]
-        if let requestID { fields["requestID"] = requestID }
-        postEvent("command_result", fields: fields)
-    }
-
-    private func addUserWordWithoutSession(reading: String, word: String) -> String? {
-        guard let temp = NativeCore.shared.createSession() else { return "辞書を開けませんでした。" }
-        defer { NativeCore.shared.destroySession(temp) }
-        return NativeCore.shared.addUserWord(temp, reading: reading, word: word)
-    }
-
-    private func emitHealthReply(requestID: String?) {
-        let ver = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.5.0"
-        let domains = NativeCore.shared.termDomains
-        var fields: [String: Any] = [
-            "version": ver,
+    /// 状態の返事。項目は CompanionPolicy の一覧だけ。
+    private func emitHealthReply() {
+        guard isPeerAlive, replyLimiter.allow(now: Date()) else { return }
+        postEvent("health_reply", fields: [
+            "version": version,
             "zenzaiEnabled": NativeCore.shared.zenzaiEnabled,
             "zenzaiReady": ZenzaiModel.shared.isReady,
             "zenzaiSuspended": ZenzaiModel.shared.isSuspended,
-            "zenzaiBypassed": MeltypeConverter.shared.isZenzaiBypassed,
-            "zenzaiState": currentZenzaiStateTag(),
-            "liveConversion": NativeCore.shared.settingBool(key: "LiveConversion", default: true),
-            "detectionLevel": NativeCore.shared.settingString(key: "DetectionLevel", default: "Balanced"),
-            "enabledDomains": domains.filter { $0.enabled }.map { $0.id },
-            "allDomains": domains.map { ["id": $0.id, "name": $0.name, "enabled": $0.enabled, "isUser": $0.isUser] },
-            "runtimeDomains": currentRuntimeDomains,
-            "suggestionsCount": activeController?.handleBridgeSuggestionsCount() ?? 0,
-        ]
-        if let requestID { fields["requestID"] = requestID }
-        if let offer = UpdateManager.shared.offer { fields["updateVersion"] = offer.version }
-        if let bid = activeBundleID { fields["activeBundleID"] = bid }
-        postEvent("health_reply", fields: fields)
+            "zenzaiBypassed": false,
+            "zenzaiState": zenzaiStateTag,
+            "liveConversion": NativeCore.shared.settingValue(key: "LiveConversion") as? Bool ?? true,
+            "detectionLevel": NativeCore.shared.settingValue(key: "DetectionLevel") as? String ?? "Balanced",
+        ])
     }
 
-    private func currentZenzaiStateTag() -> String {
+    private var zenzaiStateTag: String {
         if !NativeCore.shared.zenzaiEnabled { return "off" }
         if ZenzaiModel.shared.isSuspended { return "suspended" }
-        if MeltypeConverter.shared.isZenzaiBypassed { return "bypass" }
         if ZenzaiModel.shared.isReady { return "ready" }
-        if ZenzaiModel.shared.isBusy { return "downloading" }
-        return "off"
+        return ZenzaiModel.shared.isBusy ? "downloading" : "off"
+    }
+
+    // MARK: - 受ける
+
+    @objc private func onPing(_ note: Notification) {
+        guard let json = Self.decode(note) else { return }
+        DispatchQueue.main.async { [weak self] in self?.handlePing(json) }
+    }
+
+    @objc private func onCommand(_ note: Notification) {
+        guard let json = Self.decode(note), let action = json["action"] as? String, CompanionPolicy.accepts(action: action) else { return }
+        // 受ける命令は health_ping だけ (CompanionPolicy.acceptedActions)。
+        DispatchQueue.main.async { [weak self] in self?.emitHealthReply() }
+    }
+
+    private static func decode(_ note: Notification) -> [String: Any]? {
+        guard let text = note.userInfo?["json"] as? String, text.utf8.count <= 4096 else { return nil }
+        return (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any]
+    }
+
+    private func handlePing(_ json: [String: Any]) {
+        guard isEnabled, let number = json["pid"] as? Int, let pid = Int32(exactly: number) else { return }
+        let wasAlive = isPeerAlive
+        presence.receivePing(pid: pid, now: Date())
+        if !wasAlive && isPeerAlive {
+            emitLifecycle("alive")
+            emitZenzaiStatusChanged()
+        }
+        if json["requestID"] != nil { emitHealthReply() }
     }
 
     private func maintenanceTick() {
         let now = Date()
-        let pruned = presence.prune(now: now)
-        if pruned && !isPeerAlive {
-            clearTransientOverrides()
-        }
-        if runtimeDomains.expireIfNeeded(now: now) {
-            NativeCore.shared.setRuntimeTermDomains(runtimeDomains.activeDomains(now: now))
-        }
-        if isPeerAlive && !IsSecureEventInputEnabled() {
-            let res = rhythm.tick(now: now)
-            if res.changed {
-                postEvent("rhythm", fields: ["state": res.state.rawValue, "commits": res.commits, "chars": res.chars])
-            }
-        }
-    }
-
-    private func clearTransientOverrides() {
-        MeltypeConverter.shared.setZenzaiBypass(ttlSeconds: 0)
-        if runtimeDomains.clear() {
-            NativeCore.shared.setRuntimeTermDomains([])
-        }
-        rhythm.reset()
-        lastSuggestionsSignature = ""
+        presence.prune(now: now)
+        guard !IsSecureEventInputEnabled() else { return }
+        _ = secureNotice.shouldReport(secure: false)
+        guard isPeerAlive else { return }
+        let result = rhythm.tick(now: now)
+        if result.changed { emitRhythm(result.state, commits: result.commits, chars: result.chars) }
     }
 }

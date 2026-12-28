@@ -48,7 +48,7 @@ ZenzaiModel.shared.start()
 // 新しい版の確認 (既定 ON。起動 5 分後から、24 時間に 1 回。OFF のときは通信しない)。
 UpdateManager.shared.start()
 
-// 同じ Mac のローカル補助アプリ向け汎用連携ブリッジ (相手がいない間は通知を送らず負荷ゼロ)。
+// 同じ Mac の補助アプリとの連携 (既定 OFF。OFF の間は何も受けず、何も送らない。文字は渡さない)。
 CompanionBridge.shared.start()
 
 NSApplication.shared.run()

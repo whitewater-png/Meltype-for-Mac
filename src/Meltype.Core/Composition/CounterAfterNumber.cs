@@ -388,10 +388,13 @@ internal static partial class CounterAfterNumber
         "あった|ある|あり|いる|いた|いない|かかった|かかる|かかり|なった|なる|なり|もらった|もらう|やった|やる|ため|たら|でも|ので|のに|の|は|に|で|と|も|へ|だ|ー)";
 
     /// <summary>今の答えがもっと長い語 (エンデ) でも、数えることば + 助詞と読んでよい並び。</summary>
-    private static bool Particles(string kana) => kana.Length <= LongestKana && ParticleRun().IsMatch(kana);
+    internal static bool Particles(string kana) => kana.Length <= LongestKana && ParticleRun().IsMatch(kana);
 
     /// <summary>同じ読みの取り違え (塩かよ → 円かよ) と、語の後ろ (解散だよ) の並び。<see cref="Particles"/> に、終わりの か・よ・ね と じゃ を足す。</summary>
     private static bool ShortParticles(string kana) => kana.Length <= LongestKana && ParticleRunOrEnding().IsMatch(kana);
+
+    /// <summary>文節の字が助詞で始まるか (が欲しい)。</summary>
+    internal static bool StartsWithParticleText(string text) => StartsWithParticle().IsMatch(text);
 
     [GeneratedRegex("^" + Particle + "*(が|を)?ー*$", RegexOptions.CultureInvariant)]
     private static partial Regex ParticleRun();

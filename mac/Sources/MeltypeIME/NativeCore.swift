@@ -47,10 +47,6 @@ private typealias SettingsGetFunction = @convention(c) () -> UnsafeMutablePointe
 private typealias SettingsSetFunction = @convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?
 private typealias TermDomainsFunction = @convention(c) () -> UnsafeMutablePointer<CChar>?
 private typealias SetTermDomainFunction = @convention(c) (UnsafePointer<CChar>?, Int32) -> Int32
-private typealias SetRuntimeTermDomainsFunction = @convention(c) (UnsafePointer<CChar>?) -> Int32
-private typealias LearnedSetFunction = @convention(c) (UnsafePointer<CChar>?, Int32, UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?
-private typealias TermUserAddFunction = @convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?
-private typealias TermImportFunction = @convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?
 private typealias UpdateEvaluateFunction = @convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?
 
 // ---- 本体から呼ばれる関数 (文字列は strdup したものを返し、本体が free する) ----
@@ -204,15 +200,6 @@ struct TermDomain {
     let name: String
     let count: Int
     let enabled: Bool
-    let isUser: Bool
-
-    init(id: String, name: String, count: Int, enabled: Bool, isUser: Bool = false) {
-        self.id = id
-        self.name = name
-        self.count = count
-        self.enabled = enabled
-        self.isUser = isUser
-    }
 }
 
 /// 入力欄のアプリの種類 (meltype_set_app の戻り値)。
@@ -279,11 +266,6 @@ final class NativeCore {
     private let settingsSetFunction: SettingsSetFunction?
     private let termDomainsFunction: TermDomainsFunction?
     private let setTermDomainFunction: SetTermDomainFunction?
-    /// ABI 版数は上げていない (古い本体には無い)。
-    private let setRuntimeTermDomainsFunction: SetRuntimeTermDomainsFunction?
-    private let learnedSetFunction: LearnedSetFunction?
-    private let termUserAddFunction: TermUserAddFunction?
-    private let termImportFunction: TermImportFunction?
     private let updateEvaluateFunction: UpdateEvaluateFunction?
 
     /// 本体を使えないこと (読み込めない・版の情報が無い・版が合わない) を、IME が動いているあいだ 1 回だけ利用者に知らせる。
@@ -362,10 +344,6 @@ final class NativeCore {
         settingsSetFunction = symbol("meltype_settings_set", as: SettingsSetFunction.self)
         termDomainsFunction = symbol("meltype_term_domains", as: TermDomainsFunction.self)
         setTermDomainFunction = symbol("meltype_set_term_domain", as: SetTermDomainFunction.self)
-        setRuntimeTermDomainsFunction = symbol("meltype_set_runtime_term_domains", as: SetRuntimeTermDomainsFunction.self)
-        learnedSetFunction = symbol("meltype_learned_set", as: LearnedSetFunction.self)
-        termUserAddFunction = symbol("meltype_term_user_add", as: TermUserAddFunction.self)
-        termImportFunction = symbol("meltype_term_import", as: TermImportFunction.self)
         updateEvaluateFunction = symbol("meltype_update_evaluate", as: UpdateEvaluateFunction.self)
     }
 
@@ -584,39 +562,20 @@ final class NativeCore {
 
     /// 設定の Zenzai を切り替えて config.json に保存する (モデルの取得に失敗したとき、OFF に戻すのに使う)。保存できたら true。
     func setZenzaiEnabled(_ on: Bool) -> Bool {
-        setSetting(key: "Zenzai", jsonLiteral: on ? "true" : "false") == nil
+        guard isCompatible, let settingsSetFunction else { return false }
+        let reason = "Zenzai".withCString { key in (on ? "true" : "false").withCString { settingsSetFunction(key, $0) } }
+        guard let reason else { return true }
+        freeFunction?(reason)
+        return false
     }
 
-    /// 現在の全設定 JSON (meltype_settings_get) から項目の辞書を取り出す。
-    func settingsItems() -> [[String: Any]] {
-        guard isCompatible, let settingsGetFunction, let pointer = settingsGetFunction() else { return [] }
+    /// 設定の値を 1 つ読む (meltype_settings_get の JSON から)。取れなければ nil。書き込みはしない。
+    func settingValue(key: String) -> Any? {
+        guard isCompatible, let settingsGetFunction, let pointer = settingsGetFunction() else { return nil }
         defer { freeFunction?(pointer) }
         guard let object = try? JSONSerialization.jsonObject(with: Data(String(cString: pointer).utf8)) as? [String: Any],
-              let items = object["items"] as? [[String: Any]] else { return [] }
-        return items
-    }
-
-    /// 設定キーの Bool 値を取得する。見つからなければ defaultValue。
-    func settingBool(key: String, default defaultValue: Bool) -> Bool {
-        guard let item = settingsItems().first(where: { $0["key"] as? String == key }),
-              let value = item["value"] as? Bool else { return defaultValue }
-        return value
-    }
-
-    /// 設定キーの String 値を取得する。見つからなければ defaultValue。
-    func settingString(key: String, default defaultValue: String) -> String {
-        guard let item = settingsItems().first(where: { $0["key"] as? String == key }),
-              let value = item["value"] as? String else { return defaultValue }
-        return value
-    }
-
-    /// 設定キーを JSON リテラルで保存する。成功なら nil、失敗ならエラー文。
-    func setSetting(key: String, jsonLiteral: String) -> String? {
-        guard isCompatible, let settingsSetFunction else { return "本体が対応していません。" }
-        let pointer = key.withCString { k in jsonLiteral.withCString { settingsSetFunction(k, $0) } }
-        guard let pointer else { return nil }
-        defer { freeFunction?(pointer) }
-        return String(cString: pointer)
+              let items = object["items"] as? [[String: Any]] else { return nil }
+        return items.first { $0["key"] as? String == key }?["value"]
     }
 
     /// 専門用語集の分野の一覧 (ID・名称・語数・有効か)。設定はすべての入力欄で共通 (本体が持つ)。取れなければ空。
@@ -631,9 +590,9 @@ final class NativeCore {
         text.split(separator: "\n", omittingEmptySubsequences: true)
             .compactMap { (line: Substring) -> TermDomain? in
                 let parts = line.split(separator: "\t", omittingEmptySubsequences: false)
+                // 5 つ目の欄 (自作なら 1) は、このメニューでは使わない。欄が増えても読めるよう、4 つ以上あればよい。
                 guard parts.count >= 4, let count = Int(parts[2]) else { return nil }
-                let isUser = parts.count >= 5 ? (parts[4] == "1") : false
-                return TermDomain(id: String(parts[0]), name: String(parts[1]), count: count, enabled: parts[3] == "1", isUser: isUser)
+                return TermDomain(id: String(parts[0]), name: String(parts[1]), count: count, enabled: parts[3] == "1")
             }
     }
 
@@ -641,46 +600,6 @@ final class NativeCore {
     func setTermDomain(_ id: String, enabled: Bool) -> Bool {
         guard isCompatible, let setTermDomainFunction else { return false }
         return id.withCString { setTermDomainFunction($0, enabled ? 1 : 0) } == 1
-    }
-
-    /// 実行時のみの一時追加分野を設定する (config.json を書き換えない)。空配列で全解除。
-    @discardableResult
-    func setRuntimeTermDomains(_ ids: [String]) -> Bool {
-        guard isCompatible, let setRuntimeTermDomainsFunction else { return false }
-        let joined = ids.joined(separator: "\n")
-        return joined.withCString { setRuntimeTermDomainsFunction($0) } == 1
-    }
-
-    /// 学習した語 (languages.json) を追加・更新する。english = true なら英字のまま、false ならかなにする。成功なら nil、失敗なら理由。
-    func setLearnedWord(_ word: String, english: Bool) -> String? {
-        guard isCompatible, let learnedSetFunction else { return "本体が対応していません。" }
-        let pointer = word.withCString { learnedSetFunction($0, english ? 1 : 0, nil) }
-        guard let pointer else { return nil }
-        defer { freeFunction?(pointer) }
-        return String(cString: pointer)
-    }
-
-    /// 自作の専門用語集へ 1 語を追加する。成功なら nil、失敗ならエラー文。
-    func addUserTermWord(domainID: String, reading: String, word: String) -> String? {
-        guard isCompatible, let termUserAddFunction else { return "本体が対応していません。" }
-        let line = "\(reading)\t\(word)"
-        let pointer = domainID.withCString { d in line.withCString { termUserAddFunction(d, $0) } }
-        guard let pointer else { return "登録に失敗しました。" }
-        defer { freeFunction?(pointer) }
-        let text = String(cString: pointer)
-        if text.hasPrefix("error\n") { return String(text.dropFirst(6)) }
-        return nil
-    }
-
-    /// テキストファイルから新しい自作専門用語集を取り込む。成功なら nil、失敗ならエラー文。
-    func importTermDomain(path: String) -> String? {
-        guard isCompatible, let termImportFunction else { return "本体が対応していません。" }
-        let pointer = path.withCString { termImportFunction($0) }
-        guard let pointer else { return "取り込みに失敗しました。" }
-        defer { freeFunction?(pointer) }
-        let text = String(cString: pointer)
-        if text.hasPrefix("error\n") { return String(text.dropFirst(6)) }
-        return nil
     }
 
     /// GitHub の最新 Release の JSON を本体で判定する (通信は Swift 側)。更新してよい新しい版があれば、その情報。無い・不正なら nil。
