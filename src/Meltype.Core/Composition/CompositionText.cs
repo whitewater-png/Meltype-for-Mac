@@ -221,6 +221,7 @@ public sealed class CompositionText
             Normalize(final: false);
             RereadSmallTsuAfterEnglishL();
             SplitEnglishBeforeApuri();
+            SplitEnglishBeforeHa();
             return;
         }
         // 大文字の Z は英字。Z. Z, Z/ Z- Z[ Z] を z の記号 (… ‥ ・ ～ 『 』) にしない (本家 #2725)。小文字の z は今までどおり。
@@ -425,6 +426,78 @@ public sealed class CompositionText
             _pending.Append(last.Raw[1]);
             return;
         }
+    }
+
+    /// <summary>
+    /// 英単語の最後の s・c と は (users|ha、class|ha、mystic|ha) が 1 音 (しゃ・ちゃ) にまとまると、区切りは単位の境目にしか置けないので、全部が英字か全部がかなになる。
+    /// 同梱の一覧の英単語 + は のときだけ、子音 + は に割り直す (要件 175)。読み全体が日本語の語 (かいしゃ・じてんしゃ・しゅっぱんしゃ) なら割らない。
+    /// 続きを打って別の英単語になったら (file|sharing、mar|shall)、元の 1 音に戻す。
+    /// </summary>
+    private void SplitEnglishBeforeHa()
+    {
+        if (EffectiveLevel == DetectionLevel.Manual) return;
+        RejoinHaInLongerWord();
+        if (_pending.Length > 0 || _units.Count < 2 || _units[^1].Raw is not ("sha" or "cha")) return;
+        var last = _units[^1].Raw[..1];
+        var start = _units.Count - 1;
+        while (start > 0 && _units[start - 1].Raw is { Length: > 0 } raw && raw.All(c => char.IsAsciiLetterLower(c) || c == '-')) start--;
+        // 日本語の語 (じ|てんしゃ の tens) と、日本語の語 + しゃ・ちゃ (じぶん|しゃ の buns) は割らない。英単語の頭か、それより前から始まる日本語だけを見る
+        // (balloons の途中の おん では止めない)
+        var english = -1;
+        for (var k = start; k < _units.Count - 1 && english < 0; k++)
+        {
+            var stem = string.Concat(_units.Skip(k).Take(_units.Count - 1 - k).Select(u => u.Kana));
+            if (_detector.IsJapaneseReading(stem) || _detector.IsJapaneseReading(stem + _units[^1].Kana)) return;
+            // 日本語のすぐ後ろなら、助詞の後ろ (きょうは|users) だけ (ひ|metes は割らない)
+            if ((k == start || CompositionDetector.EndsWithParticleKana(_units[k - 1].Kana)) && IsEnglishBeforeHa(k, last)) english = k;
+            // 活用した日本語の途中 (な|が|metes の ながめて) も割らない
+            else if (_detector.IsInflectedJapanese(_units, k, _units.Count - 1)) return;
+        }
+        if (english < 0) return;
+        _units[^1] = new CompositionUnit(last, last);
+        _units.Add(new CompositionUnit("は", "ha"));
+    }
+
+    /// <summary>最後に割り直した所の続きが、別の英単語 (file|sharing) か、しゃ で終わる日本語 + は なら、元の 1 音に戻す。</summary>
+    private void RejoinHaInLongerWord()
+    {
+        for (var i = _units.Count - 1; i > 0; i--)
+        {
+            if (_units[i].Raw != "ha" || _units[i - 1] is not { Raw: "s" or "c" } consonant || consonant.Kana != consonant.Raw) continue;
+            var rest = consonant.Raw + "ha" + string.Concat(_units.Skip(i + 1).TakeWhile(u => u.Raw.Length > 0 && u.Raw.All(char.IsAsciiLetterLower)).Select(u => u.Raw)) + _pending;
+            if (rest.Length <= 3) return;
+            // 〜しゃは (てんしゃは) は、しゃ で終わる日本語 + は。〜ちゃった (tonic|hatta) も日本語
+            if (rest[3..].StartsWith("ha", StringComparison.Ordinal) || i + 1 < _units.Count && _units[i + 1].Kana == "っ") { JoinConsonantAndHa(i); return; }
+            var joined = rest;
+            var tail = (consonant.Raw == "s" ? "しゃ" : "ちゃ") + string.Concat(_units.Skip(i + 1).TakeWhile(u => u.Raw.Length > 0 && u.Raw.All(char.IsAsciiLetterLower)).Select(u => u.Kana));
+            var isWord = rest.Length >= 5 && _detector.IsBundledEnglishWord(rest);
+            for (var k = i - 2; k >= 0 && !isWord && _units[k].Raw.Length > 0 && _units[k].Raw.All(char.IsAsciiLetterLower); k--)
+            {
+                joined = _units[k].Raw + joined;
+                tail = _units[k].Kana + tail;
+                // 続きまで読むと日本語の語 (ほ|しゃく) なら、日本語に戻す
+                isWord = _detector.IsBundledEnglishWord(joined) || _pending.Length == 0 && _detector.IsJapaneseReading(tail);
+            }
+            if (!isWord) return;
+            JoinConsonantAndHa(i);
+            return;
+        }
+    }
+
+    /// <summary>割り直した子音 (i - 1) と は (i) を、元の 1 音に戻す。</summary>
+    private void JoinConsonantAndHa(int i)
+    {
+        var consonant = _units[i - 1].Raw;
+        _units[i - 1] = new CompositionUnit(consonant == "s" ? "しゃ" : "ちゃ", consonant + "ha");
+        _units.RemoveAt(i);
+    }
+
+    /// <summary>単位 i から最後の 1 つ前までに last を足した綴りが、同梱の一覧の英単語 (4 文字以上。ローマ字として読めない綴りは 3 文字以上) か。</summary>
+    private bool IsEnglishBeforeHa(int i, string last)
+    {
+        var word = string.Concat(_units.Skip(i).Take(_units.Count - 1 - i).Select(u => u.Raw)) + last;
+        return word.Length >= 3 && _detector.IsBundledEnglishWord(word) &&
+            (word.Length >= 4 || !_detector.Romaji.AnalyzeFragment(word[..^1]).IsValid);
     }
 
     /// <summary>後ろの apuri (アプリ) と 1 音にまとまった最後の子音を割り直す英単語 (要件 125)。</summary>
