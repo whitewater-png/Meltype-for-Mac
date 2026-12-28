@@ -13,7 +13,7 @@ scope: core
 
 **決まったこと (2026-12-27 リョウさん「案Bで承認、150は最後」)**: 案 B で直す。先に入れると決めた 3 つ (要件 144・152 = 登録した名前 + さん・149) が main に入ってから実装した。
 
-**実装の結果 (要件 149 までが入った main `f579d2fc` と、実装を打ち比べた。実機では未確認)**
+**実装の結果 (要件 149 までが入った main `f579d2fc` と、実装を打ち比べた。実機の結果は、チェックリストの下)**
 
 | 打鍵 (+ Space) | 数 | main | 実装 |
 |---|---|---|---|
@@ -142,15 +142,23 @@ scope: core
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 前提: 香坂 (こうさか) と リョウ (りょう) を登録する。設定は既定のまま。
-- [ ] 1. TextEdit: `kousakanoiphone` + Space → 香坂のiphone と空白
-- [ ] 2. TextEdit: `kyouiphone` + Space → 今日iphone と空白 (今と同じ)
-- [ ] 3. TextEdit: `ryouiphone` + Space → リョウiphone と空白
-- [ ] 4. TextEdit: `githubmadeiphone` + Space → githubまでiphone と空白
-- [ ] 5. TextEdit: 「きかんは」を変換して 1 番目でない字 (気管は など) を選んで確定した後、`kikannhaiphone` + Space → 見えていた字のまま
-- [ ] 6. TextEdit: `1,980ennnoiphone` + Space → 1,980円のiphone と空白 (今と同じ)
-- [ ] 7. TextEdit: `kousakasannhaiphone` + Space → 香坂さんはiphone と空白
-- [ ] 8. Safari のフォーム・ターミナル (日本語入力中): 1 と 2
-- [ ] 9. 設定「ライブ変換」OFF: `kyouhagoogle` + Space → きょうはgoogle と空白 (今と同じ)
+- [x] 1. TextEdit: `kousakanoiphone` + Space → 香坂のiphone と空白
+- [x] 2. TextEdit: `kyouiphone` + Space → 今日iphone と空白 (今と同じ)
+- [x] 3. TextEdit: `ryouiphone` + Space → リョウiphone と空白
+- [x] 4. TextEdit: `githubmadeiphone` + Space → githubまでiphone と空白
+- [x] 5. TextEdit: 「きかんは」を変換して 1 番目でない字 (気管は など) を選んで確定した後、`kikannhaiphone` + Space → 見えていた字のまま
+- [x] 6. TextEdit: `1,980ennnoiphone` + Space → 1,980円のiphone と空白 (今と同じ)
+- [x] 7. TextEdit: `kousakasannhaiphone` + Space → 香坂さんはiphone と空白
+- [ ] 8. Safari のフォーム・ターミナル (日本語入力中): 1 と 2 (2026-12-28: Safari は両方、ターミナルは 1 が期待どおり。ターミナルの 2 は、Space の前の表示だけ聞いた。下の結果)
+- [x] 9. 設定「ライブ変換」OFF: `kyouhagoogle` + Space → きょうはgoogle と空白 (今と同じ)
+
+実機の結果 (2026-12-28、main 4a35414e の版): AI の画面操作 (テキストエディット、リョウさんのデータの写し)。期待と違うものは無かった。
+- 香坂 と リョウ は、写しの辞書にだけ登録した。覚えた字があるとそちらが先に出るので、写しから `りょう` の覚えを外して打った。
+- 1〜7 は普段の設定 (Zenzai ON)。1・3・4・7 は、Zenzai OFF・変換エンジンの学習が空でも打った。OFF では、`12/25dakegithub` → 12/25だけgithub と、`hasidegohannwotabetagithub` → 箸でご飯を食べたgithub も見た。5 は 機関は を選んだ。9 は、写しの設定でライブ変換を OFF にした。
+- `iphone` は、確定した後に macOS の自動修正が `iPhone` にすることがある。
+- 8 は、リョウさんの手打ち (Safari の検索欄とターミナル、普段のデータ)。1 は、普段の辞書に登録してある製品名に替えて `puremianogithub` (→ Premiereのgithub)、2 は `kyougithub` を打った。Safari は両方、ターミナルは 1 が期待どおり。ターミナルの 2 は、Space の前の表示が きょうgithub だったこと (期待どおり) だけを聞いた。Space の後の字は、はっきりとは聞いていない (IME のログでは、確定したキーが Space か Enter かは分からない)。リョウさんのデータの写しで、入力欄を通さずにコード系アプリとして打つと、今日github になる。
+
+リョウさんのデータでの前後の違い (2026-12-28。写しを使い、入力欄は通さない): 覚えている 3 文字までの語 171 に `github` を付けて Space で確定すると、67 で前の版 (45aa62b4) と字が変わる。どれも、その読みだけで Space を押したときの 1 番目と同じ字で、上の 2 の決まりどおり。打っている間は かな で見えるので、確定して初めて分かる (例: 機能 を覚えている人の `kinougithub` は、昨日github → 機能github)。
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - 要件 141・144・149 のテストの期待を変えないと通らない。
@@ -175,3 +183,4 @@ scope: core
 - 査読 1 周目 (別のエージェント。自作の約 260 打鍵): 止める 1・直す 6・任意 5。止める 1 つは、名前 + さん が悪くなることを書いていなかったこと。試作の歯止めの基準も直し、表の数を取り直した (変わらなかった)。2 周目 (直した所だけ): 止める 0・直す 1・任意 4。どれも反映した (「見えていた字と同じ」では機械で判定できない形が残るので、基準を「Enter と同じ」にした)。149 を重ねた計測は、短い読みの歯止めを入れる前の試作で行った (測った形は 4 文字以上で、歯止めは関係しない)。
 - 計測の道具・試作・材料は、リポジトリの外の共有メモ `local_ffa62db4-1442-4914-b5f3-ac9c112e57e6/150-tools/` に置いた (良い・悪いの判定は `wide-judged.tsv`)。
 - 計測でしていないこと: 実機の入力欄、かな入力、カスタムローマ字表、確定にかかる時間、変換エンジン自身の学習が進んだ状態。
+- 2026-12-28 8:51 main に統合 (4a35414e)。9:03 に普段の IME に入れ (リョウさん「始めてよい」)、実機で 9 項目のうち 8 を確かめた (結果はチェックリストの下)。残りは 8 の一部 (ターミナルの 2 で、Space の後の字)。

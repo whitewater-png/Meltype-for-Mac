@@ -205,14 +205,16 @@ scope: core
 - 打鍵と期待の表 `eval/kanji/counter-after-number-149.tsv` (3,820 行) には、材料から間引いたものと、自然な文・見出しの番号・確定した数字を入れた。
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
-- [ ] 1. TextEdit: `1,980ennnohonn` → 打っている間も 1,980円の本。Enter で 1,980円の本
-- [ ] 2. TextEdit: `3.5ninn` + Space、Enter → 3.5人
-- [ ] 3. TextEdit: `(3ninn)` + Space、Enter → (3人)。`2-3ninn` + Space、Enter → 2-3人
-- [ ] 4. TextEdit: `0.5doagatta` + Space、Enter → 0.5度上がった
-- [ ] 5. TextEdit・Safari のフォーム: `10` Enter の後、続けて `enn` + Space、Enter → 10円 (確定した文字を見る所。アプリごとに違うことがある)。その 円 を Backspace で 1 字消し、もう一度 `enn` + Space、Enter → 10円
-- [ ] 6. TextEdit (今と同じ): `12/25kaisann` → 12/25解散、`10:30monnnomae` → 10:30門の前、`17.2konofuguai` → 17.2この不具合 (どれも + Space、Enter)
-- [ ] 7. TextEdit: `1,980enn` + Space、→ で「円」を選び Space → 2 番目に、もとの字 (Zenzai OFF なら 塩) がある
-- [ ] 8. Zenzai を OFF と ON の両方で、1〜3
+- [x] 1. TextEdit: `1,980ennnohonn` → 打っている間も 1,980円の本。Enter で 1,980円の本
+- [x] 2. TextEdit: `3.5ninn` + Space、Enter → 3.5人
+- [x] 3. TextEdit: `(3ninn)` + Space、Enter → (3人)。`2-3ninn` + Space、Enter → 2-3人
+- [x] 4. TextEdit: `0.5doagatta` + Space、Enter → 0.5度上がった
+- [x] 5. TextEdit・Safari のフォーム: `10` Enter の後、続けて `enn` + Space、Enter → 10円 (確定した文字を見る所。アプリごとに違うことがある)。その 円 を Backspace で 1 字消し、もう一度 `enn` + Space、Enter → 10円
+- [x] 6. TextEdit (今と同じ): `12/25kaisann` → 12/25解散、`10:30monnnomae` → 10:30門の前、`17.2konofuguai` → 17.2この不具合 (どれも + Space、Enter)
+- [x] 7. TextEdit: `1,980enn` + Space、→ で「円」を選び Space → 2 番目に、もとの字 (Zenzai OFF なら 塩) がある
+- [ ] 8. Zenzai を OFF と ON の両方で、1〜3 (2026-12-28: ON は 1〜3、OFF は 2 と 3 が期待どおり。OFF の 1 は未確認)
+
+実機の結果 (2026-12-28): 期待と違うものは無かった。TextEdit は、AI の画面操作 (リョウさんのデータの写し、main 45aa62b4 の版)。1〜7 は普段の設定 (Zenzai ON)。OFF は、写しの設定で OFF、変換エンジンの学習を空にして、2・3・4・7 を打った。7 の 2 番目は、ON では えん、OFF では 塩。5 の Safari は、リョウさんの手打ち (普段のデータ、main 4a35414e の版)。
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - 変えたくない形で、上に書いたもの以外に悪くなるものが出て、表と条件では防げない。
@@ -238,3 +240,4 @@ scope: core
 - 計測の後に main に入った要件 145 (`62c60a41`) は、この要件で変える所に触れていない (差分を見て確かめた。打ち直してはいない)。
 - 計測の道具・試作・打鍵の材料は、リポジトリの外の共有メモ `local_ffa62db4-1442-4914-b5f3-ac9c112e57e6/149-tools/` に置いた。計測には、空のデータ・既定の設定だけを使った (普段のデータと通信は塞いだ)。
 - 計測でしていないこと: 実機の入力欄、かな入力、カスタムローマ字表。
+- 2026-12-27 22:16 main に統合 (f579d2fc)。2026-12-28 8:06 に、main 45aa62b4 の版を普段の IME に入れ (リョウさん「始めてよい」)、実機で 8 項目のうち 7 を確かめた。残りは、OFF での 1。
