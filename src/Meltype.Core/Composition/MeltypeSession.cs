@@ -266,6 +266,12 @@ public sealed class MeltypeSession
     public bool Direct { get; set; }
 
     /// <summary>
+    /// 次のキーで、キャレットの前後の文字を見るか (要件 165)。英数 (直接入力)・アプリ別 OFF・全体の OFF では、キーを見ずにアプリへ返すので要らない。
+    /// 前後の文字は、相手のアプリへの問い合わせで読む (遅いアプリがある) ので、OS 側はこれが false のとき読まずに HandleKey を呼ぶ。
+    /// </summary>
+    public bool NeedsSurroundingText => !Direct && AppEnabled && _settings().Enabled;
+
+    /// <summary>
     /// アプリ別設定に行が無いときに「コード」として扱う Mac のアプリの bundle ID (エディター・ターミナル)。
     /// 既定のアプリ別設定は Windows のプロセス名なので、Mac では bundle ID を持つここで補う。行を足せばそちらが優先。
     /// </summary>
@@ -470,7 +476,7 @@ public sealed class MeltypeSession
         var modifier = control || (alt && !altSymbol) || command;
         // 前のトグルの取消の控えは、次のキーを処理する前に捨てる (取消は書き換えの直後にだけ呼ぶ)
         _controller.DiscardToggleUndo();
-        if (Direct || !AppEnabled || !_settings().Enabled)
+        if (!NeedsSurroundingText)
         {
             // アプリに渡したキーでキャレットが動くかもしれないので、確定し直しの記録と直前の文脈を捨てる (要件 090)。
             _controller.ForgetLastCommit();
