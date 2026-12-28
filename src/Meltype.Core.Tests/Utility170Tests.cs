@@ -156,6 +156,15 @@ internal static class Utility170Tests
         var liveAgain = new CompositionTests.Keyboard(live: true, history: fixedOnce, converter: new SplittingConverter(), now: () => Monday);
         liveAgain.Type("kongetsumatsu\n");
         Assert.Equal("今月末", liveAgain.Host.Document, "次のライブ変換の Enter");
+        // ← や、括弧の付いた形の Space でも、見えていた字を変えない
+        foreach (var (keys, key, expected) in new[] { ("kongetsumatsu", VirtualKeys.Left, "今月末"), ("(kongetsumatsu)", VirtualKeys.Space, "(今月末)") })
+        {
+            var shown = new CompositionTests.Keyboard(live: true, history: fixedOnce, converter: new SplittingConverter(), now: () => Monday);
+            shown.Type(keys);
+            shown.Press(key);
+            shown.Type("\n");
+            Assert.Equal(expected, shown.Host.Document.Trim().Replace('（', '(').Replace('）', ')'), keys + ": まとめた形で覚えた字");
+        }
         // ← → は文節を選ぶキーなので、まとめない (金曜日 だけを選び直せる)
         var arrow = new CompositionTests.Keyboard(converter: new SplittingConverter(), now: () => Monday);
         arrow.Type("raishuunokinnyoubi");

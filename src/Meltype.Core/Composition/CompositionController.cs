@@ -2381,8 +2381,15 @@ public sealed partial class CompositionController
 
     private List<Clause> ConvertJapaneseCore(string kana, bool fullCandidates)
     {
-        // Space では日付の言い方を 1 つにまとめて選ぶ (JoinDateReading) ので、直して覚えた字 (こんげつまつ → 今月末) を、ライブ変換でも読み全体で使う (要件 170)
-        if (!fullCandidates && UtilityCandidates.IsDateReading(kana, _options.Now()) && _options.History?.Get(kana) is { } whole && !_hiddenConversions.Contains(kana, whole)) return [new Clause(kana, false, [whole])];
+        // 日付の言い方をまとめた形 (JoinDateReading) で直して覚えた字 (こんげつまつ → 今月末) は、ライブ変換・← → で始めた変換・記号の付いた形でも、読み全体で使う。
+        // 経路で分けると、見えていた字がキーを押したときに変わる (要件 170)
+        if (UtilityCandidates.IsDateReading(kana, _options.Now()) && _options.History?.Get(kana) is { } whole && !_hiddenConversions.Contains(kana, whole))
+            return fullCandidates ? JoinDateReading(kana, ConvertJapaneseParts(kana, fullCandidates)) : [new Clause(kana, false, [whole])];
+        return ConvertJapaneseParts(kana, fullCandidates);
+    }
+
+    private List<Clause> ConvertJapaneseParts(string kana, bool fullCandidates)
+    {
         // ローマ字として読めずに残った英字 (こほぃc の c) と半角の記号 (... @) は、変換エンジンに渡すと別の記号 (© ．．． ＠) にされるので、
         // そのままの文節にする。数字は、記号・英字とつながっていればそのまま (3.0 の 3 を 1 文字だけ渡すと ❸ にされる)、
         // それ以外は変換エンジンに渡す (2026ねん → 2026年)。
