@@ -22,11 +22,14 @@ internal static class WordAfterNumber
 
     /// <summary>
     /// 数える単位ではないが、数字のすぐ後ろに実際に書く字 (第3弾・3大問題・3晩・3藩・3賞・1汁3菜)。覚えた・登録した字がこれなら、今までどおり使う。
+    /// 同じ読みで変換エンジンが出す漢字を全部見て選んだ (2026-12-28)。迷う字は入れる: 入れれば、覚えた人には今までどおりの答えが出る。
     /// <see cref="Units"/> と分けるのは、変換エンジンの答えがこの字でも、覚えた変換を外す理由にはならないため (覚えた 3勘が を 3感が にしない)。
     /// 園 (えん) は入れない: 円 を優先する。
     /// </summary>
     private static readonly Dictionary<string, string[]> Written = Merge(Units, Table(
-        "だい=大 だん=弾 ばん=晩 はん=藩,犯 しょう=省,賞 せつ=説 きょく=極 とう=塔,刀 さい=菜,彩 けん=圏,権 てん=展 しょく=色,職 じょう=丈 じ=寺 しき=色 かん=感 しゃ=舎 かい=戒 き=季"));
+        "だい=大 だん=弾,談 ばん=晩,盤,判 はん=藩,犯,判,翻,飯 しょう=省,賞,床,将,証,唱 せつ=説 きょく=極 とう=塔,刀,灯,投,湯,筒 さい=菜,彩,祭 けん=圏,権,券,鍵 げん=元,弦 てん=展,転 しょく=色,職 じょう=丈,場 じ=寺 しき=色 " +
+        "かん=感,艦,管,観,刊 しゃ=舎,射 かい=会,界,戒 がい=街 き=季,器,気 こう=稿,講,高,候,光,考 しゅう=集,宗 たく=卓,宅 ぐん=郡 そく=束 ぞく=族 しゃく=勺 さつ=札,刷 にん=名 ちょう=超,挺,庁,頂,調 てい=艇,訂 こ=庫,湖 はい=牌,盃 ぱい=牌,盃 " +
+        "びょう=病 くみ=組み きゅう=休 へん=片 びん=壜 せん=泉 か=架,荷,価,家 く=苦 はこ=函 とん=噸,瓲 かげつ=ケ月,箇月 きれ=切 てき=的 まん=萬 えん=圓 どる=弗"));
 
     private static Dictionary<string, string[]> Table(string words) => words.Split(' ').Select(w => w.Split('=')).ToDictionary(w => w[0], w => w[1].Split(','), StringComparer.Ordinal);
 
@@ -38,9 +41,17 @@ internal static class WordAfterNumber
 
     /// <summary>
     /// 数字のすぐ後ろの文節 (reading) で、覚えた・登録した字 (word) をやめて、変換エンジンの答え (shown) を使うか:
-    /// 答えが数えることば (枚を) で、word が数字の後ろに書く字 (階を・弾を) でないとき。
+    /// 答えが数えることば (枚を) で、word が数字の後ろに書く字 (階を・弾を) でも、漢字を使わない書き方 (%・$・㎏) でもないとき。
     /// </summary>
-    public static bool Yields(string reading, string shown, string word) => shown != word && IsCounter(Units, reading, shown) && !IsCounter(Written, reading, word);
+    public static bool Yields(string reading, string shown, string word) => shown != word && IsCounter(Units, reading, shown) && !IsCounter(Written, reading, word) && !IsWrittenWithoutKanji(reading, word);
+
+    /// <summary>漢字の無い字か (ぱーせんと = %、きろ = ㎏・キログラム、まい = まい)。同じ数えることばの書き方の違いなので残す。読みをカタカナにしただけのもの (マイ・ケン) は、名前のことが多いので違うとみなす。</summary>
+    private static bool IsWrittenWithoutKanji(string reading, string word)
+    {
+        var (r, w) = (reading.Length, word.Length);
+        while (r > 0 && w > 0 && reading[r - 1] == word[w - 1]) { r--; w--; }
+        return !word.AsSpan(0, w).ContainsAnyInRange('一', '龠') && (w == 0 || word[..w] != CompositionText.ToKatakana(reading[..r]));
+    }
 
     /// <summary>text が、reading と読む数えることば (続いてもよい: 万円・回分) + かな か。</summary>
     private static bool IsCounter(Dictionary<string, string[]> words, string reading, string text, bool continued = false)
@@ -55,10 +66,17 @@ internal static class WordAfterNumber
         return false;
     }
 
-    /// <summary>登録した語のすぐ後ろ (rest) が敬称か。人の名前とわかるので外さない (3健さん。件さん とは言わない)。</summary>
-    public static bool IsPersonName(string rest) => Honorifics.Any(h => rest.StartsWith(h, StringComparison.Ordinal));
+    /// <summary>
+    /// 数えることばと同じ読みの名前 + 敬称 (けん|さん・まい|ちゃん) で始まるか。人の名前とわかるので、覚えた・登録した字を外さない (3健さん。件さん とは言わない)。
+    /// 敬称の後ろは、終わりか助詞だけ: 3けんさんしょう (3件参照)・3まいさんぷる (3枚サンプル) は名前ではない。人・名 には敬称が付く (3名さま) ので除く。
+    /// </summary>
+    public static bool StartsWithPersonName(string kana) =>
+        Units.Keys.Any(name => name is not ("にん" or "めい") && kana.StartsWith(name, StringComparison.Ordinal)
+            && Honorifics.Any(h => kana.AsSpan(name.Length).StartsWith(h, StringComparison.Ordinal) && EndsWord(kana.AsSpan(name.Length + h.Length))));
 
-    private static readonly string[] Honorifics = ["さん", "ちゃん", "くん", "さま"];
+    private static bool EndsWord(ReadOnlySpan<char> rest) => rest.IsEmpty || rest[0] is not (>= 'ぁ' and <= 'ゖ') || "はがをにとものでへやだ".Contains(rest[0]);
+
+    private static readonly string[] Honorifics = ["さん", "ちゃん", "くん", "さま", "せんせい", "せんぱい"];
 
     /// <summary>大きな数の読みと字。</summary>
     private static readonly (string Reading, string Text)[] Scales = [("まん", "万"), ("おく", "億"), ("ちょう", "兆")];
@@ -66,7 +84,7 @@ internal static class WordAfterNumber
     /// <summary>
     /// 数量の数字のすぐ後ろの文節 (reading = 変換エンジンの答え shown) が 万・億・兆 + 助詞だけなら、その字 (マンの → 万の)。直さないなら null。
     /// 変換エンジンは、1 けたの数字の後ろの 万・億 と、数字の後ろの 兆 を、別の語 (マン・奥・長) と答える。
-    /// 漢字 2 字以上の語 (漫画・調整) と、ほかの数えることば (3丁) は変えない。損: 2マンのライブ → 2万のライブ、3奥の部屋 → 3億の部屋。
+    /// 漢字 2 字以上の語 (漫画・調整) と、数字の後ろに書くほかの字 (3丁・1,000超) と、マント・デー (まんとを・まんでー) は変えない。損: 2マンのライブ → 2万のライブ、3奥の部屋 → 3億の部屋。
     /// </summary>
     /// <param name="next">次の文節の字。無ければ空。</param>
     public static string? Scale(string reading, string shown, string next)
@@ -74,8 +92,9 @@ internal static class WordAfterNumber
         foreach (var (head, text) in Scales)
         {
             if (!reading.StartsWith(head, StringComparison.Ordinal)) continue;
-            if (IsCounter(Units, reading, shown) || shown.Count(c => c is >= '一' and <= '龠') >= 2) return null;
+            if (IsCounter(Written, reading, shown) || shown.Count(c => c is >= '一' and <= '龠') >= 2) return null;
             var rest = reading[head.Length..];
+            if (rest is "とを" or "とが" or "でー" || rest == "と" && next is ['を' or 'が', ..]) return null;
             return (rest.Length == 0 ? CounterAfterNumber.StartsWithParticleText(next) : CounterAfterNumber.Particles(rest)) ? text + rest : null;
         }
         return null;
