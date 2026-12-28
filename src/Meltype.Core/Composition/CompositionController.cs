@@ -2195,6 +2195,16 @@ public sealed partial class CompositionController
             _converting = true;
             return;
         }
+        // 打った形から作る候補 (要件 170): 関数・LaTeX の記号・時間の幅・12/8。
+        // Shift+Space (preferJapanese) のときだけ。閉じ括弧で終わる英字の Space は、変換を始めてすぐ確定する (コードの uuid() が UUID に化ける) ので、ほかの経路では作らない。
+        // 数字だけの 261208 は、今までの候補の後ろに足す (下の AddTypedDates)
+        if (preferJapanese && _headCount == 0 && !_text.KanaInput && _text.Mode == DisplayMode.Auto && !_text.Raw.All(char.IsAsciiDigit) && UtilityCandidates.Typed(_text.Raw, _options.Now()) is { } typed)
+        {
+            _clauses = [new Clause(_text.Raw, true, Distinct([.. typed])) { Raw = _text.Raw }];
+            _selectedClause = 0;
+            _converting = true;
+            return;
+        }
         // 設定「子音の略入力を候補に出す」: ast → 明日 (本家 #795)
         if (_options.ConsonantAbbreviations() && !_text.KanaInput && _text.Mode == DisplayMode.Auto &&
             _text.Raw is { Length: >= 2 } typedRaw && typedRaw.All(char.IsAsciiLetter) &&
@@ -2250,6 +2260,7 @@ public sealed partial class CompositionController
             clauses.AddRange(japanese);
         }
         if (clauses.Count == 0) return;
+        AddTypedDates(clauses);
         if (_headCount > 0) clauses.InsertRange(0, _clauses.Take(_headCount));
         _clauses = clauses;
         foreach (var clause in _clauses) MarkClipboardChoice(clause);
@@ -2280,6 +2291,18 @@ public sealed partial class CompositionController
             words.Remove(often);
         }
         clause.Candidates.AddRange(words);
+    }
+
+    /// <summary>数字だけの 6 桁 (261208) の候補の後ろに、日付 (12月8日(火)) を足す。日付は覚えない (要件 170)。</summary>
+    private void AddTypedDates(List<Clause> clauses)
+    {
+        if (_headCount > 0 || clauses is not [var clause] || _text.KanaInput || _text.Mode != DisplayMode.Auto || !_text.Raw.All(char.IsAsciiDigit)) return;
+        foreach (var date in UtilityCandidates.Typed(_text.Raw, _options.Now()) ?? [])
+        {
+            if (clause.Candidates.Contains(date)) continue;
+            clause.Candidates.Add(date);
+            (clause.DateTimeTexts ??= new HashSet<string>(StringComparer.Ordinal)).Add(date);
+        }
     }
 
     private void AddRawCandidates(Clause clause)
@@ -2755,7 +2778,7 @@ public sealed partial class CompositionController
         // 数字のすぐ後ろの 万・億・兆 + 助詞 (3マンの → 3万の。要件 155)
         if (!failed) parts = ScalesAfterNumber(kana, parts);
         // 読み全体が補助辞書・絵文字の辞書の語 (かんがえるかお → 🤔) なら、文節に分けずに 1 つの文節にして候補を出す。
-        if (parts.Count > 1 && _options.Candidates?.Contains(kana) == true)
+        if (parts.Count > 1 && (_options.Candidates?.Contains(kana) == true || UtilityCandidates.IsDateReading(kana)))
         {
             parts = [new ConversionClause(kana, string.Concat(parts.Select(p => p.Text)))];
         }
@@ -3337,6 +3360,11 @@ public sealed partial class CompositionController
         if (EraToYear(reading) is { } year) return year;
         if (TypedUnitCandidates(reading) is { } units) return units;
         if (reading is "じこう" or "じこうのあいさつ") return SeasonalGreetings(_options.Now().Month);
+        if (UtilityCandidates.FromReading(reading, _options.Now()) is { } utility)
+        {
+            isDateTime = true;
+            return utility;
+        }
         var isNow = NowReadings.Contains(reading);
         var isToday = reading == "きょう";
         var isWeekday = reading == "ようび";
