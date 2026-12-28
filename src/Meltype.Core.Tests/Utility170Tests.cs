@@ -23,8 +23,16 @@ internal static class Utility170Tests
         }) Assert.Equal(expected, Join(UtilityCandidates.Typed(raw, Monday)), raw);
         Assert.True(UtilityCandidates.Typed("12/8", Monday)!.Contains("12/8(Tue)"), Join(UtilityCandidates.Typed("12/8", Monday)));
         Assert.True(UtilityCandidates.Typed("261208", Monday)!.Contains("2026年12月8日(火)"), Join(UtilityCandidates.Typed("261208", Monday)));
-        foreach (var raw in new[] { "13/8", "2/30", "261340", "25:00-26:00", "9:00-9:00", "rgb(300,0,0)", "hex(xyz)", "print()", "uuid(v9)", "unix(99999999999999)", "iso(0001-01-01)", "unix(0001-01-01)", "rgb(１,２,３)", "hsl(１,２%,３%)" })
+        foreach (var raw in new[] { "13/8", "2/30", "261340", "25:00-26:00", "9:00-9:00", "rgb(300,0,0)", "hex(xyz)", "print()", "uuid(v9)", "unix(99999999999999)", "rgb(１,２,３)", "hsl(１,２%,３%)" })
             Assert.True(UtilityCandidates.Typed(raw, Monday) is null, raw + ": " + Join(UtilityCandidates.Typed(raw, Monday)));
+    }
+
+    /// <summary>端の日付は、時差によって範囲を外れる (日本時間では候補なし、UTC では計算できる)。どの時間帯でも例外を出さない。</summary>
+    [Test]
+    public static void Timestamp_EdgeDates_DoNotThrow()
+    {
+        foreach (var raw in new[] { "iso(0001-01-01)", "unix(0001-01-01)", "iso(9999-12-31)", "unix(9999-12-31T23:59:59-12:00)" })
+            Assert.True(UtilityCandidates.Typed(raw, Monday) is null or { Count: > 1 }, raw);
     }
 
     [Test]
