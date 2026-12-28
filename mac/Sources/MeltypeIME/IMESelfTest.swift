@@ -48,7 +48,7 @@ enum IMESelfTest {
             ("Zenzai の設定の見張り", checkZenzaiPollTiming),
             ("縦の候補一覧の見えている先頭", checkCandidateListTop),
             ("格子の置き場所", checkGridPlacement),
-            ("ローカル補助アプリ連携ブリッジ", checkCompanionBridge),
+            ("補助アプリとの連携", checkCompanionBridge),
         ]
         for (name, body) in groups {
             let before = checks
@@ -764,32 +764,72 @@ enum IMESelfTest {
               "候補の意味: 項目が無い・壊れた・型が違うときは既定 (ON)")
     }
 
-    // ---- 15. ローカル補助アプリ連携ブリッジ ----
+    // ---- 15. 補助アプリとの連携 ----
 
     private static func checkCompanionBridge(_ check: (Bool, String) -> Void) {
         let t0 = Date(timeIntervalSince1970: 1_000_000)
 
-        // CompanionPresence: ping・TTL・終了即削除・capability 判定
-        var p = CompanionPresence()
-        check(!p.isAlive(now: t0), "初期状態は相手不在")
-        p.receivePing(pid: 1234, bundleID: "com.example.companion", capabilities: ["quickAdd", "bubbleHints"], now: t0)
-        check(p.isAlive(now: t0.addingTimeInterval(44)), "TTL 内は生存")
-        check(p.hasCapability("quickAdd", now: t0.addingTimeInterval(10)) && !p.hasCapability("unknown", now: t0), "capability 判定")
-        check(!p.isAlive(now: t0.addingTimeInterval(45)), "TTL 経過後は不在")
-        check(p.prune(now: t0.addingTimeInterval(46)) && p.peers.isEmpty, "prune で期限切れを掃除")
-        p.receivePing(pid: 9999, bundleID: "com.example.companion", capabilities: [], now: t0)
-        check(p.remove(pid: 9999) && !p.isAlive(now: t0), "終了した pid は即削除")
+        // 受ける命令: 通ってよいのは health_ping だけ
+        let actions = ["ack", "health_ping", "zenzai_bypass", "zenzai_resume", "zenzai_warmup", "set_runtime_domains", "quick_add_submit",
+                       "suggestion_decision", "open_suggestions", "undo_recommit", "accept_misspelling", "learn_language", "open_judge",
+                       "open_dict", "quick_add", "reconvert", "toggle_live", "toggle_zenzai", "cycle_detection_level", "toggle_domain",
+                       "import_term_domain", "prepare_paste", "request_recent_text", "replace_recent_text", "check_update", "prompt_update",
+                       "", "HEALTH_PING", "health_ping ", "unknown"]
+        for action in actions {
+            check(CompanionPolicy.accepts(action: action) == (action == "health_ping"), "命令「\(action)」を\(action == "health_ping" ? "受ける" : "捨てる")")
+        }
 
-        // RuntimeDomainOverrideState: 正規化・TTL 失効・clear
-        var rd = RuntimeDomainOverrideState()
-        check(rd.set(domains: [" video ", "it", "it", ""], ttl: 120, now: t0), "一時分野を設定")
-        check(rd.activeDomains(now: t0.addingTimeInterval(60)) == ["it", "video"], "重複・空白を除いてソート")
-        check(!rd.set(domains: ["it", "video"], ttl: 120, now: t0.addingTimeInterval(10)), "同じ内容なら変更なし (false)")
-        check(rd.activeDomains(now: t0.addingTimeInterval(131)).isEmpty, "TTL 切れで自動解除")
-        check(rd.expireIfNeeded(now: t0.addingTimeInterval(131)), "expireIfNeeded が失効を検知")
-        _ = rd.set(domains: ["ai"], ttl: 9999, now: t0)
-        check(rd.activeDomains(now: t0.addingTimeInterval(181)).isEmpty, "最大 TTL 180 秒でクランプ")
-        check(rd.clear() && rd.activeDomains(now: t0).isEmpty, "clear で即解除")
+        // 送る知らせ: 一覧に無い知らせは送らない。送るものも、一覧に無い項目 (文字) は落ちる
+        for kind in ["recent_text_reply", "replace_recent_result", "suggestions_ready", "hint_meaning", "hint_misspelling", "quick_add_request",
+                     "command_result", "recommit", "paste_ready", "update_offer", "hint_clear", "unknown"] {
+            check(CompanionPolicy.payload(kind: kind, fields: ["text": "秘密"], enabled: true) == nil, "知らせ「\(kind)」は送らない")
+        }
+        let textKeys = ["text", "word", "reading", "items", "before", "after", "message", "allDomains", "enabledDomains", "runtimeDomains", "suggestionsCount", "requestID"]
+        for (kind, allowed) in CompanionPolicy.eventFields {
+            var fields: [String: Any] = [:]
+            for key in allowed.union(textKeys) { fields[key] = "x" }
+            let sent = CompanionPolicy.payload(kind: kind, fields: fields, enabled: true)
+            check(sent.map { Set($0.keys) } == allowed.union(["kind", "v"]) && allowed.isDisjoint(with: textKeys), "知らせ「\(kind)」の項目は一覧だけ")
+            check(CompanionPolicy.payload(kind: kind, fields: fields, enabled: false) == nil, "OFF では「\(kind)」を送らない")
+        }
+        check(Set(CompanionPolicy.eventFields.keys) == ["lifecycle", "secure", "session", "mode", "caret", "rhythm", "zenzai_inferring", "health_reply"], "送る知らせは 8 種類")
+
+        // 設定: 既定 OFF。壊れている・型が違うときも OFF。保存すると 0600 で、読み直すと同じ
+        for text in ["", "{", "[]", "{}", "{\"enabled\":\"true\"}", "{\"enabled\":1}", "{\"enabled\":false}"] {
+            check(!CompanionSettings(data: Data(text.utf8)).enabled, "companion.json が「\(text)」なら OFF")
+        }
+        check(!CompanionSettings(data: nil).enabled && CompanionSettings(data: Data("{\"enabled\":true}".utf8)).enabled, "無ければ OFF、true なら ON")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("meltype-self-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("companion.json")
+        check(!CompanionSettings.load(from: file).enabled, "ファイルが無ければ OFF")
+        check(CompanionSettings(enabled: true).save(to: file) && CompanionSettings.load(from: file).enabled, "ON を保存して読み直す")
+        let mode = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.posixPermissions] as? Int
+        check(mode == 0o600, "companion.json は 0600")
+        check(CompanionSettings(enabled: false).save(to: file) && !CompanionSettings.load(from: file).enabled, "OFF を保存して読み直す")
+        check(!CompanionSettings(enabled: true).save(to: file.appendingPathComponent("x/companion.json")), "保存できなければ false")
+
+        // CompanionPresence: ping・TTL・終了で消える・数の上限
+        var p = CompanionPresence()
+        check(!p.isAlive(now: t0), "初めは相手がいない")
+        p.receivePing(pid: 0, now: t0)
+        check(!p.isAlive(now: t0), "pid 0 は受けない")
+        p.receivePing(pid: 1234, now: t0)
+        check(p.isAlive(now: t0.addingTimeInterval(44)) && !p.isAlive(now: t0.addingTimeInterval(45)), "45 秒で相手がいないとみなす")
+        p.prune(now: t0.addingTimeInterval(46))
+        check(p.lastPing.isEmpty, "期限切れを掃除する")
+        for pid in 1...40 { p.receivePing(pid: Int32(pid), now: t0) }
+        check(p.lastPing.count == CompanionPresence.maxPeers, "相手の数に上限がある")
+        p.removeAll()
+        p.receivePing(pid: 9999, now: t0); p.remove(pid: 9999)
+        check(!p.isAlive(now: t0), "終わった相手は消える")
+
+        // パスワード欄の知らせは 1 回だけ。返事は 1 秒に 1 回まで
+        var notice = SecureInputNotice()
+        check((1...20).filter { _ in notice.shouldReport(secure: true) }.count == 1, "パスワード欄で 20 回打っても、知らせは 1 回")
+        check(!notice.shouldReport(secure: false) && notice.shouldReport(secure: true), "出てから入り直すと、また 1 回")
+        var limiter = ReplyLimiter()
+        check((0..<100).filter { limiter.allow(now: t0.addingTimeInterval(Double($0) * 0.01)) }.count == 1 && limiter.allow(now: t0.addingTimeInterval(1.1)), "1 秒に 100 回聞かれても、返事は 1 回")
 
         // WritingRhythmTracker: 文字内容を保持せず回数・文字数で flowing/paused 判定
         var rh = WritingRhythmTracker()
@@ -802,18 +842,9 @@ enum IMESelfTest {
         let r4 = rh.tick(now: t0.addingTimeInterval(15))
         check(r4.state == .paused && r4.changed, "窓外に出て 4 秒以上経過で paused へ遷移")
 
-        // PasteGuardState
-        var pg = PasteGuardState()
-        pg.arm(seconds: 2.0, now: t0)
-        check(pg.isSuppressed(now: t0.addingTimeInterval(1.5)) && !pg.isSuppressed(now: t0.addingTimeInterval(2.5)), "ペースト抑制ウィンドウ")
-        pg.arm(seconds: 99.0, now: t0)
-        check(!pg.isSuppressed(now: t0.addingTimeInterval(6.0)), "最大 5 秒でクランプ")
-
         // CompanionBridgeLogic
         check(CompanionBridgeLogic.encodeRect(NSRect(x: 10, y: 20, width: 1, height: 18)) == [10, 20, 1, 18], "矩形のエンコード")
         check(CompanionBridgeLogic.encodeRect(NSRect(x: CGFloat.nan, y: 0, width: 10, height: 10)) == nil && CompanionBridgeLogic.encodeRect(.zero) == nil, "不正・空矩形は nil")
-        check(CompanionBridgeLogic.nextDetectionLevel(after: "Balanced") == "Conservative"
-              && CompanionBridgeLogic.nextDetectionLevel(after: "Manual") == "Aggressive", "判定レベル循環")
         check(CompanionBridgeLogic.effectiveModeName(appKind: .code, currentMode: "roman", kanaInput: false, romanModeID: "roman") == "codeAutoRoman"
               && CompanionBridgeLogic.effectiveModeName(appKind: .disabled, currentMode: "jp", kanaInput: false, romanModeID: "roman") == "disabled"
               && CompanionBridgeLogic.effectiveModeName(appKind: .general, currentMode: "jp", kanaInput: true, romanModeID: "roman") == "kana",

@@ -312,22 +312,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     @objc func showJudge(_ sender: Any?) { tabs.selectedTabViewItemIndex = Tab.judge.rawValue }
 
-    /// 外部連携・起動引数から指定タブへ切り替え、必要なら「判定を調べる」へ初期語を入れる。
-    func openExternal(tab: String?, word: String?, before: String?, after: String?) {
-        switch tab {
-        case "user": tabs.selectedTabViewItemIndex = Tab.user.rawValue
-        case "term": tabs.selectedTabViewItemIndex = Tab.term.rawValue
-        case "learned": tabs.selectedTabViewItemIndex = Tab.learned.rawValue
-        case "judge": tabs.selectedTabViewItemIndex = Tab.judge.rawValue
-        case "settings": tabs.selectedTabViewItemIndex = Tab.settings.rawValue
-        default: break
-        }
-        if tab == "judge" || (word != nil && !(word?.isEmpty ?? true)) {
-            tabs.selectedTabViewItemIndex = Tab.judge.rawValue
-            judgeController.inspectExternal(typed: word ?? "", before: before, after: after)
-        }
-    }
-
     @objc func openDataFolder(_ sender: Any?) {
         guard let directory = dictionary.dataDirectory else { return }
         NSWorkspace.shared.open(URL(fileURLWithPath: directory, isDirectory: true))

@@ -229,9 +229,6 @@ final class UpdateManager {
             saveSettings(settings)
         }
         offer = found
-        if let found {
-            CompanionBridge.shared.emitUpdateOffer(version: found.version, releaseUrl: found.releaseUrl.absoluteString)
-        }
         guard let found else {
             if manual {
                 if !reachedServer {
