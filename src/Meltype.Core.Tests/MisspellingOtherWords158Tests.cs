@@ -46,6 +46,24 @@ internal static class MisspellingOtherWords158Tests
             Assert.Equal(right, Right(reading), reading);
     }
 
+    /// <summary>Tab で置き換えた後の読み全体が正しい。勧める語だけを見ると、うしろの っく や前の ー が消える壊れ方を見落とす。</summary>
+    [Test]
+    public static void Req158_FixedReading_IsWholeAndCorrect()
+    {
+        foreach (var (reading, expected) in new[]
+        {
+            ("あぼがどろーすと", "アボカドロースト"), ("あぼがどろーる", "アボカドロール"), ("あぼがどろっく", "アボカドロック"), ("あぼがどろこもこ", "アボカドロコモコ"),
+            ("くりーみーあぼがどろーる", "クリーミーアボカドロール"), ("くりーみーあぼがどろーすと", "クリーミーアボカドロースト"),
+            ("くりーみーあぼがどろっく", "クリーミーアボカドロック"), ("ばたーあぼがどろーすと", "バターアボカドロースト"), ("くりーみーあぼがど", "クリーミーアボカド"),
+        })
+        {
+            var typo = MisspellingDictionary.Load(null).Find(reading);
+            Assert.True(typo is not null, $"{reading}: 見つからない");
+            var fixedReading = reading[..typo!.Value.Start] + typo.Value.Right + reading[(typo.Value.Start + typo.Value.Length)..];
+            Assert.Equal(expected, CompositionText.ToKatakana(fixedReading), reading);
+        }
+    }
+
     /// <summary>足した語が、別の正しい語に新しい「もしかして」を出さない (トライバル を足すと ドライバールーム に出ていた、など)。</summary>
     [Test]
     public static void Req158_AddedWords_DoNotFlagOtherWords()
