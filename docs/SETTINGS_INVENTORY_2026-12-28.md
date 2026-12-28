@@ -21,9 +21,9 @@
 ## 画面に無い 33 項目
 | 分類 | 数 | 項目 | Mac での動き |
 |---|---|---|---|
-| Mac でも効く | 3 | `AppRules`・`AppKinds` (アプリ別の決まり)、`EnabledTermDomains` (専門用語集の分野) | `MeltypeSession` と `TermDomains` が読む。分野は辞書アプリの別の画面で選ぶ。**アプリ別の決まりは、画面が無く `config.json` を手で書くしかない** |
+| Mac でも効く | 4 | `Enabled` (Meltype 全体の ON・OFF)、`AppRules`・`AppKinds` (アプリ別の決まり)、`EnabledTermDomains` (専門用語集の分野) | `MeltypeSession` と `TermDomains` が読む。`Enabled` を OFF にする画面は無い (入力ソースを切り替えれば足りる)。分野は辞書アプリの別の画面で選ぶ。**アプリ別の決まりは、画面が無く `config.json` を手で書くしかない** |
 | 保存の形の番号 | 1 | `SettingsVersion` | 古い設定の読み替えに使う |
-| Windows 版のためのもの | 29 | `Enabled`・`JapaneseKeyboardOnly`・`Mode`・`HankakuTogglesKeyboard`・`DirectModeAutoDetect`・`ConversionEngine`・`ShowModeIndicator`・`ShowModeIndicatorOnFocus`・`CompositionPlacement`・`CompositionSize`・`ShowNotifications`・`AutoUpdate`・`JapaneseThreshold`・`TypoEnabled`・`MaxPendingKeys`・`IdleFlushMs`・`MaxHoldMs`・`WelcomeShown`・`Profiles`・`ActiveProfile`・`SessionIdleMs`・`ContinueEnglishAfterSpace`・`LearningEnabled`・`FeedbackWindowMs`・`UseTsf`・`ImeTimeoutMs`・`PasteApps`・`ExcludeFullscreen`・`StopInGames` | 読むのは Windows 版の画面・常駐の部分と、Windows 版だけが作る `ScoreEngine`・`InputSession`。Mac では読む所が見つからなかった |
+| Windows 版のためのもの | 28 | `JapaneseKeyboardOnly`・`Mode`・`HankakuTogglesKeyboard`・`DirectModeAutoDetect`・`ConversionEngine`・`ShowModeIndicator`・`ShowModeIndicatorOnFocus`・`CompositionPlacement`・`CompositionSize`・`ShowNotifications`・`AutoUpdate`・`JapaneseThreshold`・`TypoEnabled`・`MaxPendingKeys`・`IdleFlushMs`・`MaxHoldMs`・`WelcomeShown`・`Profiles`・`ActiveProfile`・`SessionIdleMs`・`ContinueEnglishAfterSpace`・`LearningEnabled`・`FeedbackWindowMs`・`UseTsf`・`ImeTimeoutMs`・`PasteApps`・`ExcludeFullscreen`・`StopInGames` | 読むのは Windows 版の画面・常駐の部分と、Windows 版だけが作る `ScoreEngine`・`InputSession`。Mac では読む所が見つからなかった |
 
 ## リョウさんに決めてほしいこと
 1. 画面の 43 項目を「よく使うもの」と「詳しい設定」に分けるか。
