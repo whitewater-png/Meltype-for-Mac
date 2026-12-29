@@ -21,7 +21,7 @@
 2026-12-27 に確認: 本家は `yksr-melt/Meltype` から `meltype/Meltype` に移った (同じリポジトリ。旧 URL は転送される)。今も使うリンク・更新先・手順は新しい名前に直した (ブランチ `fix/upstream-repo-moved`)。バンドル ID・入力ソース ID (`io.github.yksr-melt…`)、著作権表記、過去の記録の `yksr-melt` は変えない (本家も ID と著作権表記は据え置き)。
 
 ## 進行中の要件
-- **177 再変換の一覧で、数字キーが候補の番号にならないのを直す** (ブランチ `req/177-reconvert-digit-keys`。2026-12-29 リョウさん「続けて」)。設定「変換直後の数字は入力として打つ」が ON のときだけの件。条件を 1 つ足しただけ。**実機は未確認**。
+- **177 再変換の一覧で、数字キーが候補の番号にならないのを直す** (ブランチ `req/177-reconvert-digit-keys`。2026-12-29 リョウさん「続けて」)。設定「変換直後の数字は入力として打つ」が ON のときだけの件。再変換を開いてから読みを打ち足したかの印を足し、打ち足すまでは番号にする。**実機は未確認**。
 - **176 ローマ字として読める英単語 (fire・orange) が、丸ごとかなになるのを直す** (ブランチ `req/176-readable-english-words`、PR #195 で main に統合済み (2026-12-29、9cec470b)。2026-12-29 リョウさん「進めて」)。`english-readable.txt` に 513 語、新しい `english-readable-head.txt` (入力の先頭と英語の後ろでだけ英語) に 116 語。英単語 + を は 97.0% → 98.4%。`fire`・`idea` は残した。**実機は未確認**。
 - **171 `CompositionController.cs` を責務ごとに分ける** (ブランチ `req/171-split-composition-controller`、PR #196 で main に統合済み (2026-12-29、7baeaf88)。2026-12-28 リョウさん承認 (提案書 T3-1))。14 個の partial と、`CompositionView`・`ICompositionHost`・`CompositionOptions` のファイル。移動だけで、IL の本体は分割前と同じ (初期化の順だけ違う)。Core 2148 / 2148、正解表 2329 / 2418 で broken 0、境界例 light の損失 0。**実機は未確認**。`CompositionController.cs` を直すほかのブランチは、取り込むときに衝突するので、直した所を移した先へ写す。
 - **173 変換と予測の候補一覧を、自前のパネルに置き換える** (要件書 `docs/requirements/173-own-candidate-panel.md`。2026-12-29 リョウさん「おすすめで作業を進めて」で、第 0・1 段だけ承認)。次は、第 0 段 (今の窓を実機で記録する)。実機の時間が要る。
