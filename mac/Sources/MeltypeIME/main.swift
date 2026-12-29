@@ -42,6 +42,9 @@ var candidatesWindow: IMKCandidates? = IMKCandidates(server: candidatesServer, p
 // 本体 (libMeltypeNative.dylib) を読み込み、漢字変換・英単語の判定の関数を登録しておく。
 NativeCore.shared.initialize()
 
+// まとめている学習の保存を、終了・スリープの前に書く (要件 166)。
+LearningFlush.start()
+
 // Zenzai (ニューラル変換) のモデル。設定が ON のときだけ、必要なら取得する (既定 OFF のあいだは通信しない)。
 ZenzaiModel.shared.start()
 

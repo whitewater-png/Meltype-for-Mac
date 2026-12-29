@@ -41,6 +41,7 @@ private typealias DataDirectoryFunction = @convention(c) () -> UnsafeMutablePoin
 private typealias ReportUrlFunction = @convention(c) (UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?
 private typealias FreeFunction = @convention(c) (UnsafeMutableRawPointer?) -> Void
 private typealias AbiVersionFunction = @convention(c) () -> Int32
+private typealias FlushFunction = @convention(c) () -> Void
 private typealias ClearLearningFunction = @convention(c) () -> Int32
 private typealias GetFlagFunction = @convention(c) () -> Int32
 private typealias SetFlagFunction = @convention(c) (Int32) -> Int32
@@ -260,6 +261,8 @@ final class NativeCore {
     private let freeFunction: FreeFunction?
     private let abiVersionFunction: AbiVersionFunction?
     private let clearLearningFunction: ClearLearningFunction?
+    /// まとめている学習の保存を今書く (要件 166)。古い本体には無い (無ければ、確定のたびに書く版なので何もしなくてよい)。
+    private let flushLearningFunction: FlushFunction?
     private let getContinueAfterConversionFunction: GetFlagFunction?
     private let setContinueAfterConversionFunction: SetFlagFunction?
     private let getShiftEnterNewlineFunction: GetFlagFunction?
@@ -340,6 +343,7 @@ final class NativeCore {
         reportUrlFunction = symbol("meltype_report_url", as: ReportUrlFunction.self)
         freeFunction = symbol("meltype_free", as: FreeFunction.self)
         abiVersionFunction = symbol("meltype_abi_version", as: AbiVersionFunction.self)
+        flushLearningFunction = symbol("meltype_flush_learning", as: FlushFunction.self)
         clearLearningFunction = symbol("meltype_clear_learning", as: ClearLearningFunction.self)
         getContinueAfterConversionFunction = symbol("meltype_get_continue_after_conversion", as: GetFlagFunction.self)
         setContinueAfterConversionFunction = symbol("meltype_set_continue_after_conversion", as: SetFlagFunction.self)
@@ -521,6 +525,12 @@ final class NativeCore {
     func clearLearning() -> Bool {
         guard isCompatible, let clearLearningFunction else { return false }
         return clearLearningFunction() == 1
+    }
+
+    /// 本体がまとめている学習データの保存を、今書く (要件 166)。書くものが無ければすぐ戻る。どのスレッドからでも呼べる。
+    func flushLearning() {
+        guard isCompatible else { return }
+        flushLearningFunction?()
     }
 
     /// 「変換後も続けて入力できる」が ON か。設定はすべての入力欄で共通 (本体が持つ)。本体が合わないときは false。

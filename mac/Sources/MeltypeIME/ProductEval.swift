@@ -198,6 +198,19 @@ enum ProductEval {
             print("# register \(word.reading)=\(word.word): \(reason ?? "登録した")")
         }
 
+        // 要件 166: 1 語を学習してすぐ、自分に終了の合図 (SIGTERM) を送る。学習がファイルに残るかは、呼んだ側 (tools/check-learning-exit.sh) が見る
+        if arguments.contains("--exit-after-learn"), let word = rows.first?.words.first {
+            print("# exit-after-learn data=\(dataDirectory.path)")
+            print("# learn \(learn(core: core, session: session, reading: word.reading, word: word.word)) \(word.reading)=\(word.word)")
+            print("# before-signal conversions=\(FileManager.default.fileExists(atPath: dataDirectory.appendingPathComponent("conversions.json").path))")
+            fflush(stdout)
+            if !arguments.contains("--no-flush") { LearningFlush.start() }
+            kill(getpid(), SIGTERM)
+            RunLoop.main.run(until: Date().addingTimeInterval(5))
+            print("# 終了の合図で終わりませんでした")
+            return false
+        }
+
         for row in rows {
             if condition == "b" || condition == "e" {
                 for word in row.words {
