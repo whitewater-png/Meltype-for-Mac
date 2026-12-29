@@ -223,7 +223,8 @@ internal static class Quality
         new("日本語", "pureha", "ぷれは"),
         new("日本語", "imageru", "いまげる"),
         new("日本語", "imagenai", "いまげない"),
-        new("日本語", "imagewo", "いまげを"),
+        // 入力の先頭で助詞が続く image だけは、要件 180 で英語になった
+        new("混在", "imagewo", "imageを"),
         // カタカナ語: karen は英語の固有名詞だが、続きと合わせて カレンダー になる (本家 #920)
         new("カタカナ語", "karenda-", "かれんだー"),
         new("カタカナ語", "karendaa", "かれんだあ"),

@@ -228,6 +228,48 @@ public sealed partial class CompositionDetector
     });
 
     /// <summary>
+    /// english-readable-particle.txt の語 (bike・sedan)。入力の先頭 (か英語のすぐ後ろ) で、すぐ後ろに助詞が続くときだけ英語にする (要件 180)。
+    /// 日本語の語 (さけ・ひで) と、助詞まで含めて日本語になる綴り (site|ha = しては) は入れていない。
+    /// </summary>
+    private static readonly Lazy<WordList> EnglishBeforeParticle = new(() =>
+    {
+        var list = new WordList();
+        foreach (var word in DictionarySource.Load("english-readable-particle.txt", null)) list.Add(word);
+        return list;
+    });
+
+    /// <summary>
+    /// 綴りの頭が助詞に読める語 (ga|te = が手、no|te = の手、no|un = の運、de|an = で案) か。日本語や英語を確定したすぐ後ろ・英語のすぐ後ろでは、
+    /// 助詞から打ち始めた続き (彼 → gateniireta = が手に入れた、github|de|vote) なので英語にしない (要件 180)。
+    /// </summary>
+    private static bool StartsLikeParticle(string lower) => Detection.DictionaryDetector.StartsWithParticle(lower) is not null;
+
+    private static readonly string[] TwoUnitParticles = ["kara", "made", "yori", "dake"];
+
+    /// <summary>
+    /// 区間の次の 1 単位。先頭の english-readable-particle.txt の語の後ろだけは、2 単位の助詞 (bike|kara) を助詞と分かるように 2 単位をつなげる
+    /// (1 単位目の ka だけでは、日本語の続きと区別できない)。
+    /// </summary>
+    private static string NextAfter(IReadOnlyList<CompositionUnit> units, SpanTable table, int i, int j, string pending)
+    {
+        var n = units.Count;
+        if (i == 0 && j + 1 < n && units[j].Raw + units[j + 1].Raw is var two && TwoUnitParticles.Contains(two) && EnglishBeforeParticle.Value.ContainsWord(table.Raw(i, j))) return two;
+        return units[j].Raw + (j + 1 == n ? pending : "");
+    }
+
+    /// <summary>english-readable-particle.txt の語 lower の後ろに助詞 (next の頭) が続き、日本語の語の頭にはならないか。before は前が英語か (IsEnglishSpanCore と同じ)。</summary>
+    private bool IsEnglishBeforeParticle(string lower, string? next, int before, bool startOfInput) =>
+        lower.Length >= 4 && next is { Length: > 0 } && (startOfInput || before > 0) && EnglishBeforeParticle.Value.ContainsWord(lower) &&
+        !(StartsLikeParticle(lower) && (before != 0 || !startOfInput)) &&
+        // infodemikku (インフォデミック) の途中
+        !(lower == "info" && next.StartsWith("de", StringComparison.OrdinalIgnoreCase)) &&
+        (Detection.DictionaryDetector.StartsWithParticle(next.ToLowerInvariant()) is not (null or "wa") || TwoUnitParticles.Any(p => next.StartsWith(p, StringComparison.OrdinalIgnoreCase))) &&
+        !ContinuesJapaneseWord(lower, next);
+
+    /// <summary>english-readable-particle.txt の語か。</summary>
+    internal bool IsEnglishBeforeParticleWord(string lower) => EnglishBeforeParticle.Value.ContainsWord(lower);
+
+    /// <summary>
     /// english.txt の「日本語由来で英語としても使われる語」(sushi, anime, tofu …)。本家 Pull Request #317 と同じ読み方。
     /// </summary>
     private static readonly Lazy<HashSet<string>> JapaneseOriginWords = new(() =>
@@ -682,7 +724,7 @@ public sealed partial class CompositionDetector
                 var english = kanaInput
                     ? IsEnglishSpanKana(table.Raw(i, j), table.Kana(i, j), atEnd: j == n, BeforeScore(i), after, level, final)
                     : IsEnglishSpan(table.Raw(i, j) + (j == n ? pending : ""), atEnd: j == n, BeforeScore(i), after, startOfInput: i == 0, level, final, endsWord: symbolsAfter,
-                        unreadable: table.HasUnreadable(i, j) || EndsWithLoneSokuon(units, j) || EndsWithDBeforeDe(units, table, i, j), next: j < n ? units[j].Raw + (j + 1 == n ? pending : "") : null,
+                        unreadable: table.HasUnreadable(i, j) || EndsWithLoneSokuon(units, j) || EndsWithDoubledConsonant(units, table, i, j), next: j < n ? NextAfter(units, table, i, j, pending) : null,
                         // 略語の形の語 (api) + の + 英単語 (apinoerror)。先に安い条件 (の・残りの長さ) を見てから文字列を作る (長い文で遅くしない)
                         noThenEnglish: j + 1 < n && !symbolsAfter && units[j].Raw == "no" && table.Length(j + 1, n, pending) >= 3 &&
                             IsSpelledAcronym(table.Raw(i, j).ToLowerInvariant()) && IsEnglishWordAfterNo(table.Raw(j + 1, n) + pending),
@@ -1451,7 +1493,9 @@ public sealed partial class CompositionDetector
         if (char.IsAsciiLetterLower(span[0]) && span.Skip(1).Any(char.IsAsciiLetterUpper) && _proper.Canonical(lower) != span) return false;
         // 短い区間の最後の子音が、次の音と合わせて っ になる (u|lo|t + ti = ぉっち) なら、英単語 (lot) ではなく日本語の途中
         if (lower.Length <= 4 && next is [var following, ..] && char.ToLowerInvariant(following) == lower[^1] && lower[^1] is not ('a' or 'i' or 'u' or 'e' or 'o' or 'n') &&
-            _romaji.AnalyzeFragment(lower[..^1]) is { IsValid: true, Partial: "" })
+            _romaji.AnalyzeFragment(lower[..^1]) is { IsValid: true, Partial: "" } &&
+            // 同梱の一覧の 4 文字の語 + 助詞 (exam|mo、need|de) は、EndsWithDoubledConsonant が見分けている (要件 180)
+            !(unreadable && lower.Length == 4 && lower[^1] is 'd' or 'k' or 'm' or 'w' or 't'))
         {
             return false;
         }
@@ -1532,6 +1576,8 @@ public sealed partial class CompositionDetector
         // main・domain は、日本語のすぐ後ろでは使わない (う + まいんです = うまいんです、あまいんだよ、せまいんじゃない。査読 R33)。
         if (lower.Length >= 4 && ReadableEnglish.Value.ContainsWord(lower) && !ContinuesJapaneseWord(lower, next) &&
             !(!startOfInput && before < 0 && (NotAfterJapanese.Contains(lower) || HeadOnlyEnglish.Value.ContainsWord(lower)))) return true;
+        // 助詞が続くときだけ英語にする語 (bike|wo・sedan|ni。english-readable-particle.txt、要件 180)
+        if (IsEnglishBeforeParticle(lower, next, before, startOfInput)) return true;
         // c 行の綴りで読める語 (care = かれ、can = かん) が日本語の途中にあるなら、日本語を打っている (fucarete → ふかれて、shoucanshi → しょうかんし)。
         // 入力全体がその語だけのときは英語。
         if (!(startOfInput && atEnd))
@@ -2731,14 +2777,26 @@ public sealed partial class CompositionDetector
     internal static bool EndsWithParticleKana(string kana) => kana is "は" or "が" or "を" or "に" or "の" or "で" or "と" or "も";
 
     /// <summary>
-    /// 区間 [i, j) が、同梱の一覧の英単語 (4 文字以上) の最後の d で終わり、すぐ後ろが で・です か (tarried|desu、foamed|de。要件 175)。
-    /// d が後ろの de と合わさって っ に読まれるが、っで は日本語の語の途中にほとんど無いので、読めない英字を含む区間と同じに扱う。
+    /// 区間 [i, j) が、同梱の一覧の英単語 (4 文字以上) の最後の子音で終わり、すぐ後ろが同じ子音の助詞か (tarried|desu、exam|mo、view|wo、tenet|to、book|kara。要件 175・180)。
+    /// 子音が後ろと合わさって っ に読まれるが、っで は日本語の語の途中にほとんど無く、っも・っを は無いので、読めない英字を含む区間と同じに扱う。
+    /// っと は日本語に多い (ぼうっと) ので、後ろまで読んで日本語の語なら扱わない。
     /// </summary>
-    private bool EndsWithDBeforeDe(IReadOnlyList<CompositionUnit> units, SpanTable table, int i, int j) =>
-        j < units.Count && j - i >= 2 && units[j - 1] is { Kana: "っ", Raw: "d" } && units[j].Raw == "de" &&
-        (i == 0 || !char.IsAsciiLetter(units[i - 1].Raw[^1]) || EndsWithParticleKana(units[i - 1].Kana) && IsAfterCommonJapanese(units, i)) &&
-        table.Raw(i, j) is { Length: >= 4 } word && IsBundledEnglishWord(word) && !IsJapaneseReading(table.Kana(i, j - 1)) && !IsJapaneseReading(table.Kana(i, j + 1)) &&
-        !JapaneseRunsInto(units, i, j - 1);
+    private bool EndsWithDoubledConsonant(IReadOnlyList<CompositionUnit> units, SpanTable table, int i, int j)
+    {
+        if (j >= units.Count || j - i < 2 || units[j - 1] is not { Kana: "っ", Raw: [var last] } || (last, units[j].Raw) is not (('d', "de") or ('m', "mo") or ('w', "wo") or ('t', "to") or ('k', "ka"))) return false;
+        // っか は日本語に多い (いっかい) ので、入力の先頭の 英単語 + から (book|kara) だけ
+        if (last == 'k' && !(i == 0 && j + 1 < units.Count && units[j + 1].Raw == "ra")) return false;
+        if (i > 0 && char.IsAsciiLetter(units[i - 1].Raw[^1]) && !(EndsWithParticleKana(units[i - 1].Kana) && IsAfterCommonJapanese(units, i))) return false;
+        if (table.Raw(i, j) is not { Length: >= 4 } word || !IsBundledEnglishWord(word) || IsJapaneseReading(table.Kana(i, j + 1))) return false;
+        if (last is 'm' or 'w') return true;
+        if (last == 'k') return IsCommonJapanese?.Invoke(word + "ka") != true;
+        if (last == 't' && (JapaneseWithTo.Contains(word) || IsCommonJapanese?.Invoke(word + "to") == true)) return false;
+        // 入力の先頭の need・paid は、ねえ・ぱい と読めても、ねえっで とは続かない
+        return (last == 'd' && i == 0 || !IsJapaneseReading(table.Kana(i, j - 1))) && !JapaneseRunsInto(units, i, j - 1);
+    }
+
+    /// <summary>と まで含めると、日本語 (ぽうっと) やカタカナ語 (ポエット・ミヌエット・ファゴット) になる英単語。よく使う読みの一覧には無い。</summary>
+    private static readonly HashSet<string> JapaneseWithTo = new(StringComparer.Ordinal) { "bayonet", "beret", "chariot", "fagot", "habitat", "minuet", "omit", "poet", "pout" };
 
     /// <summary>i の前の、英字の並びの全体が、よく使う日本語か (きょうは|foamed)。語の途中の も (も|metedde = もめてっで) は違う。</summary>
     private bool IsAfterCommonJapanese(IReadOnlyList<CompositionUnit> units, int i)

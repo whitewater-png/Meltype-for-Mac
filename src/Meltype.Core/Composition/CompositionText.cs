@@ -439,7 +439,8 @@ public sealed class CompositionText
             // ローマ字として最後まで読める語 (gomen の omen = おめ + n) は、日本語を打っている (ごめんよ)。
             // 分けるのは、ローマ字として読めない英単語 (python、kotlin、json) だけ。
             // ただし、ローマ字として読めても英語にする語 (english-readable.txt の main) は分ける (main + ni → mainに。Q11)。
-            if (_detector.Romaji.AnalyzeFragment(run[start..].ToLowerInvariant()) is { IsValid: true } && !_detector.IsReadableEnglishWord(run[start..].ToLowerInvariant())) continue;
+            if (_detector.Romaji.AnalyzeFragment(run[start..].ToLowerInvariant()) is { IsValid: true } && !_detector.IsReadableEnglishWord(run[start..].ToLowerInvariant()) &&
+                !(start == 0 && before < 0 && (IsEnglishBeforeNiOrNo(run, c) || c is 'i' or 'o' && _detector.IsEnglishBeforeParticleWord(run)))) continue;
             // 入力の先頭でだけ英語にする語 (woman) は、日本語の途中 (それを|まんいん) では分けない (要件 176)
             if ((start > 0 || before >= 0) && _detector.IsHeadOnlyEnglishWord(run[start..].ToLowerInvariant())) continue;
             _units[^1] = new CompositionUnit("ん", last.Raw[..1]);
@@ -447,6 +448,14 @@ public sealed class CompositionText
             return;
         }
     }
+
+    /// <summary>
+    /// 入力の先頭の run (最後が n) が、ローマ字として読めても日本語ではない英単語 (lotion・salon) で、に・の が続くか (c が i・o)。要件 180。
+    /// 日本語の語 (らくてん・ろまん) と、5 文字に満たない語 (l を含む lion などは除く) は見ない。短い語は english-readable-particle.txt に入れたものだけ分ける。
+    /// </summary>
+    private bool IsEnglishBeforeNiOrNo(string run, char c) =>
+        c is 'i' or 'o' && (run.Length >= 5 || run.Length == 4 && run.Contains('l')) && run.All(char.IsAsciiLetterLower) && _detector.IsBundledEnglishWord(run) &&
+        !_detector.IsJapaneseReading(_detector.Romaji.AnalyzeFragment(run[..^1]).Kana + "ん") && (run.EndsWith("ion", StringComparison.Ordinal) || _detector.IsCommonJapanese?.Invoke(run) != true);
 
     /// <summary>
     /// 英単語の最後の s・c と は (users|ha、class|ha、mystic|ha) が 1 音 (しゃ・ちゃ) にまとまると、区切りは単位の境目にしか置けないので、全部が英字か全部がかなになる。
@@ -2693,6 +2702,7 @@ public sealed class CompositionText
                 !(runOffset + first < shownEnglish.Count && shownEnglish[runOffset + first]) &&
                 // 数字のすぐ前の短い英字 (kaibunsyo|rta|2026 の rta) は略語。打ち間違いとして直さない
                 !(end < _units.Count && _units[end].Raw is [var after] && char.IsAsciiDigit(after) && first >= letters.Length - 6) &&
+                !(runOffset == 0 && ShownAsEnglishBeforeParticle(letters, first)) &&
                 !ContainsEnglishWord(letters, first) &&
                 corrector.Fix(letters, final: true) is { } fix && !SpoilsName(fix, mark, afterLongVowel: start > 0 && _units[start - 1].Raw == "-", rest: string.Concat(_units.Skip(end).Select(u => u.Raw)) + (atEnd ? "" : Pending) + (mark == '\0' ? "" : mark)))
             {
@@ -2866,6 +2876,17 @@ public sealed class CompositionText
             }
         }
         return false;
+    }
+
+    /// <summary>
+    /// 入力の先頭の英字の並び letters の頭が、今の表示で 4 文字以上の英単語 + 助詞 (riot|wo・buff|kara) で、読めない所 (first) がその語の中か直後か。
+    /// 英字に見えていたまま確定する (riotを が、確定で りとを に直されていた。要件 180)。5 文字以上で、読めない所を含む語は ContainsEnglishWord でも見る。
+    /// </summary>
+    private bool ShownAsEnglishBeforeParticle(string letters, int first)
+    {
+        if (Segments(final: false) is not [{ IsEnglish: true } head, var after, ..] || after.IsEnglish || head.Raw.Length < 4 || first > head.Raw.Length ||
+            !letters.StartsWith(head.Raw, StringComparison.Ordinal) || !_detector.IsBundledEnglishWord(head.Raw)) return false;
+        return StartsWithParticle(after.Kana, CaseParticles);
     }
 
     private static bool IsLetters(string raw) => raw.Length > 0 && raw.All(char.IsAsciiLetter);
