@@ -2085,12 +2085,32 @@ public sealed class CompositionText
     {
         var builder = new StringBuilder();
         var segments = Segments(final);
+        var autoCase = ProperNounAutoCase();
+        var caseState = autoCase ? ProperNounCase.ContextState.From(QuoteContext?.Invoke() ?? PrecedingTail) : default;
+        var trailingAfter = autoCase ? TrailingContext?.Invoke() : null;
         for (var i = 0; i < segments.Count; i++)
         {
             var segment = segments[i];
             if (segment.IsEnglish)
             {
-                builder.Append(segment.Raw);
+                if (autoCase)
+                {
+                    if (!segment.Protected && !segment.FileName)
+                    {
+                        var after = NextSegmentPreview(segments, i, trailingAfter);
+                        var recased = ProperNounCase.Apply(segment.Raw, _detector.ProperNouns, ref caseState, after.AsSpan());
+                        builder.Append(recased);
+                    }
+                    else
+                    {
+                        caseState.Advance(segment.Raw.AsSpan());
+                        builder.Append(segment.Raw);
+                    }
+                }
+                else
+                {
+                    builder.Append(segment.Raw);
+                }
                 continue;
             }
             var isLast = i == segments.Count - 1;
@@ -2101,6 +2121,7 @@ public sealed class CompositionText
                 kana += pending;
                 pending = "";
             }
+            var startLen = builder.Length;
             if (convert is not null && kana.Length > 0)
             {
                 // 後ろに別の区間 (英字など) が続くなら、変換する区間の右は入力欄の後ろの文字ではない (要件 051: 右文脈を渡さない)
@@ -2116,6 +2137,10 @@ public sealed class CompositionText
             }
             else builder.Append(kana);
             builder.Append(pending);
+            if (autoCase)
+            {
+                for (var k = startLen; k < builder.Length; k++) caseState.AdvanceChar(builder[k]);
+            }
         }
         return builder.ToString();
     }
@@ -2258,6 +2283,34 @@ public sealed class CompositionText
 
     /// <summary>日本語を確定した直後に打った / を中黒 (・) にするか (設定、本家 #990)。既定は OFF (今までの挙動)。</summary>
     public Func<bool> SlashAsNakaguro { get; set; } = () => false;
+
+    /// <summary>すべて小文字で打った英語の固有名詞を正しい大文字・小文字に整えるか (設定、要件 162)。既定は OFF。</summary>
+    public Func<bool> ProperNounAutoCase { get; set; } = () => false;
+
+    /// <summary>固有名詞補正の引用符・直前文字文脈に使う確定済み＋固定文節の文字列 (null のときは <see cref="PrecedingTail"/>)。</summary>
+    public Func<string?>? QuoteContext { get; set; }
+
+    /// <summary>固有名詞補正の直後文字文脈に使う、後ろに残した文節 (<c>SuffixText</c>) など。</summary>
+    public Func<string?>? TrailingContext { get; set; }
+
+    internal static string? NextSegmentPreview(IReadOnlyList<CompositionSegment> segments, int index, string? trailingAfter = null)
+    {
+        var collected = "";
+        for (var j = index + 1; j < segments.Count && collected.Length < 2; j++)
+        {
+            var next = segments[j];
+            var text = next.IsEnglish ? next.Raw : next.Kana;
+            if (text.Length == 0) continue;
+            if (collected.Length == 0 && text.Length >= 2) return text;
+            collected += text;
+        }
+        if (collected.Length < 2 && !string.IsNullOrEmpty(trailingAfter))
+        {
+            if (collected.Length == 0) return trailingAfter;
+            collected += trailingAfter;
+        }
+        return collected.Length > 0 ? collected : null;
+    }
 
     /// <summary>
     /// 打ち間違いを fix のとおりに直すと、ファイル名が別の名前になるか (要件 137)。. - _ / は名前の中にも入る。
