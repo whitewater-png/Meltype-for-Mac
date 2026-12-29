@@ -1,0 +1,27 @@
+# 要件 169: 小文字で打つ略語・製品名 (ローマ字として読み切れないもの) を英字のまま確定する
+vtuber	vtuber	full	要件 169
+youtuber	youtuber	full	要件 169
+directx	directx	full	要件 169
+isbn	isbn	full	要件 169
+oled	oled	full	要件 169
+cdn	cdn	full	要件 169
+unicef	unicef	full	要件 169
+kyouhavtuberwomiru	きょうはvtuberをみる	full	要件 169: 略語の後ろの日本語
+isbnnobangou	isbnのばんごう	full	要件 169: 略語の後ろの日本語
+cdnwotukau	cdnをつかう	full	要件 169: 略語の後ろの日本語
+arufaqbetto	あるふぁべっと	full	要件 169: 日本語と、1 打鍵の打ち間違いの補正 (守る。査読で見つかった形を含む)
+icthaku	いっちゃく	full	要件 169: 日本語と、1 打鍵の打ち間違いの補正 (守る。査読で見つかった形を含む)
+ossna	おっさん	full	要件 169: 日本語と、1 打鍵の打ち間違いの補正 (守る。査読で見つかった形を含む)
+kakairchou	かかりちょう	full	要件 169: 日本語と、1 打鍵の打ち間違いの補正 (守る。査読で見つかった形を含む)
+kucgi	くち	full	要件 169: 日本語と、1 打鍵の打ち間違いの補正 (守る。査読で見つかった形を含む)
+nhkasu	ぬかす	full	要件 169: 日本語と、1 打鍵の打ち間違いの補正 (守る。査読で見つかった形を含む)
+irssshai	いらっしゃい	full	要件 169: 日本語と、1 打鍵の打ち間違いの補正 (守る。査読で見つかった形を含む)
+mottwainai	もったいない	full	要件 169: 日本語と、1 打鍵の打ち間違いの補正 (守る。査読で見つかった形を含む)
+kolsi	こし	full	要件 169: 日本語と、1 打鍵の打ち間違いの補正 (守る。査読で見つかった形を含む)
+topixtukusu	とぴっくす	full	要件 169: 日本語と、1 打鍵の打ち間違いの補正 (守る。査読で見つかった形を含む)
+nakatta	なかった	full	要件 169: 日本語と、1 打鍵の打ち間違いの補正 (守る。査読で見つかった形を含む)
+demoqanone	でもあのね	full	要件 169: 語のつなぎ目の打ち間違いの補正 (守る。査読で見つかった形)
+watashinosintnyou	わたしのしんちょう	full	要件 169: 語のつなぎ目の打ち間違いの補正 (守る。査読で見つかった形)
+sonopfasshonn	そのふぁっしょん	full	要件 169: 語のつなぎ目の打ち間違いの補正 (守る。査読で見つかった形)
+hanadiyteru	はなぢてる	full	要件 169: 語のつなぎ目の打ち間違いの補正 (守る。査読で見つかった形)
+nihonjinmnppoi	にほんじんっぽい	full	要件 169: 語のつなぎ目の打ち間違いの補正 (守る。査読で見つかった形)
