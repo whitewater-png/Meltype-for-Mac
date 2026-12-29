@@ -6,7 +6,7 @@ using Meltype.Input;
 
 namespace Meltype.Composition;
 
-// 状態機械のキー処理: 入力の開始と、打ったキーごとの状態の移り変わり (変換前・変換中・表示の切り替え)。
+// 状態機械のキー処理: 入力の開始と、打ったキーごとの状態の移り変わり (変換前・変換中・表示の切り替え)。「もしかして」(書き間違いの直し) を探して直す所も、キーから呼ぶのでここ。
 public sealed partial class CompositionController
 {
     private void HandleKey(KeyEvent e)

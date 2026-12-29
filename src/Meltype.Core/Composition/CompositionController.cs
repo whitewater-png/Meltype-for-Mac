@@ -6,8 +6,9 @@ using Meltype.Input;
 
 namespace Meltype.Composition;
 
-// このクラスは責務ごとの partial に分けてある (要件 171)。このファイルは、状態 (フィールド)・コンストラクター・外から呼ぶ入口と後始末。
-//   .KeyHandling (キーごとの状態の移り変わり)・.DirectHold (英数状態のローマ字判定)・.Sentence (前の文の見分け)・.Romaji (再変換)
+// このクラスは責務ごとの partial に分けてある (要件 171)。このファイルは、共通の状態 (フィールド)・コンストラクター・外から呼ぶ入口と後始末。
+// 1 つの責務だけで使う状態は、その partial にある (_lastWord は .Toggle など)。状態を足したら、このファイルの Reset・ResetContext で消すかを確かめる。
+//   .KeyHandling (キーごとの状態の移り変わり)・.DirectHold (英数状態のローマ字判定)・.Sentence (空白つきの引数と、前の文の見分け)・.Romaji (再変換)
 //   .Clauses (文節の操作と変換の開始)・.Conversion (変換エンジンの呼び出し)・.Guards (変換後ガード)・.Candidates (候補と注記)
 //   .Predictions (予測)・.Commit (確定)・.Learning (学習)・.Toggle (打ち直し)・.Correction (直前の語の見直し)・.View (表示)
 

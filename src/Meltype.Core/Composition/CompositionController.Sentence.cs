@@ -3,7 +3,7 @@
 
 namespace Meltype.Composition;
 
-// 前の文の見分け: 空白つきの引数 (要件 139)、英文の途中か、前後の文字が英語か日本語か。
+// 空白つきの引数の状態と確定 (要件 139) と、前の文の見分け: 英文の途中か、前後の文字が英語か日本語か。
 public sealed partial class CompositionController
 {
     // ---- 変換するかなの無い引数 (要件 139) ----
