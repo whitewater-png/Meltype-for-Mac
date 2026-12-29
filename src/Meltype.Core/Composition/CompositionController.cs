@@ -364,6 +364,9 @@ public sealed partial class CompositionController
     /// <summary>再変換で置き換えた元の文字列 (Esc で取り消すときに書き戻す)。再変換中でなければ null。</summary>
     private string? _reconvertOriginal;
 
+    /// <summary>変換ボックスを開いてから、文字を打ち足したか。<see cref="_reconvertOriginal"/> は確定まで残るので、「再変換を開いたまま、まだ読みを打っていない」はこれと合わせて見る (要件 177)。</summary>
+    private bool _typedAfterReconvert;
+
     private void ReplayDown(KeyEvent e)
     {
         // Meltype を通らないキーを送る = キャレットが動くかもしれないので、直前の語はもう確定し直さない。
