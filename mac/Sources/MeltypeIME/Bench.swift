@@ -38,6 +38,22 @@ enum BenchStats {
         )
     }
 
+    /// 要件 167 の計測用の引数 (`--warm-first`・`--dump-predictions <path>`) を除く。残りを parseJsonOption が見る。
+    static func withoutMeasureOptions(_ arguments: [String]) -> [String] {
+        var rest: [String] = []
+        var index = 0
+        while index < arguments.count {
+            switch arguments[index] {
+            case "--warm-first": index += 1
+            case "--dump-predictions": index += 2
+            default:
+                rest.append(arguments[index])
+                index += 1
+            }
+        }
+        return rest
+    }
+
     /// `--bench` のコマンドライン引数から出力オプションを解析する (純粋関数)。
     /// 未知フラグ・空パス・余剰引数は `.invalid` を返す。
     static func parseJsonOption(_ arguments: [String]) -> BenchOutputOption {
@@ -184,12 +200,112 @@ enum Bench {
         c.rawMainResults(for: reading).prefix(10).map(\.text)
     }
 
+    /// 要件 167 で比べる、数字の入った読み (差分変換の答えが、打ち足し方で変わりやすい) と、英字の入った読み。
+    private static let mixedReadings = ["1234", "2026", "1000", "10000", "1234えん", "2026ねん12がつ", "3まい", "10じ30ぷん", "だい3かい", "100にんがさんか",
+                                        "12がつ28にちのよてい", "iphoneをかう", "きょうはgoogleで", "PDFをおくる", "らーめん", "にい", "っっっ", "「きょう」は、"]
+
+    /// 要件 167: 予測の要求の変換結果をライブ変換に使い回すのと、使い回さないのとで、(1) 候補の一覧・文節が同じか (2) 1 キーの時間を比べる。
+    /// Core と同じく、予測は 2〜40 文字、ライブ変換は 4 文字から頼む。答えには、読み全体の候補の一覧と、文節ごとの候補も入れる (製品では Space のあとに頼むもの)。
+    /// 返すのは、違った回数。
+    private static func benchSharedResults(root: URL) -> Int {
+        print("\n== shared prediction results (167): separate vs shared ==")
+        let separate = makeConverter(incremental: true, memory: root.appendingPathComponent("shared-off"))
+        separate.sharesPredictionResults = false
+        let shared = makeConverter(incremental: true, memory: root.appendingPathComponent("shared-on"))
+        // 予測の違いは失敗に数えず、数だけ出す。予測の要求と組版はこの変更で変わらないが、同じ点数の語の並びは、使い回さないものでもプロセスごとに変わる
+        // (--dump-predictions で書き出して、何回か流した結果どうしを比べると分かる)。
+        var checks = 0, mismatches = 0, predictionDiffs = 0
+        var dump: [String] = []
+        var examples: [String] = []
+        for round in 0..<2 {
+            for (index, sentence) in (corpus + mixedReadings + [readings(of: 45)]).enumerated() {
+                // 打つ → 途中で 3 文字消して打ち直す
+                var steps: [String] = (1...sentence.count).map { String(sentence.prefix($0)) }
+                if sentence.count > 8 { steps.insert(contentsOf: (1...3).map { String(sentence.prefix(8 - $0)) }, at: 8) }
+                for step in steps {
+                    var answers = ["", ""], predicted: [[String]] = [[], []]
+                    // 先に測る側を入れ替えて、順番の偏りをなくす
+                    for side in (index + step.count) % 2 == 0 ? [0, 1] : [1, 0] {
+                        let c = side == 0 ? separate : shared
+                        let predictions = (2...40).contains(step.count) ? c.predictions(for: step) : []
+                        let clauses = step.count >= 4 ? c.clauses(for: step, context: nil) : []
+                        let parts = clauses.map { c.candidates(for: $0.reading).joined(separator: ",") }
+                        predicted[side] = predictions
+                        answers[side] = "\(clauses.map { $0.reading + "=" + $0.text }) / \(step.count >= 4 ? c.candidates(for: step) : []) / \(parts)"
+                    }
+                    if predicted[0] != predicted[1] { predictionDiffs += 1 }
+                    dump.append("\(round) \(step)\t\(predicted[0].joined(separator: ","))\t\(predicted[1].joined(separator: ","))")
+                    checks += 1
+                    if answers[0] != answers[1] {
+                        mismatches += 1
+                        if examples.count < 5 { examples.append("  MISMATCH \(step)\n    separate: \(answers[0])\n    shared  : \(answers[1])") }
+                    }
+                }
+                // 打ち終わりの候補の一覧 (3 文字以下の読みも)
+                let ends = [separate, shared].map { $0.candidates(for: sentence) }
+                checks += 1
+                if ends[0] != ends[1] {
+                    mismatches += 1
+                    if examples.count < 5 { examples.append("  MISMATCH (打ち終わり) \(sentence)\n    separate: \(ends[0])\n    shared  : \(ends[1])") }
+                }
+                for (c, all) in zip([separate, shared], ends) {
+                    // 2 周目は、学習が入った状態で比べる
+                    if round == 0, index % 3 == 0, all.count > 1 { c.learn(context: nil, clauses: [(sentence, all[1])]) }
+                    c.endComposition()
+                }
+            }
+        }
+        // 短い読みの打ち間違い: 1 文字目 → 違う 2 文字目 → 消す → 正しい 2 文字目。数を表す読みで、候補の終わりのほうが変わりやすい
+        let heads = Array("にくごさしろいよはきじとせまひふみなむや"), tails = Array("いうえおかきくけこのもんっーょ")
+        for head in heads {
+            for tail in tails {
+                let wrong = tail == "も" ? "の" : "も"
+                let reading = String([head, tail])
+                let lists = [separate, shared].map { c -> [String] in
+                    c.endComposition()
+                    for step in [String(head), String(head) + wrong, String(head), reading] where step.count >= 2 { _ = c.predictions(for: step) }
+                    return c.candidates(for: reading)
+                }
+                checks += 1
+                if lists[0] != lists[1] {
+                    mismatches += 1
+                    if examples.count < 8 { examples.append("  MISMATCH (短い読み) \(reading)\n    separate: \(lists[0])\n    shared  : \(lists[1])") }
+                }
+            }
+        }
+        // 速さは、候補の一覧を挟まない別の回で測る (一覧を頼むと、本変換のスロットが上書きされて、製品と違う値になる)
+        for (name, c) in [("separate", separate), ("shared", shared)] {
+            var times: [Double] = [], key41 = 0.0
+            for sentence in corpus + mixedReadings + [readings(of: 45)] {
+                c.endComposition()
+                for count in 1...sentence.count {
+                    let step = String(sentence.prefix(count))
+                    let start = now()
+                    if (2...40).contains(count) { _ = c.predictions(for: step) }
+                    if count >= 4 { _ = c.clauses(for: step, context: nil) }
+                    let took = now() - start
+                    if count == 41 { key41 = took } else if count >= 4 { times.append(took) }
+                }
+            }
+            c.endComposition()
+            let s = times.sorted()
+            print(String(format: "%@: prediction + live convert (4 chars and up), mean %.2f / median %.2f / p95 %.2f / max %.2f ms per key (n=%d); key 41: %.1f ms", name,
+                         s.reduce(0, +) / Double(s.count), s[s.count / 2], s[Int(Double(s.count) * 0.95)], s[s.count - 1], s.count, key41))
+        }
+        print("checks=\(checks) mismatches=\(mismatches); prediction differences=\(predictionDiffs)")
+        if let at = CommandLine.arguments.firstIndex(of: "--dump-predictions"), CommandLine.arguments.indices.contains(at + 1) {
+            try? dump.joined(separator: "\n").write(toFile: CommandLine.arguments[at + 1], atomically: true, encoding: .utf8)
+        }
+        examples.forEach { print($0) }
+        return mismatches
+    }
+
     /// 計測と正しさの確認を流す。変換の食い違い (correctness 1 の不一致、correctness 2・3 の変換の mismatches) が 0 なら true。
     /// 予測の違い (predictMismatches・prediction only) は仕様として受け入れた違いを含むので、表示だけで失敗には数えない。
     /// `--json` 指定時は azooKey 内部の print を含めて標準出力を抑止し、JSON のみ標準出力へ出す (`--json <path>` なら指定ファイルへ書き出す)。
     @discardableResult
     static func run(arguments: [String] = []) -> Bool {
-        let option = BenchStats.parseJsonOption(arguments)
+        let option = BenchStats.parseJsonOption(BenchStats.withoutMeasureOptions(arguments))
         let jsonEnabled: Bool
         let jsonOutputPath: String?
         switch option {
@@ -211,7 +327,7 @@ enum Bench {
             jsonEnabled = true
             jsonOutputPath = path
         case .invalid(let reason):
-            fputs("ERROR: \(reason)\nusage: Meltype --bench [--json [output.json]]\n", stderr)
+            fputs("ERROR: \(reason)\nusage: Meltype --bench [--json [output.json]] [--warm-first] [--dump-predictions <path>]\n", stderr)
             return false
         }
 
@@ -264,7 +380,22 @@ enum Bench {
 
         let old = makeConverter(incremental: false, memory: memory.appendingPathComponent("old"))
         let new = makeConverter(incremental: true, memory: memory.appendingPathComponent("new"))
+        // 要件 167: 先に暖めた変換エンジンの、最初の 1 キー。暖めても、候補は変わらない (下の correctness と同じ new で確かめる)
+        func firstKey(_ c: MeltypeConverter) -> Double {
+            // 先読み (あ) と違う字で測る (キャッシュに当たった値にしない)
+            let start = now()
+            _ = c.predictions(for: "か")
+            _ = c.clauses(for: "か", context: nil)
+            return now() - start
+        }
+        if CommandLine.arguments.contains("--warm-first") {
+            let start = now()
+            new.warmUpIfUnused()
+            print(String(format: "warm up: %.1f ms", now() - start))
+            print(String(format: "first key after warm up: %.1f ms", firstKey(new)))
+        }
         for c in [old, new] {   // ウォームアップ (辞書の読み込み)
+            if !CommandLine.arguments.contains("--warm-first") { print(String(format: "first key (%@ engine): %.1f ms", c === old ? "1st" : "2nd", firstKey(c))) }
             _ = c.clauses(for: "きょうはいいてんき", context: nil)
             _ = c.predictions(for: "きょうは")
             c.endComposition()
@@ -464,6 +595,7 @@ enum Bench {
             examples.forEach { emit($0) }
             failures += mismatches
         }
+        failures += benchSharedResults(root: memory)
         emit("\n== result: \(failures == 0 ? "PASS" : "FAIL") (conversion mismatches: \(failures)) ==")
 
         if jsonEnabled {
