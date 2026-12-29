@@ -72,8 +72,10 @@ cd mac
 - **OFF にしたあと**: 変換には使わなくなるが、読み込み済みのモデルのメモリ (+約 250〜320 MB) は IME を起動し直す (`pkill -x Meltype`) まで残る。
 - **検査**: サイズと SHA-256 (`29c223d4…db673`) をアプリに固定していて、一時ファイルに書いて検査してから所定の場所に移す。一致しなければ捨てて、設定を OFF に戻す。重い native コード (llama.cpp) に読ませるのは、この検査を通った 1 ファイルだけ。
 - **保存場所**: `~/Library/Application Support/Meltype/models/zenz-v3.2-small-Q5_K_M.gguf` (フォルダー 0700、ファイル 0600)。前の版が取得した `zenz-v3.1-small-Q5_K_M.gguf` は、新しいモデルの準備ができたあと、名前・サイズ・SHA-256 が前の版の固定値とすべて合うとき (通常のファイルだけ。シンボリックリンクは追わない) に限って IME が消す。合わないファイル・ほかのファイルには触らない。**消し方**: 設定を **OFF にしてから** `models/` を消す (ON のままだと、次に IME が起動したとき自動で取り直す)。`uninstall.sh --remove-data` でデータごと消える。
-- **状態の表示**: IME が `~/Library/Application Support/Meltype/zenzai.json` (`state` = checking / downloading / ready / failed / slow / loadFailed / off、`progress`、`error`、`updatedAt`。0600) に書き、「Meltype 辞書」の設定タブの Zenzai の下に「確認中」(起動時に既にあるファイルを検査しているとき。通信しない)「ダウンロード中 (xx%)」「失敗: …」「準備できました」「変換が遅いため一時的に OFF」「モデルを読み込めなかったため一時的に OFF」「OFF」を出す。壊れていれば何も出さない。取得に失敗して設定を OFF に戻したときは、理由が読めるよう「失敗」を残す (次に ON にするまで)。
-- **安全弁**: モデルを読み込めなかった、または 1 キーの変換 (予測・ライブ変換・文節候補の合計) が 300 ms を超えることが 3 キー続いたら、その IME のプロセスでは Zenzai を使わない (設定はそのまま。IME を起動し直すと戻る)。
+- **状態の表示**: IME が `~/Library/Application Support/Meltype/zenzai.json` (`state` = checking / downloading / ready / failed / slow / loadFailed / off、`progress`、`error`、`updatedAt`。0600) に書き、「Meltype 辞書」の設定タブの Zenzai の下に「確認中」(起動時に既にあるファイルを検査しているとき。通信しない)「ダウンロード中 (xx%)」「失敗: …」「準備できました」「変換が遅いため休止中」「モデルを読み込めなかったため一時的に OFF」「OFF」を出す。壊れていれば何も出さない。取得に失敗して設定を OFF に戻したときは、理由が読めるよう「失敗」を残す (次に ON にするまで)。
+- **安全弁** (設定はそのまま変えない):
+  - 1 キーの変換 (ライブ変換・文節候補の合計) が 300 ms を超えることが 3 キー続いたら、Zenzai を 5 秒休ませ、自動で戻す。戻してもまた遅いことが 2 キー続けば、休みを 30 秒・120 秒 (上限) と延ばす。遅くないキーが 50 回続いたら最初の長さに戻す。休んでいる間は、入力メニューの先頭の行からすぐ戻せる (要件 164)。
+  - モデルを読み込めなかったときは、待っても直らないので自動でも手でも戻さない (IME を起動し直すと、もう一度読み込む)。
 - **確かめ方** (開発者向け): `.build/release/MeltypeIME --zenzai-self-test` (一時フォルダーとローカルのファイルで、ダウンロード中・失敗・準備完了を確かめる。通信しない)。`--network` を付けると本物の URL から 1 回だけ取得して、サイズと SHA-256 を確かめる。`--weights <gguf> --cases eval/kanji/kanji-cases.tsv` を付けると、製品の変換の経路で OFF と ON の一致数を比べる。
 - ビルド: `Package.swift` は swift-tools-version 6.1、azooKey に trait `Zenzai` (GPU 版。Intel の Mac でビルドしたときは GPU 版を確かめていないので `ZenzaiCPU` の CPU 版。Intel でのビルドは CPU 版でも未確認) と `.interoperabilityMode(.Cxx)`。推論の `ZenzBackend.framework` は `build.sh` が `otool -L` に出るものだけ同梱し (B1)、自分の CPU の分だけに薄くする (`lipo -thin`)。
 
@@ -83,7 +85,7 @@ cd mac
 - 確認は、IME の起動 5 分後以降に 1 回、その後は前の確認から 24 時間以上たっていれば行う (入力メニューを開いたときも、期限が過ぎていれば確認)。OFF のときは一切通信しない。入力メニューの「今すぐ更新を確認する」は OFF でも手動なら動く。
 - 取得先は `https://api.github.com/repos/whitewater-png/Meltype-for-Mac/releases/latest` だけ (GET、15 秒でタイムアウト、`User-Agent: Meltype/<版>`、認証なし)。打った内容は送らない。失敗は黙って次回に回す。
 - 判定は Core の `UpdateCheck.Evaluate` (`src/Meltype.Core/Update/UpdateCheck.cs`)。draft / prerelease を無視し、タグ (`v1.0.4-mac` など) の版を数で比べ、資産 `Meltype-mac-<版>.zip` の URL (`github.com/whitewater-png/Meltype-for-Mac/releases/download/`)・サイズ (100 MB 以下)・`digest` (`sha256:` + 64 桁) が全部そろったときだけ有効にする。
-- 新しい版が見つかると、入力メニューの先頭に「新しい版があります (v…)…」を出し、通知センターにも 1 度だけ通知する (`notifiedVersion`。許可を断られていれば通知しない)。
+- 新しい版が見つかると、入力メニューの上のほう (状態の行があればその下) に「新しい版があります (v…)…」を出し、通知センターにも 1 度だけ通知する (`notifiedVersion`。許可を断られていれば通知しない)。
 - 「更新する」を押したときだけ、zip をダウンロード (リダイレクトは github.com / githubusercontent.com だけ) → SHA-256 を照合 → `ditto -x -k` で展開 → `codesign --verify --deep --strict`・版・バンドル ID の確認 → (展開の前に zip の中身を検査) → 展開したフォルダーの `install.sh --yes` を新しいセッションで切り離して起動する。
   `install.sh` は rsync で入れ替えてから `killall Meltype` で IME を止めるが、切り離した bash は続き、終わると結果のダイアログを出して一時フォルダーを消す (ログは `Application Support/Meltype/update.log`)。ダウンロード・SHA-256・展開前の zip の検査 (エントリ 5000 個以下・展開後 300MB 以下・`..` や絶対パスの名前なし)・展開・署名の検査のどれかで失敗したら、入れてある Meltype には触れずに中止する。
   `install.sh` は入れ替える前に今の Meltype.app を一時フォルダーへ `cp -Rp` で退避し、rsync か入れ替え後の `codesign --verify` が失敗したら退避から書き戻す (成功したら退避を消す。`Meltype.app` フォルダーそのものは消さない)。

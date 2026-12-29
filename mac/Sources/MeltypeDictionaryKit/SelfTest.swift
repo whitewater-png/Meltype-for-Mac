@@ -139,7 +139,7 @@ public enum SelfTest {
         check(zenzaiDownloading.displayText(now: now.addingTimeInterval(ZenzaiStatus.staleAfter + 1))?.hasPrefix("ダウンロードが止まっています") == true, "更新が止まったダウンロードは止まっていると出す")
         check(ZenzaiStatus(state: .failed, error: "ネットワークに接続できません", updatedAt: now).displayText(now: now) == "失敗: ネットワークに接続できません", "失敗: 理由")
         check(ZenzaiStatus(state: .ready, updatedAt: now).displayText(now: now) == "準備できました", "準備できました")
-        check(ZenzaiStatus(state: .slow, error: "変換が遅い", updatedAt: now).displayText(now: now)?.hasPrefix("変換が遅いため一時的に OFF") == true, "変換が遅いため一時的に OFF")
+        check(ZenzaiStatus(state: .slow, error: "変換が遅い", updatedAt: now).displayText(now: now).map { $0.hasPrefix("変換が遅いため休止中") && $0.contains("自動で戻ります") && !$0.contains("起動し直す") } == true, "変換が遅いため休止中 (自動で戻る。要件 164)")
         check(ZenzaiStatus(state: .loadFailed, error: "読み込めない", updatedAt: now).displayText(now: now)?.hasPrefix("モデルを読み込めなかったため一時的に OFF") == true, "読み込み失敗は遅いと分けて出す")
         check(ZenzaiStatus(state: .checking, updatedAt: now).displayText(now: now) == "確認中", "起動時の検査は確認中")
         check(ZenzaiStatus(state: .checking, updatedAt: now).displayText(now: now.addingTimeInterval(ZenzaiStatus.staleAfter + 1)) == nil, "古い確認中は出さない")

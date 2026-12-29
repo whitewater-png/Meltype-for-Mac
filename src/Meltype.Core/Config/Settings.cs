@@ -280,6 +280,10 @@ public sealed class Settings
      Description("ね・さ などの 1 文字のかなの後ろの w を、英単語 (new・saw) にせず笑いの w にします (なるほどnew → なるほどねw)。英単語の new や saw を打つ人は OFF のままにしてください。")]
     public bool LaughterAfterKana { get; set; }
 
+    [Category("1. 全般"), DisplayName("固有名詞の大文字を自動で整える"),
+     Description("すべて小文字で打った英語の固有名詞 (iphone・github・macos など、2 文字目以降に大文字を含む語) を、正しい大文字・小文字の形 (iPhone・GitHub・macOS) に自動で整えます。自分で大文字を混ぜて打った語、ドメイン・識別子の一部 (github.com)、引用符やバッククォートの中、URL やパスは変えません。F9 / F10 で英字にしたときは打ったままが優先されます。既定は OFF です。")]
+    public bool ProperNounAutoCase { get; set; }
+
     [Category("1. 全般"), DisplayName("クリップボードの文字を候補に出す"),
      Description("くりっぷぼーど・ぺーすと を変換したときに、クリップボードの 1 行 (200 文字まで) を候補に出します。変換した瞬間に 1 回だけ読み、保存も送信もしません。パスワード管理ソフトなど「履歴に残さない」印のある内容は読みません。既定は OFF です。")]
     public bool ClipboardCandidates { get; set; }

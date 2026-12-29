@@ -212,6 +212,8 @@ public sealed class MeltypeSession
             CodeApp = () => session?.AppProfile == AppProfile.Code,
             // 確定した直後の語を直す Ctrl+' / Ctrl+J。既定は OFF (Ctrl+J はターミナルの改行と重なる)。
             ToggleLastWordCtrlKeys = () => shared.Current.ToggleLastWordCtrlKeys,
+            // 入力メニューの「学習を一時停止」(要件 164)。設定ファイルには残さず、プロセスが動いている間だけ。
+            LearningPaused = () => LearningPause.IsOn,
             AutoCorrect = () => shared.Current is { AutoCorrectAfterCommit: true, DetectionLevel: not DetectionLevel.Manual },
             Level = () => shared.Current.DetectionLevel,
             // かな入力 (JIS)。設定の「入力方式」。既定はローマ字入力なので、変えなければ今までどおり。
@@ -257,6 +259,7 @@ public sealed class MeltypeSession
             EscStepsBack = () => shared.Current.EscStepsBack,
             EnterCommitsAsShown = () => shared.Current.EnterCommitsAsShown,
             AlphanumericKeyStartsAsTyped = () => shared.Current.AlphanumericKeyStartsAsTyped,
+            ProperNounAutoCase = () => shared.Current.ProperNounAutoCase,
             TranslationHistory = TranslationHistory.Shared(AppPaths.TranslationHistoryFile),
         };
         return session = new MeltypeSession(detector, converter, options, () => shared.Current, clipboard) { ReadingProvider = reader };
@@ -264,6 +267,12 @@ public sealed class MeltypeSession
 
     /// <summary>英数 (直接入力) か。true の間はキーをすべてアプリに渡す (Mac の「英数」キー、「かな」キーで戻す)。</summary>
     public bool Direct { get; set; }
+
+    /// <summary>
+    /// 次のキーで、キャレットの前後の文字を見るか (要件 165)。英数 (直接入力)・アプリ別 OFF・全体の OFF では、キーを見ずにアプリへ返すので要らない。
+    /// 前後の文字は、相手のアプリへの問い合わせで読む (遅いアプリがある) ので、OS 側はこれが false のとき読まずに HandleKey を呼ぶ。
+    /// </summary>
+    public bool NeedsSurroundingText => !Direct && AppEnabled && _settings().Enabled;
 
     /// <summary>
     /// アプリ別設定に行が無いときに「コード」として扱う Mac のアプリの bundle ID (エディター・ターミナル)。
@@ -470,7 +479,7 @@ public sealed class MeltypeSession
         var modifier = control || (alt && !altSymbol) || command;
         // 前のトグルの取消の控えは、次のキーを処理する前に捨てる (取消は書き換えの直後にだけ呼ぶ)
         _controller.DiscardToggleUndo();
-        if (Direct || !AppEnabled || !_settings().Enabled)
+        if (!NeedsSurroundingText)
         {
             // アプリに渡したキーでキャレットが動くかもしれないので、確定し直しの記録と直前の文脈を捨てる (要件 090)。
             _controller.ForgetLastCommit();
