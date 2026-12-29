@@ -61,7 +61,7 @@ internal static class ReadableEnglish176Tests
     public static void SeamsInOrdinarySentences_AreKept() => Check(
         ("nanibibittendayo", "なにびびってんだよ"), ("konoyounawarekata", "このようなわれかた"), ("pureentori-", "ぷれえんとりー"), ("oyobisongaibaishou", "およびそんがいばいしょう"),
         ("nituitemizennni", "についてみぜんに"), ("amaritimeiteki", "あまりちめいてき"), ("kyousituateni", "きょうしつあてに"), ("musennatede", "むせんあてで"),
-        ("rebateiu", "ればていう"), ("metabooi", "めたぼおい"), ("futonnageru", "ふとんあげる"));
+        ("rebateiu", "ればていう"), ("metabooi", "めたぼおい"), ("futonnageru", "ふとんあげる"), ("kinouattainsidento", "きのうあったいんしでんと"), ("tukattainnyou", "つかったいんよう"));
 
     [Test]
     public static void Lists_AreWellFormed()
