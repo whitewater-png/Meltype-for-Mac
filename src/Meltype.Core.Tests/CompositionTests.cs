@@ -2004,8 +2004,10 @@ internal static class CompositionTests
     {
         var property = typeof(Settings).GetProperty(nameof(Settings.TypeDigitsAfterConversion))!;
         var description = property.GetCustomAttribute<DescriptionAttribute>()!.Description;
-        foreach (var example in new[] { "図1", "表3", "zu", "hyou" })
+        foreach (var example in new[] { "表3", "hyou" })
             Assert.True(description.Contains(example), $"説明に「{example}」の例がある");
+        // zu の 1 番目の候補は ず で、読み 1 文字の語は覚えないので、製品では 図1 にならない (2026-12-29 の実機)
+        Assert.True(!description.Contains("図1"), "製品でそのとおりにならない例を書かない");
         Assert.True(description.Contains("↓"), "ON のあとの選び方 (↓/Space で動かしてから) を書く");
     }
 

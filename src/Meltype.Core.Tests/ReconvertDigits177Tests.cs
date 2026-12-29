@@ -9,7 +9,7 @@ namespace Meltype.Tests;
 
 /// <summary>
 /// 要件 177: 「変換直後の数字は入力として打つ」が ON でも、再変換 (選んだ文字の Shift+Space・確定した直後の F6) では、最初から数字キーで候補を選べる。
-/// 普通の変換の直後の数字は、設定どおり入力になる (zu Space 1 → 図1)。
+/// 普通の変換の直後の数字は、設定どおり入力になる (hyou Space 3 → 表3)。
 /// </summary>
 internal static class ReconvertDigits177Tests
 {
