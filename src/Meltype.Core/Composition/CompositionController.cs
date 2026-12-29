@@ -245,6 +245,18 @@ public sealed partial class CompositionController
     /// </summary>
     public void SetCandidateListTop(int top) => _candidateListTop = Math.Max(0, top);
 
+    /// <summary>
+    /// 自前の候補一覧をホイールで回して、見えている 1 行目が top になった (要件 178)。↓ などのキーと同じく「候補を動かした」と数えるので、
+    /// TypeDigitsAfterConversion が ON でも、以後の数字キーは見えている番号で選ぶ。変換中でなければ何もしない。
+    /// 一覧を読み直した・キーで動かしたときの知らせは SetCandidateListTop (こちらは「動かした」と数えない。要件 119)。
+    /// </summary>
+    public void ScrollCandidateList(int top)
+    {
+        if (!_converting) return;
+        SetCandidateListTop(top);
+        _candidatesMoved = true;
+    }
+
     /// <summary>無効化・フォーカス喪失などで、未確定の内容をそのまま確定する。</summary>
     public void CommitPending()
     {
@@ -358,7 +370,7 @@ public sealed partial class CompositionController
     /// </summary>
     private int _candidateListTop;
 
-    /// <summary>変換を始めてから、候補を動かす操作 (Space・↓・↑・PageUp/Down・← →) をしたか。TypeDigitsAfterConversion が ON のとき、動かす前の数字は入力になる。引数の後の Space を空白つきで見せるのも、動かす前だけ (<see cref="ShowsTypedSpace"/>)。</summary>
+    /// <summary>変換を始めてから、候補を動かす操作 (Space・↓・↑・PageUp/Down・← →・自前の一覧のホイール) をしたか。TypeDigitsAfterConversion が ON のとき、動かす前の数字は入力になる。引数の後の Space を空白つきで見せるのも、動かす前だけ (<see cref="ShowsTypedSpace"/>)。</summary>
     private bool _candidatesMoved;
 
     /// <summary>再変換で置き換えた元の文字列 (Esc で取り消すときに書き戻す)。再変換中でなければ null。</summary>

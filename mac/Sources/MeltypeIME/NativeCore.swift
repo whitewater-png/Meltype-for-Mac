@@ -244,6 +244,8 @@ final class NativeCore {
     private let setDirectFunction: SetDirectFunction?
     /// 縦の候補一覧の見えている 1 行目を知らせる (要件 119)。古い本体には無い (nil のときは呼ばない)。
     private let setCandidateListTopFunction: SetDirectFunction?
+    /// 自前の候補一覧をホイールで回したことを知らせる (要件 178)。古い本体には無い (nil のときは見えている 1 行目だけを知らせる)。
+    private let scrollCandidateListFunction: SetDirectFunction?
     /// 次のキーで前後の文字を見るか (要件 165)。古い本体には無い (nil のときは今までどおり読む)。
     private let needsSurroundingTextFunction: SessionFlagFunction?
     /// コードの行の文脈 (要件 168 の試作)。古い本体には無い (nil のときは今までどおり)。
@@ -333,6 +335,7 @@ final class NativeCore {
         setDirectFunction = symbol("meltype_set_direct", as: SetDirectFunction.self)
         // ABI 版数は上げていない (古い本体には無い)。無ければ数字キーは今までどおり一覧の先頭から数える
         setCandidateListTopFunction = symbol("meltype_set_candidate_list_top", as: SetDirectFunction.self)
+        scrollCandidateListFunction = symbol("meltype_scroll_candidate_list", as: SetDirectFunction.self)
         needsSurroundingTextFunction = symbol("meltype_needs_surrounding_text", as: SessionFlagFunction.self)
         wantsLineBeforeFunction = symbol("meltype_wants_line_before", as: SessionFlagFunction.self)
         setLineBeforeFunction = symbol("meltype_set_line_before", as: SetLineBeforeFunction.self)
@@ -456,6 +459,12 @@ final class NativeCore {
     func setCandidateListTop(_ session: UnsafeMutableRawPointer?, _ top: Int) {
         guard isCompatible else { return }
         setCandidateListTopFunction?(session, Int32(clamping: top))
+    }
+
+    /// 自前の候補一覧をホイールで回して、見えている 1 行目が top になった (要件 178)。以後の数字キーは、設定「変換直後の数字は入力として打つ」が ON でも、見えている番号で選ぶ。
+    func scrollCandidateList(_ session: UnsafeMutableRawPointer?, _ top: Int) {
+        guard isCompatible else { return }
+        (scrollCandidateListFunction ?? setCandidateListTopFunction)?(session, Int32(clamping: top))
     }
 
     /// 次のキーで、本体がキャレットの前後の文字を見るか (要件 165)。英数・アプリ別 OFF では見ないので、相手のアプリに問い合わせずに済む。

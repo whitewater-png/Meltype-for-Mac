@@ -1142,7 +1142,10 @@ final class MeltypeInputController: IMKInputController {
                         // 別のアプリ・Space に移った。一覧はパネルが隠すので、ここでは格子と意味を片付ける
                         guard let self, self.useOwnList else { return }
                         // 一覧が見えない間の数字キーは、出し直すときと同じく先頭から数える
-                        if self.lastView?.converting == true { self.ownListScrolled(to: 0) }
+                        if self.lastView?.converting == true {
+                            self.listTop = 0
+                            NativeCore.shared.setCandidateListTop(self.session, 0)
+                        }
                         self.gridPanel?.hide()
                         self.gridPlacement = nil
                         self.meaningKey = nil
@@ -1192,11 +1195,11 @@ final class MeltypeInputController: IMKInputController {
         }
     }
 
-    /// 自前の一覧をホイールで回した。画面の番号と数字キーが同じになるように、すぐ本体へ知らせる (要件 173)。
+    /// 自前の一覧をホイールで回した。画面の番号と数字キーが同じになるように、すぐ本体へ知らせる (要件 173)。↓ などで動かしたのと同じに数える (要件 178)。
     private func ownListScrolled(to top: Int) {
         guard lastView?.converting == true else { return }
         listTop = top
-        NativeCore.shared.setCandidateListTop(session, top)
+        NativeCore.shared.scrollCandidateList(session, top)
     }
 
     /// 予測候補を候補ウィンドウに出す。Tab で入るまで (selectedPrediction == -1) は一覧を出すだけで、選択は動かさない
