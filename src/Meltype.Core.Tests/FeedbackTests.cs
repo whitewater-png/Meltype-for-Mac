@@ -85,7 +85,7 @@ internal static class FeedbackTests
                 ("a.b.c", "あ。b。c"), ("x.y.z", "x。y。z"), ("Mr.Tanaka", "Mr。Tanaka"), ("Meltype.dll", "Meltype.dll"),
                 // 辞書に入れなかった綴り (ariana = アリアナ、iann = イアン) と、辞書の語の頭になる日本語の語は、今までどおり
                 ("ariana", "ありあな"), ("iann", "いあん"), ("kyouhaarianawo", "きょうはありあなを"), ("aria", "ありあ"), ("ariawase", "ありあわせ"),
-                ("chai", "ちゃい"), ("chain", "ちゃいん"), ("chairo", "ちゃいろ"), ("kyouhaiannwo", "きょうはいあんを"),
+                ("chai", "ちゃい"), ("chain", "chain") /* 要件 176 で英語になった */, ("chairo", "ちゃいろ"), ("kyouhaiannwo", "きょうはいあんを"),
             })
             {
                 var k = new CompositionTests.Keyboard();
@@ -1784,7 +1784,7 @@ internal static class RomajiTypoTests
                 ("yuuchangenki", "ゆうちゃんげんき"), ("hanakochangeki", "はなこちゃんげき"), ("korehachangeshitehoshii", "これはちゃんげしてほしい"),
                 ("tomatowotabeta", "とまとをたべた"), ("korehamakeshitehoshii", "これはまけしてほしい"), ("nikkoutetsuduki", "にっこうてつづき"),
                 // 限界 (入れていない語): 今までの答えのまま
-                ("korehacodewokaku", "これはこでをかく"), ("korehasidegaii", "これはしでがいい"), ("korehawhitedayo", "これはうぃてだよ"), ("korehanotewotoru", "これはのてをとる"),
+                ("korehacodewokaku", "これはこでをかく"), ("korehasidegaii", "これはしでがいい"), ("korehawhitedayo", "これはwhiteだよ") /* 要件 176 で入れた */, ("korehanotewotoru", "これはのてをとる"),
                 ("korehaimagewokesu", "これはいまげをけす"), ("korehaideawodasu", "これはいであをだす"),
             })
             {

@@ -36,6 +36,7 @@ const formats = {
   'english-words.txt': words(w => /^[a-z]{2,}$/.test(w) ? null : `「${w}」が小文字の英字の語でない`),
   // 空白区切りの語。4 文字以上 (CompositionDetector の Length >= 4)、小文字の a-z だけ (ParseWords)、64 文字まで (WordList.MaxWordLength)
   'english-readable.txt': words(w => /^[a-z]{4,64}$/.test(w) ? null : `「${w}」が 4〜64 文字の小文字の英字の語でない`),
+  'english-readable-head.txt': words(w => /^[a-z]{4,64}$/.test(w) ? null : `「${w}」が 4〜64 文字の小文字の英字の語でない`),
   'japanese.txt': words(w => /^[a-z]+$/.test(w) ? null : `「${w}」が小文字のローマ字でない`),
   'contexts.txt': line => {
     const [left, right] = line.split(' : ');
