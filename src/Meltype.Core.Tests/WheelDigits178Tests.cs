@@ -67,7 +67,7 @@ internal static class WheelDigits178Tests
     }
 
     [Test]
-    public static void Wheel_WhenNotConverting_ChangesNothing()
+    public static void Wheel_BeforeConverting_DoesNotCarryOver()
     {
         var k = new CompositionTests.Keyboard { TypeDigits = true };
         k.Controller.ScrollCandidateList(4);

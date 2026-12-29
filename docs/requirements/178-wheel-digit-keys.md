@@ -26,13 +26,15 @@ scope: swift    # 本体 (Core) に入口を 1 つ足し、自前の一覧 (要�
 
 ## 変わる点
 - 設定が ON で、自前の一覧をホイールで回した後に数字を続けて打ちたいときは、先に Enter で確定する。
+- 数えるのは、見えている 1 行目が変わったときだけ。候補が 9 件以下で一覧が動かないときや、もう端にいるときは、ホイールを回しても数字は今までどおり設定に従う。
+- ホイールで回してからクリックで選んだときは、直後の数字も番号になる。
 
 ## 完成条件 (先に決める。機械で判定できる形)
 正解表は打鍵の列で書くので、ホイールは書けない。テストで守る。
-- [ ] テスト `WheelDigits178Tests` 5 件。直す前は 2 件が落ち、直した後は全部通る。`CandidateListTop119Tests` は変えずに通る
-- [ ] Core のテスト全件通過、`tools/eval-compare.sh` の broken 0 / fixed 0、`tools/boundary-sweep.sh light` の変化 0
-- [ ] `mac/build.sh --no-install`・自己テスト・`tools/check-mac-aot-settings.py` が通り、警告が増えない。`AbiVersion` は 13 のまま (関数を足すだけ)
-- [ ] 独立した査読で、止める・直すの指摘が 0
+- [x] テスト `WheelDigits178Tests` 5 件。直す前は 2 件が落ち、直した後は全部通る。`CandidateListTop119Tests` は変えずに通る
+- [x] Core のテスト全件通過、`tools/eval-compare.sh` の broken 0 / fixed 0、`tools/boundary-sweep.sh light` の変化 0
+- [x] `mac/build.sh --no-install`・自己テスト・`tools/check-mac-aot-settings.py` が通り、警告が増えない。`AbiVersion` は 13 のまま (関数を足すだけ)
+- [x] 独立した査読で、止める・直すの指摘が 0
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 自前の一覧 (`MeltypeOwnCandidateList`) と、設定「変換直後の数字は入力として打つ」を ON にして打つ。
@@ -44,3 +46,4 @@ scope: swift    # 本体 (Core) に入口を 1 つ足し、自前の一覧 (要�
 
 ## 記録 (ループが書く)
 - 2026-12-29 実装。知らせの入口を分けた (`meltype_scroll_candidate_list`)。1 行目の値の変化から「回した」と推し量る形にすると、今の窓の知らせでも印が立ちうるため。
+- 2026-12-29 査読 1 周: 止める 0・直す 0・任意 3。査読員が本物の Core に乱数の操作を流し、設定 ON・OFF とも、番号と結果の違いは 0。数字以外のキーは、回した後と回さない後で約 2 万通りを比べて違い 0。任意のうち 2 件は、文書とテストの名前に反映した。残り 1 件 (引数の後の空白を見せている間に呼ばれたときの備え) は、その間は一覧が出ないので見送った。
