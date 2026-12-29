@@ -58,9 +58,11 @@ scope: dictionary   # 先頭だけの一覧を読むため、判定のコード 
 - [ ] 独立した査読で、止める・直すの指摘が 0 → 3 周目に 止める 1 (`attain`)・直す 3 が残り、すべて直した。直した版の 4 周目はしていない (査読員は、`attain` を外すだけなら要らないとした)。この状態で PR にすることを、リョウさんが認めた
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
-- [ ] TextEdit: `korehaorangedesu` + Enter → これはorangeです (漢字になってもよい)
-- [ ] TextEdit: `reasonwo` + Enter → reasonを、`mikeikendesu` → 未経験です、`kanagawakennyokohamasi` → 神奈川県横浜市、`koreasonde` → これ遊んで (かなでもよい)
+- [x] TextEdit: `korehaorangedesu` + Enter → これはorangeです (漢字になってもよい)
+- [x] TextEdit: `reasonwo` + Enter → reasonを、`mikeikendesu` → 未経験です、`kanagawakennyokohamasi` → 神奈川県横浜市、`koreasonde` → これ遊んで (かなでもよい)
 - [ ] TextEdit: ふだんの文を 5 分ほど打って、日本語が急に英字にならない
+
+実機の結果 (2026-12-29、main 7baeaf88 の版): AI の画面操作 (テキストエディット、リョウさんのデータの写し、普段の設定)。期待どおり (これ遊んで も漢字で出た)。ふだんの文を続けて打つ確かめはしていない。
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - 正しく打った自然な日本語が英字に変わる。

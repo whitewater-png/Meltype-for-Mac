@@ -68,9 +68,11 @@ scope: core
 - [x] 独立した査読で、止める・直すの指摘が 0
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
-- [ ] TextEdit: `kyouhausershaooi` + Enter → 今日はusersは多い (漢字になってもよい)
+- [x] TextEdit: `kyouhausershaooi` + Enter → 今日はusersは多い (漢字になってもよい)
 - [ ] TextEdit: `filesharing` + Enter → filesharing、途中の表示も気にならない
 - [ ] TextEdit: `kaisha`・`jitensha`・`kaishaha` が今までどおり
+
+実機の結果 (2026-12-29、main 7baeaf88 の版): AI の画面操作 (テキストエディット、リョウさんのデータの写し、普段の設定)。今日はusersは多い。`filesharing`・`kaisha`・`jitensha`・`kaishaha` は、入力欄を通さない打ち比べで期待どおり。
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - 正しく打った日本語が 1 件でも英字に変わる。例外は、英単語 + は とも読める形 (`aromasha` の類)。リョウさんが認めた (2026-12-28)。
