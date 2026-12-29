@@ -148,7 +148,7 @@ enum OwnCandidateList {
     }
 
     /// 一覧の枠。行のすぐ下、入らなければすぐ上 (GridPlacement と同じ決め方)。候補の文字は、行の文字の左端にそろえる。
-    /// 行は、重なりのいちばん大きい画面に出す (窓を画面の端からはみ出させて、行の真ん中が画面の外でも、行の近くに出す)。
+    /// 行の真ん中がある画面に出す。どの画面にも無ければ、重なりのいちばん大きい画面 (窓を画面の端からはみ出させたときも、行の近くに出す)。
     /// 行の位置が取れない・どの画面にも重ならないときは、格子と同じくマウスの位置。
     static func frame(size: NSSize, line: NSRect?, mouse: NSPoint, predicting: Bool,
                       screens: [(frame: NSRect, visibleFrame: NSRect)], fallback: NSRect) -> NSRect {
@@ -159,7 +159,10 @@ enum OwnCandidateList {
                 return part.isEmpty ? nil : (screen.frame, part)
             }
         } ?? []
-        let best = overlaps.max { $0.part.width * $0.part.height < $1.part.width * $1.part.height }
+        // 行の真ん中がある画面を先に選ぶ (画面の境目ちょうどの幅 0 の行は、広げると隣の画面にも同じだけ重なる)
+        let middle = line.map { NSPoint(x: $0.midX, y: $0.midY) }
+        let best = overlaps.first { overlap in middle.map { overlap.screen.contains($0) } ?? false }
+            ?? overlaps.max { $0.part.width * $0.part.height < $1.part.width * $1.part.height }
         let line = best == nil ? nil : line
         var placement = GridPlacement.beside(list: nil, line: line, mouse: mouse)
         if let line, let best {

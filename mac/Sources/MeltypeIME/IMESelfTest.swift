@@ -203,15 +203,15 @@ enum IMESelfTest {
                 for room in [display.visibleFrame, display.frame] {
                     for height in [13, 18, 40] as [CGFloat] {
                         for y in stride(from: room.minY, through: room.maxY - height, by: 11) {
-                            for x in [room.minX, room.midX, room.maxX - 2] {
-                                let line = NSRect(x: x, y: y, width: 1, height: height)
+                            for (x, width) in [(room.minX, 1), (room.midX, 1), (room.maxX - 2, 1), (room.minX, 0), (room.midX, 0)] as [(CGFloat, CGFloat)] {
+                                let line = NSRect(x: x, y: y, width: width, height: height)
                                 for count in 1...9 {
                                     let size = L.size(count: count, widestText: 200, predicting: false)
                                     let frame = L.frame(size: size, line: line, mouse: .zero, predicting: false, screens: screens, fallback: screens[0].visibleFrame)
                                     tried += 1
                                     if !display.frame.contains(frame) { outside += 1 }
                                     if !screens.filter({ $0.frame.intersects(frame) }).allSatisfy({ $0.frame == display.frame }) { wrongScreen += 1 }
-                                    if frame.intersects(line) { covers += 1 }
+                                    if frame.intersects(NSRect(x: x, y: y, width: 1, height: height)) { covers += 1 }   // 幅 0 の行は、1pt として見る
                                     if max(frame.minY - line.maxY, line.minY - frame.maxY) > GridPlacement.lineGap { apart += 1 }
                                 }
                             }
