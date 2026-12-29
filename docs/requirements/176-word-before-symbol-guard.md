@@ -56,3 +56,4 @@ scope: core
 - 検証 (クラウドの Linux、base origin/main 7cfd3126): Core 2089/2089 (うち、この環境では中身をスキップするテストがある)、eval-compare broken 0 / fixed 0 (2246/2347。新しい表は比べ側の表の一覧にも入るので added には出ない)、`check-dictionaries`・`check-terms` エラー 0 (辞書は変えていない)。
 - 別エージェントの査読 1 周目: 止める 0、直す 2 (「正解表に形が無い」の言い過ぎ、`docs/AGENT_STATE.md` の更新漏れ)、任意 2 (候補 2 の `mite, linux` の期待との違いを書く、`are,`・`sore,` の行を足す)。4 件とも直し、13 行で崩した木と検証をやり直した。
 - 査読 2 周目: 止める 0、直す 1 (背景の「行は無い」に「英単語と同じ綴りの日本語」の限定が抜けていた)、任意 0。その 1 文を直した (査読員は、この直しだけなら 3 周目は要らないと判断)。
+- 実装 1 周、査読 2 周。PR #194 (https://github.com/whitewater-png/Meltype-for-Mac/pull/194)。
