@@ -945,8 +945,9 @@ public sealed partial class CompositionController
     private bool IsRomajiEvidence(CompositionSegment? before, CompositionSegment segment, string kana)
     {
         if (segment.IsEnglish || kana.Count(c => c is >= 'ぁ' and <= 'ヿ') < 2) return false;
-        // 大文字で始まる英語の語のすぐ後ろ (Naka|mura、Take|shi のように、人名・固有名詞を途中で区切ったもの) は、証拠にしない
-        if (before is { IsEnglish: true } && char.IsAsciiLetterUpper(before.Value.Raw[0])) return false;
+        // 大文字で始まる英語の語のすぐ後ろ (Naka|mura、Take|shi のように、人名・固有名詞を途中で区切ったもの) や、
+        // 数字の入った語 (k8s|kara) のすぐ後ろは、証拠にしない
+        if (before is { IsEnglish: true } && (char.IsAsciiLetterUpper(before.Value.Raw[0]) || before.Value.Raw.Any(char.IsAsciiDigit))) return false;
         var core = segment.Raw.Trim("0123456789.,!?~'".ToCharArray());
         if (core.Length > 0 && char.IsAsciiLetterUpper(core[0])) return false;
         if (RomajiHonorifics.Contains(core)) return false;
@@ -971,7 +972,8 @@ public sealed partial class CompositionController
     /// 知っている英単語 + made も除く (custom|made): 英文の中の、くっつけた綴りかもしれない (要件 147)。
     /// </summary>
     private bool IsParticleAfterEnglish(CompositionSegment? before, CompositionSegment segment) =>
-        before is { IsEnglish: true, Raw.Length: >= 2 } && char.IsAsciiLetterLower(before.Value.Raw[0]) && !segment.IsEnglish && RomajiParticles.Contains(segment.Raw) &&
+        before is { IsEnglish: true, Raw.Length: >= 2 } && char.IsAsciiLetterLower(before.Value.Raw[0]) && !before.Value.Raw.Any(char.IsAsciiDigit) &&
+        !segment.IsEnglish && RomajiParticles.Contains(segment.Raw) &&
         !(segment.Raw == "made" && _detector.IsKnownEnglishWord(before.Value.Raw));
 
     /// <summary>
