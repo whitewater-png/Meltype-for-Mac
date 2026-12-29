@@ -277,3 +277,10 @@ Core の場所は `src/Meltype.Core/Composition/CompositionController.cs`。
   - ホイール (リョウさんの手での確認): 一覧を回した後に、見えている番号の数字キーを押しても、その番号の語は入らない。要件 119 の非目標のとおり。第 1 段の要件 6 で直す所。
   - 残り: ← での移動、VoiceOver、ほかのアプリでの位置。
 - 2026-12-29 下書き。コードと文書を読んだだけで、ビルド・self-test・実機は行っていない。
+- 2026-12-29 第 1 段を実装した (ブランチ `req/173-own-candidate-list-stage1`)。**査読はまだ。実機の入力欄ではすべて未確認。**
+  - 順番: リョウさんの承認は第 0・1 段。第 0 段の残りの記録 (←・VoiceOver・ほかのアプリ) は、順番を変えて第 1 段の実機の確認の前にそろえる。
+  - 切り替え: `defaults write io.github.yksr-melt.inputmethod.Meltype MeltypeOwnCandidateList -bool true` で ON、`-bool false` か `defaults delete … MeltypeOwnCandidateList` で OFF。読むのは変換ボックスを開いた最初の表示 (起動し直しは要らない見込み。未確認)。
+  - 確かめ (手元の Mac、macOS 27.2): `Meltype --self-test` 509/509 (前は 468。群「自前の候補一覧」41 件は、先に空の関数で 34 件が落ちることを確かめた)、`MeltypeDictionary --self-test` 449/449、Core のテスト 2160/2160、`eval-compare` broken 0 / fixed 0、`mac/build.sh --no-install` と `tools/check-mac-aot-settings.py` が通る、自分のソースの警告は前と同じ 5 件 (どれも前からある行)、`src`・`eval`・`dictionaries` の差分は無し。
+  - 見た目: 画面に出さずに一覧の中身だけを画像に描いて、ライト・ダークの番号・選んだ行・予測を見た (すりガラス・影・実際の位置は写らない)。
+  - 作るときに決めたこと (実機で見て直す余地がある): 行の高さ 22pt・字 13pt (格子と同じ。今の縦の一覧より小さく見える見込み)、高さは候補の数まで (今の窓はいつも 9 行ぶん)、幅は 80〜400pt で超える候補は「…」、番号の「n / m」の帯は無し、マウスを乗せた行の全文の吹き出しは無し。
+
