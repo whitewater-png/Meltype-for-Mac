@@ -195,7 +195,9 @@ public sealed class CompositionText
                    // 語の頭の大文字の X 1 文字 (SNS の X) も、次の文字と合わせて小書き文字 (xn = ん・xa = ぁ) にしない。
                    !(last.Raw is "X" && IsLoneCapitalX(_units.Count - 1, last.Raw)) &&
                    // 英単語の最後の t (commit の t) も、続けて打った s と合わせて ts (つ) にしない。
-                   !(last.Raw is "t" or "T" && _pending.Length > 0 && _pending[0] is 's' or 'S' && EndsWithEnglishWordFromUnit(_units.Count, tsuFollows: true, capitalS: _pending[0] is 'S')))
+                   !(last.Raw is "t" or "T" && _pending.Length > 0 && _pending[0] is 's' or 'S' && EndsWithEnglishWordFromUnit(_units.Count, tsuFollows: true, capitalS: _pending[0] is 'S')) &&
+                   // 英単語の最後の子音 (github の b。n は除く) も、続けて打った y と合わせて拗音 (bya = びゃ) にしない (要件 163)。
+                   !(last.Raw is not ("n" or "N") && _pending.Length > 0 && _pending[0] is 'y' or 'Y' && EndsWithUnreadableEnglishWord(_units.Count)))
             {
                 pulled.Insert(0, last.Raw);
                 _units.RemoveAt(_units.Count - 1);
@@ -222,6 +224,14 @@ public sealed class CompositionText
             {
                 foreach (var letter in _pending.ToString()[..^1]) _units.Add(new CompositionUnit(letter.ToString(), letter.ToString()));
                 _pending.Remove(0, _pending.Length - 1);
+            }
+            // 英単語の最後の子音 (github の b。n は除く) の次に打った y は、拗音 (bya = びゃ) にしない (githubya → githubや。要件 163)。
+            if (_pending.Length >= 1 && c is 'y' or 'Y' && _pending[^1] is not ('n' or 'N') &&
+                _pending.ToString() is var pendingText && pendingText.All(char.IsAsciiLetter) &&
+                EndsWithUnreadableEnglishWord(_units.Count, pendingText))
+            {
+                foreach (var letter in pendingText) _units.Add(new CompositionUnit(letter.ToString(), letter.ToString()));
+                _pending.Clear();
             }
             _pending.Append(c);
             SplitUnitAfterNumber(final: false);
@@ -821,6 +831,26 @@ public sealed class CompositionText
             // 英単語の頭のことが多く、同梱の一覧だけで見ると villa・viola が ゔぃっぁ になったため。
             var fromLoneVowel = i > 0 && IsLetters(_units[i - 1].Raw) && _units[i].Raw is [var vowel] && "aiueoAIUEO".Contains(vowel);
             if (letters.Length >= 4 && _detector.IsKnownEnglishWord(letters) && (!fromLoneVowel || _detector.IsBundledEnglishWord(letters.ToLowerInvariant()))) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 最後の単位からさかのぼった英字 + extra が、4 文字以上のローマ字として読めない同梱英単語・固有名詞 (github・slack など) か (要件 163)。
+    /// 日本語の語幹 + y (shinya・shinyou・happyaku 等) を誤って切らないよう、ローマ字として読めない同梱語だけに限定する。
+    /// </summary>
+    private bool EndsWithUnreadableEnglishWord(int count, string extra = "")
+    {
+        var letters = extra;
+        for (var i = count - 1; i >= 0 && _units[i].Raw.Length > 0 && _units[i].Raw.All(char.IsAsciiLetter); i--)
+        {
+            letters = _units[i].Raw + letters;
+            if (i > 0 && char.IsAsciiLetterUpper(_units[i].Raw[0]) && _units[i - 1].Raw is [.., var before] && char.IsAsciiLetterUpper(before)) continue;
+            if (letters.Length < 4) continue;
+            var lower = letters.ToLowerInvariant();
+            // 最後の 1 文字を除いても標準ローマ字として読めない同梱英単語・固有名詞 (github・slack 等) だけに限定し、
+            // houryou (法量)・souryou (送料)・douryoku (動力)・kakekinderyouri 等の日本語 (末尾子音の前が標準ローマ字で読める) を壊さない。
+            if (!_detector.Romaji.Analyze(lower[..^1]).IsValid && _detector.IsBundledEnglishWord(lower)) return true;
         }
         return false;
     }
@@ -1912,6 +1942,7 @@ public sealed class CompositionText
     {
         var adjusted = HalfWidthOpenersCore(segments);
         if (HalfWidthWikiLinks(adjusted ?? (IReadOnlyList<CompositionUnit>)_units) is { } linked) adjusted = linked;
+        if (HalfWidthMarkdownLinks(adjusted ?? (IReadOnlyList<CompositionUnit>)_units) is { } marked) adjusted = marked;
         if (HalfWidthAddressSymbols(adjusted ?? (IReadOnlyList<CompositionUnit>)_units, segments) is { } addressed) adjusted = addressed;
         return HalfWidthLeadingBang(adjusted ?? (IReadOnlyList<CompositionUnit>)_units, segments, final) is { } banged ? banged : adjusted;
     }
@@ -2036,10 +2067,70 @@ public sealed class CompositionText
             if (closing < 0) continue;
             adjusted ??= [.. units];
             foreach (var at in new[] { i, i + 1, closing, closing + 1 }) adjusted[at] = units[at] with { Kana = units[at].Raw };
+            // 埋め込み (![[画像.png]]) の ! も半角 (要件 168)
+            if (i > 0 && units[i - 1].Raw == "!") adjusted[i - 1] = units[i - 1] with { Kana = "!" };
             i = closing + 1;
         }
         return adjusted;
     }
+
+    /// <summary>
+    /// Markdown のリンク [文](行き先) と画像 ![文](行き先) は、記号を半角に、行き先を打ったままの英字にした単位の並びを返す。変えなければ null (要件 168)。
+    /// 行き先が URL・パス・見出し (#…)・拡張子のある名前と分かるときだけ (<see cref="IsLinkTarget"/>)。[kagi](kagi) は今までどおり 「かぎ」(かぎ)。
+    /// 文 ([ ] の中) は今の判定どおり (日本語はかな・漢字)。閉じていない・行き先に空白がある形も、今までどおり。
+    /// </summary>
+    private List<CompositionUnit>? HalfWidthMarkdownLinks(IReadOnlyList<CompositionUnit> units)
+    {
+        if (KanaInput) return null;
+        List<CompositionUnit>? adjusted = null;
+        for (var middle = 1; middle + 2 < units.Count; middle++)
+        {
+            if (units[middle].Raw != "]" || units[middle + 1].Raw != "(") continue;
+            var open = middle - 1;
+            while (open >= 0 && units[open].Raw is not ("[" or "]")) open--;
+            if (open < 0 || units[open].Raw != "[" || open > 0 && units[open - 1].Raw == "[") continue;
+            var target = new StringBuilder();
+            var close = middle + 2;
+            for (; close < units.Count && units[close].Raw != ")"; close++) target.Append(units[close].Raw);
+            if (close == units.Count || !IsLinkTarget(target.ToString())) continue;
+            adjusted ??= [.. units];
+            var start = open > 0 && units[open - 1].Raw == "!" ? open - 1 : open;
+            for (var at = start; at <= close; at++)
+            {
+                if (at <= open || at >= middle) adjusted[at] = units[at] with { Kana = units[at].Raw };
+            }
+            middle = close;
+        }
+        return adjusted;
+    }
+
+    /// <summary>リンクの行き先と分かる文字列か: https:// などの URL・/ ./ ../ # で始まる・半角の「名前.拡張子」(よくある拡張子・ドメインだけ)。空白と半角でない文字があれば違う。</summary>
+    private static bool IsLinkTarget(string text)
+    {
+        if (text.Length < 2 || text.Any(c => c is <= ' ' or > '~')) return false;
+        if (text[0] is '#' or '/' || text.StartsWith("./", StringComparison.Ordinal) || text.StartsWith("../", StringComparison.Ordinal)) return true;
+        if (text.IndexOf("://", StringComparison.Ordinal) > 0 || text.StartsWith("mailto:", StringComparison.Ordinal)) return true;
+        // 裸の名前 (a.png・example.com) は、後ろがよくある拡張子・ドメインのときだけ。文の区切り (kyou.hareta → きょう。はれた) を英字にしない
+        // フォルダーつき (images/a.png) は最後の部分、ドメインつき (example.com/ka) は最初の部分で見る
+        var parts = text.Split('#', '?')[0].Split('/');
+        return HasLinkSuffix(parts[0]) || HasLinkSuffix(parts[^1]);
+
+        static bool HasLinkSuffix(string name)
+        {
+            var dot = name.LastIndexOf('.');
+            return dot > 0 && char.IsAsciiLetterOrDigit(name[dot - 1]) && LinkSuffixes.Contains(name[(dot + 1)..].ToLowerInvariant());
+        }
+    }
+
+    /// <summary>
+    /// リンクの行き先の、よくある拡張子とドメイン (要件 168)。ローマ字として読み切れるもの (io・me・co・ai・go・java) は、日本語の文と見分けられないので入れない
+    /// (https:// や ./ を付ければ効く)。
+    /// </summary>
+    private static readonly HashSet<string> LinkSuffixes =
+    [
+        "md", "markdown", "txt", "pdf", "png", "jpg", "jpeg", "gif", "svg", "webp", "html", "htm", "css", "js", "ts", "tsx", "jsx", "json", "yaml", "yml", "csv", "tsv", "xml",
+        "py", "rb", "rs", "swift", "cpp", "cs", "sh", "zip", "mp3", "mp4", "mov", "wav", "docx", "xlsx", "pptx", "com", "net", "org", "jp", "dev", "app",
+    ];
 
     private List<CompositionUnit>? HalfWidthOpenersCore(IReadOnlyList<CompositionSegment> segments)
     {
@@ -2222,12 +2313,32 @@ public sealed class CompositionText
     {
         var builder = new StringBuilder();
         var segments = Segments(final);
+        var autoCase = ProperNounAutoCase();
+        var caseState = autoCase ? ProperNounCase.ContextState.From(QuoteContext?.Invoke() ?? PrecedingTail) : default;
+        var trailingAfter = autoCase ? TrailingContext?.Invoke() : null;
         for (var i = 0; i < segments.Count; i++)
         {
             var segment = segments[i];
             if (segment.IsEnglish)
             {
-                builder.Append(segment.Raw);
+                if (autoCase)
+                {
+                    if (!segment.Protected && !segment.FileName)
+                    {
+                        var after = NextSegmentPreview(segments, i, trailingAfter);
+                        var recased = ProperNounCase.Apply(segment.Raw, _detector.ProperNouns, ref caseState, after.AsSpan());
+                        builder.Append(recased);
+                    }
+                    else
+                    {
+                        caseState.Advance(segment.Raw.AsSpan());
+                        builder.Append(segment.Raw);
+                    }
+                }
+                else
+                {
+                    builder.Append(segment.Raw);
+                }
                 continue;
             }
             var isLast = i == segments.Count - 1;
@@ -2238,6 +2349,7 @@ public sealed class CompositionText
                 kana += pending;
                 pending = "";
             }
+            var startLen = builder.Length;
             if (convert is not null && kana.Length > 0)
             {
                 // 後ろに別の区間 (英字など) が続くなら、変換する区間の右は入力欄の後ろの文字ではない (要件 051: 右文脈を渡さない)
@@ -2253,6 +2365,10 @@ public sealed class CompositionText
             }
             else builder.Append(kana);
             builder.Append(pending);
+            if (autoCase)
+            {
+                for (var k = startLen; k < builder.Length; k++) caseState.AdvanceChar(builder[k]);
+            }
         }
         return builder.ToString();
     }
@@ -2395,6 +2511,34 @@ public sealed class CompositionText
 
     /// <summary>日本語を確定した直後に打った / を中黒 (・) にするか (設定、本家 #990)。既定は OFF (今までの挙動)。</summary>
     public Func<bool> SlashAsNakaguro { get; set; } = () => false;
+
+    /// <summary>すべて小文字で打った英語の固有名詞を正しい大文字・小文字に整えるか (設定、要件 162)。既定は OFF。</summary>
+    public Func<bool> ProperNounAutoCase { get; set; } = () => false;
+
+    /// <summary>固有名詞補正の引用符・直前文字文脈に使う確定済み＋固定文節の文字列 (null のときは <see cref="PrecedingTail"/>)。</summary>
+    public Func<string?>? QuoteContext { get; set; }
+
+    /// <summary>固有名詞補正の直後文字文脈に使う、後ろに残した文節 (<c>SuffixText</c>) など。</summary>
+    public Func<string?>? TrailingContext { get; set; }
+
+    internal static string? NextSegmentPreview(IReadOnlyList<CompositionSegment> segments, int index, string? trailingAfter = null)
+    {
+        var collected = "";
+        for (var j = index + 1; j < segments.Count && collected.Length < 2; j++)
+        {
+            var next = segments[j];
+            var text = next.IsEnglish ? next.Raw : next.Kana;
+            if (text.Length == 0) continue;
+            if (collected.Length == 0 && text.Length >= 2) return text;
+            collected += text;
+        }
+        if (collected.Length < 2 && !string.IsNullOrEmpty(trailingAfter))
+        {
+            if (collected.Length == 0) return trailingAfter;
+            collected += trailingAfter;
+        }
+        return collected.Length > 0 ? collected : null;
+    }
 
     /// <summary>
     /// 打ち間違いを fix のとおりに直すと、ファイル名が別の名前になるか (要件 137)。. - _ / は名前の中にも入る。

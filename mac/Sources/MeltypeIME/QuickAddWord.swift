@@ -41,6 +41,12 @@ enum QuickAddWord {
         text.trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping
     }
 
+    /// 登録できたことを知らせる 1 行。長い語は途中で切る。
+    static func registeredMessage(word: String) -> String {
+        let limit = 20
+        return "「\(word.count > limit ? word.prefix(limit) + "…" : word[...])」をユーザー辞書に登録しました"
+    }
+
     static func isHiragana(_ text: String) -> Bool {
         !text.isEmpty && text.unicodeScalars.allSatisfy { (0x3041...0x3096).contains($0.value) || $0.value == 0x30FC }
     }
