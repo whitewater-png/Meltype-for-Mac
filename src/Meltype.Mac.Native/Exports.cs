@@ -1191,7 +1191,7 @@ public static unsafe class Exports
 
     /// <summary>
     /// GitHub の最新 Release の JSON と今の版から、更新してよい新しい版かを判定する。
-    /// 更新できるなら「版・ダウンロード URL・SHA-256・サイズ・リリースページ」を改行でつないだ文字列 (meltype_free で解放)、無い・不正なら NULL。
+    /// 更新できるなら「版・ダウンロード URL・SHA-256・サイズ・リリースページ」と、要約があれば 6 行目以降に要約を改行でつないだ文字列 (meltype_free で解放)、無い・不正なら NULL。
     /// 通信は Swift 側が行う。ここは文字列を判定するだけ (UpdateCheck)。
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "meltype_update_evaluate")]

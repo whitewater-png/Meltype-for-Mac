@@ -850,6 +850,120 @@ enum IMESelfTest {
               && CompanionBridgeLogic.effectiveModeName(appKind: .general, currentMode: "jp", kanaInput: true, romanModeID: "roman") == "kana",
               "実効モード名の分類")
 
+        // 要件 159 (P4・P6): 導入元の判別 (Homebrew / 通常 / 外部) と更新ダイアログ文面・パーサー
+        let home = "/Users/tester"
+        let inMethods = "\(home)/Library/Input Methods/Meltype.app"
+        check(InstallOrigin.detect(bundlePath: inMethods, resolvedBundlePath: inMethods, resolvedExpectedPath: inMethods, hasCaskEntries: { _ in false }) == .inPlace,
+              "Caskroom が無ければ通常導入 (.inPlace)")
+        check(InstallOrigin.detect(bundlePath: inMethods, resolvedBundlePath: inMethods, resolvedExpectedPath: inMethods, hasCaskEntries: { $0 == "/opt/homebrew/Caskroom/meltype-for-mac" }) == .homebrew,
+              "Apple Silicon の Caskroom に中身があれば Homebrew")
+        check(InstallOrigin.detect(bundlePath: inMethods, resolvedBundlePath: inMethods, resolvedExpectedPath: inMethods, hasCaskEntries: { $0 == "/usr/local/Caskroom/meltype-for-mac" }) == .homebrew,
+              "Intel の Caskroom に中身があれば Homebrew")
+        check(InstallOrigin.detect(bundlePath: inMethods, resolvedBundlePath: "/opt/homebrew/Caskroom/meltype-for-mac/1.5.0/Meltype-mac/Meltype.app", resolvedExpectedPath: inMethods, hasCaskEntries: { _ in false }) == .homebrew,
+              "シンボリックリンク先が Caskroom なら Homebrew")
+        check(InstallOrigin.detect(bundlePath: inMethods, resolvedBundlePath: "/tmp/build/Meltype.app", resolvedExpectedPath: inMethods, hasCaskEntries: { _ in false }) == .external,
+              "Input Methods から外部ビルドへのシンボリックリンクは .external")
+        check(InstallOrigin.detect(bundlePath: "/tmp/build/Meltype.app", resolvedBundlePath: "/tmp/build/Meltype.app", resolvedExpectedPath: inMethods, hasCaskEntries: { _ in true }) == .external,
+              "Input Methods 外の開発ビルドは Caskroom があっても .external")
+
+        // hasInstalledCaskDirectory: 空・.DS_Store・.metadata・通常ファイルは false、バージョンディレクトリのみ true
+        let caskTmp = folder.appendingPathComponent("caskroom", isDirectory: true)
+        let fm = FileManager.default
+        try? fm.createDirectory(at: caskTmp, withIntermediateDirectories: true)
+        check(!InstallOrigin.hasInstalledCaskDirectory(at: caskTmp.path), "空 Caskroom は Homebrew 扱いしない")
+        fm.createFile(atPath: caskTmp.appendingPathComponent(".DS_Store").path, contents: Data())
+        try? fm.createDirectory(at: caskTmp.appendingPathComponent(".metadata"), withIntermediateDirectories: true)
+        fm.createFile(atPath: caskTmp.appendingPathComponent("README.txt").path, contents: Data())
+        check(!InstallOrigin.hasInstalledCaskDirectory(at: caskTmp.path), ".DS_Store・.metadata・通常ファイルのみは Homebrew 扱いしない")
+        try? fm.createDirectory(at: caskTmp.appendingPathComponent("1.5.0"), withIntermediateDirectories: true)
+        check(InstallOrigin.hasInstalledCaskDirectory(at: caskTmp.path), "バージョンディレクトリがあれば Homebrew")
+
+        // NativeCore.parseUpdateOffer: 5 行互換・6 行以上要約・5 行未満拒否
+        let validSha = String(repeating: "a", count: 64)
+        let dlUrl = "https://github.com/whitewater-png/Meltype-for-Mac/releases/download/v1.6.0-mac/Meltype-mac-1.6.0.zip"
+        let relUrl = "https://github.com/whitewater-png/Meltype-for-Mac/releases/tag/v1.6.0-mac"
+        let parsed5 = NativeCore.parseUpdateOffer("1.6.0\n\(dlUrl)\n\(validSha)\n1024\n\(relUrl)")
+        check(parsed5?.version == "1.6.0" && parsed5?.summary == "", "5 行互換パース")
+        let parsed7 = NativeCore.parseUpdateOffer("1.6.0\n\(dlUrl)\n\(validSha)\n1024\n\(relUrl)\n・変更1\n・変更2")
+        check(parsed7?.summary == "・変更1\n・変更2", "6 行目以降の複数行要約を復元")
+        check(NativeCore.parseUpdateOffer("1.6.0\n\(dlUrl)\n\(validSha)\n1024") == nil, "5 行未満は nil")
+        check(NativeCore.parseUpdateOffer("1.6.0\n\(dlUrl)\n\(validSha)\nnotanumber\n\(relUrl)") == nil, "不正サイズは nil")
+
+        let sampleOffer = UpdateOffer(
+            version: "1.6.0",
+            downloadUrl: URL(string: dlUrl)!,
+            sha256: validSha,
+            size: 1024,
+            releaseUrl: URL(string: relUrl)!,
+            summary: "・Zenzai を GPU で高速化\n・辞書管理を改善"
+        )
+        let pInPlace = UpdatePrompt.build(offer: sampleOffer, currentVersion: "1.5.0", origin: .inPlace)
+        check(pInPlace.allowsInPlaceUpdate && pInPlace.buttons == ["あとで", "詳細", "更新する"] && pInPlace.defaultButton == "更新する",
+              "通常導入は更新するボタンあり")
+        check(pInPlace.text.contains("主な変更点:\n・Zenzai を GPU で高速化"), "要約が本文に含まれる")
+        check(!UpdatePrompt.notificationBody(origin: .inPlace).contains("brew upgrade"), "通常導入の通知文には brew コマンドを入れない")
+        check(!UpdatePrompt.notificationBody(origin: .external).contains("brew upgrade"), "外部導入の通知文には brew コマンドを入れない")
+
+        let pBrew = UpdatePrompt.build(offer: sampleOffer, currentVersion: "1.5.0", origin: .homebrew)
+        check(!pBrew.allowsInPlaceUpdate && pBrew.buttons == ["あとで", "詳細"] && pBrew.defaultButton == "詳細",
+              "Homebrew 導入は更新するボタンを出さない")
+        check(pBrew.text.contains("brew upgrade --cask meltype-for-mac") && pBrew.text.contains("主な変更点:"),
+              "Homebrew 導入は brew upgrade と要約を案内する")
+        check(UpdatePrompt.notificationBody(origin: .homebrew).contains("brew upgrade --cask meltype-for-mac"),
+              "Homebrew 通知文にも brew コマンドが入る")
+
+        let noNotesOffer = UpdateOffer(
+            version: "1.6.0",
+            downloadUrl: sampleOffer.downloadUrl,
+            sha256: sampleOffer.sha256,
+            size: 1024,
+            releaseUrl: sampleOffer.releaseUrl,
+            summary: ""
+        )
+        let pNoNotes = UpdatePrompt.build(offer: noNotesOffer, currentVersion: "1.5.0", origin: .external)
+        check(!pNoNotes.allowsInPlaceUpdate && !pNoNotes.text.contains("主な変更点:"), "要約が空なら見出しを出さない")
+        check(UpdatePrompt.sanitizeSummary("ab\u{0007}c\u{202E}d\u{2028}e\n次の行") == "abcde\n次の行", "Swift 側でも制御文字・Bidi・行区切りを除去する")
+        let clippedChars = UpdatePrompt.sanitizeSummary(String(repeating: "あ", count: 700))
+        check(clippedChars.count <= 600 && clippedChars.hasSuffix("…"), "Swift 側でも 600 文字以内に収め … を付ける")
+        let clippedLines = UpdatePrompt.sanitizeSummary((1...15).map { "行\($0)" }.joined(separator: "\n"))
+        check(clippedLines.split(separator: "\n").count <= 10 && clippedLines.hasSuffix("…"), "Swift 側でも 10 行以内に収め … を付ける")
+
+        // 要件 160 (Q2): BenchStats・BenchReport JSON
+        check(BenchStats.percentile(sorted: [], p: 0.5) == 0, "空配列のパーセンタイルは 0")
+        check(BenchStats.percentile(sorted: [10], p: 0.95) == 10, "1 要素のパーセンタイルはその値")
+        check(BenchStats.percentile(sorted: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], p: 0.50) == 5
+              && BenchStats.percentile(sorted: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], p: 0.95) == 10
+              && BenchStats.percentile(sorted: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], p: 0.0) == 1
+              && BenchStats.percentile(sorted: [1, 2, 3], p: -0.5) == 1
+              && BenchStats.percentile(sorted: [1, 2, 3], p: 1.5) == 3
+              && BenchStats.percentile(sorted: [1, 2, 3], p: .nan) == 0
+              && BenchStats.percentile(sorted: [1, 2, 3], p: .infinity) == 0,
+              "nearest-rank パーセンタイル計算と境界・非有限値ガード")
+        let s = BenchStats.summarize([3.0, 1.0, .nan, 2.0, .infinity, 4.0])
+        check(s.mean == 2.5 && s.p50 == 2.0 && s.max == 4.0 && s.total == 10.0, "summarize の集計と非有限値除外")
+        let sEmpty = BenchStats.summarize([.nan, .infinity])
+        check(sEmpty.mean == 0 && sEmpty.total == 0, "有効値が無い summarize は 0")
+        check(BenchStats.parseJsonOption([]) == .text, "引数なしは .text")
+        check(BenchStats.parseJsonOption(["--json"]) == .jsonStdout, "--json のみは .jsonStdout")
+        check(BenchStats.parseJsonOption(["--json", "/tmp/out.json"]) == .jsonFile("/tmp/out.json"), "--json <path> は .jsonFile")
+        check(BenchStats.parseJsonOption(["--json=/tmp/out.json"]) == .jsonFile("/tmp/out.json"), "--json=<path> も .jsonFile")
+        if case .invalid = BenchStats.parseJsonOption(["--json", ""]) { check(true, "空パスは invalid") } else { check(false, "空パスは invalid") }
+        if case .invalid = BenchStats.parseJsonOption(["--json="]) { check(true, "--json= の空パスは invalid") } else { check(false, "--json= の空パスは invalid") }
+        if case .invalid = BenchStats.parseJsonOption(["--json", "--other"]) { check(true, "次がフラグなら invalid") } else { check(false, "次がフラグなら invalid") }
+        if case .invalid = BenchStats.parseJsonOption(["--jsno"]) { check(true, "未知フラグは invalid") } else { check(false, "未知フラグは invalid") }
+        if case .invalid = BenchStats.parseJsonOption(["--json", "a", "b"]) { check(true, "余剰引数は invalid") } else { check(false, "余剰引数は invalid") }
+        let sampleReport = BenchReport(
+            schemaVersion: 1,
+            converterInitMs: 12.5,
+            coldFirstKeyMs: 45.0,
+            perKey: [BenchReport.PerKeyEntry(chars: 100, mode: "new", meanMs: 2.1, p50Ms: 1.9, p95Ms: 4.5, maxMs: 8.2, totalMs: 210.0)],
+            paths: BenchReport.PathStats(allFreshMs: 5.0, changedMs: 2.0, noChangeMs: 1.0, samples: 20),
+            correctness: BenchReport.CorrectnessStats(passed: true, conversionMismatches: 0)
+        )
+        let encodedReport = sampleReport.encodedJson()
+        let decodedReport = encodedReport.flatMap { try? JSONDecoder().decode(BenchReport.self, from: Data($0.utf8)) }
+        check(decodedReport == sampleReport, "BenchReport の JSON 往復一致")
+
         // 要件 161 (U4・U14・K80): 意味パネルの即表示デバウンスと注釈 (view.notes) 結合・デコード互換
         check(AnnotationContent.showDelay > 0 && AnnotationContent.showDelay <= 0.2, "極小デバウンス (0 < showDelay <= 0.2s)")
         check(AnnotationContent.selectedNote(notes: nil, selectedIndex: 0) == nil, "notes が nil なら nil")
