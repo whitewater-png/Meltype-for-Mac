@@ -11,31 +11,32 @@ scope: core
 - 本家 (1.9.0、Windows、メモ帳) の報告 #3657: `mite,linuxdayo` + Enter が `mite、linuxだよ` になる (期待 `見て、Linuxだよ`)。記号が `!`・`?`・`ー` でも、前の語が `あれ`・`それ` でも起き、`これ` では起きない。
 - 今の挙動 (Core の `--repro`、最後のキーは Enter、2026-12-29、`origin/main` 7cfd3126): この fork では起きない。
   - `mite,linuxdayo` → `みて、linuxだよ`、`mite!linuxdayo` → `みて！linuxだよ`、`mite?linuxdayo` → `みて？linuxだよ`、`mite-linuxdayo` → `みてーlinuxだよ`
+  - `are,linuxdayo` → `あれ、linuxだよ`、`sore,linuxdayo` → `それ、linuxだよ`
   - `are!linuxdayo` → `あれ！linuxだよ`、`sore?linuxdayo` → `それ？linuxだよ`、`kore,linuxdayo` → `これ、linuxだよ`
   - `mite,pythondayo` → `みて、pythonだよ`、`mite,linux` → `みて、linux`
   - 前が英語: `hello,world` → `hello,world`、`hello,linuxdayo` → `hello,linuxだよ`
-- 正解表に、英単語と同じ綴りの日本語 + 記号 + 英単語の形が無く、後の変更 (本家への追従・判定ロジックの変更) で崩れても回帰ゲートで気付けない。
+- 正解表に、記号が `.` の行 (要件 068・137 の `sore.OKdesu`・`korewomite.pdfnohou` など) はあるが、`,`・`!`・`?`・`-` の後ろに英単語が続く形の行は無い。後の変更 (本家への追従・判定ロジックの変更) でこの形だけが崩れると、回帰ゲートで気付けない。
 
 ## 今の動き (既に分かっていること)
 - `mite`・`are`・`sore` は、同梱の英単語の一覧 (`dictionaries/english-words.txt`) にある綴りで、`kore` は無い。本家で `これ` だけ起きないことと合う (本家の原因は推測。クラウドから本家のコードに届かない)。
 - 要件 019・020・022・023・025・120・128 と同じ「守りの行」の型。
 
 ## minimum の要件 (これだけは満たす)
-1. 上の 11 形を、今の出力のまま正解表に守る行として足す。
+1. 上の 13 形を、今の出力のまま正解表に守る行として足す。
 2. 同じ行を Core のテストでも守る (Enter の確定を完全一致で比べる)。
 
 ## 非目標 (今回はやらない)
 - 判定ロジック・辞書の変更 (今は起きないので直すものが無い)。
 - `linux` を `Linux` と大文字にすること (要件 162 の設定の範囲)。
-- 記号の後ろに空白がある形 (`mite, linux`。今は `みて、linux`) の期待。英文のつもりかどうかは人が決めるので守らない。
+- 記号の後ろに空白がある形 (`mite, linux`。今は `みて、linux`) の期待。候補 2 は英字のまま残る例に挙げているが、今の出力は違う。英文のつもりかどうかは人が決めるので、どちらの期待も守らない。
 - 漢字の形 (`見て`。偽の変換エンジンでは測れない)。
 - docs/voice/2026-12-29.md の候補 1 (秘匿入力。Swift の入力経路とセキュリティ) と候補 3 (Backspace の後の文脈。Swift の入力経路で、実機でしか確かめられない)。
 
 ## 完成条件 (先に決める。機械で判定できる形)
 守りの行なので、今の main で最初から当たる。「先に赤」の代わりに、**わざと崩した木 (使い捨ての作業ツリー) で、足した行とテストが外れること**を確かめる。
-- [x] 正解表: 新しい表 `eval/cases/word-before-symbol-176.tsv` に 11 行を足し、今の main でも当たる。
+- [x] 正解表: 新しい表 `eval/cases/word-before-symbol-176.tsv` に 13 行を足し、今の main でも当たる。
 - [x] テスト: `src/Meltype.Core.Tests/FeedbackTests.cs` に `Req176_WordBeforeSymbolAndEnglish_StaysKana` を足す。
-- [x] わざと崩した木で、11 行の全部がどれかの崩し方で外れ、テストが赤になる (崩し方と結果は記録欄)。
+- [x] わざと崩した木で、13 行の全部がどれかの崩し方で外れ、テストが赤になる (崩し方と結果は記録欄)。
 - [x] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過。
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
@@ -49,6 +50,8 @@ scope: core
 
 ## 記録 (ループが書く)
 - わざと崩した木 (2026-12-29。`origin/main` の使い捨ての作業ツリーに、足したテストだけを写して 1 か所ずつ変えた。どれもテストが赤):
-  - `CompositionDetector.cs` の英語の区間の判定に「記号のすぐ前の、同梱の一覧の英単語はいつも英語」を足す: `mite`・`are`・`sore` で始まる 8 行が外れた (`mite,linuxdayo` → `mite,linuxだよ`、`are!linuxdayo` → `are!linuxだよ`)。`kore,linuxdayo` は当たったまま。本家 #3657 と似た形 (本家は記号が `、`)。
-  - `RomajiDetector.cs` の `("れ", ["re"])` を `["req"]` に: `are!`・`sore?`・`kore,` の 3 行が外れた (`kore,linuxdayo` → `こえ、linuxだよ`)。
+  - `CompositionDetector.cs` の英語の区間の判定に「記号のすぐ前の、同梱の一覧の英単語はいつも英語」を足す: `mite`・`are`・`sore` で始まる 10 行が外れた (`mite,linuxdayo` → `mite,linuxだよ`、`are!linuxdayo` → `are!linuxだよ`)。`kore,linuxdayo` は当たったまま。本家 #3657 と似た形 (本家は記号が `、`)。
+  - `RomajiDetector.cs` の `("れ", ["re"])` を `["req"]` に: `are`・`sore`・`kore` で始まる 5 行が外れた (`kore,linuxdayo` → `こえ、linuxだよ`)。
   - `CompositionDetector.cs` の「英語の後ろの記号は半角のまま」を止める: `hello,world` → `hello、world`、`hello,linuxdayo` → `hello、linuxだよ` の 2 行が外れた。
+- 検証 (クラウドの Linux、base origin/main 7cfd3126): Core 2089/2089 (うち、この環境では中身をスキップするテストがある)、eval-compare broken 0 / fixed 0 (2246/2347。新しい表は比べ側の表の一覧にも入るので added には出ない)、`check-dictionaries`・`check-terms` エラー 0 (辞書は変えていない)。
+- 別エージェントの査読 1 周目: 止める 0、直す 2 (「正解表に形が無い」の言い過ぎ、`docs/AGENT_STATE.md` の更新漏れ)、任意 2 (候補 2 の `mite, linux` の期待との違いを書く、`are,`・`sore,` の行を足す)。4 件とも直し、13 行で崩した木と検証をやり直した。
