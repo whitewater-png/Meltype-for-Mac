@@ -14,7 +14,7 @@ case "--register-add": exit(InputSourceRegistration.add())
 case "--register-enable": exit(InputSourceRegistration.enable())
 case "--unregister": exit(InputSourceRegistration.disable())
 case "--self-test": exit(IMESelfTest.run { print($0) } ? 0 : 1)   // 純粋な関数の確認 (IMKServer・本体・通信・設定を使わない。IMESelfTest.swift)。失敗があれば終了コード 1
-case "--bench": exit(Bench.run() ? 0 : 1)   // 変換の速度と正しさの計測 (IMKServer は立てない。Bench.swift)。変換の食い違いがあれば終了コード 1
+case "--bench": exit(Bench.run(arguments: Array(CommandLine.arguments.dropFirst(2))) ? 0 : 1)   // 変換の速度と正しさの計測 (IMKServer は立てない。Bench.swift)。変換の食い違いがあれば終了コード 1
 case "--zenzai-self-test": exit(ZenzaiSelfTest.run(network: CommandLine.arguments.contains("--network")) ? 0 : 1)   // Zenzai のモデルの取得の 3 状態 (一時フォルダー。--network で本物の URL から 1 回だけ)
 case "--convert-eval": exit(ConvertEval.run(CommandLine.arguments) ? 0 : 1)   // かな → 漢字の正解表を製品の経路で流し、第一候補の一致を出す (ConvertEval.swift。tools/ajimee-eval.py が呼ぶ)
 case "--product-eval": exit(ProductEval.run(CommandLine.arguments) ? 0 : 1)   // 計測だけ (要件 060): 製品の経路 (Core のユーザー辞書と学習 + azooKey + Zenzai ON) で正解表を流す。一時フォルダーだけを使う (ProductEval.swift)
@@ -42,8 +42,14 @@ var candidatesWindow: IMKCandidates? = IMKCandidates(server: candidatesServer, p
 // 本体 (libMeltypeNative.dylib) を読み込み、漢字変換・英単語の判定の関数を登録しておく。
 NativeCore.shared.initialize()
 
+// まとめている学習の保存を、終了・スリープの前に書く (要件 166)。
+LearningFlush.start()
+
 // Zenzai (ニューラル変換) のモデル。設定が ON のときだけ、必要なら取得する (既定 OFF のあいだは通信しない)。
 ZenzaiModel.shared.start()
+
+// 変換エンジンの辞書を、最初のキーより先に読んでおく (要件 167)。起動の処理が落ち着いてから 1 回だけ。先に打ち始めていれば何もしない。
+DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MeltypeConverter.shared.warmUpIfUnused() }
 
 // 新しい版の確認 (既定 ON。起動 5 分後から、24 時間に 1 回。OFF のときは通信しない)。
 UpdateManager.shared.start()
