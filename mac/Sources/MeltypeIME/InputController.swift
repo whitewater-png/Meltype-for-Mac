@@ -1135,7 +1135,7 @@ final class MeltypeInputController: IMKInputController {
         guard window != .none else { return false }
         let owner = ObjectIdentifier(self)
         let panel = OwnCandidatePanel.shared
-        panel.adopt(owner: owner,
+        panel.adopt(owner: owner, app: bundleID,
                     onSelect: { [weak self] index in self?.selectFromOwnList(index) },
                     onScroll: { [weak self] top in self?.ownListScrolled(to: top) },
                     onSystemHide: { [weak self] in

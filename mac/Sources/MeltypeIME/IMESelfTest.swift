@@ -237,6 +237,43 @@ enum IMESelfTest {
             check(frame.maxY == mouse.y && frame.minX == mouse.x, "行の位置が取れない・どの画面にも無いなら、格子と同じくマウスの位置")
         }
 
+        // 行の真ん中が画面の外でも、行が画面に重なっていれば、行の近くに出す (窓を画面の端からはみ出させたとき)
+        let farMouse = NSPoint(x: 1000, y: 600)
+        let sticking: [(String, NSRect)] = [
+            ("左の端", NSRect(x: -300, y: 700, width: 400, height: 14)),   // 負の座標の画面が無いので、真ん中は画面の外
+            ("右の端", NSRect(x: 2000, y: 700, width: 200, height: 14)),
+            ("下の端", NSRect(x: 300, y: -10, width: 1, height: 14)),
+            ("下の端の幅 0 のキャレット", NSRect(x: 300, y: -10, width: 0, height: 14)),
+            ("上の端", NSRect(x: 300, y: 1322, width: 1, height: 18)),
+            ("右の端ちょうどの幅 0 のキャレット", NSRect(x: 2056, y: 700, width: 0, height: 14)),
+        ]
+        for (name, line) in sticking {
+            let frame = L.frame(size: size, line: line, mouse: farMouse, predicting: false, screens: [displays[0]], fallback: screen)
+            let near = max(frame.minY - line.maxY, line.minY - frame.maxY) <= GridPlacement.lineGap && !frame.intersects(line)
+            check(near && displays[0].frame.contains(frame), "画面の\(name)からはみ出した行でも、行の近くで画面の中に出す: \(frame)")
+        }
+        // 2 枚にまたがる行は、重なりの大きい方の画面
+        let straddle = NSRect(x: -50, y: 300, width: 80, height: 14)   // 左の画面に 50pt、主の画面に 30pt
+        check(displays[1].frame.contains(L.frame(size: size, line: straddle, mouse: farMouse, predicting: false, screens: displays, fallback: screen)),
+              "2 枚の画面にまたがる行は、重なりの大きい方の画面に出す")
+
+        // 別のアプリに移った知らせ: 持ち主の入力欄のアプリのものなら隠さない (遅れて届いた知らせで、出したばかりの一覧を消さない)
+        check(!L.hidesOnActivation(activated: "com.apple.TextEdit", owner: "com.apple.TextEdit"), "持ち主と同じアプリの知らせでは隠さない")
+        check(L.hidesOnActivation(activated: "com.apple.Safari", owner: "com.apple.TextEdit"), "別のアプリに移ったら隠す")
+        check(L.hidesOnActivation(activated: nil, owner: "com.apple.TextEdit") && L.hidesOnActivation(activated: "com.apple.Safari", owner: nil)
+              && L.hidesOnActivation(activated: nil, owner: nil), "どちらかのアプリが分からなければ隠す")
+
+        // 持ち主: 前の入力欄の後始末が、次の入力欄の一覧を消さない
+        let first = NSObject(), second = NSObject()
+        let a = ObjectIdentifier(first), b = ObjectIdentifier(second)
+        var ownership = L.Ownership()
+        check(!ownership.owns(a), "持ち主がいなければ、何も消さない")
+        _ = ownership.adopt(a)
+        check(ownership.owns(a) && !ownership.owns(b), "自分の一覧は消せる。ほかの入力欄は消せない")
+        check(!ownership.adopt(a), "同じ入力欄が続けて出すときは、隠さない")
+        check(ownership.adopt(b), "別の入力欄が出すときは、前の一覧を隠す")
+        check(!ownership.owns(a) && ownership.owns(b), "前の入力欄の後始末は、次の入力欄の一覧を消さない")
+
         // 窓はキーもフォーカスも取らない・自前の一覧では見張りを始めない
         let panel = OwnCandidatePanel()
         check(!panel.canBecomeKey && !panel.canBecomeMain, "一覧の窓は canBecomeKey・canBecomeMain が false")

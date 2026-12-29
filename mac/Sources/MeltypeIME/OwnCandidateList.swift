@@ -24,6 +24,29 @@ enum OwnCandidateList {
         read(defaultsKey)
     }
 
+    // ---- いつ隠すか・誰のものか ----
+
+    /// アプリが前に出た知らせで隠すか。持ち主の入力欄のアプリの知らせは、遅れて届いたものなので隠さない (出したばかりの一覧を消さない)。
+    /// どちらかのアプリが分からなければ隠す (残すより安全な方)。
+    static func hidesOnActivation(activated: String?, owner: String?) -> Bool {
+        guard let activated, let owner else { return true }
+        return activated != owner
+    }
+
+    /// 一覧の持ち主 (出した入力欄)。前の入力欄の後始末が、次の入力欄の一覧を消さないために覚える。
+    struct Ownership {
+        private(set) var owner: ObjectIdentifier?
+
+        /// next が出す。前の持ち主の一覧を隠す必要があれば true。
+        mutating func adopt(_ next: ObjectIdentifier) -> Bool {
+            defer { owner = next }
+            return owner != next
+        }
+
+        /// requester のものか (中身を読める・隠せる)。
+        func owns(_ requester: ObjectIdentifier) -> Bool { owner == requester }
+    }
+
     // ---- どの窓を出すか ----
 
     enum Window: Equatable { case grid, imkPredictions, imkConversion, ownPredictions, ownConversion, none }
@@ -125,21 +148,31 @@ enum OwnCandidateList {
     }
 
     /// 一覧の枠。行のすぐ下、入らなければすぐ上 (GridPlacement と同じ決め方)。候補の文字は、行の文字の左端にそろえる。
-    /// 行の位置が取れない・どの画面にも無いときは、格子と同じくマウスの位置。
+    /// 行は、重なりのいちばん大きい画面に出す (窓を画面の端からはみ出させて、行の真ん中が画面の外でも、行の近くに出す)。
+    /// 行の位置が取れない・どの画面にも重ならないときは、格子と同じくマウスの位置。
     static func frame(size: NSSize, line: NSRect?, mouse: NSPoint, predicting: Bool,
                       screens: [(frame: NSRect, visibleFrame: NSRect)], fallback: NSRect) -> NSRect {
-        let line = line.flatMap { rect in
-            screens.contains { $0.frame.contains(NSPoint(x: rect.midX, y: rect.midY)) } ? rect : nil
-        }
+        // 行 (キャレットは幅 0 のことがある) を 0.5pt ずつ広げて、画面との重なりを測る
+        let overlaps: [(screen: NSRect, part: NSRect)] = line.map { line in
+            screens.compactMap { screen in
+                let part = line.insetBy(dx: -0.5, dy: -0.5).intersection(screen.frame)
+                return part.isEmpty ? nil : (screen.frame, part)
+            }
+        } ?? []
+        let best = overlaps.max { $0.part.width * $0.part.height < $1.part.width * $1.part.height }
+        let line = best == nil ? nil : line
         var placement = GridPlacement.beside(list: nil, line: line, mouse: mouse)
-        if let line { placement.x = line.minX - inset - leading(predicting: predicting) }
+        if let line, let best {
+            placement.x = line.minX - inset - leading(predicting: predicting)
+            placement.screenPoint = NSPoint(x: best.part.midX, y: best.part.midY)
+        }
         var area = placement.area(screens: screens) ?? fallback
         // 全画面では、Dock やメニューバーが隠れていても visibleFrame はその分だけ狭い。行がそこにあれば、行のある所まで広げる (行から離さない)。
-        if let line, let screen = screens.first(where: { $0.frame.contains(placement.screenPoint) }) {
-            let minX = min(area.minX, max(line.minX, screen.frame.minX))
-            let minY = min(area.minY, max(line.minY, screen.frame.minY))
-            let maxX = max(area.maxX, min(line.maxX, screen.frame.maxX))
-            let maxY = max(area.maxY, min(line.maxY, screen.frame.maxY))
+        if let line, let screen = best?.screen {
+            let minX = min(area.minX, max(line.minX, screen.minX))
+            let minY = min(area.minY, max(line.minY, screen.minY))
+            let maxX = max(area.maxX, min(line.maxX, screen.maxX))
+            let maxY = max(area.maxY, min(line.maxY, screen.maxY))
             area = NSRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
         }
         return placement.frame(size: size, visibleFrame: area)

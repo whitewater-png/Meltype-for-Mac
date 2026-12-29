@@ -16,7 +16,9 @@ final class OwnCandidatePanel: NSPanel {
         return created
     }
 
-    private var owner: ObjectIdentifier?
+    private var ownership = OwnCandidateList.Ownership()
+    /// 持ち主の入力欄のアプリ (bundle ID)。
+    private var ownerApp: String?
     /// 出している中身。隠したら nil。
     private var state: OwnCandidateList.State?
     /// ホイールの、1 行に足りない分。
@@ -71,11 +73,11 @@ final class OwnCandidatePanel: NSPanel {
     override var canBecomeMain: Bool { false }
 
     /// これから候補を出す入力欄。前の持ち主の一覧が残っていれば隠す。
-    /// onSelect: 行のクリック。onScroll: ホイールで見えている 1 行目が変わった。onSystemHide: 別のアプリ・Space に移った。
-    func adopt(owner: ObjectIdentifier, onSelect: @escaping (Int) -> Void, onScroll: @escaping (Int) -> Void,
+    /// app: その入力欄のアプリ (bundle ID)。onSelect: 行のクリック。onScroll: ホイールで見えている 1 行目が変わった。onSystemHide: 別のアプリ・Space に移った。
+    func adopt(owner: ObjectIdentifier, app: String?, onSelect: @escaping (Int) -> Void, onScroll: @escaping (Int) -> Void,
                onSystemHide: @escaping () -> Void) {
-        if self.owner != owner { hide() }
-        self.owner = owner
+        if ownership.adopt(owner) { hide() }
+        ownerApp = app
         self.onSelect = onSelect
         self.onScroll = onScroll
         self.onSystemHide = onSystemHide
@@ -83,7 +85,7 @@ final class OwnCandidatePanel: NSPanel {
 
     /// owner が出している中身。出していなければ nil。
     func state(for owner: ObjectIdentifier) -> OwnCandidateList.State? {
-        owner == self.owner && isVisible ? state : nil
+        ownership.owns(owner) && isVisible ? state : nil
     }
 
     /// owner が出している一覧の枠 (画面座標) とレベル。出していなければ nil。
@@ -120,7 +122,7 @@ final class OwnCandidatePanel: NSPanel {
 
     /// owner が出したものだけを隠す (前の入力欄の後始末が、次の入力欄の一覧を消さない)。
     func hide(ifOwner owner: ObjectIdentifier) {
-        if owner == self.owner { hide() }
+        if ownership.owns(owner) { hide() }
     }
 
     private func hide() {
@@ -150,7 +152,12 @@ final class OwnCandidatePanel: NSPanel {
         onScroll?(next.top)
     }
 
+    /// 別のアプリが前に出た・Space が変わった。
     @objc private func switchedAway(_ notification: Notification) {
+        if notification.name == NSWorkspace.didActivateApplicationNotification {
+            let activated = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            guard OwnCandidateList.hidesOnActivation(activated: activated?.bundleIdentifier, owner: ownerApp) else { return }
+        }
         hide()
         onSystemHide?()
     }
