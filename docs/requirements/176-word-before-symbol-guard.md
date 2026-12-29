@@ -15,7 +15,7 @@ scope: core
   - `are!linuxdayo` → `あれ！linuxだよ`、`sore?linuxdayo` → `それ？linuxだよ`、`kore,linuxdayo` → `これ、linuxだよ`
   - `mite,pythondayo` → `みて、pythonだよ`、`mite,linux` → `みて、linux`
   - 前が英語: `hello,world` → `hello,world`、`hello,linuxdayo` → `hello,linuxだよ`
-- 正解表に、記号が `.` の行 (要件 068・137 の `sore.OKdesu`・`korewomite.pdfnohou` など) はあるが、`,`・`!`・`?`・`-` の後ろに英単語が続く形の行は無い。後の変更 (本家への追従・判定ロジックの変更) でこの形だけが崩れると、回帰ゲートで気付けない。
+- 正解表に、記号が `.` の行 (要件 068・137 の `sore.OKdesu`・`korewomite.pdfnohou` など) はあるが、英単語と同じ綴りの日本語 (みて・あれ・それ) の後ろに `,`・`!`・`?`・`-` と英単語が続く形の行は無い (`-` は `kyou-sale` があるが、`kyou` は一覧の英単語ではない)。後の変更 (本家への追従・判定ロジックの変更) でこの形だけが崩れると、回帰ゲートで気付けない。
 
 ## 今の動き (既に分かっていること)
 - `mite`・`are`・`sore` は、同梱の英単語の一覧 (`dictionaries/english-words.txt`) にある綴りで、`kore` は無い。本家で `これ` だけ起きないことと合う (本家の原因は推測。クラウドから本家のコードに届かない)。
@@ -55,3 +55,4 @@ scope: core
   - `CompositionDetector.cs` の「英語の後ろの記号は半角のまま」を止める: `hello,world` → `hello、world`、`hello,linuxdayo` → `hello、linuxだよ` の 2 行が外れた。
 - 検証 (クラウドの Linux、base origin/main 7cfd3126): Core 2089/2089 (うち、この環境では中身をスキップするテストがある)、eval-compare broken 0 / fixed 0 (2246/2347。新しい表は比べ側の表の一覧にも入るので added には出ない)、`check-dictionaries`・`check-terms` エラー 0 (辞書は変えていない)。
 - 別エージェントの査読 1 周目: 止める 0、直す 2 (「正解表に形が無い」の言い過ぎ、`docs/AGENT_STATE.md` の更新漏れ)、任意 2 (候補 2 の `mite, linux` の期待との違いを書く、`are,`・`sore,` の行を足す)。4 件とも直し、13 行で崩した木と検証をやり直した。
+- 査読 2 周目: 止める 0、直す 1 (背景の「行は無い」に「英単語と同じ綴りの日本語」の限定が抜けていた)、任意 0。その 1 文を直した (査読員は、この直しだけなら 3 周目は要らないと判断)。
