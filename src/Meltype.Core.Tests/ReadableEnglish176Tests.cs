@@ -39,6 +39,13 @@ internal static class ReadableEnglish176Tests
         ("wasuretaindesu", "わすれたいんです"), ("korefusegu", "これふせぐ"), ("nakerebasinpai", "なければしんぱい"), ("yuuchangenki", "ゆうちゃんげんき"), ("githubdevote", "githubでvote"),
         ("yaharisenni", "やはりせんい"), ("madamezashimasu", "まだめざします"), ("kyouhaleft", "きょうはleft"), ("soredeline", "それでline"));
 
+    /// <summary>「ん」を n 1 つで打ち、助詞や次の語につなぐ形 (raion|to、dezain|sureba) に、偶然その綴り (onto・insure) が現れても、日本語のまま。</summary>
+    [Test]
+    public static void SingleN_BeforeTheNextWord_IsKept() => Check(
+        ("raionto", "らいおんと"), ("unto", "うんと"), ("ontowo", "おんとを"), ("dezainsureba", "でざいんすれば"), ("daunsureba", "だうんすれば"),
+        ("ku-ponchoudai", "くーぽんちょうだい"), ("koufungimi", "こうふんぎみ"), ("hyoujuntaiou", "ひょうじゅんたいおう"), ("ressunken", "れっすんけん"),
+        ("mangekyou", "まんげきょう"), ("rinseki", "りんせき"), ("banjoude", "ばんじょうで"), ("tendonwo", "てんどんを"), ("sundaeki", "すんだえき"));
+
     [Test]
     public static void Lists_AreWellFormed()
     {
