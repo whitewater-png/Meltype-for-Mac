@@ -208,10 +208,22 @@ public sealed partial class CompositionDetector
     /// <summary>english-readable.txt の語か (ローマ字として最後まで読めても英語にする語)。</summary>
     public bool IsReadableEnglishWord(string lower) => ReadableEnglish.Value.ContainsWord(lower);
 
+    /// <summary>english-readable-head.txt の語か (入力の先頭と英語の後ろでだけ英語にする語)。</summary>
+    internal bool IsHeadOnlyEnglishWord(string lower) => HeadOnlyEnglish.Value.ContainsWord(lower);
+
     private static readonly Lazy<WordList> ReadableEnglish = new(() =>
     {
         var list = new WordList();
         foreach (var word in DictionarySource.Load("english-readable.txt", null)) list.Add(word);
+        foreach (var word in DictionarySource.Load("english-readable-head.txt", null)) list.Add(word);
+        return list;
+    });
+
+    /// <summary>english-readable-head.txt の語 (cute・case)。綴りが日本語の途中 (広めくて・聞かせられる) によく現れるので、入力の先頭と英語の後ろでだけ英語にする (要件 176)。</summary>
+    private static readonly Lazy<WordList> HeadOnlyEnglish = new(() =>
+    {
+        var list = new WordList();
+        foreach (var word in DictionarySource.Load("english-readable-head.txt", null)) list.Add(word);
         return list;
     });
 
@@ -1511,7 +1523,7 @@ public sealed partial class CompositionDetector
         // ただし、続く 1 音と合わせて日本語の語の頭になるなら日本語 (main + do = マインド・マインドセット。main + de = main で は英語。Q11)。
         // main・domain は、日本語のすぐ後ろでは使わない (う + まいんです = うまいんです、あまいんだよ、せまいんじゃない。査読 R33)。
         if (lower.Length >= 4 && ReadableEnglish.Value.ContainsWord(lower) && !ContinuesJapaneseWord(lower, next) &&
-            !(!startOfInput && before < 0 && NotAfterJapanese.Contains(lower))) return true;
+            !(!startOfInput && before < 0 && (NotAfterJapanese.Contains(lower) || HeadOnlyEnglish.Value.ContainsWord(lower)))) return true;
         // c 行の綴りで読める語 (care = かれ、can = かん) が日本語の途中にあるなら、日本語を打っている (fucarete → ふかれて、shoucanshi → しょうかんし)。
         // 入力全体がその語だけのときは英語。
         if (!(startOfInput && atEnd))

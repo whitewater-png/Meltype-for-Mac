@@ -77,7 +77,7 @@ internal static class HexColor053Tests
             ["#e"] = "#え",
             // C の指令・言語の名前・数字だけ
             ["#endif"] = "#endif",
-            ["#define"] = "#でふぃね",
+            ["#define"] = "#define", // 要件 176 で define が英語になった (前は #でふぃね)
             ["C#"] = "C#",
             ["F#de"] = "F#で",
             ["#123"] = "#123",

@@ -412,7 +412,8 @@ public sealed class CompositionText
         if (_units[^1] is not { Kana: "ん" } last || !last.Raw.Equals("nn", StringComparison.OrdinalIgnoreCase)) return;
         // 直前の英字の並び (英字だけの単位) の後ろの部分 + n が英単語か (きょうは + python の python)。
         var letters = new StringBuilder();
-        for (var i = _units.Count - 2; i >= 0 && _units[i].Raw.All(char.IsAsciiLetter); i--) letters.Insert(0, _units[i].Raw);
+        var before = _units.Count - 2;
+        for (; before >= 0 && _units[before].Raw.All(char.IsAsciiLetter); before--) letters.Insert(0, _units[before].Raw);
         var run = letters.ToString() + last.Raw[0];
         for (var start = 0; start <= run.Length - 3; start++)
         {
@@ -421,6 +422,8 @@ public sealed class CompositionText
             // 分けるのは、ローマ字として読めない英単語 (python、kotlin、json) だけ。
             // ただし、ローマ字として読めても英語にする語 (english-readable.txt の main) は分ける (main + ni → mainに。Q11)。
             if (_detector.Romaji.AnalyzeFragment(run[start..].ToLowerInvariant()) is { IsValid: true } && !_detector.IsReadableEnglishWord(run[start..].ToLowerInvariant())) continue;
+            // 入力の先頭でだけ英語にする語 (woman) は、日本語の途中 (それを|まんいん) では分けない (要件 176)
+            if ((start > 0 || before >= 0) && _detector.IsHeadOnlyEnglishWord(run[start..].ToLowerInvariant())) continue;
             _units[^1] = new CompositionUnit("ん", last.Raw[..1]);
             _pending.Append(last.Raw[1]);
             return;
