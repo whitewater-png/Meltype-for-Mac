@@ -23,6 +23,12 @@ enum ZenzaiSelfTest {
         return !model.isBusy
     }
 
+    /// メインのループを seconds 秒回す (自動で戻す予約を働かせる)。
+    private static func pump(_ seconds: TimeInterval) {
+        let limit = Date().addingTimeInterval(seconds)
+        while Date() < limit { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+    }
+
     private static func status(_ model: ZenzaiModel) -> ZenzaiStatus? {
         (try? Data(contentsOf: model.statusFile)).flatMap { ZenzaiStatus(data: $0) }
     }
@@ -96,6 +102,25 @@ enum ZenzaiSelfTest {
             if !switcher.rawMainResults(for: row.reading).isEmpty { answered += 1 }
             _ = switcher.predictions(for: row.reading)   // 予測の要求 (キャッシュを通らない) も同じ読みで
         }
+        // 要件 164: 休む → 戻す を同じ読みのまま繰り返しても落ちない (組版は、切り替わるたびに要求の前に捨てる)
+        enabled = true
+        var cycled = 0
+        for row in switchRows.prefix(20) {
+            switcher.endComposition()
+            var ok = true
+            for _ in 0..<3 {
+                if switcher.rawMainResults(for: row.reading).isEmpty { ok = false }
+                let before = switcher.measurementEndCompositionCount
+                model.suspend(reason: "変換が遅いため一時的に OFF")
+                if switcher.rawMainResults(for: row.reading).isEmpty { ok = false }
+                if switcher.measurementEndCompositionCount != before + 1 { ok = false }
+                if !switcher.resumeZenzaiNow() { ok = false }
+                if switcher.rawMainResults(for: row.reading).isEmpty { ok = false }
+                if switcher.measurementEndCompositionCount != before + 2 { ok = false }
+            }
+            if ok { cycled += 1 }
+        }
+        check(!switchRows.isEmpty && cycled == switchRows.prefix(20).count, "(変換) 休む → 戻す を同じ読みで繰り返しても落ちず、切り替わるたびに組版を捨てる (\(cycled)/\(switchRows.prefix(20).count) 文。要件 164)")
         check(!switchRows.isEmpty && answered == switchRows.count, "(変換) Zenzai を使えなくした直後に同じ読みを変換しても落ちず、結果が出る (\(answered)/\(switchRows.count) 文。要件 061)")
     }
 
@@ -193,7 +218,43 @@ enum ZenzaiSelfTest {
             _ = wait(model, seconds: 20)
             check(model.isUsable, "(止める前) 使える")
             model.suspend(reason: "変換が遅いため一時的に OFF")
-            check(model.isReady && !model.isUsable && status(model)?.state == .slow, "止めると使わず、状態は『遅いため一時的に OFF』")
+            check(model.isReady && !model.isUsable && status(model)?.state == .slow, "止めると使わず、状態は『遅いため休止中』")
+
+            // 要件 164: 長さを渡さなければ自動では戻らない。手で戻すと、すぐ使えて『準備できました』
+            pump(0.5)
+            check(!model.isUsable, "(休み) 長さを渡さなければ、自動では戻らない")
+            check(model.resumeFromSlow() && model.isUsable && status(model)?.state == .ready, "(休み) 手で戻すと、すぐ使えて『準備できました』")
+            check(!model.resumeFromSlow(), "(休み) 休んでいなければ何もしない")
+            // 自動で戻る
+            model.suspend(reason: "変換が遅いため一時的に OFF", resumeAfter: 0.3)
+            check(!model.isUsable, "(休み) 休んでいる間は使わない")
+            pump(1)
+            check(model.isUsable && status(model)?.state == .ready, "(休み) 時間がたつと自動で戻る")
+            // 手で戻したあと、前の予約が、次の休みを早く終わらせない
+            model.suspend(reason: "変換が遅いため一時的に OFF", resumeAfter: 0.5)
+            model.resumeFromSlow()
+            model.suspend(reason: "変換が遅いため一時的に OFF", resumeAfter: 60)
+            pump(1)
+            check(!model.isUsable, "(休み) 前の休みの予約は、次の休みを終わらせない")
+            model.resumeFromSlow()
+            // 休んでいる間に設定が OFF: 戻っても表示は OFF のまま。ON にすると『準備できました』
+            model.suspend(reason: "変換が遅いため一時的に OFF", resumeAfter: 0.3)
+            model.poll(enabled: false)
+            pump(1)
+            check(model.isUsable && status(model)?.state == .off, "(休み) 設定が OFF の間に戻っても、表示は『OFF』のまま")
+            model.poll(enabled: true)
+            check(status(model)?.state == .ready, "(休み) ON にすると『準備できました』")
+            // 休んでいる間に OFF → ON にしただけでは戻らず、表示も休止中に戻る
+            model.suspend(reason: "変換が遅いため一時的に OFF", resumeAfter: 60)
+            model.poll(enabled: false)
+            model.poll(enabled: true)
+            check(!model.isUsable && status(model)?.state == .slow, "(休み) 休んでいる間に OFF → ON にしても、休みは続く")
+            // 遅さで休む予約があっても、読み込めないと分かったらそちらを優先し、自動では戻らない
+            model.resumeFromSlow()
+            model.suspend(reason: "変換が遅いため一時的に OFF", resumeAfter: 0.3)
+            model.suspend(reason: "モデルを読み込めなかったため一時的に OFF", loadFailed: true)
+            pump(1)
+            check(!model.isUsable && model.suspension == .loadFailed && status(model)?.state == .loadFailed, "(休み) 休みの途中で読み込めないと分かったら、自動では戻らない")
         }
 
         // 6b. 読み込みの失敗は、遅いのとは別の状態で出す
@@ -204,6 +265,10 @@ enum ZenzaiSelfTest {
             _ = wait(model, seconds: 20)
             model.suspend(reason: "モデルを読み込めなかったため一時的に OFF", loadFailed: true)
             check(!model.isUsable && status(model)?.state == .loadFailed, "読み込めなかったときは、遅いときと別の状態 (loadFailed)")
+            check(!model.resumeFromSlow() && !model.isUsable, "読み込めなかったときは、手でも戻さない (要件 164)")
+            model.suspend(reason: "変換が遅いため一時的に OFF", resumeAfter: 0.1)
+            pump(0.5)
+            check(model.suspension == .loadFailed && status(model)?.state == .loadFailed, "読み込めなかったあとに、遅さの休みで上書きしない・自動で戻らない")
         }
 
         // 8a. OFF にしたら取得を中止する (一時ファイルを消し、状態は OFF。失敗とは扱わず、設定も触らない)。

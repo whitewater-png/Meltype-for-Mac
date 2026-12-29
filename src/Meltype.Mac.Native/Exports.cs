@@ -192,6 +192,56 @@ public static unsafe class Exports
     }
 
     /// <summary>
+    /// 「学習を一時停止」が ON なら 1 (要件 164)。設定ではなく、このプロセスが動いている間だけの状態。起動したときは必ず 0。
+    /// 関数を足しただけで既存の関数は変えていないので、FFI の版数 (AbiVersion) は変えない。
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_get_learning_paused")]
+    public static int GetLearningPaused()
+    {
+        try
+        {
+            return LearningPause.IsOn ? 1 : 0;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>「学習を一時停止」を切り替える (0 以外で ON)。すべての入力欄にすぐ効く。ファイルには書かない。切り替えたら 1。</summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_set_learning_paused")]
+    public static int SetLearningPaused(int on)
+    {
+        try
+        {
+            LearningPause.IsOn = on != 0;
+            return 1;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>
+    /// 少し待ってまとめている学習データの保存を、今書く (要件 166)。入力欄を離れるときと、終了の合図を受けたときに Swift が呼ぶ。
+    /// どのスレッドからでも呼べる。関数を足しただけなので、FFI の版数は変えない (古い本体には無い)。
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_flush_learning")]
+    public static void FlushLearning()
+    {
+        try
+        {
+            // データフォルダーが消されたあと (アンインストールでデータも消したとき) に、作り直して書かない
+            if (Directory.Exists(Config.AppPaths.DataDirectory)) LearningData.Flush();
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log.Warn($"学習データの保存をまとめて書けませんでした: {ex.Message}");
+        }
+    }
+
+    /// <summary>
     /// 学習データ (変換・登録提案・英語/日本語・英訳・ユーザーモデル) をすべて消す。ユーザー辞書と設定は消さない。
     /// メモリ上の共有インスタンスも空にする。全部消せたら 1、一部でも失敗したら 0 (失敗はログに残る)。
     /// </summary>
@@ -322,6 +372,23 @@ public static unsafe class Exports
     /// <summary>候補ウィンドウで候補を選んだ。</summary>
     [UnmanagedCallersOnly(EntryPoint = "meltype_select_candidate")]
     public static byte* SelectCandidate(IntPtr handle, int index) => Run(handle, session => session.SelectCandidate(index));
+
+    /// <summary>
+    /// 次のキーで、キャレットの前後の文字を見るなら 1、見ないなら 0 (<see cref="MeltypeSession.NeedsSurroundingText"/>。要件 165)。
+    /// 分からないとき (不正なハンドル・例外) は 1 (今までどおり読んで渡す)。関数を足しただけなので、FFI の版数は変えない。
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_needs_surrounding_text")]
+    public static int NeedsSurroundingText(IntPtr handle)
+    {
+        try
+        {
+            return handle != IntPtr.Zero && GCHandle.FromIntPtr(handle).Target is MeltypeSession session && !session.NeedsSurroundingText ? 0 : 1;
+        }
+        catch
+        {
+            return 1;
+        }
+    }
 
     /// <summary>
     /// 縦の候補一覧 (IMKCandidates) で、いま 1 行目に見えている候補の位置 (0 始まり) を知らせる。数字キーはここから数える (要件 119)。
@@ -1191,7 +1258,7 @@ public static unsafe class Exports
 
     /// <summary>
     /// GitHub の最新 Release の JSON と今の版から、更新してよい新しい版かを判定する。
-    /// 更新できるなら「版・ダウンロード URL・SHA-256・サイズ・リリースページ」を改行でつないだ文字列 (meltype_free で解放)、無い・不正なら NULL。
+    /// 更新できるなら「版・ダウンロード URL・SHA-256・サイズ・リリースページ」と、要約があれば 6 行目以降に要約を改行でつないだ文字列 (meltype_free で解放)、無い・不正なら NULL。
     /// 通信は Swift 側が行う。ここは文字列を判定するだけ (UpdateCheck)。
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "meltype_update_evaluate")]
@@ -1256,8 +1323,11 @@ public static unsafe class Exports
         return text is null ? [] : text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
     }
 
-    private sealed class CallbackConverter : IKanjiConverter, ILearningConverter, IRightContextConverter
+    private sealed class CallbackConverter : IKanjiConverter, ILearningConverter, IRightContextConverter, IContextOptionalConverter
     {
+        /// <summary>Swift 側 (MeltypeConverter) が文脈を使うのは Zenzai のときだけ。設定が OFF なら必ず使わない (ON でも準備中なら使わないが、そのときは今までどおり頼む)。</summary>
+        public bool UsesContext => Config.SharedSettings.Shared.Current.Zenzai;
+
         /// <summary>確定した文節を Swift 側に渡す。Core の確定処理から ThreadPool 経由で呼ばれる (メインスレッドではない)。</summary>
         public void Learn(string? context, IReadOnlyList<ConversionClause> clauses)
         {
