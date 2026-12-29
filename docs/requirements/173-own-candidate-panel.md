@@ -171,20 +171,20 @@ Core の場所は `src/Meltype.Core/Composition/CompositionController.cs`。
 ## 完成条件 (先に決める。機械で判定できる形)
 
 ### 第 1 段
-- [ ] self-test に群「自前の候補一覧」を足す。先に期待を書き、赤になることを確かめてから直す。
+- [x] self-test に群「自前の候補一覧」を足す。先に期待を書き、赤になることを確かめてから直す。
   - 切り替えの値が無い・OFF → 今の窓。ON → 自前。
   - どの窓を出すかを純粋な関数に分け、変換中か × 格子か × 予測の有無 × 候補 0 / 1 / 2 / 9 / 10 / 50 件の全組み合わせで、OFF の答えが今の `updateCandidates` の分かれ方と同じ。
   - 候補 1〜60 件で、↓・↑・PageDown・PageUp・端の折り返し・ホイールを混ぜた操作列のあと、画面の番号 n の候補が「知らせた 1 行目 + n - 1」と一致する (不一致 0)。選んだ候補は、ホイールの直後を除きいつも見えている。
   - ホイール以外の操作では、見えている 1 行目が、今の `updateCandidates` の数え方と同じ。`CandidateListTop.after` だけでなく、選択が大きく戻って一覧を読み直すとき (`target < shownIndex - target`) に先頭を 0 に戻す決まりも含める (例: 選択 15・先頭 7 で PageUp → 選択 6・先頭 0)。
   - 予測で `selectedPrediction == -1` なら、選んでいる行が無い。
   - 選択だけが動いたときは「置き直し不要」、候補か文節が変わったときは「必要」と答える。
-- [ ] self-test: 置き場所の総当たり。画面 1 枚・2 枚 (座標が負の画面を含む)・全画面 (Dock の分だけ狭い範囲の中の行を含む)、行の位置、1〜9 行の高さを変え、画面からはみ出す・入る場所があるのに行を覆う・行と別の画面に出る が 0 件。
-- [ ] self-test: パネルの `canBecomeKey`・`canBecomeMain` が false。ON の答えのとき、意味のパネルの 0.3 秒の見張りを始めない (始めるかを純粋な関数に分けて確かめる)。
-- [ ] self-test: 今ある項目が、外したり弱めたりせずに全部通る。
-- [ ] 新しいファイルに `IMKUIPanel`・`IMKCandidates`・`Timer(` が無い (`grep` で 0 件)。
-- [ ] `git diff --stat <base> -- src eval dictionaries` が空。`AbiVersion` は 13 のまま。
-- [ ] `mac/build.sh --no-install` が通り、自分のソースの警告が増えない。`tools/check-mac-aot-settings.py` が通る。
-- [ ] Core のテスト全件通過、`tools/eval-compare.sh` の broken 0。
+- [x] self-test: 置き場所の総当たり。画面 1 枚・2 枚 (座標が負の画面を含む)・全画面 (Dock の分だけ狭い範囲の中の行を含む)、行の位置、1〜9 行の高さを変え、画面からはみ出す・入る場所があるのに行を覆う・行と別の画面に出る が 0 件。
+- [x] self-test: パネルの `canBecomeKey`・`canBecomeMain` が false。ON の答えのとき、意味のパネルの 0.3 秒の見張りを始めない (始めるかを純粋な関数に分けて確かめる)。
+- [x] self-test: 今ある項目が、外したり弱めたりせずに全部通る。
+- [x] 新しいファイルに `IMKUIPanel`・`IMKCandidates`・`Timer(` が無い (`grep` で 0 件)。
+- [x] `git diff --stat <base> -- src eval dictionaries` が空。`AbiVersion` は 13 のまま。
+- [x] `mac/build.sh --no-install` が通り、自分のソースの警告が増えない。`tools/check-mac-aot-settings.py` が通る。
+- [x] Core のテスト全件通過、`tools/eval-compare.sh` の broken 0。
 - [ ] 実装者とは別の査読員の指摘が無い。OFF の経路が今と同じ呼び出し順であることを、差分で確かめてもらう。
 
 ### 第 2 段
@@ -214,7 +214,7 @@ Core の場所は `src/Meltype.Core/Composition/CompositionController.cs`。
 
 ### 第 1 段: 切り替え ON
 - [ ] TextEdit: `kawa` Space Space → 縦の一覧が行のすぐ下。↓ ↑ Space で選択が動く
-- [ ] PageDown → 画面の 4 番の語が `4` で入る。ホイールで回した後も、画面の番号どおり
+- [ ] PageDown → 画面の 4 番の語が `4` で入る。ホイールで回した後も、画面の番号どおり (設定「変換直後の数字は入力として打つ」が OFF のとき)
 - [ ] ↓ を押しっぱなし → 選択が遅れず、ちらつかない
 - [ ] Esc → 読みに戻り、一覧が消える。Enter → 確定して消える
 - [ ] クリック → 判断 4 のとおり。入力欄のフォーカスは残る
@@ -230,6 +230,7 @@ Core の場所は `src/Meltype.Core/Composition/CompositionController.cs`。
 - [ ] ダークモード・コントラストを上げる・透明度を下げる・視差効果を減らす → 読める
 - [ ] VoiceOver ON: 選んだ候補が 1 回だけ読まれる。キーは入力欄に届く
 - [ ] パスワード欄へ移る → 一覧が出ない・残らない
+- [ ] 一覧を出したまま、フォーカスを動かさずに秘匿入力に変わる → 次のキーで一覧が消える (キーを打つまでは残る)
 - [ ] ターミナル (zsh)・Safari のフォーム・Google ドキュメント・LibreOffice・Hermes・Discord: 一覧が行の近くに出る (取れないアプリは、出た場所を書く)
 - [ ] 切り替えを OFF に戻す → 今の窓に戻る (起動し直しが要るかも書く)
 
@@ -283,4 +284,8 @@ Core の場所は `src/Meltype.Core/Composition/CompositionController.cs`。
   - 確かめ (手元の Mac、macOS 27.2): `Meltype --self-test` 509/509 (前は 468。群「自前の候補一覧」41 件は、先に空の関数で 34 件が落ちることを確かめた)、`MeltypeDictionary --self-test` 449/449、Core のテスト 2160/2160、`eval-compare` broken 0 / fixed 0、`mac/build.sh --no-install` と `tools/check-mac-aot-settings.py` が通る、自分のソースの警告は前と同じ 5 件 (どれも前からある行)、`src`・`eval`・`dictionaries` の差分は無し。
   - 見た目: 画面に出さずに一覧の中身だけを画像に描いて、ライト・ダークの番号・選んだ行・予測を見た (すりガラス・影・実際の位置は写らない)。
   - 作るときに決めたこと (実機で見て直す余地がある): 行の高さ 22pt・字 13pt (格子と同じ。今の縦の一覧より小さく見える見込み)、高さは候補の数まで (今の窓はいつも 9 行ぶん)、幅は 80〜400pt で超える候補は「…」、番号の「n / m」の帯は無し、マウスを乗せた行の全文の吹き出しは無し。
-
+- 2026-12-29 査読 1 周目 (別の査読員): 止める 0・直す 2・任意 6。直した後の再査読はまだ。
+  - **できていないこと**: 設定「変換直後の数字は入力として打つ」が ON のとき、ホイールだけで回した直後の数字は番号にならず、入力になる。本体 (Core) の「候補を動かした」の印はキー操作でしか立たず、この段では Core を変えないため。リョウさんはこの設定を ON にしているので、Core の直しを別に相談中。
+  - 直した: 持ち主と同じアプリの切り替えの知らせでは隠さない・画面の端からはみ出した行でも行の近くに出す・持ち主の判定を分けて self-test を足す・この文書の末尾の空行。
+  - 直さずに記録するだけ: ATOK スタイルの部分確定で候補が前と同じだと置き直さない (今の窓も同じ)。フォーカスが動かないまま秘匿入力に変わると、次のキーまで一覧が残る (実機の確認項目に足した)。窓の配線と OFF の経路は self-test では見ていない (差分の査読と実機で見る)。
+  - 直した後の確かめ: `Meltype --self-test` 524/524 (群「自前の候補一覧」56 件)、`MeltypeDictionary --self-test` 449/449、`mac/build.sh --no-install`・AOT の確認が通る、警告の数は前と同じ、`src`・`eval`・`dictionaries` の差分は無し (Core のテストと eval は流し直していない)。
