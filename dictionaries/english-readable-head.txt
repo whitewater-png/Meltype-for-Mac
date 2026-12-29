@@ -1,15 +1,11 @@
 # Meltype 入力の先頭と英語の後ろでだけ英語にする英単語 (要件 176)
-# ローマ字として最後まで読めて、日本語のすぐ後ろでは日本語の途中の綴りになる語 (cute: ひろめ|くて)。日本語のすぐ後ろでは、今までどおりかな。
+# ローマ字として最後まで読めて、日本語のすぐ後ろでは日本語の途中の綴りになる語 (reason: これ|あそんで)。日本語のすぐ後ろでは、今までどおりかな。
 # 4 文字以上の小文字。日本語が、この綴りで始まる語 (soda: そだつ、saga: さがす) は入れない。どこでも英語にする語は english-readable.txt
-abate aced amuse aped arisen assure aura awake awoken babe bandage bandanna baron basin bayou
-been beige betcha bike bode bondage bone cede chafe chain chose cope cube damage daze
-dime dire dome dope doze dozen duke ease echo endure entire fade fare fine garage
-geese gene genre gibe gonna gouge guide guise gunman gunmen hinge iced idea imitate infuse
-initiate injure inmate innate intake iota irate jibe join joke junkie jute keen lade macho
-magenta maiden maize manage maria marina marine mean mien mike misuse mutate nape nude pagan
-page pane parade peon pine pinion pipe poise poncho pore pose potato puke puma race
-rage range rape rave rayon raze reason rebate redefine redo redone refuge refuse refute regain
-rejoin remade remake reside retina retire reuse rice rife rile riot ripe risen robe robin
-rode rope rotate rotunda rouge rouse rude ruin ruse sedate seen seizure semen shape shore
-soon soot sunken suntan taken tape tease teen tiara tirade toed tonne tube undone union
-unison unite untie upon usage uteri wage waken wanna wanton woman women
+abate aced amuse aped arisen assure awoken bandage bandanna bayou been beige bondage cede chafe
+chain chose cope cube dime dire dope dozen ease echo endure entire fade fare fire
+garage geese gibe gouge guide guise gunman gunmen iced idea imitate infuse initiate injure inmate
+innate intake irate junkie keen lade magenta maiden maize manage mean misuse mutate nape page
+parade peon poise potato puke puma race rape reason rebate redefine refuge refuse refute regain
+rejoin remade remake reside retina retire reuse rice rife rile riot rotate rotunda rouge rude
+ruin sedate seen seizure shape shore soon soot sunken suntan teen toed undone union unison
+unite upon usage uteri wanton

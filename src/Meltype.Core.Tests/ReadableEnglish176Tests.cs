@@ -24,12 +24,12 @@ internal static class ReadableEnglish176Tests
 
     [Test]
     public static void ReadableWords_StayEnglish() => Check(
-        ("firewo", "fireを"), ("orangega", "orangeが"), ("negationwo", "negationを"), ("nationno", "nationの"), ("define", "define"),
+        ("orangega", "orangeが"), ("negationwo", "negationを"), ("nationno", "nationの"), ("define", "define"),
         ("korehaorangedesu", "これはorangeです"), ("kononationwo", "このnationを"));
 
     [Test]
     public static void HeadOnlyWords_AreEnglishAtTheHead_AndKanaInsideJapanese() => Check(
-        ("womanwo", "womanを"), ("reasonwo", "reasonを"), ("marinega", "marineが"),
+        ("reasonwo", "reasonを"), ("firega", "fireが"), ("korehafirewo", "これはふぃれを"),
         ("koreasonde", "これあそんで"), ("sorewomannindensha", "それをまんいんでんしゃ"), ("ouensureba", "おうえんすれば"));
 
     /// <summary>日本語の途中・前後に偶然その綴りが現れても、日本語のまま。</summary>
@@ -45,6 +45,16 @@ internal static class ReadableEnglish176Tests
         ("raionto", "らいおんと"), ("unto", "うんと"), ("ontowo", "おんとを"), ("dezainsureba", "でざいんすれば"), ("daunsureba", "だうんすれば"),
         ("ku-ponchoudai", "くーぽんちょうだい"), ("koufungimi", "こうふんぎみ"), ("hyoujuntaiou", "ひょうじゅんたいおう"), ("ressunken", "れっすんけん"),
         ("mangekyou", "まんげきょう"), ("rinseki", "りんせき"), ("banjoude", "ばんじょうで"), ("tendonwo", "てんどんを"), ("sundaeki", "すんだえき"));
+
+    /// <summary>readings.txt に無い日本語 (地名・人名・外来語・複合語・活用)。査読で崩れが見つかった形。</summary>
+    [Test]
+    public static void NamesLoanwordsAndCompounds_AreKept() => Check(
+        ("mikeikendesu", "みけいけんです"), ("domeinmei", "どめいんめい"), ("marinasantoaimasita", "まりなさんとあいました"), ("takenkara", "たけんから"),
+        ("teasegahidoi", "てあせがひどい"), ("womanzokusaseru", "をまんぞくさせる"), ("womendouni", "をめんどうに"), ("aromanoiikaori", "あろまのいいかおり"),
+        ("koubesidesu", "こうべしです"), ("numadudesu", "ぬまづです"), ("yomundane", "よむんだね"), ("kouengagetsuyou", "こうえんがげつよう"),
+        ("insidento", "いんしでんと"), ("sofutoweagainsuto-ru", "そふとうぇあがいんすとーる"), ("giachenji", "ぎあちぇんじ"),
+        // 「けん」を nn で打ち、母音・や行が続く形 (awaken + n と分けない)
+        ("kanagawakennyokohamasi", "かながわけんよこはまし"), ("kanagawakennatugisi", "かながわけんあつぎし"), ("hiraisinnyoke", "ひらいしんよけ"), ("juurottennijou", "じゅうろってんいじょう"));
 
     [Test]
     public static void Lists_AreWellFormed()

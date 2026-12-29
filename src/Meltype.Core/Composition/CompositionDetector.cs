@@ -219,7 +219,7 @@ public sealed partial class CompositionDetector
         return list;
     });
 
-    /// <summary>english-readable-head.txt の語 (cute・case)。綴りが日本語の途中 (広めくて・聞かせられる) によく現れるので、入力の先頭と英語の後ろでだけ英語にする (要件 176)。</summary>
+    /// <summary>english-readable-head.txt の語 (cope・reason)。綴りが日本語の途中 (これ|遊んで) によく現れるので、入力の先頭と英語の後ろでだけ英語にする (要件 176)。</summary>
     private static readonly Lazy<WordList> HeadOnlyEnglish = new(() =>
     {
         var list = new WordList();
