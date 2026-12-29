@@ -56,6 +56,13 @@ internal static class ReadableEnglish176Tests
         // 「けん」を nn で打ち、母音・や行が続く形 (awaken + n と分けない)
         ("kanagawakennyokohamasi", "かながわけんよこはまし"), ("kanagawakennatugisi", "かながわけんあつぎし"), ("hiraisinnyoke", "ひらいしんよけ"), ("juurottennijou", "じゅうろってんいじょう"));
 
+    /// <summary>機能語 + 語、語 + 宛て・んだよ など、ふつうの文のつなぎ目に、偶然その綴り (bison・senate) が現れても、日本語のまま。</summary>
+    [Test]
+    public static void SeamsInOrdinarySentences_AreKept() => Check(
+        ("nanibibittendayo", "なにびびってんだよ"), ("konoyounawarekata", "このようなわれかた"), ("pureentori-", "ぷれえんとりー"), ("oyobisongaibaishou", "およびそんがいばいしょう"),
+        ("nituitemizennni", "についてみぜんに"), ("amaritimeiteki", "あまりちめいてき"), ("kyousituateni", "きょうしつあてに"), ("musennatede", "むせんあてで"),
+        ("rebateiu", "ればていう"), ("metabooi", "めたぼおい"), ("futonnageru", "ふとんあげる"));
+
     [Test]
     public static void Lists_AreWellFormed()
     {

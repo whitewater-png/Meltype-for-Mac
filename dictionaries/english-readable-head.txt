@@ -1,11 +1,11 @@
 # Meltype 入力の先頭と英語の後ろでだけ英語にする英単語 (要件 176)
 # ローマ字として最後まで読めて、日本語のすぐ後ろでは日本語の途中の綴りになる語 (reason: これ|あそんで)。日本語のすぐ後ろでは、今までどおりかな。
 # 4 文字以上の小文字。日本語が、この綴りで始まる語 (soda: そだつ、saga: さがす) は入れない。どこでも英語にする語は english-readable.txt
-abate aced amuse aped arisen assure awoken bandage bandanna bayou been beige bondage cede chafe
-chain chose cope cube dime dire dope dozen ease echo endure entire fade fare fire
-garage geese gibe gouge guide guise gunman gunmen iced idea imitate infuse initiate injure inmate
-innate intake irate junkie keen lade magenta maiden maize manage mean misuse mutate nape page
-parade peon poise potato puke puma race rape reason rebate redefine refuge refuse refute regain
-rejoin remade remake reside retina retire reuse rice rife rile riot rotate rotunda rouge rude
-ruin sedate seen seizure shape shore soon soot sunken suntan teen toed undone union unison
-unite upon usage uteri wanton
+abate aced amuse aped arisen assure awoken bandage bandanna bayou been beige bison bondage bureau
+cede chafe chain chose cope cube dime dire dope dozen ease echo endure entire fade
+finite fire garage geese gibe gouge guide guise gunman gunmen iced idea imitate infuse initiate
+injure inmate innate intake irate junkie keen lade magenta maiden maize manage mean misuse mutate
+nape page parade peon poise potato puke puma race rape reason redefine refuge refuse refute
+regain rejoin remade remake reside retina retire reuse rice rife rile riot rotate rotunda rouge
+rude ruin sedate seen seizure senate shape shore someone soon soot sunken suntan taboo teen
+toed tonnage undone union unison unite upon urinate usage uteri wanton
