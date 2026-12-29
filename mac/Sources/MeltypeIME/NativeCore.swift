@@ -604,6 +604,14 @@ final class NativeCore {
 
     /// GitHub の最新 Release の JSON を本体で判定する (通信は Swift 側)。更新してよい新しい版があれば、その情報。無い・不正なら nil。
     /// 本体の関数は文字列を判定するだけでセッションを使わないので、任意のスレッドから呼べる。
+    /// 本体 (meltype_update_evaluate) が返す改行区切りテキストから UpdateOffer を組み立てる純粋パーサー。
+    static func parseUpdateOffer(_ text: String) -> UpdateOffer? {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        guard lines.count >= 5, let size = Int64(lines[3]), let url = URL(string: lines[1]), let releaseUrl = URL(string: lines[4]) else { return nil }
+        let summary = lines.count > 5 ? lines.dropFirst(5).joined(separator: "\n") : ""
+        return UpdateOffer(version: lines[0], downloadUrl: url, sha256: lines[2], size: size, releaseUrl: releaseUrl, summary: summary)
+    }
+
     func evaluateUpdate(releaseJson: String, currentVersion: String) -> UpdateOffer? {
         guard isCompatible, let updateEvaluateFunction else { return nil }
         let pointer = releaseJson.withCString { json in
@@ -611,9 +619,7 @@ final class NativeCore {
         }
         guard let pointer else { return nil }
         defer { freeFunction?(pointer) }
-        let lines = String(cString: pointer).split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-        guard lines.count == 5, let size = Int64(lines[3]), let url = URL(string: lines[1]), let releaseUrl = URL(string: lines[4]) else { return nil }
-        return UpdateOffer(version: lines[0], downloadUrl: url, sha256: lines[2], size: size, releaseUrl: releaseUrl)
+        return Self.parseUpdateOffer(String(cString: pointer))
     }
 
     /// 設定・学習データ・ユーザー辞書の保存場所。
