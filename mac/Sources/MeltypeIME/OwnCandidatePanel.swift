@@ -241,7 +241,7 @@ private final class OwnCandidateListView: NSView {
                     with: NSRect(x: 5, y: rect.minY + (rect.height - numberLineHeight) / 2, width: leading - 5, height: numberLineHeight),
                     options: [.usesLineFragmentOrigin],
                     attributes: [.font: numberFont,
-                                 .foregroundColor: isSelected ? NSColor.white.withAlphaComponent(0.8) : NSColor.secondaryLabelColor])
+                                 .foregroundColor: isSelected ? NSColor.white.withAlphaComponent(0.8) : PanelDisplayOptions.numberColor(increaseContrast: contrast)])
             }
             (state.candidates[row.index] as NSString).draw(
                 with: NSRect(x: leading, y: rect.minY + (rect.height - lineHeight) / 2,
