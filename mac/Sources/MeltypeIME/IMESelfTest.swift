@@ -26,6 +26,7 @@ import Carbon.HIToolbox
 ///  14. 格子の置き場所 (GridPlacement): 縦の一覧と同じ側の、入力の行のすぐ隣・行を覆わない・画面からはみ出さない・行の位置が分からないとき (要件 131)
 ///  15. Zenzai の遅さの休み (ZenzaiOverloadGuard): 休むまでの回数・休む長さの段と上限・落ち着いたら最初に戻る (要件 164)
 ///  16. 入力メニューの状態の行 (InputMenuStatus)・登録できたときの知らせ (QuickAddWord) (要件 164)
+///  17. 自前の候補一覧 (OwnCandidateList・OwnCandidatePanel): 切り替え・どの窓を出すか・見える 1 行目と番号・置き直し・置き場所・キーを取らない (要件 173)
 enum IMESelfTest {
     /// すべて通れば true。出力は辞書の管理画面の self-test と同じ (群ごとの件数・FAIL の行・最後に合計)。
     static func run(log: (String) -> Void) -> Bool {
@@ -53,6 +54,7 @@ enum IMESelfTest {
             ("補助アプリとの連携", checkCompanionBridge),
             ("Zenzai の遅さの休み", checkZenzaiOverload),
             ("入力メニューの状態の行", checkInputMenuStatus),
+            ("自前の候補一覧", checkOwnCandidateList),
         ]
         for (name, body) in groups {
             let before = checks
@@ -62,6 +64,184 @@ enum IMESelfTest {
         for failure in failures { log("FAIL: \(failure)") }
         log(failures.isEmpty ? "PASS: \(checks) 件" : "FAIL: \(failures.count) / \(checks) 件")
         return failures.isEmpty
+    }
+
+    // ---- 17. 自前の候補一覧 (要件 173) ----
+
+    private static func checkOwnCandidateList(_ check: (Bool, String) -> Void) {
+        typealias L = OwnCandidateList
+
+        // 切り替え: 値が無い・OFF → 今の窓。ON → 自前
+        var keys: [String] = []
+        check(!L.isEnabled(read: { keys.append($0); return false }) && L.isEnabled(read: { keys.append($0); return true }), "切り替えは、読んだ値のとおり (無い・OFF なら false)")
+        check(keys == ["MeltypeOwnCandidateList", "MeltypeOwnCandidateList"], "読むキーは MeltypeOwnCandidateList")
+
+        // どの窓を出すか: 今の updateCandidates の分かれ方を書き写したものと、全組み合わせで比べる
+        var wrongOff = 0, wrongOn = 0
+        for converting in [false, true] {
+            for grid in [nil, false, true] as [Bool?] {
+                for predictions in [0, 1, 2, 9] {
+                    for count in [0, 1, 2, 9, 10, 50] {
+                        let today: L.Window
+                        if converting && grid == true && count > 1 { today = .grid }
+                        else if !converting && predictions > 0 { today = .imkPredictions }
+                        else if converting && count > 1 { today = .imkConversion }
+                        else { today = .none }
+                        let off = L.window(own: false, converting: converting, grid: grid, predictionCount: predictions, candidateCount: count)
+                        let on = L.window(own: true, converting: converting, grid: grid, predictionCount: predictions, candidateCount: count)
+                        if off != today { wrongOff += 1 }
+                        let expected: L.Window = today == .imkPredictions ? .ownPredictions : today == .imkConversion ? .ownConversion : today
+                        if on != expected { wrongOn += 1 }
+                    }
+                }
+            }
+        }
+        check(wrongOff == 0, "OFF の答えは、今の updateCandidates の分かれ方と同じ (違い \(wrongOff))")
+        check(wrongOn == 0, "ON は、一覧と予測だけが自前になる (違い \(wrongOn))")
+
+        // 操作列: 画面の番号と知らせた 1 行目・選んだ候補が見えること・ホイール以外は今の数え方と同じ
+        func words(_ n: Int) -> [String] { (0..<n).map { "語\($0)" } }
+        var seed: UInt64 = 173
+        func random(_ limit: Int) -> Int {
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            return Int((seed >> 33) % UInt64(limit))
+        }
+        var numberWrong = 0, hidden = 0, differs = 0, steps = 0, wheels = 0
+        for count in 1...60 {
+            for useWheel in [false, true] {
+                var state: L.State?
+                var selected = 0
+                var shown = 0, todayTop = 0   // 今の updateCandidates の数え方 (moveDown / moveUp で 1 つずつ動かした結果)
+                for _ in 0..<300 {
+                    var wheeled = false
+                    switch random(useWheel ? 6 : 4) {
+                    case 0: selected = (selected + 1) % count
+                    case 1: selected = (selected + count - 1) % count
+                    case 2: selected = min(selected + 9, count - 1)
+                    case 3: selected = max(selected - 9, 0)
+                    default:
+                        guard let current = state else { continue }
+                        state = L.scrolled(current, by: random(41) - 20)
+                        wheeled = true
+                        wheels += 1
+                    }
+                    if !wheeled {
+                        state = L.next(state, predicting: false, candidates: words(count), clause: 0, selected: selected)
+                        if selected < shown - selected { shown = 0; todayTop = 0 }
+                        shown = selected
+                        todayTop = CandidateListTop.after(top: todayTop, selected: shown)
+                    }
+                    guard let now = state else { continue }
+                    steps += 1
+                    let rows = L.rows(now)
+                    if rows.count != min(count, 9) || rows.enumerated().contains(where: { $1.number != $0 + 1 || $1.index != now.top + $0 }) { numberWrong += 1 }
+                    if !wheeled && !rows.contains(where: { $0.index == selected }) { hidden += 1 }
+                    if !useWheel && now.top != todayTop { differs += 1 }
+                }
+            }
+        }
+        check(steps > 30_000 && wheels > 4_000 && numberWrong == 0, "画面の番号 n は、知らせる 1 行目 + n - 1 の候補 (\(steps) 手・ホイール \(wheels) 回・違い \(numberWrong))")
+        check(hidden == 0, "選んだ候補は、ホイールの直後を除きいつも見えている (見えない \(hidden))")
+        check(differs == 0, "ホイール以外では、見えている 1 行目は今の数え方と同じ (違い \(differs))")
+
+        var state = L.next(nil, predicting: false, candidates: words(30), clause: 0, selected: 0)
+        state = L.next(state, predicting: false, candidates: words(30), clause: 0, selected: 15)
+        check(state.top == 7, "選択 0 → 15: 先頭は 7")
+        check(L.next(state, predicting: false, candidates: words(30), clause: 0, selected: 6).top == 0, "大きく戻る (15 → 6) と一覧を読み直して先頭は 0 (今の決まり)")
+        let wheeled = L.scrolled(state, by: 10)
+        check(wheeled.top == 17 && wheeled.selected == 15, "ホイールは先頭だけを動かし、選択は変えない")
+        check(L.scrolled(state, by: 100).top == 21 && L.scrolled(state, by: -100).top == 0, "ホイールは端で止まる")
+        check(L.next(wheeled, predicting: false, candidates: words(30), clause: 0, selected: 15).top == 15, "回した後のキーは、選択が動かなくても選んだ行が見えるようにずれる")
+        check(L.next(wheeled, predicting: false, candidates: words(30), clause: 0, selected: 16).top == 16, "回した後に選択を動かすと、選んだ行が見えるようにずれる")
+        check(L.next(state, predicting: false, candidates: words(12), clause: 1, selected: 0).top == 0, "候補が変われば先頭から")
+        let clicked = L.clicked(state, index: 7)
+        check(clicked.selected == 7 && clicked.top == 7 && L.next(clicked, predicting: false, candidates: words(30), clause: 0, selected: 7).top == 7,
+              "クリックで見えている行を選んでも、一覧はずれない")
+
+        // 予測: 番号は出さず、Tab で入るまでは何も選んでいない
+        let idle = L.next(nil, predicting: true, candidates: words(12), clause: 0, selected: -1)
+        check(idle.selected == -1 && idle.top == 0, "予測で selectedPrediction == -1 なら、選んでいる行が無い")
+        check(L.rows(idle).count == 9 && L.rows(idle).allSatisfy { $0.number == nil }, "予測には番号を出さない")
+        let entered = L.next(idle, predicting: true, candidates: words(12), clause: 0, selected: 10)
+        check(entered.selected == 10 && L.rows(entered).contains { $0.index == 10 }, "予測で選んだ行は見える")
+        check(L.next(entered, predicting: true, candidates: words(12), clause: 0, selected: -1).selected == -1, "予測の選択から抜けると、選んでいる行が無くなる")
+
+        // ホイールの量
+        var pending: CGFloat = 0
+        var total = 0
+        for _ in 0..<11 {
+            let step = L.wheelRows(pending: pending, delta: -4, precise: true)
+            pending = step.pending
+            total += step.rows
+        }
+        check(total == 2, "トラックパッドは、行の高さ (\(L.rowHeight)) ごとに 1 行 (下へ 44pt で 2 行): \(total)")
+        check(L.wheelRows(pending: 0, delta: -0.1, precise: false).rows == 1 && L.wheelRows(pending: 0, delta: 0.1, precise: false).rows == -1, "マウスの 1 目盛りは、小さくても 1 行")
+        check(L.wheelRows(pending: 0, delta: -3, precise: false).rows == 3 && L.wheelRows(pending: 0, delta: 0, precise: false).rows == 0, "大きく回せば複数の行、動きが無ければ 0")
+
+        // 置き直し
+        check(L.needsPlacement(nil, predicting: false, candidates: words(3), clause: 0), "出していなければ置く")
+        let placed = L.next(nil, predicting: false, candidates: words(12), clause: 0, selected: 0)
+        check(!L.needsPlacement(placed, predicting: false, candidates: words(12), clause: 0), "選択だけが動いたときは置き直し不要")
+        check(L.needsPlacement(placed, predicting: false, candidates: words(11), clause: 0), "候補が変われば置き直す")
+        check(L.needsPlacement(placed, predicting: false, candidates: words(12), clause: 1), "文節が変われば置き直す")
+        check(L.needsPlacement(placed, predicting: true, candidates: words(12), clause: 0), "予測と変換が入れ替われば置き直す")
+
+        // 大きさ
+        check(L.size(count: 3, widestText: 20, predicting: false).height == 3 * L.rowHeight + L.inset * 2, "高さは行の数で決まる")
+        check(L.size(count: 50, widestText: 20, predicting: false).height == 9 * L.rowHeight + L.inset * 2, "高さは 9 行まで")
+        check(L.size(count: 3, widestText: 2000, predicting: false).width == 400 && L.size(count: 3, widestText: 1, predicting: true).width == 80, "幅は 80〜400pt")
+
+        // 置き場所の総当たり: 画面 1 枚・2 枚目 (座標が負)・全画面 (見える範囲の外の行)、行の位置、1〜9 行
+        let displays: [(frame: NSRect, visibleFrame: NSRect)] = [
+            (NSRect(x: 0, y: 0, width: 2056, height: 1329), NSRect(x: 0, y: 42, width: 2056, height: 1248)),
+            (NSRect(x: -1920, y: -300, width: 1920, height: 1080), NSRect(x: -1920, y: -300, width: 1920, height: 1055)),
+            (NSRect(x: 2056, y: 0, width: 1280, height: 800), NSRect(x: 2136, y: 0, width: 1200, height: 775)),
+        ]
+        var tried = 0, outside = 0, covers = 0, apart = 0, wrongScreen = 0
+        for screens in [[displays[0]], displays] {
+            for display in screens {
+                for room in [display.visibleFrame, display.frame] {
+                    for height in [13, 18, 40] as [CGFloat] {
+                        for y in stride(from: room.minY, through: room.maxY - height, by: 11) {
+                            for x in [room.minX, room.midX, room.maxX - 2] {
+                                let line = NSRect(x: x, y: y, width: 1, height: height)
+                                for count in 1...9 {
+                                    let size = L.size(count: count, widestText: 200, predicting: false)
+                                    let frame = L.frame(size: size, line: line, mouse: .zero, predicting: false, screens: screens, fallback: screens[0].visibleFrame)
+                                    tried += 1
+                                    if !display.frame.contains(frame) { outside += 1 }
+                                    if !screens.filter({ $0.frame.intersects(frame) }).allSatisfy({ $0.frame == display.frame }) { wrongScreen += 1 }
+                                    if frame.intersects(line) { covers += 1 }
+                                    if max(frame.minY - line.maxY, line.minY - frame.maxY) > GridPlacement.lineGap { apart += 1 }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        check(tried > 50_000 && outside == 0, "総当たり (\(tried) 通り): 画面からはみ出さない (\(outside))")
+        check(wrongScreen == 0, "総当たり: 行と別の画面に出ない (\(wrongScreen))")
+        check(covers == 0, "総当たり: 行を覆わない (\(covers))")
+        check(apart == 0, "総当たり: 行から離れない (全画面の Dock の帯の行を含む) (\(apart))")
+        let screen = displays[0].visibleFrame
+        let middle = NSRect(x: 300, y: 700, width: 1, height: 14)
+        let size = L.size(count: 9, widestText: 100, predicting: false)
+        let below = L.frame(size: size, line: middle, mouse: .zero, predicting: false, screens: displays, fallback: screen)
+        check(below.maxY == middle.minY - GridPlacement.lineGap && below.minX == middle.minX - L.inset - L.numberGutter, "行のすぐ下で、候補の文字が行の文字の左端にそろう")
+        let low = NSRect(x: 300, y: 88, width: 1, height: 14)
+        check(L.frame(size: size, line: low, mouse: .zero, predicting: false, screens: displays, fallback: screen).minY == low.maxY + GridPlacement.lineGap, "下に入らなければ行のすぐ上")
+        let mouse = NSPoint(x: 500, y: 600)
+        for unusable in [nil, NSRect(x: 9000, y: 9000, width: 1, height: 14)] as [NSRect?] {
+            let frame = L.frame(size: size, line: unusable, mouse: mouse, predicting: false, screens: displays, fallback: screen)
+            check(frame.maxY == mouse.y && frame.minX == mouse.x, "行の位置が取れない・どの画面にも無いなら、格子と同じくマウスの位置")
+        }
+
+        // 窓はキーもフォーカスも取らない・自前の一覧では見張りを始めない
+        let panel = OwnCandidatePanel()
+        check(!panel.canBecomeKey && !panel.canBecomeMain, "一覧の窓は canBecomeKey・canBecomeMain が false")
+        check(panel.host(for: ObjectIdentifier(panel)) == nil, "出していない一覧の枠は無い")
+        check(!AnnotationPanel.shouldWatch(ownList: true) && AnnotationPanel.shouldWatch(ownList: false), "自前の一覧では意味のパネルの見張りを始めない (今の窓では始める)")
     }
 
     // ---- 15. Zenzai の遅さの休み (要件 164) ----

@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Yukishiro
+
+import AppKit
+
+/// 自前の候補一覧 (要件 173) の純粋な計算。どの窓を出すか・見えている 1 行目と選択・番号・ホイール・大きさ・置き場所。
+/// 窓も画面も設定も直接は見ない (`Meltype --self-test` で確かめる)。
+enum OwnCandidateList {
+    /// 隠し設定のキー。`defaults write io.github.yksr-melt.inputmethod.Meltype MeltypeOwnCandidateList -bool true` で ON (MeltypeTraceIMK と同じ読み方)。
+    /// 読むのは変換ボックスを開いた最初の表示のとき (InputController.updateCandidates)。
+    static let defaultsKey = "MeltypeOwnCandidateList"
+
+    static let rowHeight: CGFloat = 22
+    static let inset: CGFloat = 4
+    /// 番号の欄の幅 (変換の一覧)。
+    static let numberGutter: CGFloat = 18
+    /// 番号の無い一覧 (予測) の、文字の左の余白。
+    static let plainLeading: CGFloat = 6
+    static let trailing: CGFloat = 8
+    static let minWidth: CGFloat = 80
+    static let maxWidth: CGFloat = 400
+
+    static func isEnabled(read: (String) -> Bool = { UserDefaults.standard.bool(forKey: $0) }) -> Bool {
+        read(defaultsKey)
+    }
+
+    // ---- どの窓を出すか ----
+
+    enum Window: Equatable { case grid, imkPredictions, imkConversion, ownPredictions, ownConversion, none }
+
+    /// InputController.updateCandidates の分かれ方を写したもの (self-test で全組み合わせを比べる)。OFF の経路は、この関数を使わず前のままの分岐で動く。
+    static func window(own: Bool, converting: Bool, grid: Bool?, predictionCount: Int, candidateCount: Int) -> Window {
+        if converting && grid == true && candidateCount > 1 { return .grid }
+        if !converting && predictionCount > 0 { return own ? .ownPredictions : .imkPredictions }
+        if converting && candidateCount > 1 { return own ? .ownConversion : .imkConversion }
+        return .none
+    }
+
+    // ---- 見えている 1 行目と選択 ----
+
+    struct State: Equatable {
+        /// 予測の一覧か (番号を出さない)。
+        var predicting: Bool
+        var candidates: [String]
+        /// 選んでいる文節 (予測では 0)。
+        var clause: Int
+        /// 選んでいる候補の位置。予測で Tab で入る前は -1。
+        var selected: Int
+        /// 1 行目に見えている候補の位置。
+        var top: Int
+    }
+
+    /// 一覧を置き直す (行の位置を聞き直す) か。出していない・候補か文節が変わったとき。選択だけが動いたときは置き直さない。
+    static func needsPlacement(_ previous: State?, predicting: Bool, candidates: [String], clause: Int) -> Bool {
+        guard let previous else { return true }
+        return previous.predicting != predicting || previous.candidates != candidates || previous.clause != clause
+    }
+
+    /// 本体の表示を受けて、次の状態を決める。見えている 1 行目は、今の縦の一覧の数え方 (InputController.updateCandidates と CandidateListTop) と同じ:
+    /// 候補が変われば先頭から、選択が大きく戻るとき (target < 前の選択 - target) は一覧を読み直して先頭から数え直す。
+    /// ホイールで回した後は、次に本体の表示が来たら (キーを押したら) 選んだ行が見えるようにずらす。
+    static func next(_ previous: State?, predicting: Bool, candidates: [String], clause: Int, selected: Int) -> State {
+        let last = candidates.count - 1
+        let target = predicting ? (selected >= 0 ? min(selected, last) : -1) : min(max(selected, 0), last)
+        let kept = previous.flatMap { $0.predicting == predicting && $0.candidates == candidates ? $0 : nil }
+        var top = kept?.top ?? 0
+        if target >= 0 {
+            if target < max(kept?.selected ?? 0, 0) - target { top = 0 }
+            top = CandidateListTop.after(top: top, selected: target)
+        } else if (kept?.selected ?? -1) >= 0 {
+            top = 0   // 予測の選択から抜けた
+        }
+        return State(predicting: predicting, candidates: candidates, clause: clause, selected: target, top: top)
+    }
+
+    struct Row: Equatable {
+        /// 画面に出す番号 (1〜9)。予測では nil。
+        var number: Int?
+        /// 候補の位置。
+        var index: Int
+    }
+
+    /// 見えている行 (上から)。番号 n の行は、いつも「1 行目 + n - 1」の候補 (本体の数字キーと同じ)。
+    static func rows(_ state: State) -> [Row] {
+        let count = min(state.candidates.count - state.top, CandidateListTop.visibleRows)
+        guard count > 0 else { return [] }
+        return (0..<count).map { Row(number: state.predicting ? nil : $0 + 1, index: state.top + $0) }
+    }
+
+    /// ホイールで rows 行ぶん回す (正は下へ)。選択は変えない。端で止まる。
+    static func scrolled(_ state: State, by rows: Int) -> State {
+        var next = state
+        next.top = min(max(state.top + rows, 0), max(state.candidates.count - CandidateListTop.visibleRows, 0))
+        return next
+    }
+
+    static func clicked(_ state: State, index: Int) -> State {
+        var next = state
+        next.selected = index
+        return next
+    }
+
+    /// ホイールの動き (NSEvent.scrollingDeltaY) を行の数にする。precise (トラックパッド) は点の量をためて行の高さごとに 1 行、
+    /// そうでない (マウスの目盛り) ものは、小さくても 1 行。
+    static func wheelRows(pending: CGFloat, delta: CGFloat, precise: Bool) -> (rows: Int, pending: CGFloat) {
+        guard delta != 0 else { return (0, pending) }
+        if precise {
+            let total = pending - delta
+            let rows = Int(total / rowHeight)
+            return (rows, total - CGFloat(rows) * rowHeight)
+        }
+        let rows = max(1, Int(abs(delta).rounded()))
+        return (delta < 0 ? rows : -rows, 0)
+    }
+
+    // ---- 大きさと置き場所 ----
+
+    static func leading(predicting: Bool) -> CGFloat { predicting ? plainLeading : numberGutter }
+
+    /// 中身の大きさ。高さは行の数 (9 まで)、幅はいちばん広い候補 (widestText) に合わせる。
+    static func size(count: Int, widestText: CGFloat, predicting: Bool) -> NSSize {
+        let rows = min(max(count, 1), CandidateListTop.visibleRows)
+        let width = ceil(widestText) + leading(predicting: predicting) + trailing + inset * 2
+        return NSSize(width: min(max(width, minWidth), maxWidth), height: CGFloat(rows) * rowHeight + inset * 2)
+    }
+
+    /// 一覧の枠。行のすぐ下、入らなければすぐ上 (GridPlacement と同じ決め方)。候補の文字は、行の文字の左端にそろえる。
+    /// 行の位置が取れない・どの画面にも無いときは、格子と同じくマウスの位置。
+    static func frame(size: NSSize, line: NSRect?, mouse: NSPoint, predicting: Bool,
+                      screens: [(frame: NSRect, visibleFrame: NSRect)], fallback: NSRect) -> NSRect {
+        let line = line.flatMap { rect in
+            screens.contains { $0.frame.contains(NSPoint(x: rect.midX, y: rect.midY)) } ? rect : nil
+        }
+        var placement = GridPlacement.beside(list: nil, line: line, mouse: mouse)
+        if let line { placement.x = line.minX - inset - leading(predicting: predicting) }
+        var area = placement.area(screens: screens) ?? fallback
+        // 全画面では、Dock やメニューバーが隠れていても visibleFrame はその分だけ狭い。行がそこにあれば、行のある所まで広げる (行から離さない)。
+        if let line, let screen = screens.first(where: { $0.frame.contains(placement.screenPoint) }) {
+            let minX = min(area.minX, max(line.minX, screen.frame.minX))
+            let minY = min(area.minY, max(line.minY, screen.frame.minY))
+            let maxX = max(area.maxX, min(line.maxX, screen.frame.maxX))
+            let maxY = max(area.maxY, min(line.maxY, screen.frame.maxY))
+            area = NSRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+        }
+        return placement.frame(size: size, visibleFrame: area)
+    }
+}

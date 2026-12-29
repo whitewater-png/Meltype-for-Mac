@@ -16,6 +16,8 @@ final class MeltypeInputController: IMKInputController {
     private var gridPanel: GridCandidatePanel?
     /// 格子を出したときの場所 (要件 131)。IMK の候補バーは隠すので、2 回目以降は測り直さずこの場所に置き直す。
     private var gridPlacement: GridPlacement?
+    /// 変換と予測の一覧を自前のパネル (OwnCandidatePanel) で出すか (要件 173 の隠し設定。既定は OFF)。変換ボックスを開いた最初の表示で読む。
+    private var useOwnList = false
     private var hasMarkedText = false
     /// 直前に本体から受け取った表示。候補ウィンドウのクリックが変換の候補か予測かを見分けるのに使う。
     private var lastView: CompositionView?
@@ -62,6 +64,7 @@ final class MeltypeInputController: IMKInputController {
         meaningWorkItem?.cancel()
         meaningWorkItem = nil
         SuggestionPanel.shared.hide(ifOwner: ObjectIdentifier(self))
+        OwnCandidatePanel.existing?.hide(ifOwner: ObjectIdentifier(self))
         NativeCore.shared.destroySession(session)
     }
 
@@ -358,10 +361,11 @@ final class MeltypeInputController: IMKInputController {
         candidateList
     }
 
-    /// 候補ウィンドウを隠す (IMK の 1 行バーと、自前の格子のパネル)。
+    /// 候補ウィンドウを隠す (IMK の 1 行バーと、自前の一覧・格子のパネル)。
     /// 格子を出し直すときだけ includingGrid = false にして、自前のパネルはそのまま使い回す (点滅させない)。
     private func hideCandidateWindows(includingGrid: Bool = true) {
         candidatesWindow?.hide()
+        OwnCandidatePanel.existing?.hide(ifOwner: ObjectIdentifier(self))
         if includingGrid {
             gridPanel?.hide()
             gridPlacement = nil
@@ -375,6 +379,16 @@ final class MeltypeInputController: IMKInputController {
     private func visibleCandidatesWindow() -> IMKCandidates? {
         if let column = candidatesWindow, column.isVisible() { return column }
         return nil
+    }
+
+    /// この入力欄が出している自前の一覧の枠 (画面座標)。出していなければ nil。
+    private var ownListFrame: NSRect? {
+        OwnCandidatePanel.existing?.host(for: ObjectIdentifier(self))?.frame
+    }
+
+    /// 変換・予測の一覧が見えているか (候補の意味を出してよいかの判断)。
+    private var isCandidateListVisible: Bool {
+        useOwnList ? ownListFrame != nil : visibleCandidatesWindow() != nil
     }
 
     /// updateCandidates で候補ウィンドウの選択を合わせている間か (そのときの候補ウィンドウからの通知は無視する)。
@@ -851,7 +865,7 @@ final class MeltypeInputController: IMKInputController {
             let hint = SuggestionHint.misspelling
             // 入力欄ごとに InputController が違うので、毎回いまの格子を見るように付け直す。
             hint.obstacles = { [weak self] in
-                [Self.visibleCandidateBarFrame(),
+                [self?.useOwnList == true ? self?.ownListFrame : Self.visibleCandidateBarFrame(),
                  (self?.gridPanel?.isVisible == true) ? self?.gridPanel?.frame : nil,
                  AnnotationPanel.shared.visibleFrame].compactMap { $0 }
             }
@@ -928,7 +942,7 @@ final class MeltypeInputController: IMKInputController {
             guard let self, self.meaningGeneration == generation else { return }
             self.meaningWorkItem = nil
             // 可視なのは格子か 1 列のどちらか 1 つ。切り替えで隠れたら意味を出さない (可視ウィンドウを基準にする)。
-            guard self.visibleCandidatesWindow() != nil else { return }
+            guard self.isCandidateListVisible else { return }
             if let initialText = AnnotationContent.compose(note: note, meaning: meaning) {
                 self.presentMeaning(initialText)
             }
@@ -936,7 +950,7 @@ final class MeltypeInputController: IMKInputController {
                 // 辞書は別のキューで引く。戻ってきたとき候補が変わっていなければ (meaningGeneration が同じ) 注釈と合わせて出す。
                 CandidateDictionary.lookup(dictionaryWord) { [weak self] summary in
                     guard let self, self.meaningGeneration == generation, let summary,
-                          self.visibleCandidatesWindow() != nil,
+                          self.isCandidateListVisible,
                           let combined = AnnotationContent.compose(note: note, meaning: summary) else { return }
                     self.presentMeaning(combined)
                 }
@@ -953,7 +967,12 @@ final class MeltypeInputController: IMKInputController {
             AnnotationPanel.shared.hide()
             return
         }
-        switch AnnotationPanel.shared.show(text) {
+        let ownList = useOwnList ? OwnCandidatePanel.existing?.host(for: ObjectIdentifier(self)) : nil
+        guard !useOwnList || ownList != nil else {
+            AnnotationPanel.shared.hide()
+            return
+        }
+        switch AnnotationPanel.shared.show(text, ownList: ownList) {
         case .shown: break
         case .empty: Self.trace("意味のパネル: 文字が空")
         case .noCandidateWindow: Self.trace("意味のパネル: 候補ウィンドウが見つからない")
@@ -989,7 +1008,7 @@ final class MeltypeInputController: IMKInputController {
     /// 2 回目以降は同じ場所へ置き直す (バーを隠したあとは測り直せない)。
     private func showGrid(_ view: CompositionView) {
         // 隠す前に候補バーの位置を控える (隠したあとでは枠が残らない)。
-        let barFrame = Self.visibleCandidateBarFrame()
+        let barFrame = useOwnList ? ownListFrame : Self.visibleCandidateBarFrame()
         hideCandidateWindows(includingGrid: false)
         meaningKey = nil
         candidateList = view.candidates
@@ -1039,7 +1058,11 @@ final class MeltypeInputController: IMKInputController {
     }
 
     private func updateCandidates(_ view: CompositionView) {
+        // 窓の種類は、候補を何も出していないとき (変換ボックスを開いた最初の表示) に読む。変換の途中では変えない (要件 173)
+        if lastView == nil { useOwnList = OwnCandidateList.isEnabled() }
         lastView = view
+        // 自前の一覧を使うときの格子・予測・変換。一覧を出さない表示 (false) は、下の今までの経路で片付ける
+        if useOwnList, updateOwnCandidates(view) { return }
         guard let columnWindow = candidatesWindow else { return }
         // 設定「Tab で候補を格子状に広げる」: 本体 (Core) が格子を求めているときだけ、自前のパネルで 5 列に描く。
         // macOS 26 の IMKit は IMKCandidatePanelType を無視して常に 1 行のバーで描き、右端の下向き三角
@@ -1102,6 +1125,78 @@ final class MeltypeInputController: IMKInputController {
             AnnotationPanel.shared.hide()
             hideCandidateWindows()
         }
+    }
+
+    /// 自前の一覧 (要件 173) を使うときの updateCandidates。格子・予測・変換のどれかを出したら true。
+    /// macOS の候補ウィンドウは出さない。分かれ方は OwnCandidateList.window (下の今までの経路と同じ)。
+    private func updateOwnCandidates(_ view: CompositionView) -> Bool {
+        let window = OwnCandidateList.window(own: true, converting: view.converting, grid: view.grid,
+                                             predictionCount: view.predictions.count, candidateCount: view.candidates.count)
+        guard window != .none else { return false }
+        let owner = ObjectIdentifier(self)
+        let panel = OwnCandidatePanel.shared
+        panel.adopt(owner: owner,
+                    onSelect: { [weak self] index in self?.selectFromOwnList(index) },
+                    onScroll: { [weak self] top in self?.ownListScrolled(to: top) },
+                    onSystemHide: { [weak self] in
+                        // 別のアプリ・Space に移った。一覧はパネルが隠すので、ここでは格子と意味を片付ける
+                        guard let self, self.useOwnList else { return }
+                        // 一覧が見えない間の数字キーは、出し直すときと同じく先頭から数える
+                        if self.lastView?.converting == true { self.ownListScrolled(to: 0) }
+                        self.gridPanel?.hide()
+                        self.gridPlacement = nil
+                        self.meaningKey = nil
+                    })
+        if window == .grid {
+            showGrid(view)
+            return true
+        }
+        gridPanel?.hide()
+        gridPlacement = nil
+        if IsSecureEventInputEnabled() {
+            meaningKey = nil
+            panel.hide(ifOwner: owner)
+            return true
+        }
+        let predicting = window == .ownPredictions
+        let candidates = predicting ? view.predictions : view.candidates
+        let clause = predicting ? 0 : view.selectedClause
+        let previous = panel.state(for: owner)
+        // 中身が変わった・出していないときだけ、入力欄に行の位置を聞いて置き直す
+        let place = OwnCandidateList.needsPlacement(previous, predicting: predicting, candidates: candidates, clause: clause)
+        if place || predicting { meaningKey = nil }
+        candidateList = candidates
+        let next = OwnCandidateList.next(previous, predicting: predicting, candidates: candidates, clause: clause,
+                                         selected: predicting ? view.selectedPrediction : view.selectedIndex)
+        panel.present(next, place: place, line: place ? lineRect(client: client()) : nil)
+        shownIndex = max(next.selected, 0)
+        listTop = next.top
+        if !predicting {
+            // 見えている 1 行目を本体へ知らせる (数字キーは見えている番号で選ぶ。要件 119)
+            NativeCore.shared.setCandidateListTop(session, listTop)
+            scheduleMeaning(view)
+        }
+        return true
+    }
+
+    /// 自前の一覧の行が押された。今の窓のクリックと同じく、変換では選ぶだけ、予測では確定する。
+    private func selectFromOwnList(_ index: Int) {
+        Self.trace("selectFromOwnList index=\(index) list=\(candidateList.count)")
+        guard candidateList.indices.contains(index), let client: IMKTextInput = self.client() else { return }
+        if index != lastView?.selectedIndex { meaningKey = nil }
+        shownIndex = index
+        if lastView?.converting == false {
+            apply(NativeCore.shared.selectPrediction(session, index: index), to: client)
+        } else {
+            apply(NativeCore.shared.selectCandidate(session, index: index), to: client)
+        }
+    }
+
+    /// 自前の一覧をホイールで回した。画面の番号と数字キーが同じになるように、すぐ本体へ知らせる (要件 173)。
+    private func ownListScrolled(to top: Int) {
+        guard lastView?.converting == true else { return }
+        listTop = top
+        NativeCore.shared.setCandidateListTop(session, top)
     }
 
     /// 予測候補を候補ウィンドウに出す。Tab で入るまで (selectedPrediction == -1) は一覧を出すだけで、選択は動かさない
@@ -1183,7 +1278,7 @@ final class MeltypeInputController: IMKInputController {
             typing: typing,
             composing: composing,
             obstacles: [
-                Self.visibleCandidateBarFrame(),
+                useOwnList ? ownListFrame : Self.visibleCandidateBarFrame(),
                 (gridPanel?.isVisible == true) ? gridPanel?.frame : nil,
                 AnnotationPanel.shared.visibleFrame,
                 SuggestionHint.misspelling.visibleFrame,

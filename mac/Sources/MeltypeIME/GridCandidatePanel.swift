@@ -576,7 +576,7 @@ final class GridCandidateView: NSView {
 }
 
 /// 格子の 1 マスの読み上げ用の要素。枠は持ち主のビュー (左上が原点) の座標で持ち、読まれるたびに画面の座標へ直す。
-private final class GridCellAccessibilityElement: NSAccessibilityElement {
+final class GridCellAccessibilityElement: NSAccessibilityElement {
     weak var owner: NSView?
     var cellFrame: NSRect = .zero
     var isSelectedCell = false
@@ -598,8 +598,8 @@ private final class GridCellAccessibilityElement: NSAccessibilityElement {
     }
 }
 
-/// 「透明度を下げる」が ON のときの不透明な背景 (すりガラスの上に重ねて覆う)。角はすりガラスの角丸にそろえる。
-private final class GridBackdropView: NSView {
+/// 「透明度を下げる」が ON のときの不透明な背景 (すりガラスの上に重ねて覆う)。角はすりガラスの角丸にそろえる。自前の候補一覧 (要件 173) でも使う。
+final class GridBackdropView: NSView {
     var cornerRadius: CGFloat = 6 {
         didSet { needsDisplay = true }
     }
