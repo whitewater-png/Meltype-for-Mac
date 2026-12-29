@@ -31,7 +31,7 @@ scope: dictionary   # 先頭だけの一覧を読むため、判定のコード 
 - もともと直せていなかった打ち間違いに、英字が混ざることがある (`kimedude` → きめdude)。無作為の打ち間違い約 4 万件で 15 件 (0.04%)。main が正しく直していた 8,186 件の損失は 0。
 - 語の一覧を機械的につないだ、ふつうは続けて打たない形 (`gunmendou` ぐんめんどう、`reltusunshinenai` れっすんしねない) には、英字になるものが残る。
 - `soredefinessing` (それで finessing) は それdefineっしんg のように崩れる。`define` を優先した。
-- `fire` と `idea` は残した。`firenntse` (フィレンツェ)・`firetto` (フィレット)・`ideaseikatsu` (イデア…) は、入力の先頭では英字になる (main ではかな)。英語として打つことのほうがずっと多いとみて選んだ。残すかどうかは、リョウさんに PR で確かめる。
+- `fire` と `idea` は残した。`firenntse` (フィレンツェ)・`firetto` (フィレット)・`ideaseikatsu` (イデア…) は、入力の先頭では英字になる (main ではかな)。英語として打つことのほうがずっと多いとみて選んだ。リョウさんが残す形で PR にすることを認めた (2026-12-29)。
 - まれな読みで残るもの: `paradesu` (パラです)・`guidesu` (ぐいです)・`remadesu` (レマです)・`assure` (圧すれ)・`famine`・`immune`・`fadesu`、`someonegaisimasu` (染めお願いします)、`naivenetuxia` (ない|ヴェネツィア) のように ヴ で始まる語が続く形 (`zehiverusaiyu` も同じ)。
 
 ## 測った結果 (2026-12-29。Core の `--repro`、変換エンジンなし、同梱の英単語の一覧)
@@ -51,11 +51,11 @@ scope: dictionary   # 先頭だけの一覧を読むため、判定のコード 
 - 前の版までの測定で 0 と書いた数字は、材料が `readings.txt` だけだった (地名・人名・外来語・複合語が無かった)。
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [ ] 正解表 `eval/cases/readable-english-176.tsv` とテスト `ReadableEnglish176Tests`
-- [ ] 英単語 + 助詞の 3 万問で悪くなった問題 0、正しく打った日本語の総当たりで、崩れは「残る形」に書いたものだけ
-- [ ] `tools/eval-compare.sh` の broken 0 (期待を変えた行は PR に書く)、境界例 light は、正しい打ち方 (j1・j3) の日本語の損失 0。打ち間違いと語のつなぎ合わせ (j2) は件数を PR に書く (15 件。元の文は「日本語の損失 0」。打ち間違いは、リョウさんが選んだゆるめの基準で受け入れた)
-- [ ] `node tools/check-dictionaries.mjs` のエラー 0、Core のテスト全件通過、`mac/build.sh --no-install` と自己テスト
-- [ ] 独立した査読で、止める・直すの指摘が 0
+- [x] 正解表 `eval/cases/readable-english-176.tsv` とテスト `ReadableEnglish176Tests`
+- [x] 英単語 + 助詞の 3 万問で悪くなった問題 0、正しく打った日本語の総当たりで、崩れは「残る形」に書いたものだけ
+- [x] `tools/eval-compare.sh` の broken 0 (期待を変えた行は PR に書く)、境界例 light は、正しい打ち方 (j1・j3) の日本語の損失 0。打ち間違いと語のつなぎ合わせ (j2) は件数を PR に書く (15 件。元の文は「日本語の損失 0」。打ち間違いは、リョウさんが選んだゆるめの基準で受け入れた)
+- [x] `node tools/check-dictionaries.mjs` のエラー 0、Core のテスト全件通過、`mac/build.sh --no-install` と自己テスト
+- [x] 独立した査読で、止める・直すの指摘が 0
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 - [ ] TextEdit: `korehaorangedesu` + Enter → これはorangeです (漢字になってもよい)
@@ -66,6 +66,7 @@ scope: dictionary   # 先頭だけの一覧を読むため、判定のコード 
 - 正しく打った自然な日本語が英字に変わる。
 
 ## 記録 (ループが書く)
+- PR にする許可: 2026-12-29 リョウさん「PR>OKだよ」(査読 3 周で `attain` が 1 つ残り、外して測り直したあと、629 語・`fire` と `idea` を残す形でよいか、への返事)
 - 着手: 2026-12-29 (試作は 2026-12-28)
 - 選び方: 「正しく打った日本語を崩した語だけを外す」(ゆるめの基準)。打ち間違いも 1 件も崩さない基準では 581 語で、`orange`・`engine`・`shape` も外れるため、リョウさんが選んだ
 - 途中で見つけて外したり移したりした形: `imagenzai` (いま現在)、`korefusegu` (これ防ぐ)、`kyouhaleft` (きょうは left)、`yaharisenni` (やはり繊維)、`madamezashimasu` (まだ目指します)、`raionto`・`dezainsureba`・`tendon`・`sundaeki` (ん を n 1 つで打つ形など。17 語を外し、17 語を先頭だけに移した)、`mikeiken`・`domein`・`kanagawakennyokohamasi`・`yomundane` (査読 2 本で見つかった。128 語を外し、`fire` を先頭だけに移した)、`oyobisongai`・`konoyounawarekata`・`pureentori-` (査読 2 周目。12 語を外し、8 語を先頭だけに移した)、`kinouattainsidento` (昨日あったインシデント。査読 3 周目。`attain` と、任意の指摘の `humanize` を外した)
