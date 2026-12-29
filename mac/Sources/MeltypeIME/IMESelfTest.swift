@@ -24,6 +24,8 @@ import Carbon.HIToolbox
 ///  12. Zenzai の設定の見張り (ZenzaiPollTiming・ZenzaiWatchCoalescer): タイマーの間隔と許容幅・続けて届く知らせを 1 回にまとめる (要件 115)
 ///  13. 縦の候補一覧の見えている先頭 (CandidateListTop): 範囲の中の移動・下へ出る・上へ出る・1 つずつ動かしたときと同じ (要件 119)
 ///  14. 格子の置き場所 (GridPlacement): 縦の一覧と同じ側の、入力の行のすぐ隣・行を覆わない・画面からはみ出さない・行の位置が分からないとき (要件 131)
+///  15. Zenzai の遅さの休み (ZenzaiOverloadGuard): 休むまでの回数・休む長さの段と上限・落ち着いたら最初に戻る (要件 164)
+///  16. 入力メニューの状態の行 (InputMenuStatus)・登録できたときの知らせ (QuickAddWord) (要件 164)
 enum IMESelfTest {
     /// すべて通れば true。出力は辞書の管理画面の self-test と同じ (群ごとの件数・FAIL の行・最後に合計)。
     static func run(log: (String) -> Void) -> Bool {
@@ -49,6 +51,8 @@ enum IMESelfTest {
             ("縦の候補一覧の見えている先頭", checkCandidateListTop),
             ("格子の置き場所", checkGridPlacement),
             ("補助アプリとの連携", checkCompanionBridge),
+            ("Zenzai の遅さの休み", checkZenzaiOverload),
+            ("入力メニューの状態の行", checkInputMenuStatus),
         ]
         for (name, body) in groups {
             let before = checks
@@ -58,6 +62,91 @@ enum IMESelfTest {
         for failure in failures { log("FAIL: \(failure)") }
         log(failures.isEmpty ? "PASS: \(checks) 件" : "FAIL: \(failures.count) / \(checks) 件")
         return failures.isEmpty
+    }
+
+    // ---- 15. Zenzai の遅さの休み (要件 164) ----
+
+    /// durations の長さのキーを 1 つずつ流し、休むことになったキーの番号と長さを返す。
+    private static func pauses(_ guardState: inout ZenzaiOverloadGuard, from first: Int = 0, _ durations: [Double]) -> [(key: Int, pause: TimeInterval)] {
+        var out: [(key: Int, pause: TimeInterval)] = []
+        for (index, seconds) in durations.enumerated() {
+            if let pause = guardState.note(key: first + index, seconds: seconds) { out.append((index, pause)) }
+        }
+        return out
+    }
+
+    private static func checkZenzaiOverload(_ check: (Bool, String) -> Void) {
+        typealias G = ZenzaiOverloadGuard
+        check(G.slowSeconds == 0.3 && G.streakLimit == 3, "遅いとみなす時間と回数は今までと同じ (0.3 秒・3 回)")
+        check(zip(G.pauses, G.pauses.dropFirst()).allSatisfy { $0 < $1 } && (G.pauses.last ?? 0) <= 120, "休む長さは段ごとに延び、上限は 120 秒")
+
+        var first = G()
+        let tripped = pauses(&first, [0.4, 0.4, 0.4])
+        check(tripped.count == 1 && tripped.first?.key == 2 && tripped.first?.pause == G.pauses[0], "遅いキーが 3 回続いたら、いちばん短い長さだけ休む")
+        var broken = G()
+        check(pauses(&broken, [0.4, 0.4, 0.1, 0.4, 0.4, 0.1]).isEmpty, "間に遅くないキーが入れば、数え直す")
+        var edge = G()
+        check(pauses(&edge, [0.25, 0.29, 0.25, 0.29]).isEmpty, "0.3 秒以下は遅いと数えない")
+
+        // 1 キーの中の続けた呼び出しは合計で見て、1 キーで 1 回だけ数える
+        var same = G()
+        var sameTrips: [Int] = []
+        for key in 0..<3 {
+            for _ in 0..<4 where same.note(key: key, seconds: 0.12) != nil { sameTrips.append(key) }
+        }
+        check(sameTrips == [2], "同じキーの呼び出しは合計で見て、1 キーで 1 回だけ数える")
+        // 打つ速さによらない: 遅くないキーをいくら続けても休まず、遅いキーが続けば間が空かなくても休む (時刻は使わない)
+        var fast = G()
+        check(pauses(&fast, Array(repeating: 0.06, count: 1000)).isEmpty, "1 キー 60 ms なら、どれだけ続けて打っても休まない")
+        var jammed = G()
+        check(pauses(&jammed, Array(repeating: 0.4, count: 3)).map(\.key) == [2], "打鍵がたまるほど遅ければ、3 キー目で休む")
+        let serial = MeltypeConverter.keySerial
+        MeltypeConverter.noteKeyStart()
+        check(MeltypeConverter.keySerial != serial, "操作ごとに番号が変わる")
+
+        // 戻るたびにまた遅ければ、段が上がり、上限で止まる
+        var repeated = G()
+        var lengths: [TimeInterval] = pauses(&repeated, [0.4, 0.4, 0.4]).map(\.pause)
+        for round in 1...5 {
+            let again = pauses(&repeated, from: 1000 * round, [0.4, 0.4])
+            check(again.count == 1 && again.first?.key == G.streakLimitAfterPause - 1, "戻ったあとは、遅いキー \(G.streakLimitAfterPause) 回で休む (\(round) 回目)")
+            lengths += again.map(\.pause)
+        }
+        check(lengths == [5, 30, 120, 120, 120, 120], "休む長さは 5 → 30 → 120 秒で、上限のまま続く: \(lengths)")
+
+        // 落ち着いたら最初の段に戻る。それより少なければ戻らない
+        var healed = G()
+        _ = pauses(&healed, [0.4, 0.4, 0.4])
+        _ = pauses(&healed, from: 1000, Array(repeating: 0.05, count: G.healthyKeysToForget + 1))
+        check(healed.level == 0, "遅くないキーが \(G.healthyKeysToForget) 回続いたら、休む長さを最初に戻す")
+        var notYet = G()
+        _ = pauses(&notYet, [0.4, 0.4, 0.4])
+        _ = pauses(&notYet, from: 1000, Array(repeating: 0.05, count: G.healthyKeysToForget - 1) + [0.4, 0.05, 0.05])
+        check(notYet.level == 1, "続く前に遅いキーが入れば、段はそのまま")
+    }
+
+    // ---- 16. 入力メニューの状態の行・登録の知らせ (要件 164) ----
+
+    private static func checkInputMenuStatus(_ check: (Bool, String) -> Void) {
+        typealias S = InputMenuStatus
+        check(S.zenzai(enabled: false, suspension: .slow, ready: true, busy: true) == .off, "設定が OFF なら、休んでいても何も出さない")
+        check(S.zenzai(enabled: true, suspension: .slow, ready: true, busy: false) == .slow, "遅さで休んでいる")
+        check(S.zenzai(enabled: true, suspension: .loadFailed, ready: true, busy: false) == .loadFailed, "読み込めない")
+        check(S.zenzai(enabled: true, suspension: nil, ready: true, busy: false) == .ready, "使える")
+        check(S.zenzai(enabled: true, suspension: nil, ready: false, busy: true) == .preparing, "取得・検査の途中")
+        check(S.zenzai(enabled: true, suspension: nil, ready: false, busy: false) == .off, "ON にした直後でまだ始めていなければ、何も出さない")
+
+        check(S.lines(zenzai: .off, learningPaused: false).isEmpty, "知らせることが無ければ、行を出さない (今までのメニューのまま)")
+        check(S.lines(zenzai: .slow, learningPaused: false).map(\.action) == [.resumeZenzai], "遅さで休んでいる行は、選ぶとすぐ戻す")
+        check(S.lines(zenzai: .loadFailed, learningPaused: false).map(\.action) == [.none], "読み込めないときは、戻す操作を出さない (待っても直らない)")
+        check(S.lines(zenzai: .ready, learningPaused: true).map(\.action) == [.resumeLearning, .none], "学習の一時停止は、いちばん上に出し、選ぶと再開する")
+        let all: [S.Zenzai] = [.off, .preparing, .ready, .slow, .loadFailed]
+        let titles = all.flatMap { S.lines(zenzai: $0, learningPaused: false) }.map(\.title)
+        check(Set(titles).count == all.count - 1 && titles.allSatisfy { !$0.isEmpty }, "状態ごとに違う文を出す")
+
+        check(QuickAddWord.registeredMessage(word: "記号等") == "「記号等」をユーザー辞書に登録しました", "登録できたことを知らせる文")
+        let long = QuickAddWord.registeredMessage(word: String(repeating: "長", count: 100))
+        check(long.contains("…") && long.count < 45, "長い語は途中で切る")
     }
 
     // ---- 13. 縦の候補一覧の見えている先頭 (要件 119) ----

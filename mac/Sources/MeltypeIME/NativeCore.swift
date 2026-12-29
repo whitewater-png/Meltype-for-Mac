@@ -264,6 +264,9 @@ final class NativeCore {
     private let getKanaInputFunction: GetFlagFunction?
     /// ABI 版数は上げていない (古い本体には無い)。無ければ Zenzai は使わない。
     private let getZenzaiFunction: GetFlagFunction?
+    /// 「学習を一時停止」(要件 164)。ABI 版数は上げていない (古い本体には無い)。無ければメニューに項目を出さない。
+    private let getLearningPausedFunction: GetFlagFunction?
+    private let setLearningPausedFunction: SetFlagFunction?
     private let settingsGetFunction: SettingsGetFunction?
     private let settingsSetFunction: SettingsSetFunction?
     private let termDomainsFunction: TermDomainsFunction?
@@ -342,6 +345,8 @@ final class NativeCore {
         // これも ABI 版数は上げていない。無ければ (古い本体) かな入力は使わない
         getKanaInputFunction = symbol("meltype_get_kana_input", as: GetFlagFunction.self)
         getZenzaiFunction = symbol("meltype_get_zenzai", as: GetFlagFunction.self)
+        getLearningPausedFunction = symbol("meltype_get_learning_paused", as: GetFlagFunction.self)
+        setLearningPausedFunction = symbol("meltype_set_learning_paused", as: SetFlagFunction.self)
         settingsGetFunction = symbol("meltype_settings_get", as: SettingsGetFunction.self)
         settingsSetFunction = symbol("meltype_settings_set", as: SettingsSetFunction.self)
         termDomainsFunction = symbol("meltype_term_domains", as: TermDomainsFunction.self)
@@ -378,6 +383,7 @@ final class NativeCore {
 
     func handleKey(_ session: UnsafeMutableRawPointer?, vk: Int32, character: Int32, modifiers: Int32, before: String?, after: String?) -> SessionResult? {
         guard isCompatible, let handleKeyFunction else { return nil }
+        MeltypeConverter.noteKeyStart()
         return withOptionalCString(before) { beforePointer in
             withOptionalCString(after) { afterPointer in
                 decode(handleKeyFunction(session, vk, character, modifiers, beforePointer, afterPointer))
@@ -387,22 +393,26 @@ final class NativeCore {
 
     func commit(_ session: UnsafeMutableRawPointer?) -> SessionResult? {
         guard isCompatible, let commitFunction else { return nil }
+        MeltypeConverter.noteKeyStart()
         return decode(commitFunction(session))
     }
 
     func selectCandidate(_ session: UnsafeMutableRawPointer?, index: Int) -> SessionResult? {
         guard isCompatible, let selectFunction else { return nil }
+        MeltypeConverter.noteKeyStart()
         return decode(selectFunction(session, Int32(index)))
     }
 
     func selectPrediction(_ session: UnsafeMutableRawPointer?, index: Int) -> SessionResult? {
         guard isCompatible, let selectPredictionFunction else { return nil }
+        MeltypeConverter.noteKeyStart()
         return decode(selectPredictionFunction(session, Int32(index)))
     }
 
     /// 確定済みの文字列を読みに戻して変換を始める。読みに戻せなければ consumed が false の結果 (または nil)。
     func reconvert(_ session: UnsafeMutableRawPointer?, text: String) -> SessionResult? {
         guard isCompatible, let reconvertFunction else { return nil }
+        MeltypeConverter.noteKeyStart()
         return text.withCString { decode(reconvertFunction(session, $0)) }
     }
 
@@ -543,6 +553,21 @@ final class NativeCore {
     var zenzaiEnabled: Bool {
         guard isCompatible, let getZenzaiFunction else { return false }
         return getZenzaiFunction() == 1
+    }
+
+    /// 「学習を一時停止」を切り替えられる本体か (古い本体には無い)。
+    var supportsLearningPause: Bool { isCompatible && getLearningPausedFunction != nil && setLearningPausedFunction != nil }
+
+    /// 学習を一時停止しているか (要件 164)。すべての入力欄で共通。ファイルには残らず、IME を起動し直すと false に戻る。
+    var learningPaused: Bool {
+        guard supportsLearningPause, let getLearningPausedFunction else { return false }
+        return getLearningPausedFunction() == 1
+    }
+
+    /// 学習を一時停止する / 戻す。変換エンジン (azooKey) の学習も本体の確定処理から呼ばれるので、これだけで止まる。
+    func setLearningPaused(_ on: Bool) {
+        guard supportsLearningPause else { return }
+        _ = setLearningPausedFunction?(on ? 1 : 0)
     }
 
     /// 設定の「候補の意味を表示」(ShowCandidateMeanings) が ON か。config.json を読むので、メインスレッドでは呼ばない。

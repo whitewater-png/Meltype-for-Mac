@@ -149,6 +149,13 @@ public sealed class CompositionOptions
     /// </summary>
     public Func<bool> ToggleLastWordCtrlKeys { get; init; } = () => false;
 
+    /// <summary>
+    /// 学習を一時停止しているか (要件 164。入力メニューの「学習を一時停止」)。true の間は、確定しても、変換の履歴・英語 / 日本語の学習・
+    /// 英訳の記録・登録提案の数・変換エンジンの学習のどれにも残さない (覚えたことを使うのは今までどおり)。
+    /// 利用者がはっきり選んだ操作 (ユーザー辞書への登録・変換中の Delete で忘れる・学習データの消去) は止めない。既定は false。
+    /// </summary>
+    public Func<bool> LearningPaused { get; init; } = () => false;
+
     /// <summary>英数 (直接入力) 状態か。</summary>
     public Func<bool> DirectMode { get; init; } = () => false;
 
@@ -4383,7 +4390,7 @@ public sealed partial class CompositionController
             if (replacement == body) return false;
             // 学習するのは、確定が日本語の区間 1 つだけのとき。英語と日本語が混ざった確定 (きょうはsushiです) は、どの語を覚えるか決められない (文全体を英字にするのは稀) ので学習しない
             // 変換して確定したなら日本語の文節が 1 つのときだけ (今日は|寒い のような文は覚えない)。変換しない確定は日本語の区間が 1 つなら覚える
-            var learnable = word.Raws is { English.Count: 0, Japanese.Count: 1, JapaneseWord: true } && !IsKanaAfterEnglish(word.Raws.Japanese[0], preceding[..^recorded.Length]);
+            var learnable = !_options.LearningPaused() && word.Raws is { English.Count: 0, Japanese.Count: 1, JapaneseWord: true } && !IsKanaAfterEnglish(word.Raws.Japanese[0], preceding[..^recorded.Length]);
             var learning = learnable ? _options.Languages?.RememberUndoable(word.Raws.Japanese[0], english: true, explicitChoice: true) : null;
             // 2 回ルール: よく使う日本語 (sushi・kyouha) は、はっきり英字にしても 1 回目は効かない。そのことを 1 回だけ知らせる (学習したときだけ)
             if (learning is not null && _options.Languages!.Get(word.Raws.Japanese[0].ToLowerInvariant()) != true) _toggleNotice = "もう一度英字にすると覚えます";
@@ -4911,7 +4918,8 @@ public sealed partial class CompositionController
         LearnConversion();
         RecordSuggestions(_clauses);
         TouchUsed(_clauses);
-        if (_options.History is not { } history) return;
+        // 学習を一時停止している間は、覚えないだけでなく、かなを選んで忘れる (下の Forget) もしない (要件 164)
+        if (_options.History is not { } history || _options.LearningPaused()) return;
         var hold = HoldLearning;
         // 覚える読みの条件は ConversionHistory.IsLearnableReading (読み込みと同じ。1 文字のかな・英字は覚えない)。
         foreach (var clause in _clauses.Where(c => !IsClipboardChoice(c) && !c.IsEnglish && c.Changed && ConversionHistory.IsLearnableReading(c.Reading)))
@@ -4942,7 +4950,7 @@ public sealed partial class CompositionController
     /// <summary>学習済みの語をそのまま確定したときも、回数と新しさを更新する (予測を使用頻度で並べるため。並びは変わらない)。</summary>
     private void TouchUsed(IEnumerable<Clause> clauses)
     {
-        if (_options.History is not { } history) return;
+        if (_options.History is not { } history || _options.LearningPaused()) return;
         foreach (var clause in clauses.Where(c => !IsClipboardChoice(c) && !c.IsEnglish && !c.Changed && c.Reading.Length >= 2))
         {
             history.Touch(clause.Reading, clause.Text);
@@ -4957,7 +4965,7 @@ public sealed partial class CompositionController
     /// </summary>
     private void RecordSuggestions(IEnumerable<Clause> clauses)
     {
-        if (_options.Suggestions is not { } suggestions || !_options.DictionarySuggest()) return;
+        if (_options.Suggestions is not { } suggestions || !_options.DictionarySuggest() || _options.LearningPaused()) return;
         var threshold = _options.DictionarySuggestThreshold();
         // 日付・時刻 (きょう → 金曜日) も数えない (学習しないのと同じ理由。登録すると、次から古い日付が出る)
         foreach (var clause in clauses.Where(c => !IsClipboardChoice(c) && !c.IsEnglish && c.Text != c.Raw && !IsTrailingCommaMarkChoice(c) && !IsDateTimeChoice(c) && !IsNumberChoice(c) && !IsUnitChoice(c) && !IsSeasonalChoice(c) && !IsEmojiChoice(c)))
@@ -4976,7 +4984,7 @@ public sealed partial class CompositionController
     /// </summary>
     private void LearnConversion()
     {
-        if (_converter is not ILearningConverter learner) return;
+        if (_converter is not ILearningConverter learner || _options.LearningPaused()) return;
         // 学習する文節の前の文脈。固定した文節があっても、その前 (キャレットの前) の文字列にする。
         var context = ContextOf(_precedingText);
         var run = new List<ConversionClause>();
@@ -5039,7 +5047,7 @@ public sealed partial class CompositionController
     /// <summary>日英の学習。保留中 (HoldLearning) は、あとで戻せる形で覚える。</summary>
     private void RememberLanguage(string word, bool english, bool explicitChoice)
     {
-        if (_options.Languages is not { } memory) return;
+        if (_options.Languages is not { } memory || _options.LearningPaused()) return;
         // 設定は 1 回だけ読む (読む間に切り替わっても、覚え方と控えが食い違わないように)
         var hold = HoldLearning;
         if (!hold) memory.Remember(word, english, explicitChoice);
@@ -5048,7 +5056,7 @@ public sealed partial class CompositionController
 
     private void RememberTranslation(string reading, string word)
     {
-        if (_options.TranslationHistory is not { } history) return;
+        if (_options.TranslationHistory is not { } history || _options.LearningPaused()) return;
         if (HoldLearning) _undoLearning.Add(history.RememberUndoable(reading, word));
         else history.Remember(reading, word);
     }
@@ -5459,7 +5467,7 @@ public sealed partial class CompositionController
         var reading = _text.PredictionReading(out var shown);
         if (RegisteredPredictions(reading, shown).Contains(text)) reading = shown;
         CommitText(text, english: false, _text.TypedRaw, hasJapanese: true);
-        _options.History?.Remember(reading, text, fromPrediction: true);
+        if (!_options.LearningPaused()) _options.History?.Remember(reading, text, fromPrediction: true);
     }
 
     private static bool IsShift(int vk) => vk is VirtualKeys.Shift or VirtualKeys.LShift or VirtualKeys.RShift;
