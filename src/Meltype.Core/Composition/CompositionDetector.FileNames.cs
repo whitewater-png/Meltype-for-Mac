@@ -323,6 +323,9 @@ public sealed partial class CompositionDetector
     internal bool IsReadableName(string right) =>
         _romaji.AnalyzeFragment(right) is var analysis && ReadsAsJapanese(analysis) && !IsCommonReading(KanaOf(analysis)) && IsNameLike(right, anySpelling: false);
 
+    /// <summary>読みが、同梱の日本語の語 (readings.txt・brands.txt・japanese.txt) か、japanese.txt の語の打ちかけか。</summary>
+    internal bool IsJapaneseReading(string kana) => kana.Length >= 2 && (IsCommonReading(kana) || _kana?.IsJapaneseWordOrPrefix(kana) == true);
+
     /// <summary>よく使う日本語の語の読みか (readings.txt・brands.txt)。</summary>
     private static bool IsCommonReading(string kana) => Array.BinarySearch(JapaneseReadings.Value, kana, StringComparer.Ordinal) >= 0;
 

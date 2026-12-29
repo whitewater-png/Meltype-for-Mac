@@ -31,6 +31,16 @@ public interface IRightContextConverter
     IReadOnlyList<ConversionClause>? ConvertClauses(string hiragana, string? context, string rightContext);
 }
 
+/// <summary>
+/// 左文脈を渡しても、使わないことがある変換エンジン (Mac の azooKey は、Zenzai が OFF なら文脈を見ない。要件 165)。
+/// 使わないときは、文脈ありとなしの答えが必ず同じになるので、本体は 1 回だけ頼む。これを足さないエンジン (Mozc) は、今までどおり 2 回頼んで比べる。
+/// </summary>
+public interface IContextOptionalConverter
+{
+    /// <summary>今、左文脈を変換に使うか。設定で変わるので、頼むたびに見る。</summary>
+    bool UsesContext { get; }
+}
+
 /// <summary>確定した変換を覚えられる変換エンジン (Mozc)。次から同じ読みで同じ文字列を先に出す。</summary>
 public interface ILearningConverter
 {

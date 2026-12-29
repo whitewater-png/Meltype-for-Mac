@@ -75,16 +75,13 @@ final class MeltypeConverter {
 
     /// Zenzai の推論の上限。実験 (docs/ZENZAI_EXPERIMENT_2026-10.md) で 3 で頭打ち (5 でも増えない) だった。
     private static let zenzaiInferenceLimit = 3
-    /// 1 キーの変換 (予測・ライブ変換・文節候補の呼び出しの合計) がこの時間を超えるのが、連続この回数になったら、このプロセスでは Zenzai を使わない。
-    private static let zenzaiSlowSeconds = 0.3
-    private static let zenzaiSlowStreakLimit = 3
-    /// 前の呼び出しの終わりから、この時間以内に始まった呼び出しは、同じキーのものとして数える (Core は 1 キーのうちに続けて呼ぶ)。
-    private static let zenzaiSameKeyGap = 0.1
     private var zenzaiWarmedUp = false
-    private var zenzaiLastEnd: Date?
-    private var zenzaiKeyTotal = 0.0
-    private var zenzaiKeyIsSlow = false
-    private var zenzaiSlowStreak = 0
+    /// 利用者の操作 (キー・候補のクリックなど) の番号。操作ごとに NativeCore が進める。1 回の操作の中の変換の時間を合わせて数えるために使う (要件 164)。
+    /// 番号だけを static に置くのは、ここを触っても変換エンジン (shared) を作らないようにするため。メインスレッドだけ。
+    private(set) static var keySerial = 0
+    static func noteKeyStart() { keySerial &+= 1 }
+    /// 遅い変換が続いたら、しばらく休ませる (要件 164)。
+    private var zenzaiOverload = ZenzaiOverloadGuard()
 
     /// 辞書・学習データの場所と、差分変換を使うかを指定して作る (ベンチが従来・新の 2 つを比べるのに使う。通常は shared)。
     init(dictionaryURL: URL, emojiDictionaryURL: URL, memoryDirectory directory: URL, incremental: Bool,
@@ -163,13 +160,22 @@ final class MeltypeConverter {
             return cached
         }
         let filtered = rawMainResults(for: hiragana, context: context, rightContext: rightContext)
-        if resultCacheOrder.count >= MeltypeConverter.resultCacheLimit {
-            resultCache.removeValue(forKey: resultCacheOrder.removeFirst())
-        }
-        resultCacheOrder.append(key)
-        resultCache[key] = filtered
+        store(filtered, key: key)
         return filtered
     }
+
+    private func store(_ results: [Candidate], key: String) {
+        if resultCache.updateValue(results, forKey: key) != nil { return }
+        resultCacheOrder.append(key)
+        if resultCacheOrder.count > MeltypeConverter.resultCacheLimit {
+            resultCache.removeValue(forKey: resultCacheOrder.removeFirst())
+        }
+    }
+
+    /// 予測の要求の答えに入っているふつうの変換結果を、同じ読みのライブ変換に使い回すか (要件 167)。計測が、使い回さない動きと比べるときだけ false にする。
+    var sharesPredictionResults = true
+    /// 使い回す読みの長さの下限 (Core がライブ変換を始める長さと同じ)。
+    private static let sharedReadingLength = 4
 
     /// Zenzai の推論の始まりと終わりを、連携のブリッジへ伝える (文字は渡さない)。
     var onZenzaiInferring: ((Bool) -> Void)?
@@ -232,6 +238,19 @@ final class MeltypeConverter {
     /// 先読みは、最後の変換要求からこの時間 (秒) 以上たっているときだけ (入力の無いとき)。
     private static let zenzaiIdleSeconds = 1.5
 
+    /// 起動のあと、まだ 1 回も変換していなければ、辞書を読む最初の 1 回を先に済ませる (要件 167)。変換エンジンは最初の変換で辞書を読むので、
+    /// そのままだと最初のキーが待つ。1 回でも変換の要求が来ていれば何もしない (打っている途中の組版に触らない)。
+    /// Zenzai の設定に関係なく、Zenzai なしの要求だけをする (Zenzai の lattice を作らない。要件 061)。メインスレッドから呼ぶ。
+    func warmUpIfUnused() {
+        guard lastRequestAt == .distantPast else { return }
+        _ = predictions(for: "あ")
+        endComposition()
+        clearCaches()
+        predictionCandidates.removeAll()
+        // 利用者の変換ではないので、Zenzai の先読み (最後の要求から間が空くのを待つ) を遅らせない
+        lastRequestAt = .distantPast
+    }
+
     /// Zenzai の準備ができたあと、モデルの読み込み (数百 ms〜数秒、最初の 1 回) を、入力の無いときに先に済ませる。
     /// 読み込みはメインスレッドで起きる (KanaKanjiConverter はスレッドセーフではない) ので、最初のキーの変換で起きると、そのキーが待たされる。
     /// 1 回だけ、最後の変換から zenzaiIdleSeconds 以上あいているときに、ほかのセッションに触れない既定のセッションで 1 語を要求する。
@@ -249,11 +268,20 @@ final class MeltypeConverter {
         noteZenzaiRequest(from: start)
     }
 
-    /// Zenzai を使った 1 回の要求の安全弁。モデルを読み込めなかった (azooKey は黙って Zenzai なしの変換に落ちる) か、
-    /// 1 キーの変換が遅いことが続いたら、このプロセスでは Zenzai を使わない (IME を起動し直すと戻る)。
+    /// 遅さで休んでいる Zenzai を、待たずに戻す (入力メニューから)。利用者が選んだので、休む長さの段も最初からにする。
+    /// 読み込めなかったとき・休んでいないときは何もしない (false)。戻したあとの最初の要求は、requestCandidates が組版を捨ててから出す (要件 061)。
+    @discardableResult
+    func resumeZenzaiNow() -> Bool {
+        guard let zenzai, zenzai.resumeFromSlow() else { return false }
+        zenzaiOverload = ZenzaiOverloadGuard()
+        return true
+    }
+
+    /// Zenzai を使った 1 回の要求の安全弁。モデルを読み込めなかったとき (azooKey は黙って Zenzai なしの変換に落ちる) は、このプロセスでは
+    /// Zenzai を使わない (IME を起動し直すと戻る)。1 キーの変換が遅いことが続いたときは、しばらく休ませて自動で戻す (要件 164)。
     private func noteZenzaiRequest(from start: Date) {
         guard let zenzai else { return }
-        let end = Date()
+        let seconds = Date().timeIntervalSince(start)
         // 読み込みに失敗すると、azooKey は zenzStatus に理由を足す ("load <URL>    <理由>")。成功のときは足さない。
         // これは azooKey の内部の文字列 (空白 4 つ) に頼った判定で、公開された API ではない。
         // azooKey の版 (Package.swift の revision) を上げたときは、azooKey の KanaKanjiConverter.swift の zenzStatus の組み立て ("load <URL>    <理由>" の行) を見て、今も合うか確かめること。
@@ -264,23 +292,10 @@ final class MeltypeConverter {
         // 最初の 1 回はモデルの読み込み (数百 ms〜数秒、1 回だけ) を含むので、遅さの数には入れない
         guard zenzaiWarmedUp else {
             zenzaiWarmedUp = true
-            zenzaiLastEnd = end
             return
         }
-        if let last = zenzaiLastEnd, start.timeIntervalSince(last) > Self.zenzaiSameKeyGap {
-            // 新しいキー。前のキーが遅くなかったら、連続を切る
-            if !zenzaiKeyIsSlow { zenzaiSlowStreak = 0 }
-            zenzaiKeyTotal = 0
-            zenzaiKeyIsSlow = false
-        }
-        zenzaiKeyTotal += end.timeIntervalSince(start)
-        zenzaiLastEnd = end
-        if zenzaiKeyTotal > Self.zenzaiSlowSeconds, !zenzaiKeyIsSlow {
-            zenzaiKeyIsSlow = true
-            zenzaiSlowStreak += 1
-            if zenzaiSlowStreak >= Self.zenzaiSlowStreakLimit {
-                zenzai.suspend(reason: "変換が遅いため一時的に OFF")
-            }
+        if let pause = zenzaiOverload.note(key: Self.keySerial, seconds: seconds) {
+            zenzai.suspend(reason: "変換が遅いため一時的に OFF", resumeAfter: pause)
         }
     }
 
@@ -338,11 +353,14 @@ final class MeltypeConverter {
         var composing = ComposingText()
         composing.insertAtCursorPosition(hiragana, inputStyle: .direct)
         let results = requestCandidates(composing, reading: hiragana, context: context, rightContext: rightContext)
-        let count = hiragana.count
-        // 入力 (ひらがな) をすべて使った候補だけ (.direct で入れたので、入力の文字数 = ひらがなの文字数)
-        let filtered = results.mainResults.filter { $0.composingCount == .inputCount(count) || $0.composingCount == .surfaceCount(count) }
+        let filtered = Self.wholeResults(results, count: hiragana.count)
         remember(filtered, for: hiragana)
         return filtered
+    }
+
+    /// 入力 (ひらがな) をすべて使った候補だけ (.direct で入れたので、入力の文字数 = ひらがなの文字数)
+    private static func wholeResults(_ results: ConversionResult, count: Int) -> [Candidate] {
+        results.mainResults.filter { $0.composingCount == .inputCount(count) || $0.composingCount == .surfaceCount(count) }
     }
 
     /// azooKey の学習データ (メモリ上と学習のファイル) をすべて消す (メインスレッドから呼ぶ)。azooKey 側のユーザー辞書は消さない。
@@ -423,6 +441,14 @@ final class MeltypeConverter {
         var composing = ComposingText()
         composing.insertAtCursorPosition(hiragana, inputStyle: .direct)
         let results = requestCandidates(composing, reading: hiragana, context: nil, prediction: true)
+        // Core は 1 キーのうちに、同じ読みを予測 → ライブ変換の順で頼む。azooKey は予測 (.manualMix) を mainResults に混ぜないので、Zenzai を使わないときは、
+        // ここの変換結果を覚えておいて 2 回目の要求を省く (要件 167)。Zenzai を使うときは答えが違うので使わない (鍵も別)。
+        // 次の 2 つは除く。差分変換の答えが、それまでの打ち方で変わるため (要件 167 の査読で見つかった。どちらも第一候補は同じ):
+        // 数字の入った読み (1234 の 3 番目以降) と、3 文字までの読み (「にも」と打って消し、「にい」と打ったときの 13 番目以降)。
+        // Core のライブ変換は 4 文字からなので、短い読みを除いても、省ける要求はほとんど減らない。
+        if sharesPredictionResults, !zenzaiActive, hiragana.count >= Self.sharedReadingLength, !hiragana.contains(where: \.isNumber) {
+            store(Self.wholeResults(results, count: hiragana.count), key: hiragana)
+        }
         var seen = Set<String>()
         var list: [String] = []
         var candidates: [String: Candidate] = [:]

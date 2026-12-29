@@ -97,6 +97,7 @@ internal static class MacSettingsCatalog
         [nameof(Settings.Prediction)] = "ひらがなを数文字打つと、続きの候補 (ユーザー辞書・変換エンジン・過去に確定した語) を変換ボックスの下に出します。Tab で候補に入り、Enter で確定します。英語と判定した語には出しません。",
         [nameof(Settings.DictionarySuggest)] = "選び直した変換 (漢字・カタカナ・英字を含む語) を数え、同じ読みと語を何度も確定したら、入力メニューに「辞書に登録」の提案を出します。数えるのは読みと語と回数だけで、前後の文章は保存しません。",
         [nameof(Settings.CustomRomajiTable)] = "データフォルダー (~/Library/Application Support/Meltype) の dictionaries/romaji.tsv に、1 行 1 定義で「入力(英字)[タブ]出力(かな)」を書くと (例: ry[タブ]らい)、変換ボックスのかな変換で標準の綴りより優先します (最長一致。キーが全部揃ったときだけ置換。標準の綴りで先に読み終わるキー、たとえば ka があるのに kak だけ定義した場合は、キーボードで打つと ka が先に確定するので届きません)。入力は英字のほか、記号 ; : [ ] @ - , . / \u0027 ^ \\ もキーに使えます (記号入りのキーが揃ったときだけ表を優先)。表が無い・空・OFF のときは今までと同じです。英語かどうかの判定は、標準の綴りでは読めず表でだけ最後まで読める綴り (英単語として知られていない語) を日本語にするほかは表を使いません。書き方は GitHub の Meltype for Mac の docs/CUSTOM_ROMAJI.md にあります。",
+        [nameof(Settings.ShowCandidateMeanings)] = "変換中に候補を選ぶと、その意味をウィクショナリー日本語版から候補の一覧の横にすぐ出します (日本語の意味が無い語は JMdict の英訳: 橋 → bridge)。英訳・全角・半角の注釈はこの設定にかかわらず表示します。同音異義語を選ぶときの手がかりに。",
     };
 
     /// <summary>画面に常に出す 1 行の要約 (Mac の画面だけ。全文の説明は「詳しく」の中)。全項目に書く (テストが確かめる)。</summary>
@@ -119,6 +120,7 @@ internal static class MacSettingsCatalog
         [nameof(Settings.AutoCorrectAfterCommit)] = "英語とも日本語とも読める語を、次の語で文脈が分かったら確定し直します。",
         [nameof(Settings.CorrectTypos)] = "Space・Enter で変換・確定するときに、ローマ字と英単語の打ち間違いを直します。",
         [nameof(Settings.LaughterAfterKana)] = "1 文字のかなの後ろの w を、英単語にせず笑いの w にします。",
+        [nameof(Settings.ProperNounAutoCase)] = "小文字で打った英語の固有名詞を正しい大文字・小文字に整えます。",
         [nameof(Settings.TokMode)] = "変換中の ← → ↓ などのキー操作を、ATOK と同じにします。",
         [nameof(Settings.TabConversion)] = "入力中の Tab で、Space と同じく変換を始めます (OFF のときは確定して Tab を渡す)。",
         [nameof(Settings.TabGridCandidates)] = "変換中の Tab で、候補を 5 列の格子に広げて見渡せるようにします。",
@@ -140,7 +142,7 @@ internal static class MacSettingsCatalog
         [nameof(Settings.CalculatorCandidates)] = "計算式を打って変換すると、計算の結果を候補に出します。",
         [nameof(Settings.ConsonantAbbreviations)] = "子音だけの略入力から、変換の候補を出します。",
         [nameof(Settings.ClipboardCandidates)] = "「くりっぷぼーど」「ぺーすと」を変換すると、クリップボードの 1 行を候補に出します。",
-        [nameof(Settings.ShowCandidateMeanings)] = "変換中に候補で少し止まると、その意味を一覧の横に出します (橋・箸・端を選ぶ手がかりに)。",
+        [nameof(Settings.ShowCandidateMeanings)] = "変換中に候補を選ぶと、その意味を一覧の横にすぐ出します (橋・箸・端を選ぶ手がかりに)。",
         [nameof(Settings.DictionarySuggest)] = "選び直して確定した語を何度も使うと、ユーザー辞書への登録を入力メニューで提案します。",
         [nameof(Settings.DictionarySuggestThreshold)] = "同じ読みと語をこの回数確定したら、登録を提案します。",
         [nameof(Settings.FileLog)] = "不具合を調べるためのログを meltype.log に書きます。",
@@ -161,6 +163,7 @@ internal static class MacSettingsCatalog
         [nameof(Settings.AutoCorrectAfterCommit)] = "i → 胃 と確定したあとに want → I want",
         [nameof(Settings.CorrectTypos)] = "onegaishimsu → お願いします、teh → the",
         [nameof(Settings.LaughterAfterKana)] = "なるほどnew → なるほどねw",
+        [nameof(Settings.ProperNounAutoCase)] = "iphone → iPhone、github → GitHub",
         [nameof(Settings.EscStepsBack)] = "漢字 → ひらがな → 打ったローマ字 → 消す",
         [nameof(Settings.AlphanumericKeyStartsAsTyped)] = "hello F10 → hello、続けて F10 → HELLO → Hello",
         [nameof(Settings.TypeDigitsAfterConversion)] = "zu Space 1 → 図1、hyou Space 10 → 表10",
@@ -243,6 +246,9 @@ internal static class MacSettingsCatalog
         Bool(nameof(Settings.LaughterAfterKana), "かな + w を笑い (ねw・さw) にする",
             "ね・さ などの 1 文字のかなの後ろの w を、英単語 (new・saw) にせず笑いの w にします (なるほどnew → なるほどねw)。英単語の new や saw を打つ人は OFF のままにしてください。",
             DetectionGroup, s => s.LaughterAfterKana, (s, v) => s.LaughterAfterKana = v),
+        Bool(nameof(Settings.ProperNounAutoCase), "固有名詞の大文字を自動で整える",
+            "すべて小文字で打った英語の固有名詞 (iphone・github・macos など、2 文字目以降に大文字を含む語) を、正しい大文字・小文字の形 (iPhone・GitHub・macOS) に自動で整えます。自分で大文字を混ぜて打った語、ドメイン・識別子の一部 (github.com)、引用符やバッククォートの中、URL やパスは変えません。F9 / F10 で英字にしたときは打ったままが優先されます。既定は OFF です。",
+            DetectionGroup, s => s.ProperNounAutoCase, (s, v) => s.ProperNounAutoCase = v),
 
         Bool(nameof(Settings.TokMode), "ATOK スタイルのキー操作",
             "変換中のキー操作を ATOK と同じにします。← で文節を縮め、→ で文節を伸ばす (区切りを前 / うしろへ)。↓ で選んでいる文節までを確定 (部分確定)。Shift+← → で文節を移り、Ctrl+← → で先頭 / 最後の文節へ。次の候補は Space、前の候補は ↑。変換前の入力中は、Shift+↓ で先頭の 1 音だけを確定します (1 音確定)。OFF のときは、今までどおり ← → で文節を選び、↓ で次の候補、Shift+← → で区切りを変えます (Shift+↓ も ↓ と同じ)。",

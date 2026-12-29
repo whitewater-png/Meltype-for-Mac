@@ -77,6 +77,7 @@ jobs:
         run: |
           python3 tools/test_update_cask.py
           python3 tools/test_upstream_watch.py
+          python3 tools/test_upstream_words.py
           python3 tools/test_eval_legacy_base.py
           python3 tools/test_eval_compare.py
           python3 tools/test_boundary_sweep.py
@@ -85,3 +86,4 @@ jobs:
           python3 tools/test_llm_correct_eval.py
           python3 tools/test_right_context_items.py
           python3 tools/test_check_mac_aot_trim.py
+          python3 tools/test_bench_compare.py

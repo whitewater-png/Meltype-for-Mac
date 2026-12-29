@@ -13,6 +13,16 @@ struct UpdateOffer {
     let sha256: String
     let size: Int64
     let releaseUrl: URL
+    let summary: String
+
+    init(version: String, downloadUrl: URL, sha256: String, size: Int64, releaseUrl: URL, summary: String = "") {
+        self.version = version
+        self.downloadUrl = downloadUrl
+        self.sha256 = sha256
+        self.size = size
+        self.releaseUrl = releaseUrl
+        self.summary = summary
+    }
 
     /// ダウンロード URL が、このリポジトリの Release の「そのタグ・そのファイル名」だけを指しているか (本体の判定を、受け取った側でもう一度確かめる)。
     /// 接頭辞だけだと `..` やパーセントエンコードで別のパスへ逃げられるので、パス全体を完全一致で見る。
@@ -31,6 +41,121 @@ struct UpdateOffer {
         if core.hasPrefix("v") || core.hasPrefix("V") { core.removeFirst() }
         if core.hasSuffix("-mac") { core.removeLast(4) }
         return core == version && !tag.contains("/")
+    }
+}
+
+/// 実行中の IME がどのように入れられたか (アプリ内更新の可否と案内文を決める純粋ロジック)。
+enum InstallOrigin: Equatable {
+    /// `~/Library/Input Methods/Meltype.app` から動いており、Homebrew 管理下ではない (zip / pkg 導入)。
+    case inPlace
+    /// Homebrew Cask (`meltype-for-mac`) で入れられている。
+    case homebrew
+    /// 開発ビルドなど `~/Library/Input Methods/Meltype.app` 以外の場所から動いている。
+    case external
+
+    static let homebrewCaskrooms = [
+        "/opt/homebrew/Caskroom/meltype-for-mac",
+        "/usr/local/Caskroom/meltype-for-mac",
+    ]
+
+    /// 完全な純粋関数 (ファイルシステムに触れない)。
+    /// 過去に brew install した Caskroom のバージョンディレクトリが残っている場合は、バージョン一致を問わず
+    /// Homebrew 側の管理と競合しないよう安全側に `.homebrew` と判定する。
+    static func detect(
+        bundlePath: String,
+        resolvedBundlePath: String,
+        resolvedExpectedPath: String,
+        hasCaskEntries: (String) -> Bool
+    ) -> InstallOrigin {
+        if resolvedBundlePath.contains("/Caskroom/meltype-for-mac/") || bundlePath.contains("/Caskroom/meltype-for-mac/") {
+            return .homebrew
+        }
+        guard resolvedBundlePath == resolvedExpectedPath else { return .external }
+        if homebrewCaskrooms.contains(where: hasCaskEntries) {
+            return .homebrew
+        }
+        return .inPlace
+    }
+
+    /// Caskroom 配下に隠しファイル (.DS_Store / .metadata 等) 以外のインストール済みバージョンディレクトリが 1 つ以上あるか。
+    static func hasInstalledCaskDirectory(at path: String) -> Bool {
+        let fm = FileManager.default
+        guard let entries = try? fm.contentsOfDirectory(atPath: path) else { return false }
+        for entry in entries {
+            if entry.hasPrefix(".") { continue }
+            var isDir: ObjCBool = false
+            let full = (path as NSString).appendingPathComponent(entry)
+            if fm.fileExists(atPath: full, isDirectory: &isDir), isDir.boolValue {
+                return true
+            }
+        }
+        return false
+    }
+}
+
+/// 更新ダイアログと通知の文面・ボタンを組み立てる純粋ロジック (`--self-test` 対象)。
+struct UpdatePrompt: Equatable {
+    let text: String
+    let buttons: [String]
+    let defaultButton: String
+    let allowsInPlaceUpdate: Bool
+
+    static let homebrewCommand = "brew upgrade --cask meltype-for-mac"
+
+    static func build(offer: UpdateOffer, currentVersion: String, origin: InstallOrigin) -> UpdatePrompt {
+        var text = "Meltype の新しい版 (v\(offer.version)) があります。今は v\(currentVersion) です。"
+        let summary = sanitizeSummary(offer.summary)
+        if !summary.isEmpty {
+            text += "\n\n主な変更点:\n\(summary)"
+        }
+        text += "\n\n"
+        switch origin {
+        case .inPlace:
+            text += "「更新する」を押すと、GitHub からダウンロードし、SHA-256 を確かめ、ダウンロードした Meltype.app の隔離属性 (Gatekeeper の確認) を外してから入れ替えます。入れ替えたあと、次にキーを打ったときから新しい版になります。"
+            return UpdatePrompt(text: text, buttons: ["あとで", "詳細", "更新する"], defaultButton: "更新する", allowsInPlaceUpdate: true)
+        case .homebrew:
+            text += "この Meltype は Homebrew で入れているため、ここからは更新しません。ターミナルで次を実行して更新してください。\n\n\(homebrewCommand)"
+            return UpdatePrompt(text: text, buttons: ["あとで", "詳細"], defaultButton: "詳細", allowsInPlaceUpdate: false)
+        case .external:
+            text += "この Meltype は ~/Library/Input Methods の外から動いているので、ここからは更新できません。「詳細」でリリースページを開いて、手で入れ替えてください。"
+            return UpdatePrompt(text: text, buttons: ["あとで", "詳細"], defaultButton: "詳細", allowsInPlaceUpdate: false)
+        }
+    }
+
+    static func notificationBody(origin: InstallOrigin) -> String {
+        switch origin {
+        case .homebrew:
+            return "ターミナルで \(homebrewCommand) を実行して更新できます。"
+        case .inPlace, .external:
+            return "メニューバーの入力メニューの「新しい版があります…」から更新できます。"
+        }
+    }
+
+    /// Swift 側でも二重防御として制御文字・Bidi 制御文字・行区切り文字を取り除き、10 行・600 文字以内に収める。
+    static func sanitizeSummary(_ raw: String) -> String {
+        let filtered = String(raw.unicodeScalars.filter { scalar in
+            let v = scalar.value
+            if v == 0x0A { return true }
+            if v < 0x20 || (v >= 0x7F && v <= 0x9F) { return false }
+            if v == 0x061C || v == 0x200E || v == 0x200F || v == 0x2028 || v == 0x2029 || v == 0xFEFF { return false }
+            if (0x202A...0x202E).contains(v) || (0x2066...0x2069).contains(v) { return false }
+            return true
+        }).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !filtered.isEmpty else { return "" }
+        let rawLines = filtered.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        var truncated = rawLines.count > 10
+        var joined = (truncated ? Array(rawLines.prefix(10)) : rawLines).joined(separator: "\n")
+        if joined.count > 600 {
+            joined = String(joined.prefix(599)).trimmingCharacters(in: .whitespacesAndNewlines)
+            truncated = true
+        }
+        if truncated && !joined.hasSuffix("…") {
+            if joined.count >= 600 {
+                joined = String(joined.prefix(599)).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            return joined.isEmpty ? "" : joined + "…"
+        }
+        return joined
     }
 }
 
@@ -256,7 +381,7 @@ final class UpdateManager {
         settings.notifiedVersion = offer.version
         saveSettings(settings)
         let title = "Meltype の新しい版があります (v\(offer.version))"
-        let body = "メニューバーの入力メニューの「新しい版があります…」から更新できます。"
+        let body = UpdatePrompt.notificationBody(origin: installOrigin)
         let center = UNUserNotificationCenter.current()
         center.getNotificationSettings { notificationSettings in
             switch notificationSettings.authorizationStatus {
@@ -294,12 +419,18 @@ final class UpdateManager {
 
     // ---- 更新の案内と実行 ----
 
-    /// 実行中の IME が、入れ替え先 (~/Library/Input Methods/Meltype.app) にあるものか。
-    /// 開発中のビルド (build/ や別の場所) から動いているときは、入れ替えても今動いているものは変わらないので、更新ボタンを出さない。
-    private var canUpdateInPlace: Bool {
-        let expected = (NSHomeDirectory() as NSString).appendingPathComponent("Library/Input Methods/Meltype.app")
+    /// 実行中の IME がどこから入ったものか (通常導入 / Homebrew / 開発ビルドなどの外部)。
+    private var installOrigin: InstallOrigin {
         let actual = Bundle.main.bundlePath
-        return URL(fileURLWithPath: actual).resolvingSymlinksInPath().path == URL(fileURLWithPath: expected).resolvingSymlinksInPath().path
+        let resolved = URL(fileURLWithPath: actual).resolvingSymlinksInPath().path
+        let expected = (NSHomeDirectory() as NSString).appendingPathComponent("Library/Input Methods/Meltype.app")
+        let resolvedExpected = URL(fileURLWithPath: expected).resolvingSymlinksInPath().path
+        return InstallOrigin.detect(
+            bundlePath: actual,
+            resolvedBundlePath: resolved,
+            resolvedExpectedPath: resolvedExpected,
+            hasCaskEntries: InstallOrigin.hasInstalledCaskDirectory(at:)
+        )
     }
 
     /// 入力メニューの「新しい版があります…」。確認のダイアログを出し、「更新する」のときだけ更新を始める。
@@ -307,32 +438,21 @@ final class UpdateManager {
     func promptUpdate() {
         guard let offer, !isUpdating else { return }
         isUpdating = true
-        let updatable = canUpdateInPlace
-        var text = "Meltype の新しい版 (v\(offer.version)) があります。今は v\(currentVersion) です。\n\n"
-        let buttons: String
-        let defaultButton: String
-        if updatable {
-            text += "「更新する」を押すと、GitHub からダウンロードし、SHA-256 を確かめ、ダウンロードした Meltype.app の隔離属性 (Gatekeeper の確認) を外してから入れ替えます。入れ替えたあと、次にキーを打ったときから新しい版になります。"
-            buttons = "{\"あとで\", \"詳細\", \"更新する\"}"
-            defaultButton = "更新する"
-        } else {
-            text += "この Meltype は ~/Library/Input Methods の外から動いているので、ここからは更新できません。「詳細」でリリースページを開いて、手で入れ替えてください。"
-            buttons = "{\"あとで\", \"詳細\"}"
-            defaultButton = "詳細"
-        }
+        let prompt = UpdatePrompt.build(offer: offer, currentVersion: currentVersion, origin: installOrigin)
+        let buttonsLiteral = "{" + prompt.buttons.map { "\"\($0)\"" }.joined(separator: ", ") + "}"
         Self.runOsascript([
             "-e", "on run argv",
-            "-e", "set answer to display dialog (item 1 of argv) with title \"Meltype の更新\" buttons \(buttons) default button \"\(defaultButton)\" cancel button \"あとで\" giving up after 300",
+            "-e", "set answer to display dialog (item 1 of argv) with title \"Meltype の更新\" buttons \(buttonsLiteral) default button \"\(prompt.defaultButton)\" cancel button \"あとで\" giving up after 300",
             "-e", "return button returned of answer",
             "-e", "end run",
-            "--", text,
+            "--", prompt.text,
         ]) { [weak self] status, output in
             guard let self else { return }
             self.isUpdating = false
             // 時間切れ (output が空)・「あとで」・失敗は、何もしない (メニューの項目は残る)
             guard status == 0 else { return }
             switch output {
-            case "更新する" where updatable: self.performUpdate(offer)
+            case "更新する" where prompt.allowsInPlaceUpdate: self.performUpdate(offer)
             case "詳細": NSWorkspace.shared.open(offer.releaseUrl)
             default: break
             }
