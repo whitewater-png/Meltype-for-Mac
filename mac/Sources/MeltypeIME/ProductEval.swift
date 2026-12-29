@@ -128,6 +128,13 @@ enum ProductEval {
             return false
         }
         _ = core.setApp(session, bundleIdentifier: "com.apple.TextEdit")
+        // 要件 164: 1 打鍵で操作の番号が 1 進む (進まないと、続けて打ったキーが 1 キーに見えて、遅さの休みが働かない)
+        let serial = MeltypeConverter.keySerial
+        _ = press(core, session, vk: vkEscape, character: 0x1B)
+        guard MeltypeConverter.keySerial == serial + 1 else {
+            print("1 打鍵で操作の番号が 1 進みませんでした (\(MeltypeConverter.keySerial - serial))")
+            return false
+        }
         _ = MeltypeConverter.shared.clauses(for: "きょうはいいてんき", context: nil)   // ウォームアップ
         MeltypeConverter.shared.endComposition()
         print("# summary 製品の経路 (Core + azooKey + Zenzai ON)。条件 \(condition)\(condition == "d" ? " (学習 \(learnTimes) 回)" : "")")
@@ -141,11 +148,12 @@ enum ProductEval {
         //   off: 計測の口の Zenzai の設定を OFF にしてすぐ / off-end: OFF にしたあと組版を終えてから / none: 止めない (対照)。
         // --repro-second (要件 061): 2 回目の要求。result = 結果の要求 (rawMainResults、既定) / predict = 予測の要求 (predictions) /
         //   key = 製品の 1 キーと同じ順番 (予測 → ライブ変換 (clauses)) / append = 読みを 1 文字 (あ) 足した結果の要求。
-        // suspend はプロセスが終わるまで戻らないので、--row で 1 行ずつ別のプロセスで流す (表全体を流すと、2 行目からは 1 回目も Zenzai なしになる)
+        //   cycle (要件 164): 止めて 2 回目の要求 → 戻して 2 回目の要求、を 3 回繰り返す (休みから自動・手動で戻るときと同じ順番)。
+        // suspend は (cycle でなければ) 戻さないので、--row で 1 行ずつ別のプロセスで流す (表全体を流すと、2 行目からは 1 回目も Zenzai なしになる)
         if let mode = value(arguments, "--repro-suspend") {
             let second = value(arguments, "--repro-second") ?? "result"
-            guard ["none", "suspend", "suspend-end", "off", "off-end"].contains(mode), ["result", "predict", "key", "append"].contains(second) else {
-                print("--repro-suspend は none / suspend / suspend-end / off / off-end、--repro-second は result / predict / key / append です")
+            guard ["none", "suspend", "suspend-end", "off", "off-end", "cycle"].contains(mode), ["result", "predict", "key", "append"].contains(second) else {
+                print("--repro-suspend は none / suspend / suspend-end / off / off-end / cycle、--repro-second は result / predict / key / append です")
                 return false
             }
             let converter = MeltypeConverter.shared
@@ -157,15 +165,28 @@ enum ProductEval {
                 if mode.hasSuffix("-end") { converter.endComposition() }
                 let before = converter.measurementEndCompositionCount
                 fflush(stdout)
-                let answer: String
-                switch second {
-                case "predict": answer = converter.predictions(for: row.reading).first ?? ""
-                case "key":
-                    _ = converter.predictions(for: row.reading)
-                    answer = converter.clauses(for: row.reading, context: nil).map(\.text).joined()
-                case "append": answer = converter.rawMainResults(for: row.reading + "あ").first?.text ?? ""
-                default: answer = converter.rawMainResults(for: row.reading).first?.text ?? ""
+                func request() -> String {
+                    switch second {
+                    case "predict": return converter.predictions(for: row.reading).first ?? ""
+                    case "key":
+                        _ = converter.predictions(for: row.reading)
+                        return converter.clauses(for: row.reading, context: nil).map(\.text).joined()
+                    case "append": return converter.rawMainResults(for: row.reading + "あ").first?.text ?? ""
+                    default: return converter.rawMainResults(for: row.reading).first?.text ?? ""
+                    }
                 }
+                if mode == "cycle" {
+                    for _ in 0..<3 {
+                        zenzai.suspend(reason: "計測で止めた (切り分け)")
+                        _ = request()
+                        guard converter.resumeZenzaiNow() else {
+                            print("# repro \(row.id) 戻せませんでした")
+                            return false
+                        }
+                        _ = request()
+                    }
+                }
+                let answer = request()
                 print("# repro \(row.id) 2 回目 (\(mode)・\(second)、usable=\(zenzai.isUsable)、設定=\(ProductEval.zenzaiSetting ? "ON" : "OFF")、2 回目の間に組版を捨てた回数 \(converter.measurementEndCompositionCount - before)): \(answer)")
                 converter.endComposition()
             }
@@ -175,6 +196,19 @@ enum ProductEval {
         for word in registerAll {
             let reason = core.addUserWord(session, reading: word.reading, word: word.word)
             print("# register \(word.reading)=\(word.word): \(reason ?? "登録した")")
+        }
+
+        // 要件 166: 1 語を学習してすぐ、自分に終了の合図 (SIGTERM) を送る。学習がファイルに残るかは、呼んだ側 (tools/check-learning-exit.sh) が見る
+        if arguments.contains("--exit-after-learn"), let word = rows.first?.words.first {
+            print("# exit-after-learn data=\(dataDirectory.path)")
+            print("# learn \(learn(core: core, session: session, reading: word.reading, word: word.word)) \(word.reading)=\(word.word)")
+            print("# before-signal conversions=\(FileManager.default.fileExists(atPath: dataDirectory.appendingPathComponent("conversions.json").path))")
+            fflush(stdout)
+            if !arguments.contains("--no-flush") { LearningFlush.start() }
+            kill(getpid(), SIGTERM)
+            RunLoop.main.run(until: Date().addingTimeInterval(5))
+            print("# 終了の合図で終わりませんでした")
+            return false
         }
 
         for row in rows {

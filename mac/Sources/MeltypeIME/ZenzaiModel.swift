@@ -64,8 +64,13 @@ final class ZenzaiModel {
     private(set) var isReady = false
     /// 取得 (または既にあるファイルの検査) をしている。同時に 2 つは走らせない。
     private(set) var isBusy = false
-    /// 動かしたが遅い・読み込めなかったので、このプロセスでは使わない (IME を起動し直すと戻る)。
-    private(set) var isSuspended = false
+    /// 止めている理由。遅い (slow) ときは時間がたつか入力メニューから戻る。読み込めなかった (loadFailed) ときは、IME を起動し直すまで戻さない。
+    enum Suspension { case slow, loadFailed }
+    private(set) var suspension: Suspension?
+    /// 動かしたが遅い・読み込めなかったので、今は使わない。
+    var isSuspended: Bool { suspension != nil }
+    /// 遅さで休んでいるとき、自動で戻す予約 (要件 164)。メインスレッドだけ。
+    private var resumeItem: DispatchWorkItem?
     /// 設定が ON のあいだに 1 度試した。失敗しても、設定を OFF → ON にし直すまで、取り直さない (通信を繰り返さない)。
     private var attempted = false
     private var timer: Timer?
@@ -82,7 +87,7 @@ final class ZenzaiModel {
     private var generation = 0
     private var downloadTask: URLSessionDownloadTask?
     private var currentPart: URL?
-    /// このプロセスで止めたときの状態 (suspend)。OFF → ON にし直したとき、状態ファイルに書き戻すのに使う。
+    /// 止めたときの状態 (suspend)。戻したら nil。OFF → ON にし直したとき、状態ファイルに書き戻すのに使う。
     private var suspendedStatus: ZenzaiStatus?
     /// 状態ファイルの今の state (書いたもの。まだ書いていなければ、最初に 1 回だけファイルから読む)。メインスレッドだけ。
     private var knownState: ZenzaiStatus.State?
@@ -207,8 +212,8 @@ final class ZenzaiModel {
             return
         }
         if isReady {
-            // OFF にしていたあとに ON へ戻した。準備はできているので、状態の表示だけ戻す
-            if currentState() == .off { writeStatus(suspendedStatus ?? ZenzaiStatus(state: .ready)) }
+            // OFF にしていたあとに ON へ戻した。準備はできているので、状態の表示だけ戻す (休みから戻したときに書けず、slow のまま残った表示も直す)
+            if currentState() == .off || (currentState() == .slow && !isSuspended) { writeStatus(suspendedStatus ?? ZenzaiStatus(state: .ready)) }
             return
         }
         guard !isBusy, !attempted else { return }
@@ -395,18 +400,41 @@ final class ZenzaiModel {
         }
     }
 
-    // ---- このプロセスだけ止める ----
+    // ---- 止める・戻す ----
 
-    /// モデルの読み込みに失敗した・遅いので、この IME のプロセスでは使わない (設定は変えない。IME を起動し直すと戻る)。メインスレッド。
-    /// loadFailed は「読み込めなかった」、slow は「遅い」。設定タブの文が変わる。
-    func suspend(reason: String, loadFailed: Bool = false) {
-        guard !isSuspended else { return }
-        isSuspended = true
-        Self.logger.error("Zenzai をこのプロセスでは使いません: \(reason, privacy: .public)")
+    /// 今は使わないことにする (設定は変えない)。メインスレッド。
+    /// loadFailed (読み込めなかった) は、待っても直らないので IME を起動し直すまで戻さない。遅さで休んでいる間に分かったら、こちらに替える。
+    /// 遅いとき (loadFailed でない) は、resumeAfter 秒たつと自動で戻す (nil なら自動では戻さない)。設定タブの文も分ける。
+    func suspend(reason: String, loadFailed: Bool = false, resumeAfter: TimeInterval? = nil) {
+        guard suspension == nil || (loadFailed && suspension == .slow) else { return }
+        suspension = loadFailed ? .loadFailed : .slow
+        resumeItem?.cancel()
+        resumeItem = nil
+        if !loadFailed, let resumeAfter {
+            let item = DispatchWorkItem { [weak self] in self?.resumeFromSlow() }
+            resumeItem = item
+            DispatchQueue.main.asyncAfter(deadline: .now() + resumeAfter, execute: item)
+        }
+        Self.logger.error("Zenzai を止めます: \(reason, privacy: .public) (自動で戻すまで \(self.resumeItem == nil ? "なし" : "\(Int(resumeAfter ?? 0)) 秒", privacy: .public))")
         let status = ZenzaiStatus(state: loadFailed ? .loadFailed : .slow, error: reason)
         suspendedStatus = status
         writeStatus(status)
         onChange?()
+    }
+
+    /// 遅さで休んでいたのを戻す (時間がたったとき・入力メニューから)。読み込めなかったとき (loadFailed) は戻さない。戻したら true。メインスレッド。
+    @discardableResult
+    func resumeFromSlow() -> Bool {
+        guard suspension == .slow else { return false }
+        resumeItem?.cancel()
+        resumeItem = nil
+        suspension = nil
+        suspendedStatus = nil
+        Self.logger.info("休ませていた Zenzai を戻します")
+        // 休んでいる間に設定が OFF になっていれば、表示は「OFF」のまま (次に ON にしたとき、poll が ready を書く)
+        if currentState() == .slow { writeStatus(ZenzaiStatus(state: .ready)) }
+        onChange?()
+        return true
     }
 
     // ---- 状態ファイル (zenzai.json) ----

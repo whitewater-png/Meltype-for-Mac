@@ -70,8 +70,8 @@ internal static class NameCompound121Tests
             ("hostnamesdesu", "hostnamesです"),
             // 非目標 (ローマ字で最後まで読める語は辞書に足しても直らない。今の確定を固定する)
             ("basenamewo", "ばせなめを"), ("sitenamewo", "してなめを"),
-            // 非目標 (複数形 + ha は names + ha が なめしゃ と読める。査読 1 周目)
-            ("basenamesha", "ばせなめしゃ"),
+            // 複数形 + ha は、要件 121 では直せず ばせなめしゃ に固定していた。要件 175 で分かれるようになった
+            ("basenamesha", "basenamesは"),
         })
         {
             var (_, committed) = Typed(typed);

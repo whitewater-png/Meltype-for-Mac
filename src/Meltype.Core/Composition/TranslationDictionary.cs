@@ -126,12 +126,21 @@ public sealed class TranslationDictionary
 /// </summary>
 public sealed class TranslationHistory
 {
-    private readonly string? _path;
+    // 保存 (要件 166)。共有のものだけ、少し待ってまとめる
+    private readonly Config.DeferredSave _save;
     private readonly Dictionary<string, Dictionary<string, int>> _counts = new(StringComparer.Ordinal);
     private readonly object _gate = new();
 
     // パスごとの共有インスタンス (LanguageMemory と同じ理由: 全消去をメモリ上にも効かせるため)。
     private static readonly Dictionary<string, TranslationHistory> Shared_ = new(StringComparer.Ordinal);
+
+    /// <summary>共有しているものの、まとめている保存を今すべて書く (<see cref="LearningData.Flush"/>)。</summary>
+    internal static void FlushShared()
+    {
+        TranslationHistory[] all;
+        lock (Shared_) all = [.. Shared_.Values];
+        foreach (var item in all) item.Flush();
+    }
 
     /// <summary>同じパスなら同じインスタンスを返す (プロセス内で共有)。path が null なら共有せず毎回新しく作る。</summary>
     public static TranslationHistory Shared(string? path)
@@ -140,14 +149,22 @@ public sealed class TranslationHistory
         lock (Shared_)
         {
             var key = Path.GetFullPath(path);
-            if (!Shared_.TryGetValue(key, out var history)) Shared_[key] = history = new TranslationHistory(path);
+            if (!Shared_.TryGetValue(key, out var history))
+            {
+                Shared_[key] = history = new TranslationHistory(path, Config.DeferredSave.SharedDelayMs);
+                AppDomain.CurrentDomain.ProcessExit += (_, _) => history.Flush();
+            }
             return history;
         }
     }
 
-    public TranslationHistory(string? path)
+    public TranslationHistory(string? path) : this(path, 0) { }
+
+    /// <summary>saveDelayMs は、覚えたことをまとめて書くまでの時間 (0 なら覚えるたびに書く)。</summary>
+    internal TranslationHistory(string? path, int saveDelayMs)
     {
-        _path = path;
+        _save = new Config.DeferredSave(path, _gate, () => JsonSerializer.Serialize(_counts, Config.LearningJsonContext.Default.TranslationCounts),
+            "英訳の学習データを保存できませんでした") { DelayMs = saveDelayMs };
         if (path is null || !File.Exists(path)) return;
         try
         {
@@ -190,8 +207,9 @@ public sealed class TranslationHistory
         {
             if (!_counts.TryGetValue(reading, out var words)) _counts[reading] = words = new(StringComparer.Ordinal);
             words[word] = words.GetValueOrDefault(word) + 1;
-            Save();
+            _save.Mark();
         }
+        _save.Schedule();
     }
 
     /// <summary><see cref="Remember"/> と同じ。返した動作を呼ぶと、その 1 回分の回数だけを戻す (要件 073。0 になった項目は消す)。</summary>
@@ -205,8 +223,9 @@ public sealed class TranslationHistory
                 if (!_counts.TryGetValue(reading, out var words) || !words.TryGetValue(word, out var count)) return;
                 if (count <= 1) words.Remove(word); else words[word] = count - 1;
                 if (words.Count == 0) _counts.Remove(reading);
-                Save();
+                _save.Mark();
             }
+            _save.Schedule();
         };
     }
 
@@ -219,23 +238,11 @@ public sealed class TranslationHistory
         lock (_gate)
         {
             _counts.Clear();
-            return Save();
+            _save.Mark();
         }
+        return _save.Flush();
     }
 
-    // 書けたら true。書けなかった・保存を止めているときは false (ほとんどの呼び出しは戻り値を使わない)。
-    private bool Save()
-    {
-        if (_path is null) return true;
-        try
-        {
-            Config.SafeFile.WriteAllText(_path, JsonSerializer.Serialize(_counts, Config.LearningJsonContext.Default.TranslationCounts));
-            return !Config.SafeFile.IsBlocked(_path);
-        }
-        catch (Exception ex)
-        {
-            Diagnostics.Log.Warn($"英訳の学習データを保存できませんでした: {ex.Message}");
-            return false;
-        }
-    }
+    /// <summary>まとめている保存があれば今書く (入力欄を離れるとき・終了時)。</summary>
+    internal void Flush() => _save.Flush();
 }
