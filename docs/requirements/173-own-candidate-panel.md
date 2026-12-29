@@ -185,7 +185,7 @@ Core の場所は `src/Meltype.Core/Composition/CompositionController.cs`。
 - [x] `git diff --stat <base> -- src eval dictionaries` が空。`AbiVersion` は 13 のまま。
 - [x] `mac/build.sh --no-install` が通り、自分のソースの警告が増えない。`tools/check-mac-aot-settings.py` が通る。
 - [x] Core のテスト全件通過、`tools/eval-compare.sh` の broken 0。
-- [ ] 実装者とは別の査読員の指摘が無い。OFF の経路が今と同じ呼び出し順であることを、差分で確かめてもらう。
+- [x] 実装者とは別の査読員の指摘が無い (3 周目)。OFF の経路が今と同じ呼び出し順であることを、差分で確かめてもらう。
 
 ### 第 2 段
 - [ ] self-test: `#fff`・`#30b0e8`・`#30b0e880` は色になり、`#ffff1`・`#xyz`・`#`・`fff`・文の中の色は色にならない。
@@ -291,4 +291,4 @@ Core の場所は `src/Meltype.Core/Composition/CompositionController.cs`。
   - 直した後の確かめ: `Meltype --self-test` 524/524 (群「自前の候補一覧」56 件)、`MeltypeDictionary --self-test` 449/449 (`MELTYPE_DATA_DIR` に空の一時フォルダーを渡したとき。渡さないと 318 件)、`mac/build.sh --no-install`・AOT の確認が通る、警告の数は前と同じ、`src`・`eval`・`dictionaries` の差分は無し (Core のテストと eval は流し直していない)。
 - 2026-12-29 査読 2 周目: 止める 0・直す 1・任意 1。
   - 1 周目の直しで入った後退: 画面の境目ちょうどにある幅 0 の行 (キャレット) で、一覧が隣の画面に出た。行の真ん中がある画面を先に選ぶ形に直した。self-test の総当たりに幅 0 の行を足し、直す前に 2 件が落ちる (1,953 通り) ことを確かめた。
-  - この直しの後の再査読はしていない。
+- 2026-12-29 査読 3 周目: 止める 0・直す 0・任意 1 (記録の更新だけ)。査読員が自分の位置の総当たり (幅 0・1・300 の行、画面 4 枚と 2 枚) を流し直し、はみ出す・行を覆う・行から離れる・横にずれる はどれも 0 件。最後の版で `mac/build.sh --no-install`・自己テスト (524・449)・AOT の確認が通る。
