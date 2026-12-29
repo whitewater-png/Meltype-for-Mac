@@ -142,11 +142,15 @@ final class AnnotationPanel {
         host.orderFrontRegardless()
     }
 
+    /// 0.3 秒の見張りを始めるか。自前の候補一覧 (要件 173) は、隠すときに自分でこのパネルも消すので要らない。
+    static func shouldWatch(ownList: Bool) -> Bool { !ownList }
+
     /// 出せなかったときは隠して、理由を返す。
+    /// ownList: 自前の候補一覧の枠とレベル。nil なら macOS の候補ウィンドウを探す (今の窓)。
     @discardableResult
-    func show(_ text: String) -> ShowResult {
+    func show(_ text: String, ownList: (frame: NSRect, level: NSWindow.Level)? = nil) -> ShowResult {
         guard !text.isEmpty else { hide(); return .empty }
-        guard let host = Self.candidateWindow() else { hide(); return .noCandidateWindow }
+        guard let host = ownList ?? Self.candidateWindow().map({ (frame: $0.frame, level: $0.level) }) else { hide(); return .noCandidateWindow }
         label.stringValue = text
         let textSize = label.sizeThatFits(NSSize(width: Self.maxWidth - Self.padding * 2, height: .greatestFiniteMagnitude))
         let textHeight = min(ceil(textSize.height), maxTextHeight)
@@ -173,8 +177,14 @@ final class AnnotationPanel {
         panel.setFrame(NSRect(origin: NSPoint(x: x, y: y), size: size), display: true)
         panel.invalidateShadow()
         fader.show(panel)
-        hostFrame = frame
-        startWatching()
+        if Self.shouldWatch(ownList: ownList != nil) {
+            hostFrame = frame
+            startWatching()
+        } else {
+            watchTimer?.invalidate()
+            watchTimer = nil
+            hostFrame = nil
+        }
         // 意味のパネルは少し遅れて候補ウィンドウの横に出るので、「もしかして」の案内が重なっていれば置き直す。
         SuggestionHint.misspelling.reposition()
         return .shown

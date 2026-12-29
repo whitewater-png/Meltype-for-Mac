@@ -451,6 +451,23 @@ public static unsafe class Exports
         }
     }
 
+    /// <summary>
+    /// 自前の候補一覧をホイールで回して、見えている 1 行目が top になったことを知らせる。以後の数字キーは、見えている番号で選ぶ (要件 178)。
+    /// 関数を足しただけなので、ABI 版数は上げていない (古い本体には無い。無ければ Swift は meltype_set_candidate_list_top を呼ぶ)。
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_scroll_candidate_list")]
+    public static void ScrollCandidateList(IntPtr handle, int top)
+    {
+        try
+        {
+            if (handle != IntPtr.Zero && GCHandle.FromIntPtr(handle).Target is MeltypeSession session) session.ScrollCandidateList(top);
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log.Warn($"候補の一覧を回した知らせに失敗しました: {ex.Message}");
+        }
+    }
+
     /// <summary>予測候補をクリックで選んで確定する。</summary>
     [UnmanagedCallersOnly(EntryPoint = "meltype_select_prediction")]
     public static byte* SelectPrediction(IntPtr handle, int index) => Run(handle, session => session.SelectPrediction(index));
