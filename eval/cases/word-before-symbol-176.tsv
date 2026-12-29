@@ -1,0 +1,17 @@
+# 本家 (meltype/Meltype) の #3657 (2026-12-28) に報告された誤判定の形で、この fork では起きないものを守る行。期待は今の Mac 版 Core の出力 (今も当たる行)。
+# 本家では、記号 (, ! ? -) の後ろに英単語があると、記号の前の みて・あれ・それ が英字 (mite・are・sore。どれも英単語の綴り) のまま残った。
+# 逆向きに、前が英語 (hello) のときは、記号も前の語も英字のまま確定することも守る。
+# 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打った結果を測る。実機の記録ではない。漢字の形 (見て) は測れない。
+# 出典の docs/voice/<日付>.md は、ブランチ voice/<日付> にある (main には無い)。
+# カテゴリ: 要件 176 (docs/requirements/176-word-before-symbol-guard.md)
+mite,linuxdayo	みて、linuxだよ	full	本家 #3657 (本家では mite、linuxだよ。docs/voice/2026-12-29.md 候補 2)
+mite!linuxdayo	みて！linuxだよ	full	本家 #3657 (記号が ! の形。docs/voice/2026-12-29.md 候補 2)
+mite?linuxdayo	みて？linuxだよ	full	本家 #3657 (記号が ? の形。docs/voice/2026-12-29.md 候補 2)
+mite-linuxdayo	みてーlinuxだよ	full	本家 #3657 (記号が ー の形。docs/voice/2026-12-29.md 候補 2)
+are!linuxdayo	あれ！linuxだよ	full	本家 #3657 (前の語が あれ の形。docs/voice/2026-12-29.md 候補 2)
+sore?linuxdayo	それ？linuxだよ	full	本家 #3657 (前の語が それ の形。docs/voice/2026-12-29.md 候補 2)
+kore,linuxdayo	これ、linuxだよ	full	本家 #3657 (本家でも起きないと報告。docs/voice/2026-12-29.md 候補 2)
+mite,pythondayo	みて、pythonだよ	full	要件 176 (作例: 後ろが別の英単語)
+mite,linux	みて、linux	full	要件 176 (作例: 後ろに日本語が続かない形)
+hello,world	hello,world	full	要件 176 (作例: 前が英語なら、記号も前の語も英字のまま)
+hello,linuxdayo	hello,linuxだよ	full	要件 176 (作例: 前が英語なら、記号も前の語も英字のまま)

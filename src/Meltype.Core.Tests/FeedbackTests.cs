@@ -1652,6 +1652,33 @@ internal static class RomajiTypoTests
     }
 
     [Test]
+    public static void Req176_WordBeforeSymbolAndEnglish_StaysKana()
+    {
+        // 本家 #3657 (2026-12-28): mite,linuxdayo が mite、linuxだよ になる (期待 見て、Linuxだよ) という報告。この fork では今も起きない (判定ロジック・辞書は変えていない)。
+        // 記号の後ろに英単語があっても、記号の前の日本語 (英単語と同じ綴りの みて・あれ・それ) はかなのまま確定し、前が英語なら英字のまま確定することを守る。
+        // 漢字の形 (見て) は測れない。正解表: eval/cases/word-before-symbol-176.tsv。
+        foreach (var (typed, expected) in new[]
+        {
+            ("mite,linuxdayo", "みて、linuxだよ"),
+            ("mite!linuxdayo", "みて！linuxだよ"),
+            ("mite?linuxdayo", "みて？linuxだよ"),
+            ("mite-linuxdayo", "みてーlinuxだよ"),
+            ("are!linuxdayo", "あれ！linuxだよ"),
+            ("sore?linuxdayo", "それ？linuxだよ"),
+            ("kore,linuxdayo", "これ、linuxだよ"),
+            ("mite,pythondayo", "みて、pythonだよ"),
+            ("mite,linux", "みて、linux"),
+            ("hello,world", "hello,world"),
+            ("hello,linuxdayo", "hello,linuxだよ"),
+        })
+        {
+            var k = new CompositionTests.Keyboard();
+            k.Type(typed + "\n");
+            Assert.Equal(expected, k.Host.Document, typed);
+        }
+    }
+
+    [Test]
     public static void Req025_Upstream1122Shapes_StayKanaOrEnglish()
     {
         // 本家 #2206・#2208・#2205 (2026-11-22): setteisiteirundakedo が 設定していrunだけど、mainkannsuu が マイン関数 になり、
