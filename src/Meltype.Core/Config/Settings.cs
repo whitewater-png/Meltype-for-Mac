@@ -215,7 +215,7 @@ public sealed class Settings
     public bool ContinueAfterConversion { get; set; }
 
     [Category("1. 全般"), DisplayName("変換直後の数字は入力として打つ"),
-     Description("Space や Tab で変換した直後に打った数字を、候補の番号ではなく、そのまま数字として入力します。例: zu Space 1 → 図1、hyou Space 3 → 表3、hyou Space 10 → 表10、denwa wa 03-1234-5678。OFF のときは、変換した直後から数字キーで候補を選びます (Space の直後の 2 で 2 番の候補)。ON にすると、Space の直後の数字では候補を選べなくなります。候補を動かした後 (↓・もう一度 Space・PageDown・← →) と、確定した文字の再変換では、数字キーで候補を選んで確定できます。")]
+     Description("Space や Tab で変換した直後に打った数字を、候補の番号ではなく、そのまま数字として入力します。例: zu Space 1 → 図1、hyou Space 3 → 表3、hyou Space 10 → 表10、denwa wa 03-1234-5678。OFF のときは、変換した直後から数字キーで候補を選びます (Space の直後の 2 で 2 番の候補)。ON にすると、Space の直後の数字では候補を選べなくなります。候補を動かした後 (↓・もう一度 Space・PageDown・← →) と、確定した文字の再変換 (選んで Shift+Space、確定直後の F6) では、数字キーで候補を選んで確定できます。")]
     public bool TypeDigitsAfterConversion { get; set; }
 
     [Category("1. 全般"), DisplayName("Shift+Enter で確定して改行"),

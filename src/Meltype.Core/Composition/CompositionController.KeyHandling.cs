@@ -263,6 +263,7 @@ public sealed partial class CompositionController
         {
             if (_converting) EndConversionForNewInput();
             DropToggleBoxUnlessContinued();
+            _typedAfterReconvert = true;
             _text.AppendKana(key.Raw, key.Kana);
             return;
         }
@@ -273,6 +274,7 @@ public sealed partial class CompositionController
             // ContinueAfterConversion が ON なら、確定せずに、今の候補のまま固定して続きを未変換の文節にする。
             if (_converting) EndConversionForNewInput();
             DropToggleBoxUnlessContinued();
+            _typedAfterReconvert = true;
             _text.Append(ch);
             return;
         }
@@ -341,6 +343,7 @@ public sealed partial class CompositionController
         ResetPrediction();
         _precedingUnknown = false;
         _reconvertOriginal = null;
+        _typedAfterReconvert = false;
         _reconvertRomaji = false;
         _firstSoundCommitted = false;
         _tabStartedConversion = false;
@@ -404,8 +407,8 @@ public sealed partial class CompositionController
             case 0x30 when !shift && !_reconvertRomaji:
                 return false;
             // 設定が ON なら、変換した直後 (候補をまだ動かしていない) の数字は入力として打つ。候補を動かした後は、番号で選べる。
-            // (選んだ文字の Shift+Space と、確定した直後の F6 の再変換では、読みを打っていないので、最初から番号で選べる。要件 177)
-            case var typed when VirtualKeys.IsDigit(typed) && !shift && !_candidatesMoved && !_reconvertRomaji && _reconvertOriginal is null && _options.TypeDigitsAfterConversion():
+            // (選んだ文字の Shift+Space と、確定した直後の F6 の再変換では、読みを打っていないので、最初から番号で選べる。そのあとに読みを打ち足したら、ふつうの変換と同じ。要件 177)
+            case var typed when VirtualKeys.IsDigit(typed) && !shift && !_candidatesMoved && !_reconvertRomaji && (_reconvertOriginal is null || _typedAfterReconvert) && _options.TypeDigitsAfterConversion():
                 return false;
             // 変換するかなの無い引数 (cat x 2) のすぐ後の数字は、候補の番号ではなく次の引数。候補を動かした後は、番号で選べる (要件 139)
             case var next when VirtualKeys.IsDigit(next) && !_candidatesMoved && ContinuesWithSpace:
