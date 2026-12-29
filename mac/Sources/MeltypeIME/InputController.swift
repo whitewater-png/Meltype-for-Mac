@@ -59,6 +59,8 @@ final class MeltypeInputController: IMKInputController {
     }
 
     deinit {
+        meaningWorkItem?.cancel()
+        meaningWorkItem = nil
         SuggestionPanel.shared.hide(ifOwner: ObjectIdentifier(self))
         NativeCore.shared.destroySession(session)
     }
@@ -148,6 +150,7 @@ final class MeltypeInputController: IMKInputController {
         // 本体 (学習・提案・ログ) にも何も渡さず、周りの文字 (surroundingText) も読まない。未確定の文字が残っていれば先に確定する。
         // 注意: この判定はシステム全体の状態なので、ほかのアプリが秘匿入力を付けたままにしていると、そのあいだ Meltype はどこでも素通しになる。
         if IsSecureEventInputEnabled() {
+            meaningKey = nil
             CompanionBridge.shared.emitSecureInput()
             if hasMarkedText { apply(NativeCore.shared.commit(session), to: client) }
             return false
@@ -418,9 +421,23 @@ final class MeltypeInputController: IMKInputController {
 
     override func menu() -> NSMenu! {
         let menu = NSMenu()
+        // 今の状態 (要件 164)。知らせるだけの行は action を付けないので押せない
+        let zenzai = InputMenuStatus.zenzai(enabled: NativeCore.shared.zenzaiEnabled, suspension: ZenzaiModel.shared.suspension,
+                                            ready: ZenzaiModel.shared.isReady, busy: ZenzaiModel.shared.isBusy)
+        let status = InputMenuStatus.lines(zenzai: zenzai, learningPaused: NativeCore.shared.learningPaused)
+        for line in status {
+            let action: Selector?
+            switch line.action {
+            case .none: action = nil
+            case .resumeZenzai: action = #selector(resumeZenzai(_:))
+            case .resumeLearning: action = #selector(toggleLearningPause(_:))
+            }
+            menu.addItem(withTitle: line.title, action: action, keyEquivalent: "")
+        }
+        if !status.isEmpty { menu.addItem(.separator()) }
         // メニューを開いたとき、前の確認から 24 時間たっていれば裏で確認する (OFF のときは何もしない。メニューは待たせない)
         UpdateManager.shared.checkIfDue()
-        // 新しい版が見つかっていれば先頭に出す (選ぶと確認のダイアログ。自動では入れない)
+        // 新しい版が見つかっていれば上のほうに出す (選ぶと確認のダイアログ。自動では入れない)
         if let offer = UpdateManager.shared.offer {
             menu.addItem(withTitle: "新しい版があります (v\(offer.version))…", action: #selector(startUpdate(_:)), keyEquivalent: "")
             menu.addItem(.separator())
@@ -435,7 +452,12 @@ final class MeltypeInputController: IMKInputController {
         // 画面は別のアプリ「Meltype 辞書」で開く。ユーザー辞書・専門用語集の一覧・登録・編集・削除もそこで行う
         menu.addItem(withTitle: "設定・辞書…", action: #selector(openDictionaryManager(_:)), keyEquivalent: "")
         menu.addItem(withTitle: "選択中の文字をユーザー辞書に登録…", action: #selector(registerWord(_:)), keyEquivalent: "")
-        menu.addItem(withTitle: "辞書の登録提案の履歴を消去", action: #selector(clearSuggestions(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: "絵文字と記号…", action: #selector(openCharacterPalette(_:)), keyEquivalent: "")
+        if NativeCore.shared.supportsLearningPause {
+            let pauseToggle = menu.addItem(withTitle: "学習を一時停止", action: #selector(toggleLearningPause(_:)), keyEquivalent: "")
+            pauseToggle.state = NativeCore.shared.learningPaused ? .on : .off
+        }
+        menu.addItem(withTitle: "辞書の登録提案の履歴を消去…", action: #selector(clearSuggestions(_:)), keyEquivalent: "")
         menu.addItem(withTitle: "学習データをすべて消去…", action: #selector(clearLearningData(_:)), keyEquivalent: "")
         let updateToggle = menu.addItem(withTitle: "更新を確認する", action: #selector(toggleUpdateCheck(_:)), keyEquivalent: "")
         updateToggle.state = UpdateManager.shared.isEnabled ? .on : .off
@@ -456,6 +478,21 @@ final class MeltypeInputController: IMKInputController {
             NSApp.activate(ignoringOtherApps: true)
             failure.runModal()
         }
+    }
+
+    /// 遅さで休んでいる Zenzai を、待たずに戻す。
+    @objc private func resumeZenzai(_ sender: Any?) {
+        MeltypeConverter.shared.resumeZenzaiNow()
+    }
+
+    /// 「学習を一時停止」の ON/OFF。すべての入力欄に効く。保存しないので、Meltype を起動し直すと OFF に戻る。
+    @objc private func toggleLearningPause(_ sender: Any?) {
+        NativeCore.shared.setLearningPaused(!NativeCore.shared.learningPaused)
+    }
+
+    /// macOS の「絵文字と記号」(文字ビューア) を開く。
+    @objc private func openCharacterPalette(_ sender: Any?) {
+        NSApp.orderFrontCharacterPalette(nil)
     }
 
     @objc private func startUpdate(_ sender: Any?) {
@@ -519,8 +556,18 @@ final class MeltypeInputController: IMKInputController {
         )
     }
 
+    /// 登録提案の履歴を消す (確認あり)。
     @objc private func clearSuggestions(_ sender: Any?) {
         SuggestionPanel.shared.hide()
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "辞書の登録提案の履歴を消去しますか？"
+        alert.informativeText = "登録の提案と、提案のために数えた回数、「登録しない」にした記録を消します。元に戻せません。ユーザー辞書と変換の学習は消えません。"
+        // 取り消せない操作なので、Return で押される先頭のボタンはキャンセルにする。
+        alert.addButton(withTitle: "キャンセル")
+        alert.addButton(withTitle: "消去")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertSecondButtonReturn else { return }
         NativeCore.shared.clearSuggestions(session)
     }
 
@@ -595,8 +642,11 @@ final class MeltypeInputController: IMKInputController {
                 self.isRegisteringWord = false
                 guard let reading else { return }
                 // osascript のダイアログは、渡した文字の濁点を分けた形 (こ + U+3099) で返す (実機で確かめた)。登録の検証は合成した形だけを通すので、そろえてから登録する。
-                if let error = NativeCore.shared.addUserWord(self.session, reading: QuickAddWord.normalized(reading), word: QuickAddWord.normalized(word)) {
+                let registered = QuickAddWord.normalized(word)
+                if let error = NativeCore.shared.addUserWord(self.session, reading: QuickAddWord.normalized(reading), word: registered) {
                     self.showSelectionError(error)
+                } else if let client = self.client() as? IMKTextInput {
+                    SuggestionHint.shared.show(QuickAddWord.registeredMessage(word: registered), near: client)
                 }
             }
         }
@@ -809,7 +859,7 @@ final class MeltypeInputController: IMKInputController {
     }
 
     private func hideComposition(client: IMKTextInput) {
-        // 変換が終わったら、候補の意味の待ち (1.5 秒のタイマー・辞書の completion) を止め、出している意味のパネルも隠す (meaningKey の didSet)。
+        // 変換が終わったら、候補の意味の待ち (DispatchWorkItem・辞書の completion) を止め、出している意味のパネルも隠す (meaningKey の didSet)。
         // 別の入力欄の候補ウィンドウに前の語の意味が出る・同じ語を再変換したときに待たずに出る、を防ぐ (R55 推奨 1。deactivateServer も commitComposition でここを通る)。
         meaningKey = nil
         if hasMarkedText {
@@ -842,47 +892,62 @@ final class MeltypeInputController: IMKInputController {
         text.addAttributes(attributes, range: range)
     }
 
-    /// 候補で少し (1.5 秒) 止まったら、その候補の意味を候補ウィンドウの横の自前のパネルに出す (Windows 版と同じ)。
-    /// 書き換えるたびに世代を進めて隠す (待っているタイマー・辞書の completion も止まる)。
-    private var meaningKey: String? {
+    /// 候補を選んだ直後 (AnnotationContent.showDelay) に、注釈 (view.notes) と意味を候補ウィンドウの横の自前のパネルに出す。
+    /// 書き換えるたびに世代を進め、待ち中の DispatchWorkItem を取り消し、前候補の古いパネルをすぐ隠す (O20)。
+    private var meaningKey: AnnotationContent.CacheKey? {
         didSet {
             meaningGeneration &+= 1
+            meaningWorkItem?.cancel()
+            meaningWorkItem = nil
             AnnotationPanel.shared.hide()
         }
     }
+    /// 待ち中の意味パネル表示タスク (候補移動・確定・フォーカス喪失時に cancel() で確実に止める)。
+    private var meaningWorkItem: DispatchWorkItem?
     /// meaningKey を書くたびに進める番号。タイマーと辞書の completion はこれで比べる。確定 (nil) → 同じ語の再変換で key が
-    /// 同じに戻っても、確定前に仕掛けたタイマーが 1.5 秒を待たずに意味を出さないため (R56 任意 2)。
+    /// 同じに戻っても、確定前に仕掛けたタスクが意味を出さないため (R56 任意 2)。
     private var meaningGeneration = 0
 
     private func scheduleMeaning(_ view: CompositionView) {
+        let note = AnnotationContent.selectedNote(in: view)
+        let meaning = AnnotationContent.normalized(view.meaning)
         // Core の意味が無く、選んでいる候補が英字の語なら、macOS の辞書で引く (端末内・通信なし)。
-        let word = view.meaning == nil && view.candidates.indices.contains(view.selectedIndex) ? view.candidates[view.selectedIndex] : nil
+        let word = meaning == nil && view.candidates.indices.contains(view.selectedIndex) ? view.candidates[view.selectedIndex] : nil
         let dictionaryWord = word.flatMap { CandidateDictionary.isLookupWord($0) ? $0 : nil }
-        let key = view.meaning.map { "\(view.selectedIndex):\($0)" } ?? dictionaryWord.map { "\(view.selectedIndex):dict:\($0)" }
+        let key = AnnotationContent.cacheKey(selectedIndex: view.selectedIndex, note: note, meaning: meaning, dictionaryWord: dictionaryWord)
         guard key != meaningKey else { return }
         meaningKey = key
         guard key != nil else { return }
         let generation = meaningGeneration
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+        let item = DispatchWorkItem { [weak self] in
+            guard let self, self.meaningGeneration == generation else { return }
+            self.meaningWorkItem = nil
             // 可視なのは格子か 1 列のどちらか 1 つ。切り替えで隠れたら意味を出さない (可視ウィンドウを基準にする)。
-            guard let self, self.meaningGeneration == generation, self.visibleCandidatesWindow() != nil else { return }
-            if let meaning = view.meaning {
-                self.presentMeaning(meaning)
-            } else if let dictionaryWord {
-                // 辞書は別のキューで引く。戻ってきたとき候補が変わっていなければ (meaningGeneration が同じ) 出す。
+            guard self.visibleCandidatesWindow() != nil else { return }
+            if let initialText = AnnotationContent.compose(note: note, meaning: meaning) {
+                self.presentMeaning(initialText)
+            }
+            if let dictionaryWord {
+                // 辞書は別のキューで引く。戻ってきたとき候補が変わっていなければ (meaningGeneration が同じ) 注釈と合わせて出す。
                 CandidateDictionary.lookup(dictionaryWord) { [weak self] summary in
                     guard let self, self.meaningGeneration == generation, let summary,
-                          self.visibleCandidatesWindow() != nil else { return }
-                    self.presentMeaning(summary)
+                          self.visibleCandidatesWindow() != nil,
+                          let combined = AnnotationContent.compose(note: note, meaning: summary) else { return }
+                    self.presentMeaning(combined)
                 }
             }
         }
+        meaningWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + AnnotationContent.showDelay, execute: item)
     }
 
     /// 候補の意味を、候補ウィンドウの横の自前のパネルに出す。IMKCandidates.showAnnotation は macOS 26 で注釈の窓が作られず
     /// 何も出ない (実機のトレースで確認) ので使わない。入力モード (「あ」) の表示もやめた。語・意味はログに書かない。
     private func presentMeaning(_ text: String) {
-        guard !IsSecureEventInputEnabled() else { return }
+        guard !IsSecureEventInputEnabled() else {
+            AnnotationPanel.shared.hide()
+            return
+        }
         switch AnnotationPanel.shared.show(text) {
         case .shown: break
         case .empty: Self.trace("意味のパネル: 文字が空")

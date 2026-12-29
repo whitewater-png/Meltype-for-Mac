@@ -75,16 +75,13 @@ final class MeltypeConverter {
 
     /// Zenzai の推論の上限。実験 (docs/ZENZAI_EXPERIMENT_2026-10.md) で 3 で頭打ち (5 でも増えない) だった。
     private static let zenzaiInferenceLimit = 3
-    /// 1 キーの変換 (予測・ライブ変換・文節候補の呼び出しの合計) がこの時間を超えるのが、連続この回数になったら、このプロセスでは Zenzai を使わない。
-    private static let zenzaiSlowSeconds = 0.3
-    private static let zenzaiSlowStreakLimit = 3
-    /// 前の呼び出しの終わりから、この時間以内に始まった呼び出しは、同じキーのものとして数える (Core は 1 キーのうちに続けて呼ぶ)。
-    private static let zenzaiSameKeyGap = 0.1
     private var zenzaiWarmedUp = false
-    private var zenzaiLastEnd: Date?
-    private var zenzaiKeyTotal = 0.0
-    private var zenzaiKeyIsSlow = false
-    private var zenzaiSlowStreak = 0
+    /// 利用者の操作 (キー・候補のクリックなど) の番号。操作ごとに NativeCore が進める。1 回の操作の中の変換の時間を合わせて数えるために使う (要件 164)。
+    /// 番号だけを static に置くのは、ここを触っても変換エンジン (shared) を作らないようにするため。メインスレッドだけ。
+    private(set) static var keySerial = 0
+    static func noteKeyStart() { keySerial &+= 1 }
+    /// 遅い変換が続いたら、しばらく休ませる (要件 164)。
+    private var zenzaiOverload = ZenzaiOverloadGuard()
 
     /// 辞書・学習データの場所と、差分変換を使うかを指定して作る (ベンチが従来・新の 2 つを比べるのに使う。通常は shared)。
     init(dictionaryURL: URL, emojiDictionaryURL: URL, memoryDirectory directory: URL, incremental: Bool,
@@ -249,11 +246,20 @@ final class MeltypeConverter {
         noteZenzaiRequest(from: start)
     }
 
-    /// Zenzai を使った 1 回の要求の安全弁。モデルを読み込めなかった (azooKey は黙って Zenzai なしの変換に落ちる) か、
-    /// 1 キーの変換が遅いことが続いたら、このプロセスでは Zenzai を使わない (IME を起動し直すと戻る)。
+    /// 遅さで休んでいる Zenzai を、待たずに戻す (入力メニューから)。利用者が選んだので、休む長さの段も最初からにする。
+    /// 読み込めなかったとき・休んでいないときは何もしない (false)。戻したあとの最初の要求は、requestCandidates が組版を捨ててから出す (要件 061)。
+    @discardableResult
+    func resumeZenzaiNow() -> Bool {
+        guard let zenzai, zenzai.resumeFromSlow() else { return false }
+        zenzaiOverload = ZenzaiOverloadGuard()
+        return true
+    }
+
+    /// Zenzai を使った 1 回の要求の安全弁。モデルを読み込めなかったとき (azooKey は黙って Zenzai なしの変換に落ちる) は、このプロセスでは
+    /// Zenzai を使わない (IME を起動し直すと戻る)。1 キーの変換が遅いことが続いたときは、しばらく休ませて自動で戻す (要件 164)。
     private func noteZenzaiRequest(from start: Date) {
         guard let zenzai else { return }
-        let end = Date()
+        let seconds = Date().timeIntervalSince(start)
         // 読み込みに失敗すると、azooKey は zenzStatus に理由を足す ("load <URL>    <理由>")。成功のときは足さない。
         // これは azooKey の内部の文字列 (空白 4 つ) に頼った判定で、公開された API ではない。
         // azooKey の版 (Package.swift の revision) を上げたときは、azooKey の KanaKanjiConverter.swift の zenzStatus の組み立て ("load <URL>    <理由>" の行) を見て、今も合うか確かめること。
@@ -264,23 +270,10 @@ final class MeltypeConverter {
         // 最初の 1 回はモデルの読み込み (数百 ms〜数秒、1 回だけ) を含むので、遅さの数には入れない
         guard zenzaiWarmedUp else {
             zenzaiWarmedUp = true
-            zenzaiLastEnd = end
             return
         }
-        if let last = zenzaiLastEnd, start.timeIntervalSince(last) > Self.zenzaiSameKeyGap {
-            // 新しいキー。前のキーが遅くなかったら、連続を切る
-            if !zenzaiKeyIsSlow { zenzaiSlowStreak = 0 }
-            zenzaiKeyTotal = 0
-            zenzaiKeyIsSlow = false
-        }
-        zenzaiKeyTotal += end.timeIntervalSince(start)
-        zenzaiLastEnd = end
-        if zenzaiKeyTotal > Self.zenzaiSlowSeconds, !zenzaiKeyIsSlow {
-            zenzaiKeyIsSlow = true
-            zenzaiSlowStreak += 1
-            if zenzaiSlowStreak >= Self.zenzaiSlowStreakLimit {
-                zenzai.suspend(reason: "変換が遅いため一時的に OFF")
-            }
+        if let pause = zenzaiOverload.note(key: Self.keySerial, seconds: seconds) {
+            zenzai.suspend(reason: "変換が遅いため一時的に OFF", resumeAfter: pause)
         }
     }
 

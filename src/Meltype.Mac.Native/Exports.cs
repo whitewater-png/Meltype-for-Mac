@@ -192,6 +192,38 @@ public static unsafe class Exports
     }
 
     /// <summary>
+    /// 「学習を一時停止」が ON なら 1 (要件 164)。設定ではなく、このプロセスが動いている間だけの状態。起動したときは必ず 0。
+    /// 関数を足しただけで既存の関数は変えていないので、FFI の版数 (AbiVersion) は変えない。
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_get_learning_paused")]
+    public static int GetLearningPaused()
+    {
+        try
+        {
+            return LearningPause.IsOn ? 1 : 0;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>「学習を一時停止」を切り替える (0 以外で ON)。すべての入力欄にすぐ効く。ファイルには書かない。切り替えたら 1。</summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_set_learning_paused")]
+    public static int SetLearningPaused(int on)
+    {
+        try
+        {
+            LearningPause.IsOn = on != 0;
+            return 1;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>
     /// 学習データ (変換・登録提案・英語/日本語・英訳・ユーザーモデル) をすべて消す。ユーザー辞書と設定は消さない。
     /// メモリ上の共有インスタンスも空にする。全部消せたら 1、一部でも失敗したら 0 (失敗はログに残る)。
     /// </summary>
@@ -1208,7 +1240,7 @@ public static unsafe class Exports
 
     /// <summary>
     /// GitHub の最新 Release の JSON と今の版から、更新してよい新しい版かを判定する。
-    /// 更新できるなら「版・ダウンロード URL・SHA-256・サイズ・リリースページ」を改行でつないだ文字列 (meltype_free で解放)、無い・不正なら NULL。
+    /// 更新できるなら「版・ダウンロード URL・SHA-256・サイズ・リリースページ」と、要約があれば 6 行目以降に要約を改行でつないだ文字列 (meltype_free で解放)、無い・不正なら NULL。
     /// 通信は Swift 側が行う。ここは文字列を判定するだけ (UpdateCheck)。
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "meltype_update_evaluate")]
