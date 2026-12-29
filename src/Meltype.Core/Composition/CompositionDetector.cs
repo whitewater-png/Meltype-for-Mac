@@ -670,7 +670,7 @@ public sealed partial class CompositionDetector
                 var english = kanaInput
                     ? IsEnglishSpanKana(table.Raw(i, j), table.Kana(i, j), atEnd: j == n, BeforeScore(i), after, level, final)
                     : IsEnglishSpan(table.Raw(i, j) + (j == n ? pending : ""), atEnd: j == n, BeforeScore(i), after, startOfInput: i == 0, level, final, endsWord: symbolsAfter,
-                        unreadable: table.HasUnreadable(i, j) || EndsWithLoneSokuon(units, j), next: j < n ? units[j].Raw + (j + 1 == n ? pending : "") : null,
+                        unreadable: table.HasUnreadable(i, j) || EndsWithLoneSokuon(units, j) || EndsWithDBeforeDe(units, table, i, j), next: j < n ? units[j].Raw + (j + 1 == n ? pending : "") : null,
                         // 略語の形の語 (api) + の + 英単語 (apinoerror)。先に安い条件 (の・残りの長さ) を見てから文字列を作る (長い文で遅くしない)
                         noThenEnglish: j + 1 < n && !symbolsAfter && units[j].Raw == "no" && table.Length(j + 1, n, pending) >= 3 &&
                             IsSpelledAcronym(table.Raw(i, j).ToLowerInvariant()) && IsEnglishWordAfterNo(table.Raw(j + 1, n) + pending),
@@ -2714,6 +2714,40 @@ public sealed partial class CompositionDetector
     /// </summary>
     private static bool EndsWithLoneSokuon(IReadOnlyList<CompositionUnit> units, int end) =>
         end >= 2 && end < units.Count && units[end - 1] is { Kana: "っ", Raw.Length: 1 } && units[end - 2].Kana == "ん";
+
+    /// <summary>1 音が、名詞の後ろに付く助詞 (は・が・を・に・の・で・と・も) の形か。や は やめて などの語の頭に多いので入れない。</summary>
+    internal static bool EndsWithParticleKana(string kana) => kana is "は" or "が" or "を" or "に" or "の" or "で" or "と" or "も";
+
+    /// <summary>
+    /// 区間 [i, j) が、同梱の一覧の英単語 (4 文字以上) の最後の d で終わり、すぐ後ろが で・です か (tarried|desu、foamed|de。要件 175)。
+    /// d が後ろの de と合わさって っ に読まれるが、っで は日本語の語の途中にほとんど無いので、読めない英字を含む区間と同じに扱う。
+    /// </summary>
+    private bool EndsWithDBeforeDe(IReadOnlyList<CompositionUnit> units, SpanTable table, int i, int j) =>
+        j < units.Count && j - i >= 2 && units[j - 1] is { Kana: "っ", Raw: "d" } && units[j].Raw == "de" &&
+        (i == 0 || !char.IsAsciiLetter(units[i - 1].Raw[^1]) || EndsWithParticleKana(units[i - 1].Kana) && IsAfterCommonJapanese(units, i)) &&
+        table.Raw(i, j) is { Length: >= 4 } word && IsBundledEnglishWord(word) && !IsJapaneseReading(table.Kana(i, j - 1)) && !IsJapaneseReading(table.Kana(i, j + 1)) &&
+        !JapaneseRunsInto(units, i, j - 1);
+
+    /// <summary>i の前の、英字の並びの全体が、よく使う日本語か (きょうは|foamed)。語の途中の も (も|metedde = もめてっで) は違う。</summary>
+    private bool IsAfterCommonJapanese(IReadOnlyList<CompositionUnit> units, int i)
+    {
+        var start = i;
+        while (start > 0 && units[start - 1].Raw.Length > 0 && units[start - 1].Raw.All(c => char.IsAsciiLetterLower(c) || c == '-')) start--;
+        return IsInflectedJapanese(units, start, i);
+    }
+
+    /// <summary>i より前から始まり end で終わる、よく使う日本語があるか (つと|めて の つとめて)。英単語の前の助詞に見える 1 音 (と) が、語の途中のときに使う。</summary>
+    private bool JapaneseRunsInto(IReadOnlyList<CompositionUnit> units, int i, int end)
+    {
+        for (var k = i - 1; k >= 0 && units[k].Raw.Length > 0 && units[k].Raw.All(c => char.IsAsciiLetterLower(c) || c == '-'); k--)
+        {
+            if (IsInflectedJapanese(units, k, end)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>単位 [start, end) が、活用した形も含めて、よく使う日本語か (ながめて・はやびけ)。</summary>
+    internal bool IsInflectedJapanese(IReadOnlyList<CompositionUnit> units, int start, int end) => IsCommonJapanese?.Invoke(Raw(units, start, end)) == true;
 
     private static bool HasUnreadable(IReadOnlyList<CompositionUnit> units, int start, int end)
     {
