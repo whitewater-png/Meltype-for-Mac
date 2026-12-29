@@ -97,8 +97,10 @@ final class OwnCandidatePanel: NSPanel {
     func present(_ next: OwnCandidateList.State, place: Bool, line: NSRect?) {
         let changed = state != next
         if place {
-            let widest = next.candidates.reduce(CGFloat(0)) { widest, text in
-                max(widest, (text as NSString).size(withAttributes: [.font: GridCandidateView.font]).width)
+            let widest = next.candidates.indices.reduce(CGFloat(0)) { widest, index in
+                let text = next.candidates[index]
+                let tail = OwnCandidateList.tailWidth(noteWidth: OwnCandidateListView.noteWidth(next.note(index)), swatch: OwnCandidateList.color(text) != nil)
+                return max(widest, ceil((text as NSString).size(withAttributes: [.font: GridCandidateView.font]).width) + tail)
             }
             let size = OwnCandidateList.size(count: next.candidates.count, widestText: widest, predicting: next.predicting)
             let screens = NSScreen.screens.map { (frame: $0.frame, visibleFrame: $0.visibleFrame) }
@@ -170,6 +172,7 @@ final class OwnCandidatePanel: NSPanel {
 }
 
 /// 一覧の中身。座標は左上が原点。選んだ行は青系の角丸 + 白文字、マウスを乗せた行は薄く塗る (格子と同じ色)。
+/// 行の右に、注釈 (英訳・全角・半角) と、候補が #rrggbb などのときの色見本を出す (第 2 段。読み上げは候補の文字のまま)。
 /// VoiceOver には候補の一覧として、見えている行ごとの要素を返し、選択が動いたら読み上げる (格子と同じ)。
 private final class OwnCandidateListView: NSView {
     var onClick: ((Int) -> Void)?
@@ -184,6 +187,10 @@ private final class OwnCandidateListView: NSView {
 
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { false }
+
+    static func noteWidth(_ note: String?) -> CGFloat? {
+        note.map { ($0 as NSString).size(withAttributes: [.font: OwnCandidateList.noteFont]).width }
+    }
 
     func update(_ next: OwnCandidateList.State, announce: Bool) {
         state = next
@@ -215,6 +222,8 @@ private final class OwnCandidateListView: NSView {
         let lineHeight = ceil(font.ascender - font.descender + font.leading)
         let numberFont = GridCandidateView.numberFont
         let numberLineHeight = ceil(numberFont.ascender - numberFont.descender + numberFont.leading)
+        let noteFont = OwnCandidateList.noteFont
+        let noteLineHeight = ceil(noteFont.ascender - noteFont.descender + noteFont.leading)
         let contrast = PanelDisplayOptions.increaseContrast
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byTruncatingTail
@@ -243,13 +252,50 @@ private final class OwnCandidateListView: NSView {
                     attributes: [.font: numberFont,
                                  .foregroundColor: isSelected ? NSColor.white.withAlphaComponent(0.8) : PanelDisplayOptions.numberColor(increaseContrast: contrast)])
             }
-            (state.candidates[row.index] as NSString).draw(
-                with: NSRect(x: leading, y: rect.minY + (rect.height - lineHeight) / 2,
-                             width: max(0, rect.width - leading - 2), height: lineHeight),
+            let text = state.candidates[row.index]
+            let note = state.note(row.index)
+            let color = OwnCandidateList.color(text)
+            let layout = OwnCandidateList.rowLayout(rect, leading: leading, noteWidth: Self.noteWidth(note), swatch: color != nil)
+            (text as NSString).draw(
+                with: NSRect(x: layout.text.minX, y: rect.minY + (rect.height - lineHeight) / 2, width: layout.text.width, height: lineHeight),
                 options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
                 attributes: [.font: font, .paragraphStyle: paragraph,
                              .foregroundColor: isSelected ? NSColor.white : NSColor.labelColor])
+            if let note, let noteRect = layout.note {
+                (note as NSString).draw(
+                    with: NSRect(x: noteRect.minX, y: rect.minY + (rect.height - noteLineHeight) / 2, width: noteRect.width, height: noteLineHeight),
+                    options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
+                    attributes: [.font: noteFont, .paragraphStyle: paragraph,
+                                 .foregroundColor: isSelected ? NSColor.white.withAlphaComponent(0.8) : PanelDisplayOptions.numberColor(increaseContrast: contrast)])
+            }
+            if let color, let swatchRect = layout.swatch { drawSwatch(color, in: swatchRect, selected: isSelected) }
         }
+    }
+
+    /// 色見本。透ける色は市松の上に重ねる。白・黒・透明でも、ライトとダークのどちらでも形が分かるように縁を付ける。
+    private func drawSwatch(_ color: OwnCandidateList.RGBA, in rect: NSRect, selected: Bool) {
+        let shape = NSBezierPath(roundedRect: rect, xRadius: 3, yRadius: 3)
+        NSGraphicsContext.saveGraphicsState()
+        shape.addClip()
+        if color.alpha < 255 {
+            NSColor.white.setFill()
+            rect.fill()
+            NSColor(white: 0.75, alpha: 1).setFill()
+            let side = rect.height / 3
+            for row in 0..<3 {
+                for column in 0...Int(rect.width / side) where (row + column) % 2 == 0 {
+                    NSRect(x: rect.minX + CGFloat(column) * side, y: rect.minY + CGFloat(row) * side, width: side, height: side).fill()
+                }
+            }
+        }
+        NSColor(srgbRed: CGFloat(color.red) / 255, green: CGFloat(color.green) / 255, blue: CGFloat(color.blue) / 255,
+                alpha: CGFloat(color.alpha) / 255).setFill()
+        rect.fill(using: .sourceOver)
+        NSGraphicsContext.restoreGraphicsState()
+        (selected ? NSColor.white : PanelDisplayOptions.numberColor(increaseContrast: PanelDisplayOptions.increaseContrast)).setStroke()
+        let border = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 2.5, yRadius: 2.5)
+        border.lineWidth = 1
+        border.stroke()
     }
 
     // ---- マウス ----

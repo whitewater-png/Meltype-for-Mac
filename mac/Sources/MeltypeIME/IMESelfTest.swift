@@ -191,6 +191,46 @@ enum IMESelfTest {
         check(L.size(count: 50, widestText: 20, predicting: false).height == 9 * L.rowHeight + L.inset * 2, "高さは 9 行まで")
         check(L.size(count: 3, widestText: 2000, predicting: false).width == 400 && L.size(count: 3, widestText: 1, predicting: true).width == 80, "幅は 80〜400pt")
 
+        // 色見本 (第 2 段): 候補の文字そのものが #rgb・#rrggbb・#rrggbbaa のときだけ
+        check(L.color("#fff") == L.RGBA(red: 255, green: 255, blue: 255), "#fff は白")
+        check(L.color("#30b0e8") == L.RGBA(red: 0x30, green: 0xB0, blue: 0xE8) && L.color("#30B0E8") == L.color("#30b0e8"), "#30b0e8 (大文字も同じ)")
+        check(L.color("#30b0e880") == L.RGBA(red: 0x30, green: 0xB0, blue: 0xE8, alpha: 0x80), "#30b0e880 は透ける色")
+        for text in ["#ffff1", "#ffff", "#xyz", "#", "", "fff", "色は#fff", "#fff ", " #fff", "＃ｆｆｆ", "#ｆｆｆ", "#1", "#fffffffff", "#+12"] {
+            check(L.color(text) == nil, "色ではない: \(text)")
+        }
+
+        // 行の右の注釈 (第 2 段): 自前の一覧では行の中だけ、今の窓では横のパネルだけ
+        let noted = L.next(nil, predicting: false, candidates: ["日本語", "Japanese", "ＡＢＣ"], notes: [nil, "英訳", " "], clause: 0, selected: 0)
+        check(noted.note(0) == nil && noted.note(1) == "英訳" && noted.note(2) == nil && noted.note(3) == nil, "行の注釈は候補と同じ順。無い・空白・範囲の外は出さない")
+        check(L.scrolled(noted, by: 1).notes == noted.notes && L.clicked(noted, index: 1).notes == noted.notes, "ホイールとクリックで注釈は消えない")
+        check(AnnotationContent.panelNote("英訳", inRow: true) == nil && AnnotationContent.panelNote("英訳", inRow: false) == "英訳", "注釈は、自前の一覧なら行の中だけ、今の窓なら横のパネルだけ")
+        check(!L.needsPlacement(noted, predicting: false, candidates: noted.candidates, notes: noted.notes, clause: 0), "注釈が同じなら置き直さない")
+        check(L.needsPlacement(noted, predicting: false, candidates: noted.candidates, notes: [], clause: 0), "注釈が変われば (幅が変わるので) 置き直す")
+
+        // 行の中の置き場所: 候補の文字・注釈・色見本が重ならず、行からはみ出さない
+        check(L.tailWidth(noteWidth: nil, swatch: false) == 0, "注釈も色見本も無ければ、右に幅を取らない")
+        var badRows = 0
+        for width in [72, 120, 392] as [CGFloat] {
+            for note in [nil, 0, 22, 60, 500] as [CGFloat?] {
+                for swatch in [false, true] {
+                    for leading in [L.plainLeading, L.numberGutter] {
+                        let row = NSRect(x: 0, y: 44, width: width, height: L.rowHeight)
+                        let layout = L.rowLayout(row, leading: leading, noteWidth: note, swatch: swatch)
+                        let parts = [layout.text, layout.note, layout.swatch].compactMap { $0 }
+                        let ordered = zip(parts, parts.dropFirst()).allSatisfy { $0.maxX <= $1.minX || $0.width == 0 || $1.width == 0 }
+                        if !ordered || !parts.allSatisfy({ $0.width == 0 || row.contains($0) }) || (layout.swatch != nil) != swatch || (layout.note != nil) != (note != nil) { badRows += 1 }
+                    }
+                }
+            }
+        }
+        check(badRows == 0, "行の中で重ならず、はみ出さない (違い \(badRows))")
+        // 一覧の幅は、いちばん広い行の文字が切れない幅になる
+        for (text, note, swatch) in [(100, nil, false), (100, 22, false), (60, nil, true), (60, 22, true)] as [(CGFloat, CGFloat?, Bool)] {
+            let size = L.size(count: 3, widestText: text + L.tailWidth(noteWidth: note, swatch: swatch), predicting: false)
+            let row = NSRect(x: 0, y: 0, width: size.width - L.inset * 2, height: L.rowHeight)
+            check(L.rowLayout(row, leading: L.numberGutter, noteWidth: note, swatch: swatch).text.width >= text, "いちばん広い行の文字が切れない (注釈 \(note ?? 0)、色見本 \(swatch))")
+        }
+
         // 置き場所の総当たり: 画面 1 枚・2 枚目 (座標が負)・全画面 (見える範囲の外の行)、行の位置、1〜9 行
         let displays: [(frame: NSRect, visibleFrame: NSRect)] = [
             (NSRect(x: 0, y: 0, width: 2056, height: 1329), NSRect(x: 0, y: 42, width: 2056, height: 1248)),
