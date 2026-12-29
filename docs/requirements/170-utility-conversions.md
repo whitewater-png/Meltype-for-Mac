@@ -41,10 +41,12 @@ scope: core
 - [x] 独立した査読で、止める・直すの指摘が 0
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
-- [ ] TextEdit: `3nichigo` + Space を何度か → 3日後 の後ろに日付
+- [x] TextEdit: `3nichigo` + Space を何度か → 3日後 の後ろに日付
 - [ ] TextEdit: `raishuunokinnyoubi` + Space → 来週の金曜日 の後ろに日付
 - [ ] TextEdit: `uuid()` + Shift+Space → UUID、`uuid()` + Space → 打ったまま
 - [ ] TextEdit: `\alpha` + Shift+Space → α
+
+実機の結果 (2026-12-29、main 7baeaf88 の版): AI の画面操作 (テキストエディット、リョウさんのデータの写し、普段の設定)。`3nichigo` の候補の 5 番目から 1月1日(金) などの日付。`uuid()` + Shift+Space で UUID が 4 通り。`uuid()` + Space、来週の金曜日、`\alpha` は見ていない (来週の金曜日は、入力欄を通さない打ち比べで期待どおり)。
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - Enter か Space で確定する文字が変わる。

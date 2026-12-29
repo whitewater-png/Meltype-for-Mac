@@ -52,6 +52,8 @@ scope: dictionary   # 辞書・正解表・見比べる道具だけ。製品の�
 - [ ] TextEdit: `hashigodaka` + Space → 候補に 髙、`muzukasiihounosaitou` + Space → 齋藤・齊藤
 - [ ] TextEdit: `kakarichou`・`itchaku` など、ふだんの日本語が今までどおり
 
+実機の結果 (2026-12-29、main 7baeaf88 の版): AI の画面操作 (テキストエディット、リョウさんのデータの写し、普段の設定)。`isbnnobangou` → isbnの番号。ほかは、入力欄を通さない打ち比べで期待どおり (vtuberをみる・係長・一着、候補に 髙・齋藤・齊藤)。
+
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - 記録した一覧の中で、日本語の入力が 1 件でも英字に変わる。
 
