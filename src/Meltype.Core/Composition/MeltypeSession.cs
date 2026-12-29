@@ -709,6 +709,9 @@ public sealed class MeltypeSession
     /// </summary>
     public void SetCandidateListTop(int top) => _controller.SetCandidateListTop(top);
 
+    /// <summary>自前の候補一覧をホイールで回して、見えている 1 行目が top になった (要件 178)。以後の数字キーは、見えている番号で選ぶ。</summary>
+    public void ScrollCandidateList(int top) => _controller.ScrollCandidateList(top);
+
     /// <summary>候補ウィンドウで候補をクリックしたとき。</summary>
     public SessionResult SelectCandidate(int index) => Safely(() =>
     {
