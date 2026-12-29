@@ -849,5 +849,83 @@ enum IMESelfTest {
               && CompanionBridgeLogic.effectiveModeName(appKind: .disabled, currentMode: "jp", kanaInput: false, romanModeID: "roman") == "disabled"
               && CompanionBridgeLogic.effectiveModeName(appKind: .general, currentMode: "jp", kanaInput: true, romanModeID: "roman") == "kana",
               "実効モード名の分類")
+
+        // 要件 159 (P4・P6): 導入元の判別 (Homebrew / 通常 / 外部) と更新ダイアログ文面・パーサー
+        let home = "/Users/tester"
+        let inMethods = "\(home)/Library/Input Methods/Meltype.app"
+        check(InstallOrigin.detect(bundlePath: inMethods, resolvedBundlePath: inMethods, resolvedExpectedPath: inMethods, hasCaskEntries: { _ in false }) == .inPlace,
+              "Caskroom が無ければ通常導入 (.inPlace)")
+        check(InstallOrigin.detect(bundlePath: inMethods, resolvedBundlePath: inMethods, resolvedExpectedPath: inMethods, hasCaskEntries: { $0 == "/opt/homebrew/Caskroom/meltype-for-mac" }) == .homebrew,
+              "Apple Silicon の Caskroom に中身があれば Homebrew")
+        check(InstallOrigin.detect(bundlePath: inMethods, resolvedBundlePath: inMethods, resolvedExpectedPath: inMethods, hasCaskEntries: { $0 == "/usr/local/Caskroom/meltype-for-mac" }) == .homebrew,
+              "Intel の Caskroom に中身があれば Homebrew")
+        check(InstallOrigin.detect(bundlePath: inMethods, resolvedBundlePath: "/opt/homebrew/Caskroom/meltype-for-mac/1.5.0/Meltype-mac/Meltype.app", resolvedExpectedPath: inMethods, hasCaskEntries: { _ in false }) == .homebrew,
+              "シンボリックリンク先が Caskroom なら Homebrew")
+        check(InstallOrigin.detect(bundlePath: inMethods, resolvedBundlePath: "/tmp/build/Meltype.app", resolvedExpectedPath: inMethods, hasCaskEntries: { _ in false }) == .external,
+              "Input Methods から外部ビルドへのシンボリックリンクは .external")
+        check(InstallOrigin.detect(bundlePath: "/tmp/build/Meltype.app", resolvedBundlePath: "/tmp/build/Meltype.app", resolvedExpectedPath: inMethods, hasCaskEntries: { _ in true }) == .external,
+              "Input Methods 外の開発ビルドは Caskroom があっても .external")
+
+        // hasInstalledCaskDirectory: 空・.DS_Store・.metadata・通常ファイルは false、バージョンディレクトリのみ true
+        let caskTmp = folder.appendingPathComponent("caskroom", isDirectory: true)
+        let fm = FileManager.default
+        try? fm.createDirectory(at: caskTmp, withIntermediateDirectories: true)
+        check(!InstallOrigin.hasInstalledCaskDirectory(at: caskTmp.path), "空 Caskroom は Homebrew 扱いしない")
+        fm.createFile(atPath: caskTmp.appendingPathComponent(".DS_Store").path, contents: Data())
+        try? fm.createDirectory(at: caskTmp.appendingPathComponent(".metadata"), withIntermediateDirectories: true)
+        fm.createFile(atPath: caskTmp.appendingPathComponent("README.txt").path, contents: Data())
+        check(!InstallOrigin.hasInstalledCaskDirectory(at: caskTmp.path), ".DS_Store・.metadata・通常ファイルのみは Homebrew 扱いしない")
+        try? fm.createDirectory(at: caskTmp.appendingPathComponent("1.5.0"), withIntermediateDirectories: true)
+        check(InstallOrigin.hasInstalledCaskDirectory(at: caskTmp.path), "バージョンディレクトリがあれば Homebrew")
+
+        // NativeCore.parseUpdateOffer: 5 行互換・6 行以上要約・5 行未満拒否
+        let validSha = String(repeating: "a", count: 64)
+        let dlUrl = "https://github.com/whitewater-png/Meltype-for-Mac/releases/download/v1.6.0-mac/Meltype-mac-1.6.0.zip"
+        let relUrl = "https://github.com/whitewater-png/Meltype-for-Mac/releases/tag/v1.6.0-mac"
+        let parsed5 = NativeCore.parseUpdateOffer("1.6.0\n\(dlUrl)\n\(validSha)\n1024\n\(relUrl)")
+        check(parsed5?.version == "1.6.0" && parsed5?.summary == "", "5 行互換パース")
+        let parsed7 = NativeCore.parseUpdateOffer("1.6.0\n\(dlUrl)\n\(validSha)\n1024\n\(relUrl)\n・変更1\n・変更2")
+        check(parsed7?.summary == "・変更1\n・変更2", "6 行目以降の複数行要約を復元")
+        check(NativeCore.parseUpdateOffer("1.6.0\n\(dlUrl)\n\(validSha)\n1024") == nil, "5 行未満は nil")
+        check(NativeCore.parseUpdateOffer("1.6.0\n\(dlUrl)\n\(validSha)\nnotanumber\n\(relUrl)") == nil, "不正サイズは nil")
+
+        let sampleOffer = UpdateOffer(
+            version: "1.6.0",
+            downloadUrl: URL(string: dlUrl)!,
+            sha256: validSha,
+            size: 1024,
+            releaseUrl: URL(string: relUrl)!,
+            summary: "・Zenzai を GPU で高速化\n・辞書管理を改善"
+        )
+        let pInPlace = UpdatePrompt.build(offer: sampleOffer, currentVersion: "1.5.0", origin: .inPlace)
+        check(pInPlace.allowsInPlaceUpdate && pInPlace.buttons == ["あとで", "詳細", "更新する"] && pInPlace.defaultButton == "更新する",
+              "通常導入は更新するボタンあり")
+        check(pInPlace.text.contains("主な変更点:\n・Zenzai を GPU で高速化"), "要約が本文に含まれる")
+        check(!UpdatePrompt.notificationBody(origin: .inPlace).contains("brew upgrade"), "通常導入の通知文には brew コマンドを入れない")
+        check(!UpdatePrompt.notificationBody(origin: .external).contains("brew upgrade"), "外部導入の通知文には brew コマンドを入れない")
+
+        let pBrew = UpdatePrompt.build(offer: sampleOffer, currentVersion: "1.5.0", origin: .homebrew)
+        check(!pBrew.allowsInPlaceUpdate && pBrew.buttons == ["あとで", "詳細"] && pBrew.defaultButton == "詳細",
+              "Homebrew 導入は更新するボタンを出さない")
+        check(pBrew.text.contains("brew upgrade --cask meltype-for-mac") && pBrew.text.contains("主な変更点:"),
+              "Homebrew 導入は brew upgrade と要約を案内する")
+        check(UpdatePrompt.notificationBody(origin: .homebrew).contains("brew upgrade --cask meltype-for-mac"),
+              "Homebrew 通知文にも brew コマンドが入る")
+
+        let noNotesOffer = UpdateOffer(
+            version: "1.6.0",
+            downloadUrl: sampleOffer.downloadUrl,
+            sha256: sampleOffer.sha256,
+            size: 1024,
+            releaseUrl: sampleOffer.releaseUrl,
+            summary: ""
+        )
+        let pNoNotes = UpdatePrompt.build(offer: noNotesOffer, currentVersion: "1.5.0", origin: .external)
+        check(!pNoNotes.allowsInPlaceUpdate && !pNoNotes.text.contains("主な変更点:"), "要約が空なら見出しを出さない")
+        check(UpdatePrompt.sanitizeSummary("ab\u{0007}c\u{202E}d\u{2028}e\n次の行") == "abcde\n次の行", "Swift 側でも制御文字・Bidi・行区切りを除去する")
+        let clippedChars = UpdatePrompt.sanitizeSummary(String(repeating: "あ", count: 700))
+        check(clippedChars.count <= 600 && clippedChars.hasSuffix("…"), "Swift 側でも 600 文字以内に収め … を付ける")
+        let clippedLines = UpdatePrompt.sanitizeSummary((1...15).map { "行\($0)" }.joined(separator: "\n"))
+        check(clippedLines.split(separator: "\n").count <= 10 && clippedLines.hasSuffix("…"), "Swift 側でも 10 行以内に収め … を付ける")
     }
 }
