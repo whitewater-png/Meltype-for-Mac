@@ -3114,6 +3114,8 @@ public sealed partial class CompositionController
     /// 右文脈 (right) は、比べる両方の要求に同じものを付ける (片方だけだと、右文脈で区切りが変わったときに右文脈なしの結果に落ちる)。
     private IReadOnlyList<ConversionClause>? ConvertWithContext(string kana, string context, string? right = null)
     {
+        // 文脈を使わないエンジン (Zenzai が OFF の azooKey) は、文脈を付けても同じ答えなので、付けずに 1 回だけ頼む (要件 165)
+        if (_converter is IContextOptionalConverter { UsesContext: false }) return EngineClauses(kana, null, right);
         var withContext = EngineClauses(kana, context, right);
         if (_options.WideConversionContext() && withContext is not null) return withContext;
         var plain = EngineClauses(kana, null, right);

@@ -27,6 +27,7 @@ private typealias DestroyFunction = @convention(c) (UnsafeMutableRawPointer?) ->
 private typealias HandleKeyFunction = @convention(c) (UnsafeMutableRawPointer?, Int32, Int32, Int32, UnsafePointer<CChar>?, UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?
 private typealias CommitFunction = @convention(c) (UnsafeMutableRawPointer?) -> UnsafeMutablePointer<CChar>?
 private typealias SelectFunction = @convention(c) (UnsafeMutableRawPointer?, Int32) -> UnsafeMutablePointer<CChar>?
+private typealias SessionFlagFunction = @convention(c) (UnsafeMutableRawPointer?) -> Int32
 private typealias SetDirectFunction = @convention(c) (UnsafeMutableRawPointer?, Int32) -> Void
 private typealias ForgetFunction = @convention(c) (UnsafeMutableRawPointer?) -> Void
 private typealias CancelToggleFunction = @convention(c) (UnsafeMutableRawPointer?) -> UnsafeMutablePointer<CChar>?
@@ -241,6 +242,8 @@ final class NativeCore {
     private let setDirectFunction: SetDirectFunction?
     /// 縦の候補一覧の見えている 1 行目を知らせる (要件 119)。古い本体には無い (nil のときは呼ばない)。
     private let setCandidateListTopFunction: SetDirectFunction?
+    /// 次のキーで前後の文字を見るか (要件 165)。古い本体には無い (nil のときは今までどおり読む)。
+    private let needsSurroundingTextFunction: SessionFlagFunction?
     /// 無い (古い dylib) ときは何もしない。ABI 版数は上げない。
     private let forgetLastCommitFunction: ForgetFunction?
     private let cancelToggleFunction: CancelToggleFunction?
@@ -322,6 +325,7 @@ final class NativeCore {
         setDirectFunction = symbol("meltype_set_direct", as: SetDirectFunction.self)
         // ABI 版数は上げていない (古い本体には無い)。無ければ数字キーは今までどおり一覧の先頭から数える
         setCandidateListTopFunction = symbol("meltype_set_candidate_list_top", as: SetDirectFunction.self)
+        needsSurroundingTextFunction = symbol("meltype_needs_surrounding_text", as: SessionFlagFunction.self)
         forgetLastCommitFunction = symbol("meltype_forget_last_commit", as: ForgetFunction.self)
         cancelToggleFunction = symbol("meltype_cancel_toggle", as: CancelToggleFunction.self)
         reconvertFunction = symbol("meltype_reconvert", as: ReconvertFunction.self)
@@ -440,6 +444,13 @@ final class NativeCore {
     func setCandidateListTop(_ session: UnsafeMutableRawPointer?, _ top: Int) {
         guard isCompatible else { return }
         setCandidateListTopFunction?(session, Int32(clamping: top))
+    }
+
+    /// 次のキーで、本体がキャレットの前後の文字を見るか (要件 165)。英数・アプリ別 OFF では見ないので、相手のアプリに問い合わせずに済む。
+    /// 本体が古い・合わないときは true (今までどおり読む)。
+    func needsSurroundingText(_ session: UnsafeMutableRawPointer?) -> Bool {
+        guard isCompatible, let needsSurroundingTextFunction else { return true }
+        return needsSurroundingTextFunction(session) != 0
     }
 
     func setDirect(_ session: UnsafeMutableRawPointer?, _ direct: Bool) {
@@ -675,9 +686,12 @@ final class NativeCore {
         }
     }
 
+    /// 結果を読む decoder。1 キーごとに作り直さない (設定は既定のまま変えない)。
+    private static let resultDecoder = JSONDecoder()
+
     /// 本体の結果の JSON (SessionResult.ToJson) を読む。形が合わなければ投げる。
     static func decodeResult(_ json: Data) throws -> SessionResult {
-        try JSONDecoder().decode(SessionResult.self, from: json)
+        try resultDecoder.decode(SessionResult.self, from: json)
     }
 
     private func withOptionalCString<R>(_ text: String?, _ body: (UnsafePointer<CChar>?) -> R) -> R {

@@ -356,6 +356,23 @@ public static unsafe class Exports
     public static byte* SelectCandidate(IntPtr handle, int index) => Run(handle, session => session.SelectCandidate(index));
 
     /// <summary>
+    /// 次のキーで、キャレットの前後の文字を見るなら 1、見ないなら 0 (<see cref="MeltypeSession.NeedsSurroundingText"/>。要件 165)。
+    /// 分からないとき (不正なハンドル・例外) は 1 (今までどおり読んで渡す)。関数を足しただけなので、FFI の版数は変えない。
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_needs_surrounding_text")]
+    public static int NeedsSurroundingText(IntPtr handle)
+    {
+        try
+        {
+            return handle != IntPtr.Zero && GCHandle.FromIntPtr(handle).Target is MeltypeSession session && !session.NeedsSurroundingText ? 0 : 1;
+        }
+        catch
+        {
+            return 1;
+        }
+    }
+
+    /// <summary>
     /// 縦の候補一覧 (IMKCandidates) で、いま 1 行目に見えている候補の位置 (0 始まり) を知らせる。数字キーはここから数える (要件 119)。
     /// ABI 版数は上げていない (古い本体には無い。無ければ Swift は呼ばず、数字キーは今までどおり先頭から数える)。
     /// </summary>
@@ -1288,8 +1305,11 @@ public static unsafe class Exports
         return text is null ? [] : text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
     }
 
-    private sealed class CallbackConverter : IKanjiConverter, ILearningConverter, IRightContextConverter
+    private sealed class CallbackConverter : IKanjiConverter, ILearningConverter, IRightContextConverter, IContextOptionalConverter
     {
+        /// <summary>Swift 側 (MeltypeConverter) が文脈を使うのは Zenzai のときだけ。設定が OFF なら必ず使わない (ON でも準備中なら使わないが、そのときは今までどおり頼む)。</summary>
+        public bool UsesContext => Config.SharedSettings.Shared.Current.Zenzai;
+
         /// <summary>確定した文節を Swift 側に渡す。Core の確定処理から ThreadPool 経由で呼ばれる (メインスレッドではない)。</summary>
         public void Learn(string? context, IReadOnlyList<ConversionClause> clauses)
         {

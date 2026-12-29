@@ -246,7 +246,9 @@ final class MeltypeInputController: IMKInputController {
             return true
         }
 
-        let (before, after) = hasMarkedText ? (nil, nil) : surroundingText(of: client)
+        // 前後の文字は、相手のアプリへの問い合わせ 3 回で読む (Google ドキュメントなどでは遅い)。変換ボックスがあるときと、
+        // 本体が見ないとき (英数・全体の OFF。要件 165) は読まない。
+        let (before, after) = hasMarkedText || !NativeCore.shared.needsSurroundingText(session) ? (nil, nil) : surroundingText(of: client)
         Self.trace("surroundingText before=\(Self.cut(before)) after=\(Self.cut(after))")
         guard let result = NativeCore.shared.handleKey(session, vk: vk, character: character, modifiers: modifiers, before: before, after: after) else {
             Self.trace("handleKey の結果なし")
