@@ -1,0 +1,54 @@
+---
+title: 記号の後ろに英単語があっても、記号の前の日本語を英字に戻さない (本家 #3657。fork では起きない) ことを正解表とテストで守る
+status: approved (定期タスクによる自動承認。元: docs/voice/2026-12-29.md 候補 2)
+source: docs/voice/2026-12-29.md (ブランチ voice/2026-12-29) 候補 2 / 本家 #3657
+scope: core
+---
+
+# 176 記号の後ろに英単語があっても、記号の前の日本語を英字に戻さないことを正解表とテストで守る
+
+## 背景 (誰が、何に困っているか)
+- 本家 (1.9.0、Windows、メモ帳) の報告 #3657: `mite,linuxdayo` + Enter が `mite、linuxだよ` になる (期待 `見て、Linuxだよ`)。記号が `!`・`?`・`ー` でも、前の語が `あれ`・`それ` でも起き、`これ` では起きない。
+- 今の挙動 (Core の `--repro`、最後のキーは Enter、2026-12-29、`origin/main` 7cfd3126): この fork では起きない。
+  - `mite,linuxdayo` → `みて、linuxだよ`、`mite!linuxdayo` → `みて！linuxだよ`、`mite?linuxdayo` → `みて？linuxだよ`、`mite-linuxdayo` → `みてーlinuxだよ`
+  - `are!linuxdayo` → `あれ！linuxだよ`、`sore?linuxdayo` → `それ？linuxだよ`、`kore,linuxdayo` → `これ、linuxだよ`
+  - `mite,pythondayo` → `みて、pythonだよ`、`mite,linux` → `みて、linux`
+  - 前が英語: `hello,world` → `hello,world`、`hello,linuxdayo` → `hello,linuxだよ`
+- 正解表に、英単語と同じ綴りの日本語 + 記号 + 英単語の形が無く、後の変更 (本家への追従・判定ロジックの変更) で崩れても回帰ゲートで気付けない。
+
+## 今の動き (既に分かっていること)
+- `mite`・`are`・`sore` は、同梱の英単語の一覧 (`dictionaries/english-words.txt`) にある綴りで、`kore` は無い。本家で `これ` だけ起きないことと合う (本家の原因は推測。クラウドから本家のコードに届かない)。
+- 要件 019・020・022・023・025・120・128 と同じ「守りの行」の型。
+
+## minimum の要件 (これだけは満たす)
+1. 上の 11 形を、今の出力のまま正解表に守る行として足す。
+2. 同じ行を Core のテストでも守る (Enter の確定を完全一致で比べる)。
+
+## 非目標 (今回はやらない)
+- 判定ロジック・辞書の変更 (今は起きないので直すものが無い)。
+- `linux` を `Linux` と大文字にすること (要件 162 の設定の範囲)。
+- 記号の後ろに空白がある形 (`mite, linux`。今は `みて、linux`) の期待。英文のつもりかどうかは人が決めるので守らない。
+- 漢字の形 (`見て`。偽の変換エンジンでは測れない)。
+- docs/voice/2026-12-29.md の候補 1 (秘匿入力。Swift の入力経路とセキュリティ) と候補 3 (Backspace の後の文脈。Swift の入力経路で、実機でしか確かめられない)。
+
+## 完成条件 (先に決める。機械で判定できる形)
+守りの行なので、今の main で最初から当たる。「先に赤」の代わりに、**わざと崩した木 (使い捨ての作業ツリー) で、足した行とテストが外れること**を確かめる。
+- [x] 正解表: 新しい表 `eval/cases/word-before-symbol-176.tsv` に 11 行を足し、今の main でも当たる。
+- [x] テスト: `src/Meltype.Core.Tests/FeedbackTests.cs` に `Req176_WordBeforeSymbolAndEnglish_StaysKana` を足す。
+- [x] わざと崩した木で、11 行の全部がどれかの崩し方で外れ、テストが赤になる (崩し方と結果は記録欄)。
+- [x] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過。
+
+## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
+- [ ] TextEdit: `mite,linuxdayo` + Enter → `見て、linuxだよ` (漢字は変換しだい。`mite` が英字で残らない)
+- [ ] TextEdit: `sore?linuxdayo` + Enter → `それ？linuxだよ`
+- [ ] Safari のフォーム: `are!linuxdayo` + Enter → `あれ！linuxだよ`
+- [ ] TextEdit: `hello,world` + Enter → `hello,world`
+
+## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
+- 足した行のどれかが今の main で外れる (守りではなく直す要件になるので、別に扱う)。
+
+## 記録 (ループが書く)
+- わざと崩した木 (2026-12-29。`origin/main` の使い捨ての作業ツリーに、足したテストだけを写して 1 か所ずつ変えた。どれもテストが赤):
+  - `CompositionDetector.cs` の英語の区間の判定に「記号のすぐ前の、同梱の一覧の英単語はいつも英語」を足す: `mite`・`are`・`sore` で始まる 8 行が外れた (`mite,linuxdayo` → `mite,linuxだよ`、`are!linuxdayo` → `are!linuxだよ`)。`kore,linuxdayo` は当たったまま。本家 #3657 と似た形 (本家は記号が `、`)。
+  - `RomajiDetector.cs` の `("れ", ["re"])` を `["req"]` に: `are!`・`sore?`・`kore,` の 3 行が外れた (`kore,linuxdayo` → `こえ、linuxだよ`)。
+  - `CompositionDetector.cs` の「英語の後ろの記号は半角のまま」を止める: `hello,world` → `hello、world`、`hello,linuxdayo` → `hello、linuxだよ` の 2 行が外れた。
