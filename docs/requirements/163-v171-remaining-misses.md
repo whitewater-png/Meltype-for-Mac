@@ -49,6 +49,8 @@ scope: core
 - [ ] `yapython`・`yaslack`・`githubya`・`devtoprod`・`rdstoredshift` が `やpython`・`やslack`・`githubや`・`devとprod`・`rdsとredshift` になる
 - [ ] `mae2eki` (前2駅)・`mou1tu` (もう1つ)・`kittopython` (きっとpython)・`toString`・`jsonToYaml`・`yahoo`・`backyard` が崩れない
 
+実機の結果 (2026-12-29、main 7baeaf88 の版): AI の画面操作 (テキストエディット、リョウさんのデータの写し、普段の設定)。`devtoprod` → devとprod、`mae2eki` → 前2駅。ほかの語は、入力欄を通さない打ち比べ (同じ版・同じ設定) で期待どおり。
+
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - `eval-compare.sh` で `broken >= 1` が出たら採用しない。
 - `boundary-sweep.sh` で日本語の損失または英語の損失が出た変更は、原因を取り除くか許容根拠を明記する。

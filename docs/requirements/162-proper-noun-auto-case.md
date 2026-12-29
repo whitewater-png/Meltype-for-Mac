@@ -52,6 +52,8 @@ scope: core
 - [ ] 設定 ON のとき `github.com`・`.github`・`"github"`・`` `github` ``・`my_github`・`iphone15` は小文字のまま壊れない
 - [ ] 設定 ON + 「F9 / F10 の 1 回目は打ったまま」ON のとき、`iphone` と打って F10 を 1 回押すと小文字 `iphone` に戻る
 
+実機の結果 (2026-12-29、main 7baeaf88 の版): AI の画面操作 (テキストエディット、リョウさんのデータの写し、普段の設定)。設定ファイルで ON にして、`kyouhagithubnipush` → 今日はGitHubにpush、`github.com` は小文字のまま。設定の画面、`iphone`、`iphone's`、F10 は見ていない。
+
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - 既定 OFF 状態で正解表の `broken` が 1 件でも増えたら止める。
 - `AllocBudget103Tests` が予算を超過したら止める。
