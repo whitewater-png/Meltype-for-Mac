@@ -43,7 +43,8 @@ public sealed class DictionarySuggestions
         public List<Entry> Items { get; set; } = [];
     }
 
-    private readonly string? _path;
+    // 保存 (要件 166)。共有のものだけ、少し待ってまとめる
+    private readonly Config.DeferredSave _save;
     private readonly object _gate = new();
     private readonly Data _data = new();
     private UserWord? _hintWord;
@@ -54,6 +55,14 @@ public sealed class DictionarySuggestions
     // ユーザー辞書と同じく、パスごとの共有インスタンス (セッションごとに別だと、後からの保存で他のセッションの回数が消える)。
     private static readonly Dictionary<string, DictionarySuggestions> Shared_ = new(StringComparer.Ordinal);
 
+    /// <summary>共有しているものの、まとめている保存を今すべて書く (<see cref="LearningData.Flush"/>)。</summary>
+    internal static void FlushShared()
+    {
+        DictionarySuggestions[] all;
+        lock (Shared_) all = [.. Shared_.Values];
+        foreach (var item in all) item.Flush();
+    }
+
     /// <summary>同じパスなら同じインスタンスを返す (プロセス内で共有)。path が null なら共有せず毎回新しく作る。</summary>
     public static DictionarySuggestions Shared(string? path)
     {
@@ -61,14 +70,22 @@ public sealed class DictionarySuggestions
         lock (Shared_)
         {
             var key = Path.GetFullPath(path);
-            if (!Shared_.TryGetValue(key, out var suggestions)) Shared_[key] = suggestions = new DictionarySuggestions(path);
+            if (!Shared_.TryGetValue(key, out var suggestions))
+            {
+                Shared_[key] = suggestions = new DictionarySuggestions(path, Config.DeferredSave.SharedDelayMs);
+                AppDomain.CurrentDomain.ProcessExit += (_, _) => suggestions.Flush();
+            }
             return suggestions;
         }
     }
 
-    public DictionarySuggestions(string? path)
+    public DictionarySuggestions(string? path) : this(path, 0) { }
+
+    /// <summary>saveDelayMs は、数えたことをまとめて書くまでの時間 (0 なら数えるたびに書く)。</summary>
+    internal DictionarySuggestions(string? path, int saveDelayMs)
     {
-        _path = path;
+        _save = new Config.DeferredSave(path, _gate, () => JsonSerializer.Serialize(_data, Config.LearningJsonContext.Default.SuggestionData),
+            "辞書の提案データを保存できませんでした") { DelayMs = saveDelayMs };
         if (path is null || !File.Exists(path)) return;
         try
         {
@@ -127,9 +144,10 @@ public sealed class DictionarySuggestions
             _data.Items.Add(entry);
             if (entry.Count == threshold) _hintWord = new UserWord(reading, word);
             Trim();
-            Save();
-            return true;
+            _save.Mark();
         }
+        _save.Schedule();
+        return true;
     }
 
     /// <summary>提案待ち (回数が threshold 以上で、却下していない組)。新しく待ちになった順に最大 max 件。</summary>
@@ -147,8 +165,10 @@ public sealed class DictionarySuggestions
     {
         lock (_gate)
         {
-            if (Find(reading, word) is { } entry && _data.Items.Remove(entry)) Save();
+            if (Find(reading, word) is not { } entry || !_data.Items.Remove(entry)) return;
+            _save.Mark();
         }
+        _save.Flush();
     }
 
     /// <summary>「登録しない」。以後その組は数えず、提案もしない (履歴を消去するまで)。</summary>
@@ -163,8 +183,9 @@ public sealed class DictionarySuggestions
                 Trim();
             }
             entry.Rejected = true;
-            Save();
+            _save.Mark();
         }
+        _save.Flush();
     }
 
     /// <summary>数えた回数・提案待ち・却下をすべて消す。</summary>
@@ -177,8 +198,9 @@ public sealed class DictionarySuggestions
         {
             _data.Items.Clear();
             _hintWord = null;
-            return Save();
+            _save.Mark();
         }
+        return _save.Flush();
     }
 
     /// <summary>
@@ -189,17 +211,19 @@ public sealed class DictionarySuggestions
     /// </summary>
     public UserWord? TakeHint()
     {
+        UserWord? word;
         lock (_gate)
         {
-            var word = _hintWord;
+            word = _hintWord;
             _hintWord = null;
             if (word is null) return null;
             var today = Clock().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture); // 本家 #1157: 保存する値を地域設定に依らない形にそろえる (地域設定を切り替えた日に、1 日 1 回のヒントが 2 回出ないように)
             if (_data.LastHint == today) return null;
             _data.LastHint = today;
-            Save();
-            return word;
+            _save.Mark();
         }
+        _save.Schedule();
+        return word;
     }
 
     private Entry? Find(string reading, string word) => _data.Items.FirstOrDefault(e => e.Reading == reading && e.Word == word);
@@ -214,20 +238,6 @@ public sealed class DictionarySuggestions
         }
     }
 
-    /// <summary>一時ファイルに書いてから置き換える (書き込み中に落ちても元のファイルを壊さない。変換履歴と同じ)。</summary>
-    // 書けたら true。書けなかった・保存を止めているときは false (ほとんどの呼び出しは戻り値を使わない)。
-    private bool Save()
-    {
-        if (_path is null) return true;
-        try
-        {
-            Config.SafeFile.WriteAllText(_path, JsonSerializer.Serialize(_data, Config.LearningJsonContext.Default.SuggestionData));
-            return !Config.SafeFile.IsBlocked(_path);
-        }
-        catch (Exception ex)
-        {
-            Diagnostics.Log.Warn($"辞書の提案データを保存できませんでした: {ex.Message}");
-            return false;
-        }
-    }
+    /// <summary>まとめている保存があれば今書く (入力欄を離れるとき・終了時)。</summary>
+    internal void Flush() => _save.Flush();
 }

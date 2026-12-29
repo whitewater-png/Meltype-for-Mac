@@ -188,7 +188,9 @@ public sealed class CompositionText
                    // 語の頭の大文字の X 1 文字 (SNS の X) も、次の文字と合わせて小書き文字 (xn = ん・xa = ぁ) にしない。
                    !(last.Raw is "X" && IsLoneCapitalX(_units.Count - 1, last.Raw)) &&
                    // 英単語の最後の t (commit の t) も、続けて打った s と合わせて ts (つ) にしない。
-                   !(last.Raw is "t" or "T" && _pending.Length > 0 && _pending[0] is 's' or 'S' && EndsWithEnglishWordFromUnit(_units.Count, tsuFollows: true, capitalS: _pending[0] is 'S')))
+                   !(last.Raw is "t" or "T" && _pending.Length > 0 && _pending[0] is 's' or 'S' && EndsWithEnglishWordFromUnit(_units.Count, tsuFollows: true, capitalS: _pending[0] is 'S')) &&
+                   // 英単語の最後の子音 (github の b。n は除く) も、続けて打った y と合わせて拗音 (bya = びゃ) にしない (要件 163)。
+                   !(last.Raw is not ("n" or "N") && _pending.Length > 0 && _pending[0] is 'y' or 'Y' && EndsWithUnreadableEnglishWord(_units.Count)))
             {
                 pulled.Insert(0, last.Raw);
                 _units.RemoveAt(_units.Count - 1);
@@ -215,6 +217,14 @@ public sealed class CompositionText
             {
                 foreach (var letter in _pending.ToString()[..^1]) _units.Add(new CompositionUnit(letter.ToString(), letter.ToString()));
                 _pending.Remove(0, _pending.Length - 1);
+            }
+            // 英単語の最後の子音 (github の b。n は除く) の次に打った y は、拗音 (bya = びゃ) にしない (githubya → githubや。要件 163)。
+            if (_pending.Length >= 1 && c is 'y' or 'Y' && _pending[^1] is not ('n' or 'N') &&
+                _pending.ToString() is var pendingText && pendingText.All(char.IsAsciiLetter) &&
+                EndsWithUnreadableEnglishWord(_units.Count, pendingText))
+            {
+                foreach (var letter in pendingText) _units.Add(new CompositionUnit(letter.ToString(), letter.ToString()));
+                _pending.Clear();
             }
             _pending.Append(c);
             SplitUnitAfterNumber(final: false);
@@ -691,6 +701,26 @@ public sealed class CompositionText
             // 英単語の頭のことが多く、同梱の一覧だけで見ると villa・viola が ゔぃっぁ になったため。
             var fromLoneVowel = i > 0 && IsLetters(_units[i - 1].Raw) && _units[i].Raw is [var vowel] && "aiueoAIUEO".Contains(vowel);
             if (letters.Length >= 4 && _detector.IsKnownEnglishWord(letters) && (!fromLoneVowel || _detector.IsBundledEnglishWord(letters.ToLowerInvariant()))) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 最後の単位からさかのぼった英字 + extra が、4 文字以上のローマ字として読めない同梱英単語・固有名詞 (github・slack など) か (要件 163)。
+    /// 日本語の語幹 + y (shinya・shinyou・happyaku 等) を誤って切らないよう、ローマ字として読めない同梱語だけに限定する。
+    /// </summary>
+    private bool EndsWithUnreadableEnglishWord(int count, string extra = "")
+    {
+        var letters = extra;
+        for (var i = count - 1; i >= 0 && _units[i].Raw.Length > 0 && _units[i].Raw.All(char.IsAsciiLetter); i--)
+        {
+            letters = _units[i].Raw + letters;
+            if (i > 0 && char.IsAsciiLetterUpper(_units[i].Raw[0]) && _units[i - 1].Raw is [.., var before] && char.IsAsciiLetterUpper(before)) continue;
+            if (letters.Length < 4) continue;
+            var lower = letters.ToLowerInvariant();
+            // 最後の 1 文字を除いても標準ローマ字として読めない同梱英単語・固有名詞 (github・slack 等) だけに限定し、
+            // houryou (法量)・souryou (送料)・douryoku (動力)・kakekinderyouri 等の日本語 (末尾子音の前が標準ローマ字で読める) を壊さない。
+            if (!_detector.Romaji.Analyze(lower[..^1]).IsValid && _detector.IsBundledEnglishWord(lower)) return true;
         }
         return false;
     }
@@ -2146,12 +2176,32 @@ public sealed class CompositionText
     {
         var builder = new StringBuilder();
         var segments = Segments(final);
+        var autoCase = ProperNounAutoCase();
+        var caseState = autoCase ? ProperNounCase.ContextState.From(QuoteContext?.Invoke() ?? PrecedingTail) : default;
+        var trailingAfter = autoCase ? TrailingContext?.Invoke() : null;
         for (var i = 0; i < segments.Count; i++)
         {
             var segment = segments[i];
             if (segment.IsEnglish)
             {
-                builder.Append(segment.Raw);
+                if (autoCase)
+                {
+                    if (!segment.Protected && !segment.FileName)
+                    {
+                        var after = NextSegmentPreview(segments, i, trailingAfter);
+                        var recased = ProperNounCase.Apply(segment.Raw, _detector.ProperNouns, ref caseState, after.AsSpan());
+                        builder.Append(recased);
+                    }
+                    else
+                    {
+                        caseState.Advance(segment.Raw.AsSpan());
+                        builder.Append(segment.Raw);
+                    }
+                }
+                else
+                {
+                    builder.Append(segment.Raw);
+                }
                 continue;
             }
             var isLast = i == segments.Count - 1;
@@ -2162,6 +2212,7 @@ public sealed class CompositionText
                 kana += pending;
                 pending = "";
             }
+            var startLen = builder.Length;
             if (convert is not null && kana.Length > 0)
             {
                 // 後ろに別の区間 (英字など) が続くなら、変換する区間の右は入力欄の後ろの文字ではない (要件 051: 右文脈を渡さない)
@@ -2177,6 +2228,10 @@ public sealed class CompositionText
             }
             else builder.Append(kana);
             builder.Append(pending);
+            if (autoCase)
+            {
+                for (var k = startLen; k < builder.Length; k++) caseState.AdvanceChar(builder[k]);
+            }
         }
         return builder.ToString();
     }
@@ -2319,6 +2374,34 @@ public sealed class CompositionText
 
     /// <summary>日本語を確定した直後に打った / を中黒 (・) にするか (設定、本家 #990)。既定は OFF (今までの挙動)。</summary>
     public Func<bool> SlashAsNakaguro { get; set; } = () => false;
+
+    /// <summary>すべて小文字で打った英語の固有名詞を正しい大文字・小文字に整えるか (設定、要件 162)。既定は OFF。</summary>
+    public Func<bool> ProperNounAutoCase { get; set; } = () => false;
+
+    /// <summary>固有名詞補正の引用符・直前文字文脈に使う確定済み＋固定文節の文字列 (null のときは <see cref="PrecedingTail"/>)。</summary>
+    public Func<string?>? QuoteContext { get; set; }
+
+    /// <summary>固有名詞補正の直後文字文脈に使う、後ろに残した文節 (<c>SuffixText</c>) など。</summary>
+    public Func<string?>? TrailingContext { get; set; }
+
+    internal static string? NextSegmentPreview(IReadOnlyList<CompositionSegment> segments, int index, string? trailingAfter = null)
+    {
+        var collected = "";
+        for (var j = index + 1; j < segments.Count && collected.Length < 2; j++)
+        {
+            var next = segments[j];
+            var text = next.IsEnglish ? next.Raw : next.Kana;
+            if (text.Length == 0) continue;
+            if (collected.Length == 0 && text.Length >= 2) return text;
+            collected += text;
+        }
+        if (collected.Length < 2 && !string.IsNullOrEmpty(trailingAfter))
+        {
+            if (collected.Length == 0) return trailingAfter;
+            collected += trailingAfter;
+        }
+        return collected.Length > 0 ? collected : null;
+    }
 
     /// <summary>
     /// 打ち間違いを fix のとおりに直すと、ファイル名が別の名前になるか (要件 137)。. - _ / は名前の中にも入る。

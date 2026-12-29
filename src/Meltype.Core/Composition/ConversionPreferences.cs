@@ -96,12 +96,11 @@ public sealed class ConversionHistory
     /// <summary>Touch (そのまま確定したときの回数更新) の保存を遅らせる時間。確定のたびに全件を書かない・メインスレッドで書かないため。</summary>
     private const int TouchSaveDelayMs = 5000;
 
-    private readonly string? _path;
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     // 複数のセッション (別スレッドの遅延保存も) から触るので直列にする。
     private readonly object _gate = new();
-    private Timer? _saveTimer;
-    private bool _dirty;
+    // 保存 (要件 166)。共有のものだけ、少し待ってまとめる
+    private readonly Config.DeferredSave _save;
 
     internal sealed class Entry
     {
@@ -124,6 +123,14 @@ public sealed class ConversionHistory
     // (回数・新しく覚えた語) を古いメモリ内容で上書きして消すので、同じファイルは 1 つで持つ (ユーザー辞書と同じ)。
     private static readonly Dictionary<string, ConversionHistory> Shared_ = new(StringComparer.Ordinal);
 
+    /// <summary>共有しているものの、まとめている保存を今すべて書く (<see cref="LearningData.Flush"/>)。</summary>
+    internal static void FlushShared()
+    {
+        ConversionHistory[] all;
+        lock (Shared_) all = [.. Shared_.Values];
+        foreach (var item in all) item.Flush();
+    }
+
     /// <summary>同じパスなら同じインスタンスを返す (プロセス内で共有)。path が null なら共有せず毎回新しく作る。</summary>
     public static ConversionHistory Shared(string? path)
     {
@@ -133,8 +140,8 @@ public sealed class ConversionHistory
             var key = Path.GetFullPath(path);
             if (!Shared_.TryGetValue(key, out var history))
             {
-                Shared_[key] = history = new ConversionHistory(path);
-                // 遅延保存が残ったまま終了しても失わないよう、終了時に書く。
+                Shared_[key] = history = new ConversionHistory(path, Config.DeferredSave.SharedDelayMs);
+                // 遅延保存が残ったまま終了しても失わないよう、終了時に書く。Mac (NativeAOT のライブラリ) では動かないので、Swift が meltype_flush_learning を呼ぶ。
                 AppDomain.CurrentDomain.ProcessExit += (_, _) => history.Flush();
             }
             return history;
@@ -191,9 +198,13 @@ public sealed class ConversionHistory
     internal static bool IsLearnableReading(string reading) =>
         reading.Length >= 2 || reading.Length == 1 && reading[0] is < 'ぁ' or > 'ヿ' && !char.IsAsciiLetter(reading[0]);
 
-    public ConversionHistory(string? path)
+    public ConversionHistory(string? path) : this(path, 0) { }
+
+    /// <summary>saveDelayMs は、覚えたことをまとめて書くまでの時間 (0 なら覚えるたびに書く)。</summary>
+    internal ConversionHistory(string? path, int saveDelayMs)
     {
-        _path = path;
+        _save = new Config.DeferredSave(path, _gate, () => JsonSerializer.Serialize(_entries, Config.LearningJsonContext.Default.ConversionEntries),
+            "変換の学習データを保存できませんでした") { DelayMs = saveDelayMs };
         if (path is null || !File.Exists(path)) return;
         try
         {
@@ -297,6 +308,7 @@ public sealed class ConversionHistory
     internal RememberUndo? RememberUndoable(string reading, string text, bool fromPrediction = false)
     {
         if (reading.Length == 0 || text.Length == 0) return null;
+        RememberUndo undo;
         lock (_gate)
         {
             // 同じ読みで同じ語を選び続けているときだけ回数を足す (別の語に変えたら数え直し)。
@@ -315,9 +327,11 @@ public sealed class ConversionHistory
                 }
             }
             Version++;
-            Save();
-            return new RememberUndo(reading, copy, written);
+            _save.Mark();
+            undo = new RememberUndo(reading, copy, written);
         }
+        _save.Schedule();
+        return undo;
     }
 
     /// <summary>
@@ -333,14 +347,15 @@ public sealed class ConversionHistory
             else _entries[undo.Reading] = undo.Previous;
             _usageCache = null;
             Version++;
-            Save();
+            _save.Mark();
         }
+        _save.Schedule();
     }
 
     /// <summary>
     /// 学習済みの語をそのまま (選び直さずに) 確定したとき、回数と最終使用時刻だけ更新する。
     /// 並びは変わらない (最初の候補のまま) ので Version は増やさず、変換結果のキャッシュは捨てない。
-    /// 保存は数秒まとめて遅らせる (確定のたびに全件を書かない)。選び直し (Remember) や終了時には確実に書く。
+    /// 保存は数秒まとめて遅らせる (確定のたびに全件を書かない)。入力欄を離れるときと終了時には、待たずに書く (<see cref="LearningData.Flush"/>)。
     /// </summary>
     public void Touch(string reading, string text)
     {
@@ -350,21 +365,13 @@ public sealed class ConversionHistory
             entry.Count = Math.Max(1, entry.Count) + 1;
             entry.Used = Clock();
             _usageCache = null;
-            if (_path is null) return;
-            _dirty = true;
-            _saveTimer ??= new Timer(_ => Flush(), null, Timeout.Infinite, Timeout.Infinite);
-            _saveTimer.Change(TouchSaveDelayMs, Timeout.Infinite);
+            _save.Mark();
         }
+        _save.Schedule(TouchSaveDelayMs);
     }
 
     /// <summary>遅らせていた保存があれば今書く (終了時・テスト用)。</summary>
-    public void Flush()
-    {
-        lock (_gate)
-        {
-            if (_dirty) Save();
-        }
-    }
+    public void Flush() => _save.Flush();
 
     public void Forget(string reading)
     {
@@ -372,8 +379,9 @@ public sealed class ConversionHistory
         {
             if (!_entries.Remove(reading)) return;
             Version++;
-            Save();
+            _save.Mark();
         }
+        _save.Flush();
     }
 
     /// <summary>
@@ -390,8 +398,9 @@ public sealed class ConversionHistory
             foreach (var key in keys) _entries.Remove(key);
             _usageCache = null;
             Version++;
-            Save();
+            _save.Mark();
         }
+        _save.Flush();
     }
 
     /// <summary>
@@ -408,9 +417,10 @@ public sealed class ConversionHistory
             _entries.Remove(reading);
             _usageCache = null;
             Version++;
-            Save();
-            return true;
+            _save.Mark();
         }
+        _save.Flush();
+        return true;
     }
 
     /// <summary>学習した変換 (読み → 選んだ語) の一覧 (新しく使ったものから)。設定の「学習した語」に出す。</summary>
@@ -431,24 +441,8 @@ public sealed class ConversionHistory
         {
             _entries.Clear();
             Version++;
-            return Save();
+            _save.Mark();
         }
-    }
-
-    // 呼び出し側が _gate を持っている。書けたら true。書けなかった・保存を止めているときは false (ほとんどの呼び出しは戻り値を使わない)。
-    private bool Save()
-    {
-        if (_path is null) return true;
-        _dirty = false;
-        try
-        {
-            Config.SafeFile.WriteAllText(_path, JsonSerializer.Serialize(_entries, Config.LearningJsonContext.Default.ConversionEntries));
-            return !Config.SafeFile.IsBlocked(_path);
-        }
-        catch (Exception ex)
-        {
-            Diagnostics.Log.Warn($"変換の学習データを保存できませんでした: {ex.Message}");
-            return false;
-        }
+        return _save.Flush();
     }
 }
