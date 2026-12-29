@@ -28,6 +28,7 @@ private typealias HandleKeyFunction = @convention(c) (UnsafeMutableRawPointer?, 
 private typealias CommitFunction = @convention(c) (UnsafeMutableRawPointer?) -> UnsafeMutablePointer<CChar>?
 private typealias SelectFunction = @convention(c) (UnsafeMutableRawPointer?, Int32) -> UnsafeMutablePointer<CChar>?
 private typealias SessionFlagFunction = @convention(c) (UnsafeMutableRawPointer?) -> Int32
+private typealias SetLineBeforeFunction = @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>?) -> Void
 private typealias SetDirectFunction = @convention(c) (UnsafeMutableRawPointer?, Int32) -> Void
 private typealias ForgetFunction = @convention(c) (UnsafeMutableRawPointer?) -> Void
 private typealias CancelToggleFunction = @convention(c) (UnsafeMutableRawPointer?) -> UnsafeMutablePointer<CChar>?
@@ -245,6 +246,10 @@ final class NativeCore {
     private let setCandidateListTopFunction: SetDirectFunction?
     /// 次のキーで前後の文字を見るか (要件 165)。古い本体には無い (nil のときは今までどおり読む)。
     private let needsSurroundingTextFunction: SessionFlagFunction?
+    /// コードの行の文脈 (要件 168 の試作)。古い本体には無い (nil のときは今までどおり)。
+    private let wantsLineBeforeFunction: SessionFlagFunction?
+    private let setLineBeforeFunction: SetLineBeforeFunction?
+    private let preferJapaneseLineFunction: ForgetFunction?
     /// 無い (古い dylib) ときは何もしない。ABI 版数は上げない。
     private let forgetLastCommitFunction: ForgetFunction?
     private let cancelToggleFunction: CancelToggleFunction?
@@ -329,6 +334,9 @@ final class NativeCore {
         // ABI 版数は上げていない (古い本体には無い)。無ければ数字キーは今までどおり一覧の先頭から数える
         setCandidateListTopFunction = symbol("meltype_set_candidate_list_top", as: SetDirectFunction.self)
         needsSurroundingTextFunction = symbol("meltype_needs_surrounding_text", as: SessionFlagFunction.self)
+        wantsLineBeforeFunction = symbol("meltype_wants_line_before", as: SessionFlagFunction.self)
+        setLineBeforeFunction = symbol("meltype_set_line_before", as: SetLineBeforeFunction.self)
+        preferJapaneseLineFunction = symbol("meltype_prefer_japanese_line", as: ForgetFunction.self)
         forgetLastCommitFunction = symbol("meltype_forget_last_commit", as: ForgetFunction.self)
         cancelToggleFunction = symbol("meltype_cancel_toggle", as: CancelToggleFunction.self)
         reconvertFunction = symbol("meltype_reconvert", as: ReconvertFunction.self)
@@ -455,6 +463,24 @@ final class NativeCore {
     func needsSurroundingText(_ session: UnsafeMutableRawPointer?) -> Bool {
         guard isCompatible, let needsSurroundingTextFunction else { return true }
         return needsSurroundingTextFunction(session) != 0
+    }
+
+    /// 次のキーで、本体がキャレットの前の長い文字列を使うか (要件 168 の試作。設定が OFF ならいつも false)。
+    func wantsLineBefore(_ session: UnsafeMutableRawPointer?) -> Bool {
+        guard isCompatible, let wantsLineBeforeFunction else { return false }
+        return wantsLineBeforeFunction(session) == 1
+    }
+
+    /// 次の handleKey で使う、キャレットの前の長い文字列。読めなければ nil。
+    func setLineBefore(_ session: UnsafeMutableRawPointer?, _ text: String?) {
+        guard isCompatible, let setLineBeforeFunction else { return }
+        withOptionalCString(text) { setLineBeforeFunction(session, $0) }
+    }
+
+    /// かなキーが押された。日本語入力のままなら、コードの行でも日本語にする (要件 168 の試作)。
+    func preferJapaneseLine(_ session: UnsafeMutableRawPointer?) {
+        guard isCompatible else { return }
+        preferJapaneseLineFunction?(session)
     }
 
     func setDirect(_ session: UnsafeMutableRawPointer?, _ direct: Bool) {

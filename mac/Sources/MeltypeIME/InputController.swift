@@ -177,6 +177,8 @@ final class MeltypeInputController: IMKInputController {
             notifyCompanionMode()
             return true
         case kVK_JIS_Kana:
+            // 英数だったときは何も起きない (日本語入力のまま押したときだけ)。長押しの繰り返しは数えない
+            if !event.isARepeat { NativeCore.shared.preferJapaneseLine(session) }
             NativeCore.shared.setDirect(session, false)
             client.selectMode(Self.japaneseModeID)
             currentMode = Self.japaneseModeID
@@ -249,6 +251,8 @@ final class MeltypeInputController: IMKInputController {
         // 前後の文字は、相手のアプリへの問い合わせ 3 回で読む (Google ドキュメントなどでは遅い)。変換ボックスがあるときと、
         // 本体が見ないとき (英数・全体の OFF。要件 165) は読まない。
         let (before, after) = hasMarkedText || !NativeCore.shared.needsSurroundingText(session) ? (nil, nil) : surroundingText(of: client)
+        // コードエディターでは、行がコードかコメントかを見るために、前の行も含めて長めに読む (要件 168 の試作。設定が OFF なら読まない)
+        if !hasMarkedText, NativeCore.shared.wantsLineBefore(session) { NativeCore.shared.setLineBefore(session, lineBefore(of: client)) }
         Self.trace("surroundingText before=\(Self.cut(before)) after=\(Self.cut(after))")
         guard let result = NativeCore.shared.handleKey(session, vk: vk, character: character, modifiers: modifiers, before: before, after: after) else {
             Self.trace("handleKey の結果なし")
@@ -1129,6 +1133,19 @@ final class MeltypeInputController: IMKInputController {
         }
         while shownIndex < target { window.moveDown(nil); shownIndex += 1 }
         while shownIndex > target { window.moveUp(nil); shownIndex -= 1 }
+    }
+
+    /// コードの行を見分けるために読む長さ (UTF-16)。複数行のコメント・文字列の始まりが、これより前にあると分からない。
+    private static let lineBeforeLength = 2000
+
+    /// キャレットより前の長い文字列。読めない・頼んだ長さと違うものしか返さないアプリでは nil (分からないときは、今までどおり日本語にする)。
+    private func lineBefore(of client: IMKTextInput) -> String? {
+        let selection = client.selectedRange()
+        guard selection.location != NSNotFound, selection.location > 0 else { return nil }
+        let length = min(Self.lineBeforeLength, selection.location)
+        guard let text = client.attributedSubstring(from: NSRange(location: selection.location - length, length: length))?.string,
+              (text as NSString).length == length else { return nil }
+        return text
     }
 
     /// 入力欄のキャレットの前後の文字列 (それぞれ 20 文字まで)。取れなければ nil。

@@ -373,6 +373,50 @@ public static unsafe class Exports
     [UnmanagedCallersOnly(EntryPoint = "meltype_select_candidate")]
     public static byte* SelectCandidate(IntPtr handle, int index) => Run(handle, session => session.SelectCandidate(index));
 
+    // ---- コードの行の文脈 (要件 168 の試作。設定 CodeLineContext が ON のときだけ働く)。関数を足しただけなので、FFI の版数は変えない ----
+
+    /// <summary>次のキーで、キャレットの前の長い文字列を使うなら 1。使わない・分からないときは 0 (今までどおり)。</summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_wants_line_before")]
+    public static int WantsLineBefore(IntPtr handle)
+    {
+        try
+        {
+            return handle != IntPtr.Zero && GCHandle.FromIntPtr(handle).Target is MeltypeSession { WantsLineBefore: true } ? 1 : 0;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>次の meltype_handle_key で使う、キャレットの前の長い文字列 (前の行も含む)。読めなければ NULL。1 回使ったら捨てる。</summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_set_line_before")]
+    public static void SetLineBefore(IntPtr handle, byte* text)
+    {
+        try
+        {
+            if (handle != IntPtr.Zero && GCHandle.FromIntPtr(handle).Target is MeltypeSession session) session.LineBefore = FromUtf8(text);
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log.Warn($"行の文脈を受け取れませんでした: {ex.Message}");
+        }
+    }
+
+    /// <summary>かなキーが押された (日本語入力のまま、もう一度押したときは、コードの行でも日本語にする)。</summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_prefer_japanese_line")]
+    public static void PreferJapaneseLine(IntPtr handle)
+    {
+        try
+        {
+            if (handle != IntPtr.Zero && GCHandle.FromIntPtr(handle).Target is MeltypeSession session) session.PreferJapaneseLine();
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log.Warn($"行の文脈を切り替えられませんでした: {ex.Message}");
+        }
+    }
+
     /// <summary>
     /// 次のキーで、キャレットの前後の文字を見るなら 1、見ないなら 0 (<see cref="MeltypeSession.NeedsSurroundingText"/>。要件 165)。
     /// 分からないとき (不正なハンドル・例外) は 1 (今までどおり読んで渡す)。関数を足しただけなので、FFI の版数は変えない。

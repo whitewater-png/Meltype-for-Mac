@@ -248,6 +248,15 @@ public sealed class Settings
     [Browsable(false)]
     public bool TabGridCandidates { get; set; }
 
+    /// <summary>
+    /// 試作 (要件 168): Mac のコードエディター (ターミナルを除く) の日本語入力で、コードの行では英字をそのままアプリに渡し、コメント・文字列の中だけ日本語にするか。
+    /// 既定は OFF。画面には出さない (config.json に書いて試す。効くかどうかが、エディターがキャレットの前の文字を返すかで決まり、実機で確かめきれていないため)。
+    /// </summary>
+    [Category("1. 全般"), DisplayName("コードの行では英字のままにする (試作)"),
+     Description("コードエディターの日本語入力で、コードの行では英字のまま打ち、コメントや文字列の中だけ日本語にします。")]
+    [Browsable(false)]
+    public bool CodeLineContext { get; set; }
+
     [Category("1. 全般"), DisplayName("確定した直後の語を Ctrl+' / Ctrl+J で直す"),
      Description("確定した直後の語を Ctrl+' で英字に、Ctrl+J でかなに直します (F10 / F6 と同じ)。ターミナルの Ctrl+J (改行) と重なるので既定は OFF。現在は Mac 版だけで動きます。")]
     public bool ToggleLastWordCtrlKeys { get; set; }
