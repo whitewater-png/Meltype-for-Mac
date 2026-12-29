@@ -31,6 +31,7 @@ scope: core
 - 同梱の一覧に無い語 (macOS のスペルチェッカーだけが知っている語)。
 
 ## 残る形
+(要件 179 (2026-12-29) で、`usershaii`・`usershanai`・`fileshaooi` など、は の後ろに言葉が続く形の多くを直した。下は要件 175 のときの記録)
 - は の後ろが い・か・こ・つ・ない・どう などで始まる形 (`usershaii` = usersはいい、`usershakantan`、`usershakoko`、`usershatsukau`、`usershanai`、`usershadou`) は、しゃい・しゃか・しゃこ・しゃつ・しゃない・しゃどう とも読めるので、main と同じ userしゃいい などのまま。10 語 × 続き 40 種で、分かれたのは 180/400 (main は 0/400。査読員の測定)。
 - `eventshajitsu` (event写実) のように、同梱の一覧に無い しゃ の語は eventsはじつ になる。
 - 英単語 + は とも、カタカナ語 + しゃ とも読める形は、英単語 + は になる: `aromasha` → aromasは、`thisha` → thisは、`baresha` → baresは。同じ形の後ろに しゃわー・しゃしん などが続けば日本語のまま。
