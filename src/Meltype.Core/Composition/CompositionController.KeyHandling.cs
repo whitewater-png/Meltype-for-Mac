@@ -404,8 +404,8 @@ public sealed partial class CompositionController
             case 0x30 when !shift && !_reconvertRomaji:
                 return false;
             // 設定が ON なら、変換した直後 (候補をまだ動かしていない) の数字は入力として打つ。候補を動かした後は、番号で選べる。
-            // (選んだ文を Shift+Space で再変換したときは、何も打っていないので、最初から番号で選べる)
-            case var typed when VirtualKeys.IsDigit(typed) && !shift && !_candidatesMoved && !_reconvertRomaji && _options.TypeDigitsAfterConversion():
+            // (選んだ文字の Shift+Space と、確定した直後の F6 の再変換では、読みを打っていないので、最初から番号で選べる。要件 177)
+            case var typed when VirtualKeys.IsDigit(typed) && !shift && !_candidatesMoved && !_reconvertRomaji && _reconvertOriginal is null && _options.TypeDigitsAfterConversion():
                 return false;
             // 変換するかなの無い引数 (cat x 2) のすぐ後の数字は、候補の番号ではなく次の引数。候補を動かした後は、番号で選べる (要件 139)
             case var next when VirtualKeys.IsDigit(next) && !_candidatesMoved && ContinuesWithSpace:

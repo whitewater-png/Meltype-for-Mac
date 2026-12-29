@@ -275,7 +275,7 @@ internal static class MacSettingsCatalog
             "入力中に F9 (全角) / F10 (半角) で英字にしたとき、1 回目は常に打ったまま (小文字) の英字にします。続けて押すと、すべて大文字 → 先頭だけ大文字 → 打ったまま と切り替わります。OFF のときは、何回押しても打ったままの英字で、大文字・小文字は切り替わりません。確定後の F10 / F6 には関係しません。",
             KeysGroup, s => s.AlphanumericKeyStartsAsTyped, (s, v) => s.AlphanumericKeyStartsAsTyped = v),
         Bool(nameof(Settings.TypeDigitsAfterConversion), "変換直後の数字は入力として打つ",
-            "Space や Tab で変換した直後に打った数字を、候補の番号ではなく、そのまま数字として入力します。例: zu Space 1 → 図1、hyou Space 3 → 表3、hyou Space 10 → 表10、denwa wa 03-1234-5678。OFF のときは、変換した直後から数字キーで候補を選びます (Space の直後の 2 で 2 番の候補)。ON にすると、Space の直後の数字では候補を選べなくなります。候補を動かした後 (↓・もう一度 Space・PageDown・← →) は、今までどおり数字キーで候補を選んで確定できます。",
+            "Space や Tab で変換した直後に打った数字を、候補の番号ではなく、そのまま数字として入力します。例: zu Space 1 → 図1、hyou Space 3 → 表3、hyou Space 10 → 表10、denwa wa 03-1234-5678。OFF のときは、変換した直後から数字キーで候補を選びます (Space の直後の 2 で 2 番の候補)。ON にすると、Space の直後の数字では候補を選べなくなります。候補を動かした後 (↓・もう一度 Space・PageDown・← →) と、確定した文字の再変換では、数字キーで候補を選んで確定できます。",
             KeysGroup, s => s.TypeDigitsAfterConversion, (s, v) => s.TypeDigitsAfterConversion = v),
         Bool(nameof(Settings.ToggleLastWordCtrlKeys), "確定した直後の語を Ctrl+' / Ctrl+J で直す",
             "確定した直後の語を Ctrl+' で英字に、Ctrl+J でかなに直します (F10 / F6 と同じ)。ターミナルの Ctrl+J (改行) と重なるので既定は OFF。現在は Mac 版だけで動きます。",
