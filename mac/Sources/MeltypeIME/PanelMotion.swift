@@ -36,6 +36,25 @@ enum PanelDisplayOptions {
     /// マウスを乗せたマスの塗りの濃さ (文字の色に掛ける不透明度)。ふだんは 091 のまま 0.08。
     static func hoverAlpha(increaseContrast: Bool) -> CGFloat { increaseContrast ? 0.22 : 0.08 }
 
+    /// 番号と「7 / 24」の濃さ (文字の色に掛ける不透明度)。候補の字より控えめで、すりガラスが中くらいの灰色になっても読める濃さ。
+    /// `secondaryLabelColor` は、すりガラスの上では透けない灰色 (0.49) になり、ダークモードで白い書類の上に出すと地の色と同じになって消える。
+    /// ライトは、すりガラスの上の文字の色がもともと 0.7 なので、それより薄くする。
+    static func numberAlpha(dark: Bool, increaseContrast: Bool) -> CGFloat {
+        if dark { return increaseContrast ? 0.9 : 0.7 }
+        return increaseContrast ? 0.7 : 0.55
+    }
+    /// 描くときの見た目 (ダーク・ライト) で決まる色。`withAlphaComponent` だけだと作ったときの見た目の色に固まり、切り替えた後の「7 / 24」が読めなくなる。
+    static func numberColor(increaseContrast: Bool) -> NSColor {
+        NSColor(name: nil) { appearance in
+            let dark = [.darkAqua, .vibrantDark].contains(appearance.bestMatch(from: [.aqua, .darkAqua, .vibrantLight, .vibrantDark]))
+            var color = NSColor.labelColor
+            appearance.performAsCurrentDrawingAppearance {
+                color = NSColor.labelColor.withAlphaComponent(numberAlpha(dark: dark, increaseContrast: increaseContrast))
+            }
+            return color
+        }
+    }
+
     /// 選んだマスの縁の太さ。ふだんは縁なし (091 のまま)。
     static func selectionBorderWidth(increaseContrast: Bool) -> CGFloat { increaseContrast ? 2 : 0 }
 

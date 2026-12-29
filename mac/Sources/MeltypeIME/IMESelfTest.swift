@@ -526,6 +526,18 @@ enum IMESelfTest {
 
     // ---- 9. 格子の番号と位置 (要件 095) ----
 
+    /// 文字の色を、その見た目 (ダーク・ライト) で決めて灰色の地に重ねたときの明るさの差 (WCAG の比。1 なら同じ色)。
+    private static func numberContrast(_ color: NSColor, appearance: NSAppearance.Name, background: Double) -> Double {
+        var gray = background
+        NSAppearance(named: appearance)?.performAsCurrentDrawingAppearance {
+            guard let c = color.usingColorSpace(.sRGB) else { return }
+            gray = Double(c.redComponent) * Double(c.alphaComponent) + background * (1 - Double(c.alphaComponent))
+        }
+        func luminance(_ v: Double) -> Double { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        let a = luminance(gray), b = luminance(background)
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    }
+
     static func checkGridNumbers(_ check: (Bool, String) -> Void) {
         typealias G = GridCandidateView
         typealias P = GridCandidatePanel
@@ -572,6 +584,23 @@ enum IMESelfTest {
         check(PanelDisplayOptions.hoverAlpha(increaseContrast: false) == 0.08, "ふだんのマウスの塗りは今までどおり 0.08")
         check(PanelDisplayOptions.hoverAlpha(increaseContrast: true) > PanelDisplayOptions.hoverAlpha(increaseContrast: false), "コントラストを上げるならマウスの塗りを濃く")
         check(PanelDisplayOptions.selectionBorderWidth(increaseContrast: false) == 0, "ふだんは選んだマスに縁なし")
+
+        // 番号の字の色。すりガラスの地は後ろの書類で変わるので、暗い・中くらい・明るい地のどれでも読める差があること。
+        for (name, backgrounds) in [(NSAppearance.Name.vibrantDark, [0.13, 0.31, 0.50]), (.vibrantLight, [0.96, 0.80, 0.60])] {
+            for background in backgrounds {
+                for contrast in [false, true] {
+                    let ratio = numberContrast(PanelDisplayOptions.numberColor(increaseContrast: contrast), appearance: name, background: background)
+                    check(ratio >= 2.5, "番号の字が地に溶けない (\(name.rawValue)、地 \(background)、コントラストを上げる \(contrast)): \(ratio)")
+                }
+            }
+        }
+        for dark in [false, true] {
+            check(PanelDisplayOptions.numberAlpha(dark: dark, increaseContrast: true) > PanelDisplayOptions.numberAlpha(dark: dark, increaseContrast: false), "コントラストを上げるなら番号を濃く (ダーク \(dark))")
+        }
+        // 1 つの色を使い回しても、ダークでは白・ライトでは黒になる (「7 / 24」の字は、見た目を切り替えた後も同じ色の指定のまま)。
+        let shared = PanelDisplayOptions.numberColor(increaseContrast: false)
+        check(numberContrast(shared, appearance: .vibrantDark, background: 0) > 5 && numberContrast(shared, appearance: .vibrantDark, background: 1) < 1.1, "番号の色はダークで白")
+        check(numberContrast(shared, appearance: .vibrantLight, background: 1) > 4 && numberContrast(shared, appearance: .vibrantLight, background: 0) < 1.1, "番号の色はライトで黒")
         check(PanelDisplayOptions.selectionBorderWidth(increaseContrast: true) > 0, "コントラストを上げるなら選んだマスに縁")
 
         // 読み上げのラベル
