@@ -9,6 +9,8 @@ mite!linuxdayo	みて！linuxだよ	full	本家 #3657 (記号が ! の形。docs
 mite?linuxdayo	みて？linuxだよ	full	本家 #3657 (記号が ? の形。docs/voice/2026-12-29.md 候補 2)
 mite-linuxdayo	みてーlinuxだよ	full	本家 #3657 (記号が ー の形。docs/voice/2026-12-29.md 候補 2)
 are!linuxdayo	あれ！linuxだよ	full	本家 #3657 (前の語が あれ の形。docs/voice/2026-12-29.md 候補 2)
+are,linuxdayo	あれ、linuxだよ	full	本家 #3657 (前の語が あれ の形。docs/voice/2026-12-29.md 候補 2)
+sore,linuxdayo	それ、linuxだよ	full	本家 #3657 (前の語が それ の形。docs/voice/2026-12-29.md 候補 2)
 sore?linuxdayo	それ？linuxだよ	full	本家 #3657 (前の語が それ の形。docs/voice/2026-12-29.md 候補 2)
 kore,linuxdayo	これ、linuxだよ	full	本家 #3657 (本家でも起きないと報告。docs/voice/2026-12-29.md 候補 2)
 mite,pythondayo	みて、pythonだよ	full	要件 176 (作例: 後ろが別の英単語)

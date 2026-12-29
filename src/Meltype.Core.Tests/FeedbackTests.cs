@@ -1664,6 +1664,8 @@ internal static class RomajiTypoTests
             ("mite?linuxdayo", "みて？linuxだよ"),
             ("mite-linuxdayo", "みてーlinuxだよ"),
             ("are!linuxdayo", "あれ！linuxだよ"),
+            ("are,linuxdayo", "あれ、linuxだよ"),
+            ("sore,linuxdayo", "それ、linuxだよ"),
             ("sore?linuxdayo", "それ？linuxだよ"),
             ("kore,linuxdayo", "これ、linuxだよ"),
             ("mite,pythondayo", "みて、pythonだよ"),
