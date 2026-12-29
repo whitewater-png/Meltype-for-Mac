@@ -1990,7 +1990,7 @@ public sealed partial class CompositionController
     /// <summary>変換前に矢印キーを押したとき: 文節に区切って、← なら最後の文節、→ なら最初の文節を選ぶ。</summary>
     private void EnterClauseSelection(int vk)
     {
-        StartConversion();
+        StartConversion(selectingClause: vk is VirtualKeys.Left or VirtualKeys.Right);
         if (!_converting) return;
         var shift = _swallowedShift.Count > 0;
         var next = vk == VirtualKeys.Left ? _clauses.Count - 1 : _headCount;
@@ -2200,7 +2200,8 @@ public sealed partial class CompositionController
     /// 英語区間はそのまま、日本語区間は文脈を付けて変換エンジンで文節に区切って変換する。
     /// 英語区間も、ローマ字として読めれば日本語の候補 (go → 語 ご ゴ) を後ろに足す。preferJapanese (Shift+Space) なら前に出す。
     /// </summary>
-    private void StartConversion(bool preferJapanese = false)
+    /// <param name="selectingClause">← → で文節を選ぶための変換か。日付の言い方も 1 つにまとめず、文節ごとに選べるままにする (要件 170)。</param>
+    private void StartConversion(bool preferJapanese = false, bool selectingClause = false)
     {
         _spaceBeforeNext = null;
         _tabStartedConversion = false;
@@ -2212,6 +2213,18 @@ public sealed partial class CompositionController
         {
             var expression = _text.Raw.TrimEnd('=');
             _clauses = [new Clause(_text.Raw, true, Distinct([_text.Raw, result, $"{expression}={result}"])) { Raw = _text.Raw }];
+            _selectedClause = 0;
+            _converting = true;
+            return;
+        }
+        // 打った形から作る候補 (要件 170): 関数・LaTeX の記号・時間の幅・12/8。
+        // Shift+Space (preferJapanese) のときだけ。閉じ括弧で終わる英字の Space は、変換を始めてすぐ確定する (コードの uuid() が UUID に化ける) ので、ほかの経路では作らない。
+        // 数字だけの 261208 は、今までの候補の後ろに足す (下の AddTypedDates)
+        if (preferJapanese && _headCount == 0 && !_text.KanaInput && _text.Mode == DisplayMode.Auto && !_text.Raw.All(char.IsAsciiDigit) && UtilityCandidates.Typed(_text.Raw, _options.Now()) is { } typed)
+        {
+            // 日付・時間の幅・記号は英語の語ではない (12/8(火) を確定した後の made を まで にする)。どれも覚えない
+            var isFunction = _text.Raw.EndsWith(')');
+            _clauses = [new Clause(_text.Raw, isFunction, Distinct([.. typed])) { Raw = _text.Raw, DateTimeTexts = isFunction ? null : [.. typed] }];
             _selectedClause = 0;
             _converting = true;
             return;
@@ -2271,6 +2284,8 @@ public sealed partial class CompositionController
             finally { _offerEngineClause = false; }
             // 英語の区間のすぐ後ろの数字 (file1) には、数字だけで覚えた変換 (1 → ①) を使わない (要件 141)
             MarkAfterEnglish(japanese, s > 0 && segments[s - 1].IsEnglish);
+            // 上の印を付けた後につなぐ: 先につなぐと、英字のすぐ後ろの数字に覚えた ③ が残る (file③日前)
+            if (!selectingClause) japanese = JoinDateReading(segment.Kana, japanese);
             // 数字のすぐ後ろの , (きょうは100,) は、変換エンジンに渡さず , のまま残した文節を、表示と同じ読点にする (要件 081)
             if (s == segments.Count - 1 && japanese.Count > 0) ApplyTrailingNumberCommaMark(japanese[^1]);
             // 英単語 + する (push|した、deploy|しよう): 変換エンジンは英語の後ろの「した」だけを見て 下・死体・使用 にしてしまう。かなのまま
@@ -2289,6 +2304,7 @@ public sealed partial class CompositionController
             clauses.AddRange(japanese);
         }
         if (clauses.Count == 0) return;
+        AddTypedDates(clauses);
         if (_headCount > 0) clauses.InsertRange(0, _clauses.Take(_headCount));
         _clauses = clauses;
         foreach (var clause in _clauses) MarkClipboardChoice(clause);
@@ -2319,6 +2335,32 @@ public sealed partial class CompositionController
             words.Remove(often);
         }
         clause.Candidates.AddRange(words);
+    }
+
+    /// <summary>
+    /// 日付の言い方 (3にち|ご、らいしゅうの|きんようび) が文節に分かれていたら、日付の候補を付けるために 1 つの文節にする (要件 170)。
+    /// Space などで変換を始めたときだけ (ライブ変換の Enter は変えない)。登録した語・覚えた変換・文脈の規則を当て終えた字をつなぐので、1 番目に見える字は分かれていたときと同じ。
+    /// まとめた形で選び直して覚えた字があれば、それを 1 番目にする。
+    /// </summary>
+    private List<Clause> JoinDateReading(string kana, List<Clause> clauses)
+    {
+        if (clauses.Count < 2 || !UtilityCandidates.IsDateReading(kana, _options.Now())) return clauses;
+        var joined = JapaneseClause(kana, string.Concat(clauses.Select(c => c.Text)));
+        joined.AfterEnglish = clauses[0].AfterEnglish;
+        if (_options.History?.Get(kana) is { } learned) Prefer(joined, learned);
+        return [joined];
+    }
+
+    /// <summary>数字だけの 6 桁 (261208) の候補の後ろに、日付 (12月8日(火)) を足す。日付は覚えない (要件 170)。</summary>
+    private void AddTypedDates(List<Clause> clauses)
+    {
+        if (_headCount > 0 || clauses is not [var clause] || _text.KanaInput || _text.Mode != DisplayMode.Auto || !_text.Raw.All(char.IsAsciiDigit)) return;
+        foreach (var date in UtilityCandidates.Typed(_text.Raw, _options.Now()) ?? [])
+        {
+            if (clause.Candidates.Contains(date)) continue;
+            clause.Candidates.Add(date);
+            (clause.DateTimeTexts ??= new HashSet<string>(StringComparer.Ordinal)).Add(date);
+        }
     }
 
     private void AddRawCandidates(Clause clause)
@@ -2377,6 +2419,15 @@ public sealed partial class CompositionController
     private List<Clause> ConvertJapanese(string kana) => ConvertJapaneseCore(kana, fullCandidates: true);
 
     private List<Clause> ConvertJapaneseCore(string kana, bool fullCandidates)
+    {
+        // 日付の言い方をまとめた形 (JoinDateReading) で直して覚えた字 (こんげつまつ → 今月末) は、ライブ変換・← → で始めた変換・記号の付いた形でも、読み全体で使う。
+        // 経路で分けると、見えていた字がキーを押したときに変わる (要件 170)
+        if (UtilityCandidates.IsDateReading(kana, _options.Now()) && _options.History?.Get(kana) is { } whole && !_hiddenConversions.Contains(kana, whole))
+            return fullCandidates ? JoinDateReading(kana, ConvertJapaneseParts(kana, fullCandidates)) : [new Clause(kana, false, [whole])];
+        return ConvertJapaneseParts(kana, fullCandidates);
+    }
+
+    private List<Clause> ConvertJapaneseParts(string kana, bool fullCandidates)
     {
         // ローマ字として読めずに残った英字 (こほぃc の c) と半角の記号 (... @) は、変換エンジンに渡すと別の記号 (© ．．． ＠) にされるので、
         // そのままの文節にする。数字は、記号・英字とつながっていればそのまま (3.0 の 3 を 1 文字だけ渡すと ❸ にされる)、
@@ -3378,6 +3429,11 @@ public sealed partial class CompositionController
         if (EraToYear(reading) is { } year) return year;
         if (TypedUnitCandidates(reading) is { } units) return units;
         if (reading is "じこう" or "じこうのあいさつ") return SeasonalGreetings(_options.Now().Month);
+        if (UtilityCandidates.FromReading(reading, _options.Now()) is { } utility)
+        {
+            isDateTime = true;
+            return utility;
+        }
         var isNow = NowReadings.Contains(reading);
         var isToday = reading == "きょう";
         var isWeekday = reading == "ようび";
