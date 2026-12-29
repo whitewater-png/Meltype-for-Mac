@@ -65,24 +65,29 @@ enum OwnCandidateList {
         /// 予測の一覧か (番号を出さない)。
         var predicting: Bool
         var candidates: [String]
+        /// 候補ごとの注釈 (英訳・全角・半角)。candidates と同じ順で、無い候補は nil。短ければ、足りない分は注釈なし (予測では空)。
+        var notes: [String?] = []
         /// 選んでいる文節 (予測では 0)。
         var clause: Int
         /// 選んでいる候補の位置。予測で Tab で入る前は -1。
         var selected: Int
         /// 1 行目に見えている候補の位置。
         var top: Int
+
+        /// 行の右に出す注釈。無い・空・空白だけなら nil。
+        func note(_ index: Int) -> String? { AnnotationContent.selectedNote(notes: notes, selectedIndex: index) }
     }
 
-    /// 一覧を置き直す (行の位置を聞き直す) か。出していない・候補か文節が変わったとき。選択だけが動いたときは置き直さない。
-    static func needsPlacement(_ previous: State?, predicting: Bool, candidates: [String], clause: Int) -> Bool {
+    /// 一覧を置き直す (行の位置を聞き直す) か。出していない・候補か注釈か文節が変わったとき。選択だけが動いたときは置き直さない。
+    static func needsPlacement(_ previous: State?, predicting: Bool, candidates: [String], notes: [String?] = [], clause: Int) -> Bool {
         guard let previous else { return true }
-        return previous.predicting != predicting || previous.candidates != candidates || previous.clause != clause
+        return previous.predicting != predicting || previous.candidates != candidates || previous.notes != notes || previous.clause != clause
     }
 
     /// 本体の表示を受けて、次の状態を決める。見えている 1 行目は、今の縦の一覧の数え方 (InputController.updateCandidates と CandidateListTop) と同じ:
     /// 候補が変われば先頭から、選択が大きく戻るとき (target < 前の選択 - target) は一覧を読み直して先頭から数え直す。
     /// ホイールで回した後は、次に本体の表示が来たら (キーを押したら) 選んだ行が見えるようにずらす。
-    static func next(_ previous: State?, predicting: Bool, candidates: [String], clause: Int, selected: Int) -> State {
+    static func next(_ previous: State?, predicting: Bool, candidates: [String], notes: [String?] = [], clause: Int, selected: Int) -> State {
         let last = candidates.count - 1
         let target = predicting ? (selected >= 0 ? min(selected, last) : -1) : min(max(selected, 0), last)
         let kept = previous.flatMap { $0.predicting == predicting && $0.candidates == candidates ? $0 : nil }
@@ -93,7 +98,7 @@ enum OwnCandidateList {
         } else if (kept?.selected ?? -1) >= 0 {
             top = 0   // 予測の選択から抜けた
         }
-        return State(predicting: predicting, candidates: candidates, clause: clause, selected: target, top: top)
+        return State(predicting: predicting, candidates: candidates, notes: notes, clause: clause, selected: target, top: top)
     }
 
     struct Row: Equatable {
@@ -136,11 +141,70 @@ enum OwnCandidateList {
         return (delta < 0 ? rows : -rows, 0)
     }
 
+    // ---- 行の右の注釈と色見本 (第 2 段) ----
+
+    static let noteFont = NSFont.systemFont(ofSize: 11)
+    /// 候補の文字と注釈・色見本のあいだ、注釈と色見本のあいだ。
+    static let tailGap: CGFloat = 10
+    static let swatchSize = NSSize(width: 20, height: 12)
+
+    struct RGBA: Equatable {
+        var red: UInt8, green: UInt8, blue: UInt8
+        var alpha: UInt8 = 255
+    }
+
+    /// 候補の文字そのものが #rgb・#rrggbb・#rrggbbaa なら、その色。文の中の色・全角・ほかの桁数は nil。
+    static func color(_ text: String) -> RGBA? {
+        let bytes = Array(text.utf8)
+        guard bytes.first == UInt8(ascii: "#"), [4, 7, 9].contains(bytes.count) else { return nil }
+        var digits: [UInt8] = []
+        for byte in bytes.dropFirst() {
+            switch byte {
+            case UInt8(ascii: "0")...UInt8(ascii: "9"): digits.append(byte - UInt8(ascii: "0"))
+            case UInt8(ascii: "a")...UInt8(ascii: "f"): digits.append(byte - UInt8(ascii: "a") + 10)
+            case UInt8(ascii: "A")...UInt8(ascii: "F"): digits.append(byte - UInt8(ascii: "A") + 10)
+            default: return nil
+            }
+        }
+        if digits.count == 3 { return RGBA(red: digits[0] * 17, green: digits[1] * 17, blue: digits[2] * 17) }
+        func byte(_ index: Int) -> UInt8 { digits[index * 2] * 16 + digits[index * 2 + 1] }
+        return RGBA(red: byte(0), green: byte(1), blue: byte(2), alpha: digits.count == 8 ? byte(3) : 255)
+    }
+
+    /// 行の右に取る幅 (候補の文字との間を含む)。注釈も色見本も無ければ 0。
+    static func tailWidth(noteWidth: CGFloat?, swatch: Bool) -> CGFloat {
+        (noteWidth.map { ceil($0) + tailGap } ?? 0) + (swatch ? swatchSize.width + tailGap : 0)
+    }
+
+    struct RowLayout: Equatable {
+        var text: NSRect
+        var note: NSRect?
+        var swatch: NSRect?
+    }
+
+    /// 1 行の中の置き場所。候補の文字は左、注釈はその右、色見本はいちばん右 (右端にそろえる)。入らなければ候補の文字の方を縮める (「…」)。
+    static func rowLayout(_ row: NSRect, leading: CGFloat, noteWidth: CGFloat?, swatch: Bool) -> RowLayout {
+        let tail = tailWidth(noteWidth: noteWidth, swatch: swatch)
+        var right = row.maxX - (tail > 0 ? trailing : 2)
+        var layout = RowLayout(text: .zero)
+        if swatch {
+            layout.swatch = NSRect(x: right - swatchSize.width, y: row.midY - swatchSize.height / 2, width: swatchSize.width, height: swatchSize.height)
+            right -= swatchSize.width + tailGap
+        }
+        if let noteWidth {
+            let width = min(ceil(noteWidth), max(0, right - row.minX - leading))
+            layout.note = NSRect(x: right - width, y: row.minY, width: width, height: row.height)
+            right -= width + tailGap
+        }
+        layout.text = NSRect(x: row.minX + leading, y: row.minY, width: max(0, right - row.minX - leading), height: row.height)
+        return layout
+    }
+
     // ---- 大きさと置き場所 ----
 
     static func leading(predicting: Bool) -> CGFloat { predicting ? plainLeading : numberGutter }
 
-    /// 中身の大きさ。高さは行の数 (9 まで)、幅はいちばん広い候補 (widestText) に合わせる。
+    /// 中身の大きさ。高さは行の数 (9 まで)、幅はいちばん広い行 (候補の文字 + 右の注釈と色見本。widestText) に合わせる。
     static func size(count: Int, widestText: CGFloat, predicting: Bool) -> NSSize {
         let rows = min(max(count, 1), CandidateListTop.visibleRows)
         let width = ceil(widestText) + leading(predicting: predicting) + trailing + inset * 2

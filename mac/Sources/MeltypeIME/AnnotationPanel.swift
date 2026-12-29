@@ -32,6 +32,9 @@ enum AnnotationContent {
         selectedNote(notes: view.notes, selectedIndex: view.selectedIndex)
     }
 
+    /// 横のパネルに出す注釈。自前の候補一覧 (要件 173 第 2 段) は行の右に出すので、二重に出さない。
+    static func panelNote(_ note: String?, inRow: Bool) -> String? { inRow ? nil : note }
+
     /// 注釈と意味をパネル表示用の 1 つの文字列にまとめる。どちらも空なら nil。
     static func compose(note: String?, meaning: String?) -> String? {
         let n = normalized(note)

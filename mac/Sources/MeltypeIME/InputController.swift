@@ -928,7 +928,8 @@ final class MeltypeInputController: IMKInputController {
     private var meaningGeneration = 0
 
     private func scheduleMeaning(_ view: CompositionView) {
-        let note = AnnotationContent.selectedNote(in: view)
+        // 自前の一覧では、注釈は行の右に出ている (要件 173 第 2 段)
+        let note = AnnotationContent.panelNote(AnnotationContent.selectedNote(in: view), inRow: useOwnList)
         let meaning = AnnotationContent.normalized(view.meaning)
         // Core の意味が無く、選んでいる候補が英字の語なら、macOS の辞書で引く (端末内・通信なし)。
         let word = meaning == nil && view.candidates.indices.contains(view.selectedIndex) ? view.candidates[view.selectedIndex] : nil
@@ -1163,13 +1164,14 @@ final class MeltypeInputController: IMKInputController {
         }
         let predicting = window == .ownPredictions
         let candidates = predicting ? view.predictions : view.candidates
+        let notes = predicting ? [] : view.notes ?? []
         let clause = predicting ? 0 : view.selectedClause
         let previous = panel.state(for: owner)
         // 中身が変わった・出していないときだけ、入力欄に行の位置を聞いて置き直す
-        let place = OwnCandidateList.needsPlacement(previous, predicting: predicting, candidates: candidates, clause: clause)
+        let place = OwnCandidateList.needsPlacement(previous, predicting: predicting, candidates: candidates, notes: notes, clause: clause)
         if place || predicting { meaningKey = nil }
         candidateList = candidates
-        let next = OwnCandidateList.next(previous, predicting: predicting, candidates: candidates, clause: clause,
+        let next = OwnCandidateList.next(previous, predicting: predicting, candidates: candidates, notes: notes, clause: clause,
                                          selected: predicting ? view.selectedPrediction : view.selectedIndex)
         panel.present(next, place: place, line: place ? lineRect(client: client()) : nil)
         shownIndex = max(next.selected, 0)
