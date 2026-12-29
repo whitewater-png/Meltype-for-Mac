@@ -239,6 +239,9 @@ internal static class CompositionTests
         /// <summary>かな + w を笑いにするか (CompositionOptions.LaughterAfterKana)。既定は OFF。</summary>
         public bool LaughterAfterKana { get; set; }
 
+        /// <summary>すべて小文字で打った英語の固有名詞を正しい大文字・小文字に自動で整えるか (CompositionOptions.ProperNounAutoCase)。既定は OFF。</summary>
+        public bool ProperNounAutoCase { get; set; }
+
         /// <summary>クリップボードの文字を候補に出すか (CompositionOptions.ClipboardCandidates)。既定は OFF。</summary>
         public bool ClipboardCandidates { get; set; }
 
@@ -333,6 +336,7 @@ internal static class CompositionTests
                 SpaceAroundEnglish = () => SpaceAroundEnglish,
                 EnterCommitsAsShown = () => EnterCommitsAsShown,
                 AlphanumericKeyStartsAsTyped = () => AlphanumericKeyStartsAsTyped,
+                ProperNounAutoCase = () => ProperNounAutoCase,
                 Punctuation = () => Punctuation,
                 FullWidthSymbols = () => FullWidthSymbols,
                 SymbolWidth = () => SymbolWidth,
