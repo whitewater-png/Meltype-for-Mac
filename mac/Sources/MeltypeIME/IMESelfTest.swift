@@ -594,7 +594,13 @@ enum IMESelfTest {
                 }
             }
         }
-        check(PanelDisplayOptions.numberAlpha(increaseContrast: true) > PanelDisplayOptions.numberAlpha(increaseContrast: false), "コントラストを上げるなら番号を濃く")
+        for dark in [false, true] {
+            check(PanelDisplayOptions.numberAlpha(dark: dark, increaseContrast: true) > PanelDisplayOptions.numberAlpha(dark: dark, increaseContrast: false), "コントラストを上げるなら番号を濃く (ダーク \(dark))")
+        }
+        // 1 つの色を使い回しても、ダークでは白・ライトでは黒になる (「7 / 24」の字は、見た目を切り替えた後も同じ色の指定のまま)。
+        let shared = PanelDisplayOptions.numberColor(increaseContrast: false)
+        check(numberContrast(shared, appearance: .vibrantDark, background: 0) > 5 && numberContrast(shared, appearance: .vibrantDark, background: 1) < 1.1, "番号の色はダークで白")
+        check(numberContrast(shared, appearance: .vibrantLight, background: 1) > 4 && numberContrast(shared, appearance: .vibrantLight, background: 0) < 1.1, "番号の色はライトで黒")
         check(PanelDisplayOptions.selectionBorderWidth(increaseContrast: true) > 0, "コントラストを上げるなら選んだマスに縁")
 
         // 読み上げのラベル
