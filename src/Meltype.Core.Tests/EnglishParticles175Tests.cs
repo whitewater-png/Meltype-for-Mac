@@ -63,7 +63,7 @@ internal static class EnglishParticles175Tests
     {
         foreach (var (keys, expected) in new[] { ("kaisha", "かいしゃ"), ("jitensha", "じてんしゃ"), ("jibunshaha", "じぶんしゃは"), ("densha", "でんしゃ"), ("beddodesu", "べっどです"), ("o-punsha", "おーぷんしゃ"), ("tonichatta", "とにちゃった"), ("himetesha", "ひめてしゃ"), ("tsutometedde", "つとめてっで"), ("hissha", "ひっしゃ"), ("konohisshaha", "このひっしゃは"),
                      ("karedemodeshabaru", "かれでもでしゃばる"), ("koredemodeshaberu", "これでもでしゃべる"), ("kamiganobiteshashin", "かみがのびてしゃしん"), ("comichan", "こみちゃん"), ("sonichanga", "そにちゃんが"), ("aromashawa-", "あろましゃわー"), ("monoreposhashin", "ものれぽしゃしん"),
-                     ("kyouhaeventshashinwotoru", "きょうはeventしゃしんをとる"), ("groupshain", "groupしゃいん"), ("usershachoudesu", "userしゃちょうです"), ("teamshabette", "teamしゃべって"), ("usershakaijin", "userしゃかいじん"), ("eventshashinshuu", "eventしゃしんしゅう"), ("usershachousan", "userしゃちょうさん"), ("usershanai", "userしゃない"), ("panichan", "ぱにちゃん"), ("magichanga", "まぎちゃんが") })
+                     ("kyouhaeventshashinwotoru", "きょうはeventしゃしんをとる"), ("groupshain", "groupしゃいん"), ("usershachoudesu", "userしゃちょうです"), ("teamshabette", "teamしゃべって"), ("usershakaijin", "userしゃかいじん"), ("eventshashinshuu", "eventしゃしんしゅう"), ("usershachousan", "userしゃちょうさん"), ("usershanaide", "userしゃないで") /* usershanai は要件 179 で usersはない */, ("panichan", "ぱにちゃん"), ("magichanga", "まぎちゃんが") })
             Assert.Equal(expected, Commit(new CompositionTests.Keyboard(), keys), keys);
     }
 
