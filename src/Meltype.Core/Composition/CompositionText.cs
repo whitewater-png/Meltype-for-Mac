@@ -459,8 +459,8 @@ public sealed class CompositionText
         static bool InRun(CompositionUnit unit) => unit.Raw.Length > 0 && unit.Raw.All(c => char.IsAsciiLetterLower(c) || c == '-');
         for (var i = _units.Count - 1; i > 0 && InRun(_units[i]); i--)
         {
-            var joined = _units[i] is { Raw: "sha", Kana: "しゃ" } or { Raw: "cha", Kana: "ちゃ" };
-            var split = !joined && _units[i] is { Raw: "ha", Kana: "は" } && _units[i - 1] is { Raw: "s", Kana: "s" } or { Raw: "c", Kana: "c" };
+            var joined = _units[i] is { Raw: "sha", Kana: "しゃ" } or { Raw: "cha", Kana: "ちゃ" } or { Raw: "wha", Kana: "うぁ" };
+            var split = !joined && _units[i] is { Raw: "ha", Kana: "は" } && _units[i - 1] is { Raw: "s", Kana: "s" } or { Raw: "c", Kana: "c" } or { Raw: "w", Kana: "w" };
             if (!joined && !split) continue;
             var end = joined ? i : i - 1;
             // 1 音確定 (Shift+↓) で見え方を固定した所は、決め直さない
@@ -473,7 +473,7 @@ public sealed class CompositionText
             {
                 // 略語の c と は (vc|hairu、public|ha) は、別の決まり (EndsWithListedAbbreviation) で分けてあるので戻さない
                 if (consonant == "c" && !Enumerable.Range(start, end - start).Any(k => IsEnglishBeforeHa(k, end, consonant) && !(_detector.IsListedEnglishWord(Letters(k, end) + consonant) && !_detector.Romaji.Analyze(Letters(k, end) + consonant).IsValid))) return;
-                _units[end] = new CompositionUnit(consonant == "s" ? "しゃ" : "ちゃ", consonant + "ha");
+                _units[end] = new CompositionUnit(MoraWithHa(consonant), consonant + "ha");
                 _units.RemoveAt(i);
                 return;
             }
@@ -482,6 +482,9 @@ public sealed class CompositionText
             return;
         }
     }
+
+    /// <summary>子音 + ha が 1 音にまとまったときの読み。</summary>
+    private static string MoraWithHa(string consonant) => consonant switch { "s" => "しゃ", "c" => "ちゃ", _ => "うぁ" };
 
     /// <summary>
     /// 英字の並び [start, end) + 子音 + ha + 続き (after から) が、英単語 + は か。
@@ -503,48 +506,123 @@ public sealed class CompositionText
         {
             // 続けて別の英単語 (file|sharing、marshall)
             var longer = consonant + "ha" + letters;
-            if (longer.Length >= 5 && _detector.IsBundledEnglishWord(longer)) return false;
+            // c・w で終わる語 + はつ (realistic|hatsumei、view|hatsukau) の chats・what は除く
+            if (longer.Length >= (consonant == "s" ? 5 : 6) && _detector.IsBundledEnglishWord(longer)) return false;
             for (var k = end - 1; k >= start; k--)
             {
                 if (_detector.IsBundledEnglishWord(Letters(k, end) + longer)) return false;
             }
         }
-        var mora = consonant == "s" ? "しゃ" : "ちゃ";
+        var mora = MoraWithHa(consonant);
         // 最後の n は ん とみる (group|shain は、Enter で しゃいん になる)
         var next = string.Concat(_units.Skip(after).Select(u => u.Kana)) + (_pending is { Length: > 0 } && _pending[0] == 'n' ? "ん" : "");
+        var phrase = IsPhraseAfterHa(mora, next, letters);
         // 〜ちゃん・〜ちゃった (panic|han)
         if (consonant == "c" && next is ['っ' or 'ん', ..]) return false;
         // 英単語 + しゃ から始まる日本語 (event|しゃしん、user|しゃかいじん)。s を取っても英単語のときだけ。
-        // users|は + ない・かいて とも読めるが、字だけでは決まらないので、前からの しゃ のままにする (リョウさんが選んだ案 A)
+        // users|は + ない・かいて とも読めるが、字だけでは決まらないので、しゃ から最後まで読めるなら、前からの しゃ のままにする (リョウさんが選んだ案 A。続きの見方は IsPhraseAfterHa)
         if (consonant == "s" && _detector.IsBundledEnglishWord(Letters(word, end)) &&
-            (StartsWithReading(mora + next) || next is ['べ', 'ら' or 'り' or 'る' or 'れ' or 'ろ' or 'っ', ..])) return false;
+            (StartsWithReading(mora + next) || next is ['べ', 'ら' or 'り' or 'る' or 'れ' or 'ろ' or 'っ', ..]) && !phrase) return false;
         if (_detector.Romaji.AnalyzeFragment(Letters(word, end) + consonant + "ha") is not { IsValid: true, Partial: "" }) return true;
         // しゃ まで付けてローマ字として読める綴り (tens・modes・comic・hiss|ha = ひっしゃ)
         // 助詞の後ろの、助詞で始まる綴り (それで|modes の も|で|しゃべる) は、助詞が続いたもの
         if (word > start && CompositionDetector.EndsWithParticleKana(_units[word].Kana)) return false;
         // 前がよく使う日本語 (きょうは) と読めないなら、カタカナ語の途中 (ぼーどさぽ|と|pass) のことがある
         if (word > start && _detector.IsCommonJapanese?.Invoke(Letters(start, word)) != true) return false;
-        // 〜しゃは (てんしゃは)・〜ちゃった・〜ちゃん・しゃー・しゃわー
-        if (next is ['は' or 'っ' or 'ん' or 'ー' or '-', ..] or ['わ', 'ー' or '-', ..]) return false;
-        // しゃ・ちゃ から始まる日本語の語 (しゃしん・しゃべって) が続く
         var tail = mora + next;
-        if (StartsWithReading(tail)) return false;
+        // 〜しゃは (てんしゃは)・〜ちゃった・〜ちゃん・しゃー・しゃわー。は で始まる語 (はやい・はじめて) が続くときは除く
+        if (next is ['は', ..] && !(phrase && (StartsWithReading(next) || !IsMadeOfWords(next[1..]))) || next is ['っ' or 'ん' or 'ー' or '-', ..] or ['わ', 'ー' or '-', ..]) return false;
+        // しゃ・ちゃ から始まる日本語の語 (しゃしん・しゃべって) が続く
+        if (!phrase && StartsWithReading(tail)) return false;
         var typed = consonant + "ha" + Letters(after, _units.Count);
-        if (next.Length > 0 && _detector.IsCommonJapanese?.Invoke(typed) == true) return false;
+        if (!phrase && next.Length > 0 && _detector.IsCommonJapanese?.Invoke(typed) == true) return false;
         // 英単語の頭か、それより前から始まる日本語 (じ|てんしゃ の tens、じぶん|しゃ の buns、ながめて|しゃ の metes)
         for (var k = start; k <= word; k++)
         {
             var stem = Kana(k, end);
-            if (_detector.IsJapaneseReading(stem) || _detector.IsJapaneseReading(stem + mora)) return false;
+            // うぁ で終わる日本語は無いので、w は語の頭 (うぃんど|うぁ) を見ない
+            if (consonant != "w" && (_detector.IsJapaneseReading(stem) || _detector.IsJapaneseReading(stem + mora))) return false;
             if (k < word && _detector.IsInflectedJapanese(_units, k, end)) return false;
         }
+        // -ion で終わる語 (operat|ions) の おんしゃ (御社) は、語の途中がたまたま読めただけ
+        var ion = Letters(word, end).EndsWith("ion", StringComparison.Ordinal);
         // 続きまで読むと日本語の語 (で|しゃばる、ほ|しゃく)
         for (var k = start; k < end && next.Length > 0; k++)
         {
-            if (_detector.IsJapaneseReading(Kana(k, end) + tail) || k > word && _detector.IsCommonJapanese?.Invoke(Letters(k, end) + typed) == true) return false;
+            if (_detector.IsJapaneseReading(Kana(k, end) + tail)) return false;
+            // は の後ろが文になるときは、しゃ で終わる語の前まで日本語 (3 文字以上) のときだけ。images の いま|げしゃ (今|下車) は見ない
+            if (k > word && (phrase
+                ? !ion && Kana(start, k).Length >= 3 && _detector.IsJapaneseReading(Kana(k, end) + mora) && _detector.IsCommonJapanese?.Invoke(Letters(start, k)) == true
+                : _detector.IsCommonJapanese?.Invoke(Letters(k, end) + typed) == true)) return false;
         }
         return true;
     }
+
+    /// <summary>
+    /// は の後ろの続き (next。打った綴り letters) が日本語の文 (かんたん・ここ・つかう) で、しゃ・ちゃ から読むと語が途中で切れるか (しゃか|んたん、しゃこ|こ)。
+    /// どちらでも最後まで読める続き (しゃかいじん = は|かいじん) は false。ない・どう だけは は を先にみる (要件 179)。
+    /// </summary>
+    private bool IsPhraseAfterHa(string mora, string next, string letters)
+    {
+        if (next.Length < 2 || TypoCorrector is null || next is ['べ', 'ら' or 'り' or 'る' or 'れ' or 'ろ' or 'っ', ..] or ['べ', 'ん', 'な', ..]) return false;
+        // ない・どう の後ろは、短い終助詞 (ない|よ) と一覧の言葉 (どう|やって) も文とみる
+        if (_detector.IsCommonJapanese?.Invoke(letters) != true && !(next is ['な', 'い', ..] or ['ど', 'う', ..] && (next[2..].All(c => c is 'よ' or 'ね' or 'さ' or 'わ' or 'な' or 'ぞ') || AfterNaiOrDou.Any(word => next[2..].StartsWith(word, StringComparison.Ordinal))))) return false;
+        var kana = mora + next;
+        for (var length = 3; length <= kana.Length; length++)
+        {
+            if ((_detector.IsJapaneseReading(kana[..length]) || ShaWords.Contains(kana[..length])) && ContinuesNoun(kana[..length], kana[length..], next)) return false;
+        }
+        return true;
+    }
+
+    /// <summary>しゃ・ちゃ から始まる名詞 noun の後ろの tail が、続きとして読めるか (しゃしん|を、しゃかい|もんだい)。next は は の後ろとして読んだ続きの全体。</summary>
+    private bool ContinuesNoun(string noun, string tail, string next)
+    {
+        // users|は|ない・users|は|どう は、社内・車道 より先にみる (リョウさんが選んだ。2026-12-29)。社内|で のように助詞が続く形と、社内|規定 は守る
+        if (noun is "しゃない" or "しゃどう")
+        {
+            if (AfterNaiOrDou.Any(word => tail.StartsWith(word, StringComparison.Ordinal)) || noun == "しゃどう" && tail.StartsWith("でも", StringComparison.Ordinal)) return false;
+            return StartsWithParticle(tail, CaseParticles) || AfterPlace.Any(word => tail.StartsWith(word, StringComparison.Ordinal)) || noun == "しゃない" && StartsWithReading(tail);
+        }
+        if (tail.Length == 0) return true;
+        // 続きが 4 文字以上の 1 語 (かのうせい) で始まるなら、短い しゃか・しゃつ に助詞が付いた形 (しゃか|の|うせい) ではない
+        if (noun.Length == 3 && Enumerable.Range(4, Math.Max(0, next.Length - 3)).Any(n => _detector.IsJapaneseReading(next[..n]))) return false;
+        if (StartsWithParticle(tail, CaseParticles) || StartsWithParticle(tail, AfterNoun) || noun.Length >= 4 && StartsWithParticle(tail, AfterLongNoun)) return true;
+        // しゃい・しゃか・しゃく・しゃこ・しゃつ の後ろに助詞なしで語は続かない (しゃつ|かえる より は|つかえる)
+        if (noun.Length == 3) return false;
+        // 続きの全体が 1 語 (たいせつ・かいはつ) なら、短い語が残る読み (しゃたい|せつ) より自然
+        if (tail.Length <= 2 && _detector.IsJapaneseReading(next)) return false;
+        // しゃかい|た・しゃかい|て は、は|かいた・は|かいて
+        if (noun[^1] == 'い' && tail[0] is 'た' or 'て') return StartsWithReading(tail);
+        return IsMadeOfWords(tail) || StartsWithReading(tail);
+    }
+
+    /// <summary>tail が particles のどれかで始まり、その後ろが無いか、2 文字以上の日本語か。</summary>
+    private bool StartsWithParticle(string tail, string[] particles) => particles.Any(particle =>
+        tail.StartsWith(particle, StringComparison.Ordinal) && (tail.Length == particle.Length || tail.Length - particle.Length >= 2 && IsMadeOfWords(tail[particle.Length..])));
+
+    private bool IsMadeOfWords(string kana) => TypoCorrector?.IsMadeOfWords(kana) == true;
+
+    /// <summary>同梱の読みの一覧に無いが、英単語の後ろに続けて打つことのある しゃ の語 (event|写真展、company|社食)。要件 179。</summary>
+    private static readonly HashSet<string> ShaWords = new(StringComparer.Ordinal)
+    {
+        "しゃしんてん", "しゃしんかん", "しゃないほう", "しゃしんかい", "しゃないがい", "しゃふう", "しゃろうし", "しゃしんたて", "しゃしんどり", "しゃしんてき", "しゃしょく", "しゃくよう", "しゃくようしょ", "しゃくねつ", "しゃくりょう", "しゃくじいこうえん",
+        "しゃこしょうめい", "しゃこいれ", "しゃかんきょり", "しゃないてき", "しゃちく", "しゃいにんぐ", "しゃくしじょうぎ",
+    };
+
+    private static readonly string[] CaseParticles = ["は", "が", "を", "に", "の", "で", "と", "も", "へ", "や", "から", "まで", "より"];
+
+    /// <summary>助詞のほかに名詞のすぐ後ろに付くもの (しゃしん|です)。</summary>
+    private static readonly string[] AfterNoun = ["だ", "な", "です", "など", "さん", "たち"];
+
+    /// <summary>4 文字以上の名詞のすぐ後ろに付くもの (しゃしん|って、しゃりょう|がわ)。しゃい・しゃか の後ろは は|いって・は|かって なので見ない。</summary>
+    private static readonly string[] AfterLongNoun = ["って", "なんて", "っけ", "がわ", "べつ", "よう"];
+
+    /// <summary>社内・車道 のすぐ後ろに付くもの (しゃない|むけ、しゃどう|ぞい)。</summary>
+    private static readonly string[] AfterPlace = ["むけ", "がわ", "ぞい"];
+
+    /// <summary>ない・どう の後ろに続くと、社内・車道 とは読めないもの (ない|ので、どう|でしょう、ない|とおもう)。</summary>
+    private static readonly string[] AfterNaiOrDou = ["です", "でし", "やって", "なった", "わけ", "ばあい", "ので", "のに", "のか", "かも", "とおも", "といけ", "らしい", "みたい"];
 
     /// <summary>読みが、3 文字以上の同梱の日本語 (しゃかい・しゃしん・ちゃわん) で始まるか。</summary>
     private bool StartsWithReading(string kana)
@@ -822,6 +900,8 @@ public sealed class CompositionText
             if (i > 0 && char.IsAsciiLetterUpper(_units[i].Raw[0]) && _units[i - 1].Raw is [.., var before] && char.IsAsciiLetterUpper(before)) continue;
             // 伸ばす音の う (そう・きょう・ほんとう の u) から始まる語 (unit) は見ない (sounitsuite の t と s を つ にまとめるように。本家 7a20aff)
             if (tsuFollows && IsLongVowelU(i)) continue;
+            // 英単語の最後の c・w と は に分けた所 (realistic|ha、view|ha) から始まる chat・what は見ない (realisticはつまらない・viewはつかえない。要件 179)
+            if (tsuFollows && i + 1 < count && _units[i] is { Raw: "c", Kana: "c" } or { Raw: "w", Kana: "w" } && _units[i + 1] is { Raw: "ha", Kana: "は" }) continue;
             // 続けて打った s と合わせた つ まで読むと日本語の語 (shitsumon の shit) なら、英単語として見ない (本家 35beb60、P45-11)
             // ただし、その断片 (ment) が知っている英単語で、さらに前へ伸ばした並び (unemployment・empowerment) も知っている英単語なら、断片は長い語の終わりなので日本語とは見ない
             // (P46-20 が ment・dent・pant を読みの頭として飛ばし、main の規則 (伸ばす音の u から始まる語・同梱の一覧にない母音 1 つの単位から始まる語を見ない) が長い語を飛ばすと、

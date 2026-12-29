@@ -1,0 +1,39 @@
+# 要件 179: 英単語 + は + 続きの言葉
+usershaii	usersはいい	full	要件 179
+usershaikou	usersはいこう	full	要件 179
+usershakantan	usersはかんたん	full	要件 179
+usershakaku	usersはかく	full	要件 179
+usershakoko	usersはここ	full	要件 179
+usershakowareta	usersはこわれた	full	要件 179
+usershatsukau	usersはつかう	full	要件 179
+usershatsukaeru	usersはつかえる	full	要件 179
+usershataisetsu	usersはたいせつ	full	要件 179
+eventshakanousei	eventsはかのうせい	full	要件 179
+fileshaooi	filesはおおい	full	要件 179
+imageshahayai	imagesははやい	full	要件 179
+operationshakantan	operationsはかんたん	full	要件 179
+realistichatsumaranai	realisticはつまらない	full	要件 179
+kyouhafileshaooi	きょうはfilesはおおい	full	要件 179
+viewha	viewは	full	要件 179: w + は
+windowhaooi	windowはおおい	full	要件 179: w + は
+drawhanai	drawはない	full	要件 179: w + は
+usershanai	usersはない	full	要件 179
+usershadou	usersはどう	full	要件 179
+viewhatsukaenai	viewはつかえない	full	要件 179: w + は
+somewhat	somewhat	full	要件 179: 守る
+eventshashinten	eventしゃしんてん	full	要件 179: 守る
+officeshashoku	officeしゃしょく	full	要件 179: 守る
+eventshashingaii	eventしゃしんがいい	full	要件 179: 守る
+usershakaimondai	userしゃかいもんだい	full	要件 179: 守る
+usershaingairu	userしゃいんがいる	full	要件 179: 守る
+companyshainshokudou	companyしゃいんしょくどう	full	要件 179: 守る
+teamshabetta	teamしゃべった	full	要件 179: 守る
+jitenshahayai	じてんしゃはやい	full	要件 179: 守る
+jibunshatakai	じぶんしゃたかい	full	要件 179: 守る
+koredemodeshaberu	これでもでしゃべる	full	要件 179: 守る
+eventshashintte	eventしゃしんって	full	要件 179: 守る (査読で見つかった形)
+usersharyougawa	userしゃりょうがわ	full	要件 179: 守る (査読で見つかった形)
+eventshashinyou	eventしゃしんよう	full	要件 179: 守る (査読で見つかった形)
+eventshashubetsu	eventしゃしゅべつ	full	要件 179: 守る (査読で見つかった形)
+eventshashintakakatta	eventしゃしんたかかった	full	要件 179: 守る (査読で見つかった形)
+usershanaide	userしゃないで	full	要件 179: 守る (査読で見つかった形)
