@@ -71,3 +71,17 @@ onegaishimsu@	おねがいします@	full	要件 071 の守り
 sumimsen@	すみません@	full	要件 071 の守り
 sumimsen@3nin	すみません@3nin	full	要件 071 の守り
 arigatou@example.com	arigatou@example.com	full	docs/voice/2026-12-04.md 候補 1 の守り
+![gazou](a.png)	![がぞう](a.png)	full	要件 168: Markdown の画像
+kore![gazou](a.png)desu	これ![がぞう](a.png)です	full	要件 168
+[rinku](https://a.jp)	[りんく](https://a.jp)	full	要件 168: Markdown のリンク (URL の . と : を打ったまま)
+[midashi](#kaigi)	[みだし](#kaigi)	full	要件 168: 見出しへのリンク
+[a](../ni/kaigi.md)	[あ](../ni/kaigi.md)	full	要件 168: パス
+![[link]]	![[link]]	full	要件 168: Obsidian の埋め込み
+[kagi](kagi)	「かぎ」(かぎ)	full	要件 168: 行き先と分からないものは今までどおり (守る)
+sugoi![kagi]	すごい！「かぎ」	full	要件 168: リンクでない ! と [ は今までどおり (守る)
+[kagi](korehakagi.tobirahasoto)	「かぎ」(これはかぎ。とびらはそと)	full	要件 168: 括弧の中の 2 文 (守る。査読で見つかった)
+[kaisha](kyou.hareta)	「かいしゃ」(きょう。はれた)	full	要件 168 (守る)
+[namae](sama.desu)	「なまえ」(さま。です)	full	要件 168 (守る)
+[saito](example.com/ka)	[さいと](example.com/ka)	full	要件 168: ドメイン
+![gazou](images/gazou.png)	![がぞう](images/gazou.png)	full	要件 168: フォルダーつきの画像
+[kaigi](docs/kaigi.md)ni	[かいぎ](docs/kaigi.md)に	full	要件 168: フォルダーつきのファイル

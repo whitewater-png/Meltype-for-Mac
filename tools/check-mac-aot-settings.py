@@ -57,6 +57,8 @@ def load(lib_path):
         "meltype_set_shift_enter_newline": ([i], i),
         "meltype_get_shift_enter_newline": ([], i),
         "meltype_get_zenzai": ([], i),
+        "meltype_get_learning_paused": ([], i),
+        "meltype_set_learning_paused": ([i], i),
         "meltype_term_create": ([s, ctypes.POINTER(p)], p),
         "meltype_term_rename": ([s, s], p),
         "meltype_term_delete": ([s, ctypes.POINTER(p), ctypes.POINTER(i)], p),
@@ -167,6 +169,11 @@ def child_settings(lib, step):
         out["set_term_domain"] = lib.meltype_set_term_domain(b"civil", 1)
         out["set_continue"] = lib.meltype_set_continue_after_conversion(1)
         out["set_shift_enter"] = lib.meltype_set_shift_enter_newline(0)  # 既定は ON なので、OFF にして保たれるかを見る
+    # 学習の一時停止 (要件 164): 起動したときは必ず OFF で、切り替えはこのプロセスだけ (write が ON にしても、読み直す別のプロセスでは OFF)
+    out["pause_start"] = lib.meltype_get_learning_paused()
+    if step == "write" and out["safe"]:
+        lib.meltype_set_learning_paused(1)
+        out["pause_on"] = lib.meltype_get_learning_paused()
     out["domains"] = domains(lib)
     out["continue"] = lib.meltype_get_continue_after_conversion()
     out["shift_enter"] = lib.meltype_get_shift_enter_newline()
@@ -791,6 +798,7 @@ def check_settings(lib_path, failures):
             print(f"FAIL: 保存場所が一時フォルダーの外のため、何も書かずに止めた: {first['data_directory']} (古いライブラリでは MELTYPE_DATA_DIR が効かない。ビルドし直す)")
             return False
         if first["set_term_domain"] != 1: failures.append("専門用語集の分野を保存できなかった")
+        if first["pause_start"] != 0 or first["pause_on"] != 1: failures.append("学習の一時停止が、OFF で始まり ON に切り替わる形でない")
         if first["set_continue"] != 1: failures.append("変換後も続けて入力の設定を保存できなかった")
         if first["set_shift_enter"] != 1: failures.append("Shift+Enter で確定して改行の設定を保存できなかった")
         if first["shift_enter"] != 0: failures.append("Shift+Enter で確定して改行を OFF にした直後に、OFF として見えない")
@@ -808,6 +816,7 @@ def check_settings(lib_path, failures):
         again = run(lib_path, home, "read")  # 別プロセス (読み直し)
         if again["domains"].get("civil") != 1: failures.append("別プロセスで読み直すと、分野が有効でない")
         if again["continue"] != 1: failures.append("別プロセスで読み直すと、変換後も続けて入力が ON でない")
+        if again["pause_start"] != 0: failures.append("学習の一時停止が、別のプロセスに残っている (起動したら OFF のはず)")
         if again["shift_enter"] != 0: failures.append("別プロセスで読み直すと、Shift+Enter で確定して改行が OFF でない")
     return True
 

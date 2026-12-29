@@ -373,6 +373,7 @@ internal static class SecurityTests
 
         // 消した後に別の学習をしても、消したはずの内容がファイルに戻らない
         history.Remember("こうほ", "候補");
+        LearningData.Flush();   // 共有のものは保存をまとめている (要件 166)
         var reloaded = new ConversionHistory(conversions);
         Assert.Equal(1, reloaded.Count, "消したあとの学習だけが残る");
         Assert.Equal(null, reloaded.Get("きごう"), "消した語は戻らない");

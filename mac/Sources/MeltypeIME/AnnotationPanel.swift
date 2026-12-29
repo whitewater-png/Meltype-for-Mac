@@ -4,7 +4,64 @@
 import AppKit
 import Carbon
 
-/// 候補の意味を、候補ウィンドウ (IMKUIPanel) の横に出す自前の小さなパネル。
+/// 候補の横のパネルに出す文字 (注釈 `notes` + 意味 `meaning`) と待ち時間を決める純粋ロジック (`--self-test` 対象)。
+enum AnnotationContent {
+    /// 体感即表示しつつ、矢印キー長押し連打時の不要な描画・辞書引きを防ぐ極小デバウンス (秒)。
+    static let showDelay: TimeInterval = 0.08
+
+    /// 同じ候補・同じ表示内容なら再予約しないための型安全な一意キー (文字列連結による衝突を防ぐ)。
+    struct CacheKey: Equatable {
+        let selectedIndex: Int
+        let note: String?
+        let meaning: String?
+        let dictionaryWord: String?
+    }
+
+    static func normalized(_ raw: String?) -> String? {
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
+        return trimmed
+    }
+
+    /// 選択中候補に対応する注釈 (`notes[selectedIndex]`)。範囲外・空なら nil。
+    static func selectedNote(notes: [String?]?, selectedIndex: Int) -> String? {
+        guard let notes, notes.indices.contains(selectedIndex) else { return nil }
+        return normalized(notes[selectedIndex])
+    }
+
+    static func selectedNote(in view: CompositionView) -> String? {
+        selectedNote(notes: view.notes, selectedIndex: view.selectedIndex)
+    }
+
+    /// 注釈と意味をパネル表示用の 1 つの文字列にまとめる。どちらも空なら nil。
+    static func compose(note: String?, meaning: String?) -> String? {
+        let n = normalized(note)
+        let m = normalized(meaning)
+        switch (n, m) {
+        case (nil, nil):
+            return nil
+        case (let n?, nil):
+            return n
+        case (nil, let m?):
+            return m
+        case (let n?, let m?):
+            if m == n || m.hasPrefix(n + " ") || m.hasPrefix(n + ":") || m.hasPrefix(n + "：") || m.hasPrefix(n + "　") || m.hasPrefix(n + "\n") {
+                return m
+            }
+            return "\(n)\n\(m)"
+        }
+    }
+
+    /// 同じ候補・同じ表示内容なら再予約しないための一意キー。表示すべきものが一切無ければ nil。
+    static func cacheKey(selectedIndex: Int, note: String?, meaning: String?, dictionaryWord: String?) -> CacheKey? {
+        let n = normalized(note)
+        let m = normalized(meaning)
+        let d = normalized(dictionaryWord)
+        guard n != nil || m != nil || d != nil else { return nil }
+        return CacheKey(selectedIndex: selectedIndex, note: n, meaning: m, dictionaryWord: d)
+    }
+}
+
+/// 候補の意味や注釈を、候補ウィンドウ (IMKUIPanel) の横に出す自前の小さなパネル。
 /// IMKCandidates.showAnnotation は macOS 26 で画面に何も出さない (注釈の窓が作られない。実機のトレースで確認) ので、自前で出す。
 /// 候補ウィンドウの位置は IMK の非公開のクラス名 IMKUIPanel で探す。見つからなければ出さない (安全側)。メインスレッドだけで触る。
 /// 出している間は 0.3 秒ごとに候補ウィンドウを見張り、消えた・動いた・大きさが変わったら隠す (IMK から閉じた通知が来ないことがあるため)。
