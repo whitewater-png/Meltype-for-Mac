@@ -39,7 +39,7 @@ scope: core
 - `ouchde` (おうちで の打ち間違い) → ouchで。main でも打っている間は ouchで と見えていて、確定だけ おうちで だった。
 - `riotto` は りおっと → riotと (境界例 light で日本語の損失 1 件に数えられる)。
 - 前に確定した文字が分からないアプリでは、`gateniireta` (彼 を確定した続き) が gateにいれた になる。前の行が日本語のときの行頭の `gamewo` は がめを のまま。
-- 頭が助詞に読める語 (`token`・`mouse`・`mode`・`note`・`game`・`motion` など) は、**行の頭でだけ**英語になる。日本語や英語の後ろでは今までどおりかな (`accesstokenwo` → accessとけんを、「昨日の」を確定した後の `mouseno` → もうせの)。頭が助詞に読めない語 (`machine`・`bike`) は、確定した文字の後ろでも英語になる。
+- 頭が助詞に読める語 (`token`・`mouse`・`mode`・`note`・`game`・`motion` など) は、**行の頭でだけ**英語になる。日本語や英語の後ろでは今までどおりかな (`accesstokenwo` → accessとけんを、「昨日の」を確定した後の `mouseno` → もうせの。`mouse` だけは要件 181 で直した)。頭が助詞に読めない語 (`machine`・`bike`) は、確定した文字の後ろでも英語になる。
 - `infode`・`infodesu` は いんふぉで のまま (インフォデミックを守るため)。
 - 打っている途中は `bike` が びけ、助詞を打つと bikeを と変わる。
 
