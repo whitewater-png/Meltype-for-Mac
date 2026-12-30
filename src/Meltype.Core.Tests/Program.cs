@@ -59,6 +59,23 @@ internal static class Program
                     Console.WriteLine("segments: " + string.Join(" | ", text.Segments(final: true).Select(s => (s.IsEnglish ? "EN:" : "JA:") + s.Raw)));
                 }
                 return 0;
+            case "--kanji":
+                // 調べる用 (要件 185): 標準入力から 1 行に 1 つ「番号 [Tab] 読み [Tab] 変換エンジンの候補 (U+001F 区切り)」を読み、選び直した答えを文節ごとに返す
+                {
+                    Console.InputEncoding = Console.OutputEncoding = new System.Text.UTF8Encoding(false);
+                    var clock = new System.Diagnostics.Stopwatch();
+                    while (Console.ReadLine() is { } line)
+                    {
+                        var f = line.Split('\t');
+                        var candidates = f[2].Split('\u001f', StringSplitOptions.RemoveEmptyEntries);
+                        clock.Start();
+                        var chosen = Meltype.Composition.KanjiLattice.Shared?.Choose(f[1], candidates);
+                        clock.Stop();
+                        Console.WriteLine($"{f[0]}\t{(chosen is null ? candidates.FirstOrDefault() : string.Concat(chosen.Select(c => c.Text)))}\t{(chosen is null ? "" : string.Join("|", chosen.Select(c => c.Text)))}");
+                    }
+                    Console.Error.WriteLine($"{clock.ElapsedMilliseconds} ms");
+                }
+                return 0;
             case "--eval-json":
                 Checks.EvalJson(args[1]);
                 return 0;

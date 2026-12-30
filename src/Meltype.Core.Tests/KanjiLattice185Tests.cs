@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Yukishiro
+
+using Meltype.Composition;
+using Meltype.Input;
+
+namespace Meltype.Tests;
+
+/// <summary>要件 185: 変換エンジンの候補を、文全体のつながりの自然さで選び直す (Zenzai が OFF のとき)。候補の並びは、azooKey を Linux で動かした答えの写し。</summary>
+internal static class KanjiLattice185Tests
+{
+    private static KanjiLattice Lattice => KanjiLattice.Shared ?? throw new InvalidOperationException("dictionaries/kanji.bin が読めない");
+
+    /// <summary>選び直した答え。エンジンの 1 番目のままなら、その 1 番目。</summary>
+    private static string Chosen(string reading, params string[] candidates) =>
+        Lattice.Choose(reading, candidates) is { } clauses ? string.Concat(clauses.Select(c => c.Text)) : candidates[0];
+
+    [Test]
+    public static void ChoosesTheNaturalCandidate()
+    {
+        foreach (var (reading, expected, candidates) in new (string, string, string[])[]
+        {
+            ("ふうとうにきってをはった", "封筒に切手を貼った", ["封筒に切ってを貼った", "封筒に切手を貼った"]),
+            ("おもいにもつをはこんでこしがいたくなった", "重い荷物を運んで腰が痛くなった", ["思い荷物を運んで腰が痛くなった", "想い荷物を運んで腰が痛くなった", "重い荷物を運んで腰が痛くなった"]),
+            ("れいせんちゅうだったため", "冷戦中だったため", ["零戦中だったため", "冷戦中だったため"]),
+        }) Assert.Equal(expected, Chosen(reading, candidates), reading);
+    }
+
+    /// <summary>エンジンの候補に無くても、辞書の語のつながりがはっきり自然なら、それを使う。</summary>
+    [Test]
+    public static void MakesItsOwnAnswerWhenClearlyBetter()
+    {
+        Assert.Equal("昨日の朝早く起きた", Chosen("きのうのあさはやくおきた", "昨日の朝は約沖田"));
+        Assert.Equal("今晩早く帰れそうです", Chosen("こんばんはやくかえれそうです", "こんばんは約帰れそうです"));
+    }
+
+    [Test]
+    public static void KeepsTheFirstCandidate()
+    {
+        foreach (var (reading, candidates) in new (string, string[])[]
+        {
+            // 字だけが違う同音の語は、はっきり自然なときだけ替える
+            ("きのうのこうえんはおもしろかった", ["昨日の公園は面白かった", "機能の公園は面白かった"]),
+            // かなのままの読みは、漢字にしない
+            ("であっても", ["であっても", "出会っても"]),
+            ("にしよう", ["にしよう", "に使用"]),
+            // 漢字をひらがなにしただけの書き方には替えない
+            ("いかのとおり", ["以下の通り", "以下のとおり"]),
+            // 英字の名前・数の書き方
+            ("ぎっとはぶにあげた", ["GitHubにあげた", "ギットハブに上げた"]),
+            ("よんじゅうごかい", ["45回", "四十五回"]),
+            // 算用数字の入った読み (数えることばは、数の後ろかどうかで重みが違う)
+            ("35えん", ["35円", "35園"]),
+            ("3かいめ", ["3回目", "3会目"]),
+            // かなで打った時刻・人数
+            ("じゅうじから", ["10時から", "従事から"]),
+            ("さんじに", ["3時に", "惨事に", "3児に"]),
+            ("じゅうにん", ["10人", "住人"]),
+            // 挨拶・定型文。句読点で文が切れても同じ
+            ("よろしくおねがいします", ["よろしくお願いします", "よろしくおねがいします", "ヨロシクオネガイシマス"]),
+            ("よろしくおねがいします。", ["よろしくお願いします。", "よろしくおねがいします。", "ヨロシクオネガイシマス。"]),
+            ("こんごともよろしくおねがいします", ["今後ともよろしくお願いします", "今後ともよろしくおねがいします"]),
+            // 文のつなぎの動詞は、かなのまま (データを作り直したときの見張り)
+            ("じかんがあれば", ["時間があれば", "時間が有れば"]),
+            ("ごしつもんがあれば、おしらせください。", ["ご質問があれば、お知らせください。", "ご質問が有れば、お知らせください。"]),
+            ("ともだちがいれば", ["友達がいれば", "友達が入れ歯", "友達が居れば"]),
+            ("おとなになれば", ["大人になれば", "大人に鳴れば", "大人に成れば"]),
+            ("ほうこくによれば", ["報告によれば", "報告に寄れば"]),
+            ("かくにんしてみる", ["確認してみる", "確認して見る"]),
+            ("かくにんしておけば", ["確認しておけば", "確認して置けば"]),
+            ("かくにんしてくれば", ["確認してくれば", "確認して来れば", "確認してクレバ"]),
+            ("つかいやすければ", ["使いやすければ", "使い安ければ"]),
+            ("よみにくければ", ["読みにくければ", "読み悪ければ"]),
+            // 1 語だけの短い読み
+            ("きのう", ["昨日", "機能", "帰納"]),
+            ("よる", ["夜", "よる", "寄る"]),
+            ("した", ["下", "した", "舌"]),
+        }) Assert.Equal(candidates[0], Chosen(reading, candidates), reading);
+    }
+
+    [Test]
+    public static void ClausesJoinToTheReading()
+    {
+        var clauses = Lattice.Choose("ふうとうにきってをはった", ["封筒に切ってを貼った", "封筒に切手を貼った"])!;
+        Assert.Equal("ふうとうに|きってを|はった", string.Join("|", clauses.Select(c => c.Reading)));
+        Assert.Equal("封筒に|切手を|貼った", string.Join("|", clauses.Select(c => c.Text)));
+    }
+
+    [Test]
+    public static void OddInputsAreLeftAlone()
+    {
+        Assert.True(Lattice.Choose("", ["あ"]) is null, "読みが空");
+        Assert.True(Lattice.Choose("あ", ["亜", "阿"]) is null, "1 字の読み");
+        Assert.True(Lattice.Choose("あい", []) is null, "候補が無い");
+        // 読みと合わない候補・途中で終わる候補・記号・長い読みでも落ちない
+        Assert.Equal("愛", Chosen("あい", "愛", "", "合", "全然違う", "🙂"));
+        foreach (var reading in new[] { "ーーー", "a1。、？", "ゔぁゔぁ", "ゝゞ", new string('あ', 120), new string('ん', 121), "\uD83D\uDE42あ" })
+        {
+            if (Lattice.Choose(reading, ["x", reading, "漢字"]) is { } clauses) Assert.Equal(reading, string.Concat(clauses.Select(c => c.Reading)), reading);
+        }
+    }
+
+    [Test]
+    public static void Numbers()
+    {
+        Assert.True(KanjiLattice.TryNumber("せんきゅうひゃくきゅうじゅういち", out var year) && year == 1991, "1991");
+        Assert.True(KanjiLattice.TryNumber("さんびゃくご", out var number) && number == 305, "305");
+        Assert.True(!KanjiLattice.TryNumber("いちに", out _), "桁の並びが数でない");
+        Assert.True(!KanjiLattice.TryNumber("", out _), "空");
+        Assert.Equal("千九百九十一", KanjiLattice.KanjiNumber(1991));
+        Assert.Equal("〇", KanjiLattice.KanjiNumber(0));
+    }
+
+    [Test]
+    public static void BrokenDataIsNotUsed()
+    {
+        Assert.True(!KanjiLattice.IsWhole([]), "空");
+        Assert.True(!KanjiLattice.IsWhole(new byte[64]), "印が無い");
+        var head = new byte[56];
+        "MKJ1"u8.CopyTo(head);
+        BitConverter.TryWriteBytes(head.AsSpan(12), 5);
+        for (var i = 0; i < 5; i++) BitConverter.TryWriteBytes(head.AsSpan(16 + i * 8), 56);
+        Assert.True(KanjiLattice.IsWhole(head), "前提: 中身が空の形");
+        BitConverter.TryWriteBytes(head.AsSpan(20 + 8), 1);
+        Assert.True(!KanjiLattice.IsWhole(head), "データの外を指す");
+    }
+
+    /// <summary>数字の後ろの頼み直し (要件 149) の答えも変えない。</summary>
+    [Test]
+    public static void SessionKeepsCounterAfterDigits()
+    {
+        var session = MeltypeSession.CreateDefault(new CounterEngine(), CounterEngine.Candidates, null);
+        foreach (var c in "35ennno") session.HandleKey(char.ToUpperInvariant(c), c, false, false, false, false);
+        session.HandleKey(VirtualKeys.Space, ' ', false, false, false, false);
+        var committed = session.HandleKey(VirtualKeys.Return, null, false, false, false, false);
+        Assert.Equal("35円の", string.Concat(committed.Commits.Select(c => c.Text)), "確定");
+    }
+
+    private sealed class CounterEngine : IKanjiConverter
+    {
+        public static IReadOnlyList<string> Candidates(string reading) => reading switch
+        {
+            "35えんの" => ["35円の", "35園の", "35縁の"],
+            "えんの" => ["円の", "園の", "縁の"],
+            _ => [],
+        };
+        public string? Convert(string hiragana) => Candidates(hiragana).FirstOrDefault();
+        public IReadOnlyList<ConversionClause>? ConvertClauses(string hiragana, string? context = null) =>
+            Convert(hiragana) is { } text ? [new(hiragana, text)] : null;
+    }
+
+    private sealed class Engine : IKanjiConverter
+    {
+        public string? Convert(string hiragana) => hiragana == "ふうとうにきってをはった" ? "封筒に切ってを貼った" : null;
+        public IReadOnlyList<ConversionClause>? ConvertClauses(string hiragana, string? context = null) =>
+            hiragana == "ふうとうにきってをはった" ? [new("ふうとうに", "封筒に"), new("きってを", "切ってを"), new("はった", "貼った")] : null;
+    }
+
+    private static IReadOnlyList<string> Candidates(string reading) => reading == "ふうとうにきってをはった" ? ["封筒に切ってを貼った", "封筒に切手を貼った"] : [];
+
+    /// <summary>本体が組む入力セッションで、打って確定した字が変わる。</summary>
+    [Test]
+    public static void SessionCommitsTheChosenCandidate()
+    {
+        var session = MeltypeSession.CreateDefault(new Engine(), Candidates, null);
+        foreach (var c in "fuutounikittewohatta") session.HandleKey(char.ToUpperInvariant(c), c, false, false, false, false);
+        var converted = session.HandleKey(VirtualKeys.Space, ' ', false, false, false, false);
+        Assert.Equal("封筒に切手を貼った", converted.View?.Text, "変換");
+        var committed = session.HandleKey(VirtualKeys.Return, null, false, false, false, false);
+        Assert.Equal("封筒に切手を貼った", string.Concat(committed.Commits.Select(c => c.Text)), "確定");
+    }
+
+    [Test]
+    public static void NotUsedWithZenzaiOrMozcOrAStaleList()
+    {
+        IReadOnlyList<ConversionClause> parts = new Engine().ConvertClauses("ふうとうにきってをはった")!;
+        var on = true;
+        var reorder = MeltypeSession.ReorderProvider(new Engine(), Candidates, () => on)!;
+        Assert.True(reorder("ふうとうにきってをはった", parts) is null, "Zenzai が ON");
+        on = false;
+        Assert.True(reorder("ふうとうにきってをはった", parts) is not null, "Zenzai が OFF");
+        Assert.True(reorder("ふうとうにきってをはった", [new("ふうとうにきってをはった", "学習した答え")]) is null, "一覧の 1 番目が、エンジンの答えと違う");
+        Assert.True(MeltypeSession.ReorderProvider(new Engine(), null, () => false) is null, "一覧が無い");
+    }
+}

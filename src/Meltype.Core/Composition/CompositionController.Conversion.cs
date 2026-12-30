@@ -280,6 +280,7 @@ public sealed partial class CompositionController
         var parts = right is null ? _converter.ConvertClauses(kana, context) : rightConverter!.ConvertClauses(kana, context, right);
         // 失敗 (null) は覚えない: 次のキー・Space・Backspace でもう一度試せるように
         if (parts is null) return null;
+        parts = _options.Reorder?.Invoke(kana, parts) ?? parts;
         if (_clauseCache.Count >= ClauseCacheLimit)
         {
             foreach (var old in _clauseCache.OrderBy(e => e.Value.Used).Take(ClauseCacheLimit / 8).Select(e => e.Key).ToList()) _clauseCache.Remove(old);
@@ -457,7 +458,9 @@ public sealed partial class CompositionController
     {
         DropCachesIfLearned();
         if (_conversionCache.TryGetValue(kana, out var cached)) return cached;
-        var converted = NormalizeHalfWidth(_converter.Convert(kana) ?? kana, kana);
+        var text = _converter.Convert(kana);
+        if (text is not null && _options.Reorder?.Invoke(kana, [new ConversionClause(kana, text)]) is { } better) text = string.Concat(better.Select(c => c.Text));
+        var converted = NormalizeHalfWidth(text ?? kana, kana);
         if (_conversionCache.Count > 256) _conversionCache.Clear();
         _conversionCache[kana] = converted;
         return converted;
