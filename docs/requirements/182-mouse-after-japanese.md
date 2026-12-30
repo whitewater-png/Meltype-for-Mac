@@ -32,7 +32,7 @@ scope: core
 ## 完成条件 (先に決める。機械で判定できる形)
 - [x] 正解表 `eval/cases/mouse-182.tsv`、テスト `MouseAfterJapanese182Tests` (直す前は、英語にする行がすべて外れ)
 - [x] `tools/eval-compare.sh` で broken 0、境界例 light の変化 0
-- [x] せ・うせ で始まる同梱の読みを、もう・も の後ろに付けて日本語の後ろで打ち、変わるのは mouse + 助詞 とも読める形だけ
+- [x] せ・うせ で始まる同梱の読みを、もう・も の後ろに付けて日本語の後ろで打ち、変わるのは mouse + 助詞 とも読める形だけ (もうせがむ 11 問を含む。残る形)
 - [x] まっさらな書類の頭の打鍵で、変化 0
 - [x] Core のテスト全件通過
 - [x] 独立した査読で、止める・直すの指摘が 0
@@ -43,15 +43,17 @@ scope: core
 - 境界例 light 35,907 問: 変化 0 (同じく最初の版)。
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
-- [ ] TextEdit: 「昨日の」を確定してから `mouseno` → mouseの、改行した行頭でも mouseの
-- [ ] TextEdit: 「彼」を確定してから `mousegatakai` → もう背が高い、`mousenobishinai` → もう背伸びしない
-- [ ] TextEdit: 「彼」を確定してから `gateniireta` → が手に入れた (要件 180 のまま)
+- [x] TextEdit: 「昨日の」を確定してから `mouseno` → mouseの、改行した行頭でも mouseの
+- [x] TextEdit: 「彼」を確定してから `mousegatakai` → もう背が高い、`mousenobishinai` → もう背伸びしない
+- [x] TextEdit: 「彼」を確定してから `gateniireta` → が手に入れた (要件 180 のまま)
+
+実機の結果 (2026-12-30。PR #212 の版、macOS 27.2、ライトモード、テキストエディット、リョウさんのデータの写し、AI の画面操作): 昨日のmouseの・行頭の mouseの・mouseの場所・彼もう背が高い・彼もう背伸びしない・彼が手に入れた。「昨日の」の後ろで `mouse` まで打つと もうせ と出て、`no` を打つと Enter の前に mouseの に変わる。
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - 日本語の後ろで、よく使う自然な日本語が mouse… になる。
 
 ## 記録 (ループが書く)
-- 着手: 2026-12-30。実機は**未確認**。
+- 着手: 2026-12-30。PR #212 で main に統合済み (2026-12-30、c8f5c045)。実機は OK。
 - 査読 1 周目: 止める 0・直す 2 (守る綴りが広すぎて `mousenobasho`・`mousetoisshoni`・`mousegamusenn`・`mousehashiroi` がかなのまま、`mousegannde` が守れない)・任意 4。2 つとも直し、もう瀬戸内海・もう背を向く も足した。
 - 査読 2 周目: 止める 0・直す 1 (`mousehasinai` のように し を si で打つと守れない)・任意 3 (申せと言います など)。すべて直した。
 - 査読 3 周目: 止める 0・直す 0・任意 1 (`mousetoiwakan` = mouseと違和感 と `mousenobasoko` = mouseの場そこ は、まれなのでかなのまま)。
