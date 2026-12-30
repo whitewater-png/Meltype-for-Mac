@@ -39,7 +39,7 @@ scope: core
 - `ouchde` (おうちで の打ち間違い) → ouchで。main でも打っている間は ouchで と見えていて、確定だけ おうちで だった。
 - `riotto` は りおっと → riotと (境界例 light で日本語の損失 1 件に数えられる)。
 - 前に確定した文字が分からないアプリでは、`gateniireta` (彼 を確定した続き) が gateにいれた になる。前の行が日本語のときの行頭の `gamewo` は がめを のまま。
-- 頭が助詞に読める語 (`token`・`mouse`・`mode`・`note`・`game`・`motion` など) は、**行の頭でだけ**英語になる。日本語や英語の後ろでは今までどおりかな (`accesstokenwo` → accessとけんを、「昨日の」を確定した後の `mouseno` → もうせの)。頭が助詞に読めない語 (`machine`・`bike`) は、確定した文字の後ろでも英語になる。
+- 頭が助詞に読める語 (`token`・`mouse`・`mode`・`note`・`game`・`motion` など) は、**行の頭でだけ**英語になる。日本語や英語の後ろでは今までどおりかな (`accesstokenwo` → accessとけんを、「昨日の」を確定した後の `mouseno` → もうせの。`mouse` だけは要件 182 で直した)。頭が助詞に読めない語 (`machine`・`bike`) は、確定した文字の後ろでも英語になる。
 - `infode`・`infodesu` は いんふぉで のまま (インフォデミックを守るため)。
 - 打っている途中は `bike` が びけ、助詞を打つと bikeを と変わる。
 
@@ -65,7 +65,7 @@ scope: core
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 - [x] TextEdit: `irongaaru` → 異論がある、`suitemo` → 空いても
-- [ ] TextEdit: 「昨日の」を確定してから `mouseno`・`machinede` を打ち、行頭とのちがい (かな / machineで) が気にならない
+- [ ] TextEdit: 「昨日の」を確定してから `mouseno`・`machinede` を打ち、行頭とのちがい (かな / machineで) が気にならない (`mouseno` は要件 182 で直した)
 - [x] TextEdit: `sedanninaru` + Enter → sedanになる、`bikewo` + Enter → bikeを、`imageni` → imageに
 - [x] TextEdit: 「彼」を確定してから `gateniireta` → が手に入れた
 - [x] TextEdit: `gamennniutsuru` → 画面に映る、`siteha` → しては、`sakewonomu` → 酒を飲む
@@ -73,7 +73,7 @@ scope: core
 
 実機の結果 (2026-12-30。main a2c6c941、macOS 27.2、ライトモード、テキストエディット、リョウさんのデータの写し、AI の画面操作):
 - 印を付けた項目は、書いてあるとおりになった (`suitemo` は 空いても、`gateniireta` は 彼が手に入れた)。
-- 「昨日の」の後ろの `mouseno` は 昨日の申せの、`machinede` は 昨日のmachineで。`mouseno` は、まっさらな書類の頭では mouseの になるが (この 1 回だけ、自前の一覧を OFF にして打った)、前の行が日本語だと行の頭でも もうセの になる。「残る形」に書いた `gamewo` と同じ。気になるかどうかは、リョウさんの返事待ち。
+- 「昨日の」の後ろの `mouseno` は 昨日の申せの、`machinede` は 昨日のmachineで。`mouseno` は、まっさらな書類の頭では mouseの になるが (この 1 回だけ、自前の一覧を OFF にして打った)、前の行が日本語だと行の頭でも もうセの になる。「残る形」に書いた `gamewo` と同じ。`mouse` は要件 182 で直した。
 - `bike` まで打つと びけ と出て、`bikewo` まで打って Enter で確定すると bikeを (助詞を打った瞬間の表示は見ていない)。見え方が気になるかどうかも、リョウさんの返事待ち。
 - 同じ版の `mac/build.sh --no-install` と自己テスト (568・449) も通った。
 

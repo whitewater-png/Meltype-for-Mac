@@ -255,6 +255,18 @@ public sealed partial class CompositionDetector
     /// </summary>
     private static bool StartsLikeParticle(string lower) => Detection.DictionaryDetector.StartsWithParticle(lower) is not null;
 
+    /// <summary>
+    /// 頭が助詞に読める語のうち、日本語や英語を確定したすぐ後ろ (前の行が日本語のときの行頭も) でも英語にする語 (昨日の|mouse|no。要件 182)。
+    /// の手 (note)・が目 (game)・と県 (token) のように、助詞 + よく使う日本語になる語は入れない。
+    /// </summary>
+    private const string EnglishAfterCommitted = "mouse";
+
+    /// <summary>mouse に続くと日本語になる綴り: もう背が高い・もう背伸び・も失せにくい・も失せ物・申せと言う・もう瀬戸際・もうせがまれ (要件 182)。</summary>
+    private static readonly string[] JapaneseAfterMouse =
+        ["gataka", "gahiku", "ganobi", "hataka", "hahiku", "hanobi", "notaka", "nohiku", "nobi", "nobasu", "nobashi", "nobasi", "nobasa", "nobase", "nobaso", "wonoba", "womuku", "womuke", "womuki", "womui",
+         "nikui", "mono", "hashina", "hasina", "moshina", "mosina", "hashimase", "hasimase", "moshimase", "mosimase", "toiu", "toitt", "toieba", "toiwa", "toiima", "tonoko",
+         "togiwa", "tomono", "tonaika", "motare", "gamana", "gamare", "ganda", "gande", "gannda", "gannde"];
+
     private static readonly string[] TwoUnitParticles = ["kara", "made", "yori", "dake"];
 
     /// <summary>
@@ -265,13 +277,15 @@ public sealed partial class CompositionDetector
     {
         var n = units.Count;
         if (i == 0 && j + 1 < n && units[j].Raw + units[j + 1].Raw is var two && TwoUnitParticles.Contains(two) && EnglishBeforeParticle.Value.ContainsWord(table.Raw(i, j))) return two;
+        // 日本語になる続き (mouse|nobi) は、4 単位先まで見ないと助詞 (mouse|no) と区別できない
+        if (i == 0 && j + 1 < n && table.Raw(i, j) == EnglishAfterCommitted) return string.Concat(units.Skip(j).Take(4).Select(u => u.Raw)) + (j + 4 >= n ? pending : "");
         return units[j].Raw + (j + 1 == n ? pending : "");
     }
 
     /// <summary>english-readable-particle.txt の語 lower の後ろに助詞 (next の頭) が続き、日本語の語の頭にはならないか。before は前が英語か (IsEnglishSpanCore と同じ)。</summary>
     private bool IsEnglishBeforeParticle(string lower, string? next, int before, bool startOfInput) =>
         lower.Length >= 4 && next is { Length: > 0 } && (startOfInput || before > 0) && EnglishBeforeParticle.Value.ContainsWord(lower) &&
-        !(StartsLikeParticle(lower) && (before != 0 || !startOfInput)) &&
+        !(StartsLikeParticle(lower) && (before != 0 || !startOfInput) && !(startOfInput && lower == EnglishAfterCommitted && !JapaneseAfterMouse.Any(j => next.StartsWith(j, StringComparison.OrdinalIgnoreCase)))) &&
         // infodemikku (インフォデミック) の途中
         !(lower == "info" && next.StartsWith("de", StringComparison.OrdinalIgnoreCase)) &&
         (Detection.DictionaryDetector.StartsWithParticle(next.ToLowerInvariant()) is not (null or "wa") || TwoUnitParticles.Any(p => next.StartsWith(p, StringComparison.OrdinalIgnoreCase))) &&

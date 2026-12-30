@@ -70,9 +70,10 @@ internal static class Upstream180DICTTests
     [Test]
     public static void OpsAddonInfraWiki_AreEnglish_AppAndCronAreNotTouched()
     {
-        // addon・wiki (#2540)。ops・infra は母音を落とした日本語 (opsyon・infra) の補正を壊すので入れない。app は appwo → あっぷを の打ち間違いの補正を守るため入れない (english.txt の「入れない」の行)。cron は元から英字
-        Check(("addonwo", "addonを"), ("opsyon", "おぷしょん"), ("opsyonn", "おぷしょん"), ("opsyonwo", "おぷしょんを"), ("infra", "いんふら"), ("infrawo", "いんふらを"), ("sorehawikininotteru", "それはwikiにのってる"), ("wiki", "wiki"),
-            ("appwo", "あっぷを"), ("cronwo", "cronを"),
+        // addon・wiki (#2540)。ops・infra は母音を落とした日本語 (opsyon・infra) の補正を壊すので入れない。app は appwo → あっぷを の打ち間違いの補正を守るため入れない (english.txt の「入れない」の行)。cron は元から英字。
+        // 辞書には入れないまま、要件 183 (文全体の判定) で infra・app が英字になった (前は いんふら・いんふらを・あっぷを)
+        Check(("addonwo", "addonを"), ("opsyon", "おぷしょん"), ("opsyonn", "おぷしょん"), ("opsyonwo", "おぷしょんを"), ("infra", "infra"), ("infrawo", "infraを"), ("sorehawikininotteru", "それはwikiにのってる"), ("wiki", "wiki"),
+            ("appwo", "appを"), ("cronwo", "cronを"),
             // 逆向き: 綴りの似たかなの語は今までどおり
             ("appuru", "あっぷる"), ("kappa", "かっぱ"), ("appare", "あっぱれ"), ("kuron", "くろん"), ("oppusu", "おっぷす"),
             ("adon", "あどん"), ("inhura", "いんふら"), ("uiki", "ういき"), ("wikipedia", "wikipedia"));

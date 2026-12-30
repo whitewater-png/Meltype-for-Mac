@@ -49,7 +49,7 @@ internal static class Apuri125Tests
         {
             ("sapuri", "さぷり"), ("kasapuri", "かさぷり"), ("apuri", "あぷり"), ("windowsnoapuri", "windowsのあぷり"),
             ("studysapuri", "studyさぷり"), ("proteinsapuri", "proteinさぷり"), ("dogsapuri", "dogさぷり"), ("shiosapuri", "しおさぷり"),
-            ("iOSapuri", "iOSあぷり"), ("windowsaapuri", "windowさあぷり"), ("gitapuri", "ぎたぷり"), ("githubapuri", "ぎてゅばぷり"),
+            ("iOSapuri", "iOSあぷり"), ("windowsaapuri", "windowさあぷり"), ("gitapuri", "gitあぷり"), ("githubapuri", "githubあぷり"), // 要件 183 で git・github を英字にするようになった (前は ぎたぷり・ぎてゅばぷり)
             ("teamsapuri", "teamさぷり"), ("windowsapurei", "windowさぷれい"), ("windowsapu", "windowさぷ"),
         })
         {

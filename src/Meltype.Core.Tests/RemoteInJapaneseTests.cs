@@ -33,23 +33,25 @@ internal static class RemoteInJapaneseTests
     [Test]
     public static void English_Remote_Unchanged()
     {
-        // 語の頭・空白の後ろ・日本語 + remote のあとに 助詞/する/英単語が続く形は今までどおり英単語
+        // 語の頭・空白の後ろ・日本語 + remote のあとに 助詞/する/英単語が続く形は今までどおり英単語。
+        // 日本語のすぐ後ろの remote + ishutsu・tsudau (英単語 remote の続きとしては意味の無い綴り) は、要件 183 で 〜れも + ていしゅつ (提出)・てつだう (手伝う) と読むようになった
+        // (前は きょうremoteいしゅつ・ぼくremoteつだう など)。に・が・と・する が続く形は remote のまま
         foreach (var (typed, expected) in new[]
         {
             ("remote", "remote"), ("remotes", "remotes"), ("remoteishutsu", "remoteいしゅつ"), ("remotework", "remotework"),
-            ("kyouremoteishutsu", "きょうremoteいしゅつ"), ("sore remotetsudau", "それremoteつだう"), ("sorenoremotetsudau", "それのremoteつだう"),
+            ("kyouremoteishutsu", "きょうれもていしゅつ"), ("sore remotetsudau", "それremoteつだう"), ("sorenoremotetsudau", "それのれもてつだう"),
             ("sorekaremote", "それかremote"), ("kyouharemotesuru", "きょうはremoteする"), ("kyouharemoteworkdesu", "きょうはremoteworkです"),
             ("soremote", "そremote"),
             // 日本語の語 + remote (前の語の最後の 1 音 + れ が読みになる語。R6 の指摘): 代名詞でないので remote のまま
-            ("yamadaremoteishutsu", "やまだremoteいしゅつ"), ("tsukuremoteishutsu", "つくremoteいしゅつ"), ("kaisharemoteishutsu", "かいしゃremoteいしゅつ"),
-            ("bokuremotetsudau", "ぼくremoteつだう"), ("yamadaremoteni", "やまだremoteに"), ("yamadaremotega", "やまだremoteが"), ("yamadaremoteto", "やまだremoteと"),
+            ("yamadaremoteishutsu", "やまだれもていしゅつ"), ("tsukuremoteishutsu", "つくれもていしゅつ"), ("kaisharemoteishutsu", "かいしゃれもていしゅつ"),
+            ("bokuremotetsudau", "ぼくれもてつだう"), ("yamadaremoteni", "やまだremoteに"), ("yamadaremotega", "やまだremoteが"), ("yamadaremoteto", "やまだremoteと"),
             // 語の中の助詞と同じ音 (な|に|か・お|と|こ・ま|に|あ・は|だ。R6b の指摘): 助詞 + 代名詞ではなく 日本語の語 + remote
-            ("nanikaremoteishutsu", "なにかremoteいしゅつ"), ("nantokaremoteishutsu", "なんとかremoteいしゅつ"), ("otokoremoteishutsu", "おとこremoteいしゅつ"),
-            ("maniaremoteishutsu", "まにあremoteいしゅつ"), ("hadaremoteishutsu", "はだremoteいしゅつ"), ("ba-jiniaremotetsudau", "ばーじにあremoteつだう"),
+            ("nanikaremoteishutsu", "なにかれもていしゅつ"), ("nantokaremoteishutsu", "なんとかれもていしゅつ"), ("otokoremoteishutsu", "おとこれもていしゅつ"),
+            ("maniaremoteishutsu", "まにあれもていしゅつ"), ("hadaremoteishutsu", "はだれもていしゅつ"), ("ba-jiniaremotetsudau", "ばーじにあれもてつだう"),
             // 辞書に無い人名・かな語 (R6c): 代名詞は入力の先頭・空白・記号の後ろだけなので、かな の後ろの remote は塞がれない
-            ("momokoremoteishutsu", "ももこremoteいしゅつ"), ("tomokaremotetsudau", "ともかremoteつだう"), ("ikunokaremoteni", "いくのかremoteに"),
-            ("kanokoremotega", "かのこremoteが"), ("todaremoteishutsu", "とだremoteいしゅつ"),
-            ("tomoaremoteishutsu", "ともあremoteいしゅつ"), ("wakaremoteishutsu", "わかremoteいしゅつ"),
+            ("momokoremoteishutsu", "ももこれもていしゅつ"), ("tomokaremotetsudau", "ともかれもてつだう"), ("ikunokaremoteni", "いくのかremoteに"),
+            ("kanokoremotega", "かのこremoteが"), ("todaremoteishutsu", "とだれもていしゅつ"),
+            ("tomoaremoteishutsu", "ともあれもていしゅつ"), ("wakaremoteishutsu", "わかれもていしゅつ"),
         })
             Assert.Equal(expected, Committed(typed), typed);
     }
@@ -57,10 +59,10 @@ internal static class RemoteInJapaneseTests
     [Test]
     public static void KnownLimit_PronounAfterKanaStaysRemote()
     {
-        // 直らない (remote のまま) と決めた形 (要件 039 の R6c の判断): 代名詞が かな の後ろ (助詞の後ろ) にあるとき。
-        // 期待値は今の出力 (望ましい出力ではない)。この挙動が変わったら、要件 039 の「残る外れ」を見直す
-        Assert.Equal("きょうはそremoteいしゅつ", Committed("kyouhasoremoteishutsu"), "kyouhasoremoteishutsu");
-        Assert.Equal("きょうもそremoteいしゅつ", Committed("kyoumosoremoteishutsu"), "kyoumosoremoteishutsu");
-        Assert.Equal("きょうもこremoteつだう", Committed("kyoumokoremotetsudau"), "kyoumokoremotetsudau");
+        // 要件 039 の R6c では直らない (remote のまま) と決めた形: 代名詞が かな の後ろ (助詞の後ろ) にあるとき。
+        // 要件 183 で直り、もう限界ではない (前は きょうはそremoteいしゅつ・きょうもそremoteいしゅつ・きょうもこremoteつだう)
+        Assert.Equal("きょうはそれもていしゅつ", Committed("kyouhasoremoteishutsu"), "kyouhasoremoteishutsu");
+        Assert.Equal("きょうもそれもていしゅつ", Committed("kyoumosoremoteishutsu"), "kyoumosoremoteishutsu");
+        Assert.Equal("きょうもこれもてつだう", Committed("kyoumokoremotetsudau"), "kyoumokoremotetsudau");
     }
 }

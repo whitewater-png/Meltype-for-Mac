@@ -58,9 +58,9 @@ internal static class UpstreamOnlyMissesTests
             ["chocodesu"] = "ちょこです",
             ["tacode"] = "たこで",
             ["sa-bisugyoucdemou"] = "さーびすぎょうこでもう",
-            // 日本語のすぐ後ろの cache・code は、今までどおり かな (直せない。損)
-            ["kyouhacachewo"] = "きょうはかちぇを",
-            ["kyouhacodewokaita"] = "きょうはこでをかいた",
+            // 日本語のすぐ後ろの cache・code は、要件 183 で英字になり、もう損ではない (前は きょうはかちぇを・きょうはこでをかいた)
+            ["kyouhacachewo"] = "きょうはcacheを",
+            ["kyouhacodewokaita"] = "きょうはcodeをかいた",
         });
     }
 
@@ -82,7 +82,7 @@ internal static class UpstreamOnlyMissesTests
             ["tadaimagenzai"] = "ただいまげんざい",
             ["ossna"] = "おっさん",
             ["ossan"] = "おっさん",
-            ["appwo"] = "あっぷを",
+            ["appwo"] = "appを", // 要件 183 で英字になった (前は あっぷを)
             ["appurodo"] = "あっぷろど",
             ["kappa"] = "かっぱ",
             ["shats"] = "しゃつ",
@@ -111,7 +111,7 @@ internal static class UpstreamOnlyMissesTests
         {
             ["ossna"] = "おっさん",
             ["gpt-ossna"] = "gpt-おっさん",
-            ["appwo"] = "あっぷを",
+            ["appwo"] = "appを", // 要件 183 で英字になった (前は あっぷを)
         });
     }
 

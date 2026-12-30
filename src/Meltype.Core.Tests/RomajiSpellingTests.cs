@@ -45,10 +45,13 @@ internal static class RomajiSpellingTests
         Assert.Equal("highway", Committed("highway"));
         Assert.Equal("swan", Committed("swan"));
         Assert.Equal("hyena", Committed("hyena"));
-        // スペルチェッカー無しでも確かめる。swan・hyena は同梱の英単語表 (english.txt) に無いので sわん・hいぇな になる。
+        // スペルチェッカー無しでも確かめる。swan・hyena は同梱の英単語表 (english.txt) に無いが、要件 183 (文全体の判定の単語表) で英字になった (前は sわん・hいぇな)。
         // スペルチェッカーがあると英単語の判定が先に効き、綴りの表の変化が結果に出にくいので、綴りの表を守るにはこちらも要る。
         using var noChecker = CompositionTests.WithoutSpellChecker();
-        Assert.Equal("sわん", Committed("swan"));
-        Assert.Equal("hいぇな", Committed("hyena"));
+        Assert.Equal("swan", Committed("swan"));
+        Assert.Equal("hyena", Committed("hyena"));
+        // 単語表のどれにも無い並びで、外した綴り (hw*・*yi) が仮名にまとまらないことを見る
+        Assert.Equal("hうぇい", Committed("hwei"));
+        Assert.Equal("sいろ", Committed("syiro"));
     }
 }
