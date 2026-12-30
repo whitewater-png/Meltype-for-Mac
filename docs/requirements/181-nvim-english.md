@@ -1,7 +1,7 @@
 ---
 title: nvim・nvm・nmap の頭の n を ん にしない
 status: approved   # approved (定期タスクによる自動承認。元: docs/voice/2026-12-30.md 候補 1)
-source: docs/voice/2026-12-30.md 候補 1 (本家 #3720)
+source: docs/voice/2026-12-30.md 候補 1 (voice/2026-12-30 ブランチ。本家 #3720)
 scope: core
 ---
 
@@ -28,7 +28,7 @@ scope: core
 
 ## minimum の要件 (これだけは満たす)
 1. `nvim`・`nvm`・`nmap` は、入力の先頭・空白や記号の後ろ・英語の後ろで、n も含めて英字のまま。後ろに助詞・日本語・引数・数字が続いても同じ。
-2. 日本語のすぐ後ろ (空白なし) では、`nihonmap` → にほんmap のように今までどおり。ただし を の後ろ (`korewonvimdehiraku`) は、をん と続く日本語が無いので英字にする。
+2. 日本語のすぐ後ろ (空白なし) では、`nihonmap` → にほんmap のように今までどおり。長音の後ろ (`re-nmap` → れーんmap) も同じ。ただし を の後ろ (`korewonvimdehiraku`) は、をん と続く日本語が無いので英字にする。
 3. 語の頭の ん を打つ形 (`nmai` んまい・`nda` んだ・`nnde` んで) は今までどおり。
 
 ## 非目標 (今回はやらない)
@@ -36,13 +36,14 @@ scope: core
 - `nihonpm` → にほnpm (前からある限界)。
 - `nvimmade` → んゔぃっまで のまま (`vimmade` → ゔぃっまで と同じ、前からある限界。`nvimkara` などは直る)。
 - `nnvim`・`nnmap` (n を 2 回) は、ん を打つ形なので んvim・んmap のまま。
+- 〜ん の途中で空白か確定をはさむ形 (`niho nmap`)。空白の後ろなので英字になる。
 - n + 子音で始まるほかの語。1 語ずつの判断が要る。
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [ ] 正解表: `eval/cases/nvim-181.tsv`。「直した」の行は実装前にすべて外れ、実装後は全行が当たる
-- [ ] テスト: `src/Meltype.Core.Tests/Nvim181Tests.cs`。直した形・確定した後に書き換わらない形・守る形
-- [ ] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過、境界例 (`tools/boundary-sweep.sh` の light) の日本語の損失 0
-- [ ] `node tools/check-dictionaries.mjs`・`node tools/check-terms.mjs` のエラー 0
+- [x] 正解表: `eval/cases/nvim-181.tsv`。「直した」の行は実装前にすべて外れ、実装後は全行が当たる
+- [x] テスト: `src/Meltype.Core.Tests/Nvim181Tests.cs`。直した形・確定した後に書き換わらない形・守る形
+- [x] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過、境界例 (`tools/boundary-sweep.sh` の light) の日本語の損失 0
+- [x] `node tools/check-dictionaries.mjs`・`node tools/check-terms.mjs` のエラー 0
 - [ ] 実装者とは別の査読員の指摘が無い
 
 ## Mac 実機チェックリスト (人が確かめる。すべて未確認)
@@ -55,3 +56,6 @@ scope: core
 - 正しく打った日本語が英字に変わる。
 
 ## 記録 (ループが書く)
+- 2026-12-30 定期タスク (クラウド)。`english.txt` に 3 語を足し、`CompositionDetector` に、〜ん + map・vm・vim を守る条件を足した。
+- 測った数字 (main a2c6c941 と比較): Core 2178/2178、正解表 2516 → 2533 / 2621 (broken 0 / fixed 17。`nvim-181.tsv` は 32 → 49 / 49)、境界例 light 35,912 入力で日本語の損失 0・英語の損失 0・変化 5 (どれも `nmap` の直り)。境界例 full・品質テストの内訳・Mac のビルドは測っていない。
+- 査読 1 周目 (別のエージェント、約 3.4 万入力を base と比較): 止める 1。長音の後ろの ん (`re-nmap` れーんmap・`co-nmap`・`e-nvim`) が、接頭辞 + `-` + 英単語とみなされて英字になっていた。正解表とテストに足して赤を確かめてから直した。文書の指摘も直した。
