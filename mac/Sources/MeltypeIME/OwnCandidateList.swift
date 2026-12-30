@@ -26,7 +26,7 @@ enum OwnCandidateList {
         var numberGutter: CGFloat
 
         static let classic = Metrics(rowHeight: OwnCandidateList.rowHeight, numberGutter: OwnCandidateList.numberGutter)
-        static let ice = classic
+        static let ice = Metrics(rowHeight: 25, numberGutter: 20)
     }
 
     static func isEnabled(read: (String) -> Bool = { UserDefaults.standard.bool(forKey: $0) }) -> Bool {
@@ -220,7 +220,12 @@ enum OwnCandidateList {
 
     /// 一覧の右の端に出す、続きと今いる所の印 (窓の左上が原点)。全部見えていれば (9 件以下) nil。
     static func positionMark(count: Int, top: Int, window: NSSize) -> NSRect? {
-        nil
+        let hidden = count - CandidateListTop.visibleRows
+        let track = window.height - markInset * 2
+        guard hidden > 0, track > markMinHeight else { return nil }
+        let height = max(markMinHeight, track * CGFloat(CandidateListTop.visibleRows) / CGFloat(count))
+        let progress = CGFloat(min(max(top, 0), hidden)) / CGFloat(hidden)
+        return NSRect(x: window.width - markGap - markWidth, y: markInset + (track - height) * progress, width: markWidth, height: height)
     }
 
     // ---- 大きさと置き場所 ----

@@ -19,21 +19,21 @@ enum PanelLook: Equatable {
     static let rowMargin: CGFloat = 1
 
     /// 候補の字。
-    var candidateFont: NSFont { self == .ice ? Self.candidate13 : Self.candidate13 }
+    var candidateFont: NSFont { self == .ice ? Self.candidate14 : Self.candidate13 }
     /// 番号と「7 / 24」の字 (数字の幅がそろう字)。
-    var numberFont: NSFont { self == .ice ? Self.number10 : Self.number10 }
+    var numberFont: NSFont { self == .ice ? Self.number11 : Self.number10 }
     /// 選択行のある窓 (一覧・格子) の丸み。ice では「窓の余白 4 + rowMargin 1 + 選択行の丸み 7」で、内と外の角の中心がそろう。
-    var windowRadius: CGFloat { self == .ice ? 6 : 6 }
+    var windowRadius: CGFloat { self == .ice ? 12 : 6 }
     /// 選択行・選んだマスの丸み。
-    var rowRadius: CGFloat { self == .ice ? 4 : 4 }
+    var rowRadius: CGFloat { self == .ice ? 7 : 4 }
     /// 意味のパネルの丸み。
-    var annotationRadius: CGFloat { self == .ice ? 6 : 6 }
+    var annotationRadius: CGFloat { self == .ice ? 8 : 6 }
     /// 格子の長い候補の全文のパネルの丸み。
-    var tipRadius: CGFloat { self == .ice ? 4 : 4 }
+    var tipRadius: CGFloat { self == .ice ? 8 : 4 }
     /// 格子の 1 マスの高さ。
-    var gridCellHeight: CGFloat { self == .ice ? 22 : 22 }
+    var gridCellHeight: CGFloat { self == .ice ? 28 : 22 }
     /// 格子の下の端の帯 (「7 / 24」) の高さ。
-    var gridFooterHeight: CGFloat { self == .ice ? 14 : 14 }
+    var gridFooterHeight: CGFloat { self == .ice ? 16 : 14 }
 }
 
 /// sRGB の色 (0〜1)。読みやすさの計算 (WCAG の比) を、画面を使わずにできるようにする。
@@ -115,17 +115,17 @@ struct PanelPalette: Equatable {
     static func ice(dark: Bool, increaseContrast: Bool, reduceTransparency: Bool, accent: PanelColor?) -> PanelPalette {
         let text = PanelColor(dark ? 0xEAF6FC : 0x0D2B3C)
         var palette = PanelPalette(
-            veil: dark ? PanelColor(0x1E1E1E, alpha: 0) : PanelColor(0xFFFFFF, alpha: 0),
+            veil: dark ? PanelColor(0x0E1B24, alpha: 0.84) : PanelColor(0xF3FAFD, alpha: 0.87),
             text: text,
-            number: PanelColor(dark ? 0xB3B3B3 : 0x737373),
-            note: PanelColor(dark ? 0xB3B3B3 : 0x737373),
+            number: PanelColor(dark ? 0xA3C4D4 : 0x3F6072),
+            note: PanelColor(dark ? 0x9FDCC6 : 0x24634F),
             hover: PanelColor(red: text.red, green: text.green, blue: text.blue, alpha: 0.08),
-            selectionTop: PanelColor(0x007AFF),
-            selectionBottom: PanelColor(0x007AFF),
-            ring: PanelColor(0x007AFF),
+            selectionTop: PanelColor(dark ? 0x1E7099 : 0xDDF3FD),
+            selectionBottom: PanelColor(dark ? 0x165F85 : 0xC6E8F9),
+            ring: PanelColor(dark ? 0x5DB9E4 : 0x2180B2),
             ringWidth: 1,
-            selectedText: PanelColor(0xFFFFFF),
-            selectedNumber: PanelColor(0xCCE4FF),
+            selectedText: PanelColor(dark ? 0xFFFFFF : 0x062A3E),
+            selectedNumber: PanelColor(dark ? 0xD3EEFB : 0x1F5672),
             edge: dark ? PanelColor(0x93D4F3, alpha: 0.24) : PanelColor(0x186086, alpha: 0.20),
             edgeWidth: 0.5)
         if reduceTransparency || increaseContrast { palette.veil.alpha = 1 }
@@ -138,6 +138,7 @@ struct PanelPalette: Equatable {
             palette.edge = palette.text
             palette.edgeWidth = 1
         }
+        if let accent { palette.use(accent: accent) }
         return palette
     }
 
