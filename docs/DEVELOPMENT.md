@@ -112,7 +112,7 @@ printf 'parao\npalau\tnone\n' | dotnet run --project src/Meltype.Core.Tests -- -
 - `mac/` — Mac 版の IME (Swift, Input Method Kit。漢字変換は azooKey)。ビルドは `mac/build.sh`
 - `src/Meltype.Core.Tests/` — 共通部分のテスト (判定・入力セッション・変換ボックス・学習・品質テスト)。Mac・Linux でも動く
 - `src/Meltype.Tests/` — Windows 版のテストと調査用の道具 (共通部分のテストもまとめて流す)
-- `dictionaries/` — 組み込み辞書
+- `dictionaries/` — 組み込み辞書。`lattice.bin` は `tools/make-lattice.py` で作る (Python と numpy、Mozc と本家の作業ツリーが要る。版は [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md))
 
 ## 評価基盤 (`eval/`)
 

@@ -34,6 +34,8 @@ const formats = {
   'propernouns.txt': words(w => /^[A-Za-z][A-Za-z0-9.+&'-]*$/.test(w) ? null : `「${w}」が英字の語でない`),
   'english.txt': words(w => /^[a-z][a-z0-9_'-]*$/.test(w) ? null : `「${w}」が小文字の英字の語でない`),
   'english-words.txt': words(w => /^[a-z]{2,}$/.test(w) ? null : `「${w}」が小文字の英字の語でない`),
+  // 空白区切りの語 (多い順)。1 文字の語 (a・i) と、短縮形のアポストロフィ (it's) が入る
+  'english-frequent.txt': words(w => /^[a-z]+(?:'[a-z]+)*$/.test(w) ? null : `「${w}」が小文字の英字 (とアポストロフィ) の語でない`),
   // 空白区切りの語。4 文字以上 (CompositionDetector の Length >= 4)、小文字の a-z だけ (ParseWords)、64 文字まで (WordList.MaxWordLength)
   'english-readable.txt': words(w => /^[a-z]{4,64}$/.test(w) ? null : `「${w}」が 4〜64 文字の小文字の英字の語でない`),
   'english-readable-head.txt': words(w => /^[a-z]{4,64}$/.test(w) ? null : `「${w}」が 4〜64 文字の小文字の英字の語でない`),
@@ -152,6 +154,8 @@ function selfTest() {
     ['コメントの中の ?? はエラーにしない', () => run('propernouns.txt', '# 化けた例: Foo??\nGitHub # ?? はここ\n').errors === 0],
     ['〓 と 1 文字の ? はエラーにしない', () => run('phrases.txt', 'げた\t〓\nはてな\t?\n').errors === 0],
     ['正常な辞書はエラー 0', () => run('propernouns.txt', 'GitHub\nVisualStudio\n').errors === 0],
+    ['english-frequent.txt は 1 文字の語とアポストロフィを含む語を通す', () => run('english-frequent.txt', "the a i it's\n").errors === 0],
+    ['english-frequent.txt の大文字・数字・かな・端のアポストロフィはエラー', () => run('english-frequent.txt', "The mp3 ねこ 'tis\n").errors === 4],
     ['terms-*.txt は文字化けのほかは見ない (形式は check-terms.mjs)', () => run('terms-test.txt', 'カタカナ\t語\n').errors === 0],
   ];
   let failed = 0;

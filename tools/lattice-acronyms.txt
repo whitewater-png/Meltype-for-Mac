@@ -1,0 +1,14 @@
+# 名称: 小文字でも打つ英字の略語 (要件 183)
+# 文全体で日英の区切りを選ぶ判定のデータ (tools/make-lattice.py) だけが使う。語ごとの判定 (english.txt) には影響しない。
+# 出典: このリポジトリで書いたもの (広く使われる IT・ビジネスの略語)
+js ts jsx tsx css scss html xhtml xml json yaml toml csv tsv svg png jpg jpeg gif webp pdf dom bom vdom xss csrf cors csp
+api sdk ide cli gui tui url uri urn http https ftp sftp ssh ssl tls tcp udp dns dhcp nat vpn vlan lan wan cdn ip ipv mac arp icmp bgp
+rss atom smtp imap pop ntp nfs smb nas san raid ssd hdd usb hdmi cpu gpu npu ram rom bios uefi os vm vps iam rbac acl sso saml oidc oauth jwt mfa otp totp
+sql nosql orm crud db rdb rdbms kvs etl olap oltp ddl dml acid mvc mvvm mvp ddd tdd bdd ci cd cicd qa ui ux seo sem ssr ssg isr spa pwa cms crm erp sfa
+aws gcp ec rds sqs sns eks ecs gke aks vpc ebs efs kms hpa vpa pvc pv crd cri cni csi cgroup cronjob podman kubelet kubectl kubeadm etcd
+uid gid pid uuid guid hash md sha aes rsa hmac ascii utf unicode regex enum struct impl args kwargs params stdin stdout stderr env config cfg tmp src dist lib bin pkg repo repos
+id ids uids ptr ref refs str int len num idx arr obj fn func ctx req res msg err btn img nav div span href onclick onchange onsubmit
+llm nlp ocr tts stt rag gpt ml dl cnn rnn gan api apis pdca kpi okr roi kgi sla slo sli poc nda rfp rfi b2b b2c d2c hr pr ir pm pl po sm
+sig cve cvss kpi faq pov dm rt sns gif bgm mv pv cm dj vj dtm daw midi vst wav mp aac flac hls rtmp obs fps hdr sdr rgb cmyk dpi ppi
+name home mode memo use
+desync resync

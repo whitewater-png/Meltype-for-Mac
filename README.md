@@ -255,7 +255,7 @@ General Public License for more details.
 | `src/Meltype.Mac.Native/` | Core を Mac の Swift から呼ぶための橋渡し | **使う** |
 | `src/Meltype.Core.Tests/` | Core のテスト (`dotnet run --project src/Meltype.Core.Tests`) | **使う** |
 | `dictionaries/` | 辞書データ (Core に埋め込まれる) | **使う** |
-| `tools/` | 辞書データを作るスクリプト (Node) | 辞書を作り直すときだけ |
+| `tools/` | 辞書データを作るスクリプト (Node・Python) | 辞書を作り直すときだけ |
 | `src/Meltype/`、`src/Meltype.Tests/` | Windows 版のアプリとそのテスト | 使わない |
 | `Build-Package.ps1`、`Install-Meltype.ps1`、`Uninstall-Meltype.ps1`、`packaging/` | Windows 版のビルドとインストール | 使わない |
 | `linux/`、`native/mozc/` | Linux 版 (IBus) と、Windows / Linux 用の Mozc 変換 | 使わない |
