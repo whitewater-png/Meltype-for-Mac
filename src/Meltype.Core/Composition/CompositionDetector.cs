@@ -252,8 +252,8 @@ public sealed partial class CompositionDetector
 
     /// <summary>mouse に続くと日本語になる綴り: もう背が高い・もう背伸び・も失せにくい・も失せ物・申せと言う・もう瀬戸際・もうせがまれ (要件 181)。</summary>
     private static readonly string[] JapaneseAfterMouse =
-        ["gataka", "gahiku", "ganobi", "hataka", "hahiku", "hanobi", "notaka", "nohiku", "nobi", "nobasu", "nobashi", "nobasa", "nobase", "wonoba", "womuk", "womui",
-         "nikui", "mono", "hashina", "moshina", "toiu", "toitt", "toieba", "toiware", "tonoko",
+        ["gataka", "gahiku", "ganobi", "hataka", "hahiku", "hanobi", "notaka", "nohiku", "nobi", "nobasu", "nobashi", "nobasi", "nobasa", "nobase", "nobaso", "wonoba", "womuku", "womuke", "womuki", "womui",
+         "nikui", "mono", "hashina", "hasina", "moshina", "mosina", "hashimase", "hasimase", "moshimase", "mosimase", "toiu", "toitt", "toieba", "toiwa", "toiima", "tonoko",
          "togiwa", "tomono", "tonaika", "motare", "gamana", "gamare", "ganda", "gande", "gannda", "gannde"];
 
     private static readonly string[] TwoUnitParticles = ["kara", "made", "yori", "dake"];
