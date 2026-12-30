@@ -21,6 +21,7 @@
     <InternalsVisibleTo Include="Meltype.Core.Tests" />
     <InternalsVisibleTo Include="MeltypeNative" />
     <EmbeddedResource Include="..\..\dictionaries\lattice.bin" LogicalName="Meltype.dictionaries.lattice.bin" Condition="Exists('..\..\dictionaries\lattice.bin')" />
+    <EmbeddedResource Include="..\..\dictionaries\kanji.bin" LogicalName="Meltype.dictionaries.kanji.bin" Condition="Exists('..\..\dictionaries\kanji.bin')" />
     <EmbeddedResource Include="..\..\dictionaries\*.txt" LogicalName="Meltype.dictionaries.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

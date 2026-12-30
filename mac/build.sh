@@ -152,7 +152,7 @@ done
 AZ_DICT_LICENSE=".build/checkouts/AzooKeyKanaKanjiConverter/Sources/KanaKanjiConverterModuleWithDefaultDictionary/azooKey_dictionary_storage/LICENSE"
 [[ -f "$AZ_DICT_LICENSE" ]] || { echo "azooKey 辞書のライセンスファイルが見つかりません。" >&2; exit 1; }
 cp "$AZ_DICT_LICENSE" "$LICENSES/azooKey_dictionary_storage-LICENSE"
-# azooKey の絵文字辞書は Mozc の emoji_data.tsv (BSD-3-Clause) を、dictionaries/lattice.bin (Core に埋め込む) は Mozc の辞書データ
+# azooKey の絵文字辞書は Mozc の emoji_data.tsv (BSD-3-Clause) を、dictionaries/lattice.bin と kanji.bin (Core に埋め込む) は Mozc の辞書データ
 # (IPAdic・ICOT・沖縄辞書のライセンスも含む。どれも Mozc の LICENSE に全文がある) を元に作られている。Mozc の LICENSE の原文
 # (native/mozc/MOZC_COMMIT の版から取ったもの) を mac/Resources/Licenses に置いてある
 [[ -f Resources/Licenses/Mozc-LICENSE.txt ]] || { echo "Mozc のライセンスファイル (mac/Resources/Licenses/Mozc-LICENSE.txt) が見つかりません。" >&2; exit 1; }

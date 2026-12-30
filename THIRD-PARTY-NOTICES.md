@@ -8,6 +8,7 @@
 
 - **辞書データ**: JMdict (CC BY-SA 4.0)、ウィクショナリー日本語版 (CC BY-SA 4.0)、SCOWL、Unicode CLDR 由来のデータなど (「辞書」の節)
 - **日英の区切りを選ぶデータ** (`dictionaries/lattice.bin`): [Mozc](https://github.com/google/mozc) の辞書データ (BSD-3-Clause と、IPAdic (NAIST)・ICOT・沖縄辞書のライセンス) などを元に作ったもの (「辞書」の節)
+- **漢字の候補を選び直すデータ** (`dictionaries/kanji.bin`): Mozc の辞書データを元に作ったもの (「辞書」の節)
 - **専門用語集のサンプル** (`dictionaries/terms-*.txt`): 利用者が自分の用途に合わせて育てていくための出発点としての語彙 (「専門用語集」の節)
 - **ビルド時に取り込む部品**: azooKey の変換エンジンと辞書 (MIT・Apache-2.0)、Swift の各ライブラリ、.NET ランタイム (「Mac 版がビルド時に取り込むもの」の節)
 
@@ -357,6 +358,14 @@ and Australian word list.  It is under the following copyright:
   OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
   SUCH DAMAGE.
 ```
+
+### 漢字の候補を選び直すデータ (dictionaries/kanji.bin)
+
+Zenzai が OFF のとき、変換エンジンの候補から、文全体のつながりが自然なものを選ぶのに使います。次のものを元に、`tools/make-kanji.py` で作りました。入っているのは、読み (ひらがな) と表記・品詞をまとめた組とそのつながりの重みです。
+
+| 元にしたもの | 使ったもの | 著作権・ライセンス |
+| --- | --- | --- |
+| [Mozc](https://github.com/google/mozc) (コミット `a069a88d4cb5c011de0f9aebb6c149a1c808d904`) の `src/data/dictionary_oss` | 読み・表記と語の重み (`dictionary00.txt`〜`dictionary09.txt`)、品詞の一覧 (`id.def`)、品詞のつながりの重み (`connection_single_column.txt`)。重い語を外し、品詞をまとめて減らした | 下の `lattice.bin` の Mozc の行と同じ (BSD-3-Clause と、IPAdic・ICOT・沖縄辞書のライセンス)。全文は `mac/Resources/Licenses/Mozc-LICENSE.txt` |
 
 ### 日英の区切りを選ぶデータ (dictionaries/lattice.bin)
 

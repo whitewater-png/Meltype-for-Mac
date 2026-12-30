@@ -66,4 +66,5 @@ scope: core
 - 2026-12-30 (Mac): 要件 183・184 の入った main を取り込んだ。文全体の区切り (183) の重みの一覧 (`lattice.bin`) に `nvim`・`nmap` が無いので、`korewonvimdehiraku` が これをんvimでひらく に戻った。はじめは、この形だけ語ごとの判定のままにした。
 - 査読 3 周目 (別のエージェント、約 5.5 万入力): 止める 1。その直し方だと、同じ文のほかの英単語が崩れた (`nvimdeuriagenodatawomiru` → nvimでうりあげのだたをみる)。直し方を替え、語ごとの判定が `nvim`・`nmap` とした所の重みを、一覧にある同じ長さの `nvme` の綴りで読むようにした (`CompositionText.WithListedNames`)。一覧に足す案は、にほん|map が にほ|nmap になるので採らない。`tools/make-lattice.py` にも、この 2 語を入れない行を足した。英単語 + を + nvim (`podwonvimdehiraku`)、`nvmrc` の後ろの空白も直した。
 - 正解表の 343 文の前・中・後ろに `nvim` をつないだ文の正解 (ん の境目の違いは数えない): main 298・321・327 → 316・323・330 で、`npm` につないだ同じ文と同じ数。〜ん + map・vm・vim の 4,176 入力は変化 0。
+- 測った数字 (main 495e40a8 と比較、Mac): Core 2210 / 2210、正解表 2702 → 2718 / 2799 (broken 0 / fixed 16。`nvim-181.tsv` は 61 / 61)、境界例 light 35,912 入力で損失 0・変化 1 (`nmap`)。
 - 実機 (2026-12-30、テキストエディット、AI の画面操作。main 6e95fbbb + この PR の前の版 638520a4 + PR #194 の版): `nvimwotsukau` → nvimを使う、`nihonmap` → にほんmap、`nmap` → nmap。`nvm use` は、テキストエディットをコード系アプリの扱いにして nvm use。**ターミナルと Safari そのもの、a1ca219c を取り込んだ後の版は未確認。**

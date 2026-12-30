@@ -314,6 +314,9 @@ public sealed partial class CompositionText
         if (best is [{ IsEnglish: true }] && now is [{ IsEnglish: true }, { IsEnglish: false } nano, { IsEnglish: true }] && run.AsSpan(nano.Start, nano.End - nano.Start) is "nano") return true;
         // 英単語の - (e-mail・bio-break)、数字が続く略語 (i18n)
         foreach (var piece in now) if (piece.IsEnglish && run.AsSpan(piece.Start, piece.End - piece.Start).Contains('-')) return true;
+        // みてー (mite-|linux) を、- でつないだ 1 つの名前にしない。node-・site-・auto- のように名前の頭になる語は多いので、語は広げない。hermite-・marmite- の途中も除く (要件 186)
+        for (var i = 0; i + 1 < now.Count; i++)
+            if (!now[i].IsEnglish && run.AsSpan(now[i].Start, now[i].End - now[i].Start).EndsWith("mite-") && best.Any(p => p.IsEnglish && p.Start == now[i].End - 5 && p.End > now[i].End)) return true;
         // 括弧の前の 1 語 (foo(bar)) も、語ごとの判定のまま
         if (next is '(' or '[' or '{' && now is [{ IsEnglish: false }] && best is [{ IsEnglish: true }]) return true;
         if (char.IsAsciiDigit(next) && now[^1].IsEnglish) return true;
