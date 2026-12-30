@@ -756,9 +756,9 @@ internal static class UpstreamP46Tests
         // 今のコードの答えは、開発機の NSSpellChecker で流しても、この模擬の判定器と同じ (75 入力。NS では 4 つの組のどれも取り込み前と main も同じ答えで、P46 だけの木と P46-47 の前の統合は …Eぇめんつ(る) に崩れる
         // (並びは崩れない)。同梱の表では、どの木でも …Eぇめんつ(る) に崩れる)。
         // 1 つ目の組: Element が英字のまま残る 7 つの並び。
-        // 要件 183 で、する まで打たない形 (…Elementsu。語として通らない入力) は 〜めんつ と読むようになった (前は …Elementsu)。JPN・HTTP・HTTPS・SYSTEM の入力の頭と、…Elementsuru (Elementする) は前のまま
+        // 要件 183 で、する まで打たない形 (…Elementsu。語として通らない入力) は 〜めんつ と読むようになった (前は …Elementsu)。JPN・HTTP・HTTPS・SYSTEM の入力の頭と、…Elementsuru (Elementする) は前のまま。要件 184 で imaPCElementsu と PCElementsu は …Elementsu に戻った
         foreach (var abbr in new[] { "PC", "JPN", "HTTP", "QWER", "HTTPS", "JETRO", "SYSTEM" })
-            ExpectCommitted(new NsLikeChecker(), ($"kyouha{abbr}Elementsuru", $"きょうは{abbr}Elementする"), ($"ima{abbr}Elementsu", $"いま{abbr}Eぇめんつ"), ($"{abbr}Elementsu", abbr is "PC" or "QWER" or "JETRO" ? $"{abbr}Eぇめんつ" : $"{abbr}Elementsu"));
+            ExpectCommitted(new NsLikeChecker(), ($"kyouha{abbr}Elementsuru", $"きょうは{abbr}Elementする"), ($"ima{abbr}Elementsu", abbr is "PC" ? $"いま{abbr}Elementsu" : $"いま{abbr}Eぇめんつ"), ($"{abbr}Elementsu", abbr is "QWER" or "JETRO" ? $"{abbr}Eぇめんつ" : $"{abbr}Elementsu"));
         // 2 つ目の組: 2〜6 文字の残りの 2 つ (3 文字の辞書の語の API と、6 文字の NASDAQ)。Element は英字のまま残るが、並びの頭が崩れる (API は 3 つの位置のどれも あPI、
         // NASDAQ は kyouha・ima の後で んASDAQ。入力の頭では NASDAQElementsu のまま)。並びの頭の崩れは、取り込み前と main も同じ答え (P46 で入ったものではない) で、
         // その答えが変わると、この 6 入力の期待値も変わる。開発機の NSSpellChecker は NASDAQ を語と答え、この模擬の判定器は語と答えない (答えは同じ)。
@@ -803,27 +803,30 @@ internal static class UpstreamP46Tests
             var imaElement = c switch
             {
                 'G' => "imaGEぇめんつ",
-                'I' or 'K' or 'N' or 'T' or 'Y' or 'Z' => $"ima{a}Elementsu",
+                // 要件 184 で変わった (前は いまEElementsu・imaIElementsu・いまUElementsu・imaNElementsu・imaYElementsu)。1 文字の略語と Element が続く、語として通らない入力
+                'E' or 'I' or 'U' or 'N' => $"いま{(c switch { 'E' => "え", 'I' => "い", 'U' => "う", _ => "ん" })}Elementsu",
+                'K' or 'T' or 'Z' => $"ima{a}Elementsu",
                 _ => $"いま{a}Elementsu",
             };
             ExpectCommitted(new NsLikeChecker(), ($"kyouha{a}Amentsuru", $"きょうは{a}Amentする"), ($"ima{a}Amentsu", $"いま{a}{amentsu}"), ($"{a}Amentsu", $"{a}{amentsu}"),
-                ($"kyouha{a}Cementsuru", "NT".Contains(c) ? $"きょうは{a}Cえmentする" : $"きょうは{a}Cementする"), ($"ima{a}Cementsu", $"いま{cement}す"), ($"{a}Cementsu", $"{cement}す"),
-                ($"kyouha{a}Elementsuru", $"きょうは{a}Elementする"), ($"ima{a}Elementsu", imaElement), ($"{a}Elementsu", c == 'Q' ? "QEぇめんつ" : $"{a}Elementsu"));
+                ($"kyouha{a}Cementsuru", "NTSY".Contains(c) /* S・Y は要件 184 から */ ? $"きょうは{a}Cえmentする" : $"きょうは{a}Cementする"), ($"ima{a}Cementsu", $"いま{cement}す"), ($"{a}Cementsu", $"{cement}す"),
+                ($"kyouha{a}Elementsuru", $"きょうは{a}Elementする"), ($"ima{a}Elementsu", imaElement), ($"{a}Elementsu", $"{a}Elementsu"));
             var (ai, ah) = c switch
             {
                 'L' => ("いまLamentす", "Lamentす"),
                 'R' => ("いまRamenつ", "Ramenつ"),
                 'C' or 'G' or 'N' or 'T' => ($"いま{a}ameんつ", $"{a}ameんつ"),
-                'I' or 'J' or 'Q' or 'W' or 'Y' or 'Z' => ($"いま{a}aめんつ", $"{a}amentsu"),
+                'I' => ("いまIamえんつ", "Iamentsu"), // 要件 184 で変わった (前は いまIaめんつ)
+                'J' or 'Q' or 'W' or 'Y' or 'Z' => ($"いま{a}aめんつ", $"{a}amentsu"),
                 'U' => ("いまUあめんつ", "Uamentsu"),
                 _ => ($"いま{a}amentsu", $"{a}amentsu"),
             };
             if (c != 'H')
                 ExpectCommitted(new NsLikeChecker(), ($"kyouha{a}amentsuru", $"きょうは{a}amentする"), ($"ima{a}amentsu", ai), ($"{a}amentsu", ah));
             if (c is not ('D' or 'M'))
-                ExpectCommitted(new NsLikeChecker(), ($"kyouha{a}emolumentsuru", $"きょうは{a}emolumentする"), ($"ima{a}emolumentsu", $"いま{a}emolumentsu"),
+                ExpectCommitted(new NsLikeChecker(), ($"kyouha{a}emolumentsuru", c == 'S' ? "きょうはSemolumentsuru" /* 要件 184 で変わった */ : $"きょうは{a}emolumentする"), ($"ima{a}emolumentsu", $"いま{a}emolumentsu"),
                     ($"{a}emolumentsu", $"{a}emolumentsu"));
-            var (pk, pi, ph) = c == 'S' ? ("きょうはSpanつをかう", "いまSpanつ", "Sぱんつ") : ($"きょうは{a}ぱんつをかう", c is 'C' or 'P' ? $"いま{a}pantsu" : $"いま{a}ぱんつ", $"{a}pantsu");
+            var (pk, pi, ph) = c == 'S' ? ("きょうはSpanつをかう", "いまSpanつ", "Sぱんつ") : ($"きょうは{a}ぱんつをかう", c is 'C' or 'P' or 'X' ? $"いま{a}pantsu" : $"いま{a}ぱんつ", $"{a}pantsu");
             foreach (var checker in new Detection.IWordChecker[] { Detection.BuiltInWordChecker.Shared, new NsLikeChecker() })
                 ExpectCommitted(checker, ($"kyouha{a}pantsuwokau", pk), ($"ima{a}pantsu", pi), ($"{a}pantsu", ph));
         }

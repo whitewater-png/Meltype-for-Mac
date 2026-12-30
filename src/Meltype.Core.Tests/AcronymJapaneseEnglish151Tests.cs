@@ -129,7 +129,9 @@ internal static class AcronymJapaneseEnglish151Tests
     [Test]
     public static void Req151_OutOfScope_Unchanged()
     {
-        foreach (var typed in new[] { "Companysikakugoogle", "JRhonslack", "AWSsikakugithubmitai", "AWSsikakuwebwomiru", "Asikakugithub" }) Assert.Equal(typed, Committed(typed), typed);
+        foreach (var typed in new[] { "Companysikakugoogle", "JRhonslack", "AWSsikakugithubmitai", "Asikakugithub" }) Assert.Equal(typed, Committed(typed), typed);
+        // 要件 184 で、英単語の後ろに助詞があれば分けるようになった (前は全部ローマ字)
+        Assert.Equal("AWSしかくwebをみる", Committed("AWSsikakuwebwomiru"));
         Assert.Equal("AWSのせっていgithub", Committed("AWSnosetteigithub"));
         Assert.Equal("awsしかくもってますgithub", Committed("awssikakumottemasugithub"));
         Assert.Equal("AWSしかくもってます", Committed("AWSsikakumottemasu"));
@@ -148,7 +150,8 @@ internal static class AcronymJapaneseEnglish151Tests
         Assert.Equal("AWSsikakuslackk", Showing("AWSsikakuslackk"));
         // 打ちかけで確定したときは、いまのまま全部ローマ字
         Assert.Equal("AWSsikakugoogl", Committed("AWSsikakugoogl"));
-        Assert.Equal("AWSsikakuslackkar", Committed("AWSsikakuslackkar"));
+        // 助詞の頭 (か) まで打っていれば、見えているとおりに確定する (要件 184。前は全部ローマ字)
+        Assert.Equal("AWSしかくslackかr", Committed("AWSsikakuslackkar"));
         Assert.Equal("AWSしかくgoogleで", Showing("AWSsikakugooglede"));
         Assert.Equal("AWSしかくslackかr", Showing("AWSsikakuslackkar"));
     }

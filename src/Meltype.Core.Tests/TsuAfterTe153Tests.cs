@@ -74,8 +74,9 @@ internal static class TsuAfterTe153Tests
     public static void Req153_KnownLoss_EnglishRightAfterKana() => AllCommit(
         // 受け入れた損 (リョウさん 2026-12-27「案 B で承認」) だった形。要件 183 で多くが英単語のままになった
         // (前は きょうはからつる・きょうはからts・きょうはてねts・たべてばいつる・きょうはばits・あとでしょうつる・あとでしょうts・いますいつる・だからばts)。
+        // 要件 184 で、かなの途中 (karat|suru) では切りにくくしたので、kyouhakaratsuru は きょうはからつる に戻った
         // 今も損なのは kyouhateats・imasuits・imasentsuru (期待値は今の出力で、望ましい出力ではない)
-        ("kyouhakaratsuru", "きょうはkaratする"), ("kyouhakarats", "きょうはkarats"), ("kyouhateats", "きょうはてあて"), ("kyouhatenets", "きょうはtenets"),
+        ("kyouhakaratsuru", "きょうはからつる"), ("kyouhakarats", "きょうはkarats"), ("kyouhateats", "きょうはてあて"), ("kyouhatenets", "きょうはtenets"),
         ("tabetebaitsuru", "たべてbaitする"), ("kyouhabaits", "きょうはbaits"), ("atodeshoutsuru", "あとでshoutする"), ("atodeshouts", "あとでshouts"),
         ("imasuitsuru", "いまsuitする"), ("imasuits", "いますits"), ("dakarabats", "だからbats"), ("imasentsuru", "いませんつる"));
 
