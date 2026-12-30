@@ -83,6 +83,29 @@ final class MeltypeConverter {
     /// 遅い変換が続いたら、しばらく休ませる (要件 164)。
     private var zenzaiOverload = ZenzaiOverloadGuard()
 
+    /// 覚えた変換が今の文に合うかを確かめる点 (要件 194)。最初に要るときに作り、Zenzai を使わなくなったら捨てる。
+    private var scorer: ZenzScorer?
+    /// 点を測る準備に失敗した (このプロセスでは試し直さない)。
+    private var scorerFailed = false
+
+    /// 左文脈 context の後ろで、読み reading を text と書く確率の対数。Zenzai を使えないとき (OFF・準備中・休止中) は nil。メインスレッドから呼ぶ。
+    func score(context: String?, reading: String, text: String) -> Double? {
+        guard zenzaiActive, let zenzai else {
+            scorer = nil
+            return nil
+        }
+        if scorer == nil {
+            guard !scorerFailed, let made = ZenzScorer(weight: zenzai.weightURL) else {
+                scorerFailed = true
+                return nil
+            }
+            scorer = made
+        }
+        let start = Date()
+        defer { noteZenzaiRequest(from: start) }
+        return scorer?.score(context: context ?? "", reading: reading, text: text)
+    }
+
     /// 辞書・学習データの場所と、差分変換を使うかを指定して作る (ベンチが従来・新の 2 つを比べるのに使う。通常は shared)。
     init(dictionaryURL: URL, emojiDictionaryURL: URL, memoryDirectory directory: URL, incremental: Bool,
          zenzai: ZenzaiModel? = nil, zenzaiEnabled: @escaping () -> Bool = { false }) {
