@@ -252,8 +252,9 @@ public sealed partial class CompositionDetector
 
     /// <summary>mouse に続くと日本語になる綴り: もう背が高い・もう背伸び・も失せにくい・も失せ物・申せと言う・もう瀬戸際・もうせがまれ (要件 181)。</summary>
     private static readonly string[] JapaneseAfterMouse =
-        ["gataka", "gahiku", "ganobi", "hataka", "hahiku", "hanobi", "notaka", "nohiku", "nobi", "noba", "wonoba", "womuke", "nikui", "mono", "hashi", "moshi", "toi", "tono",
-         "togiwa", "tomono", "motare", "gamana", "gamare", "gamu", "ganda", "gande"];
+        ["gataka", "gahiku", "ganobi", "hataka", "hahiku", "hanobi", "notaka", "nohiku", "nobi", "nobasu", "nobashi", "nobasa", "nobase", "wonoba", "womuk", "womui",
+         "nikui", "mono", "hashina", "moshina", "toiu", "toitt", "toieba", "toiware", "tonoko",
+         "togiwa", "tomono", "tonaika", "motare", "gamana", "gamare", "ganda", "gande", "gannda", "gannde"];
 
     private static readonly string[] TwoUnitParticles = ["kara", "made", "yori", "dake"];
 
@@ -265,8 +266,8 @@ public sealed partial class CompositionDetector
     {
         var n = units.Count;
         if (i == 0 && j + 1 < n && units[j].Raw + units[j + 1].Raw is var two && TwoUnitParticles.Contains(two) && EnglishBeforeParticle.Value.ContainsWord(table.Raw(i, j))) return two;
-        // 日本語になる続き (mouse|nobi) は、2・3 単位先まで見ないと助詞 (mouse|no) と区別できない
-        if (i == 0 && j + 1 < n && table.Raw(i, j) == EnglishAfterCommitted) return string.Concat(units.Skip(j).Take(3).Select(u => u.Raw)) + (j + 3 >= n ? pending : "");
+        // 日本語になる続き (mouse|nobi) は、4 単位先まで見ないと助詞 (mouse|no) と区別できない
+        if (i == 0 && j + 1 < n && table.Raw(i, j) == EnglishAfterCommitted) return string.Concat(units.Skip(j).Take(4).Select(u => u.Raw)) + (j + 4 >= n ? pending : "");
         return units[j].Raw + (j + 1 == n ? pending : "");
     }
 
