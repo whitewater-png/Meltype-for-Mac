@@ -21,6 +21,7 @@ def main():
     p.add_argument('--mozc', required=True); p.add_argument('--upstream', required=True); p.add_argument('--out', required=True)
     p.add_argument('--classes', type=int, default=1000); p.add_argument('--max-cost', type=int, default=7750)
     p.add_argument('--max-length', type=int, default=12); p.add_argument('--slack', type=int, default=1000); p.add_argument('--power', type=float, default=0.5); p.add_argument('--fpower', type=float, default=0.5); p.add_argument('--context', type=float, default=0.8); p.add_argument('--spread', type=int, default=4000); p.add_argument('--short', type=int, default=8000); p.add_argument('--clip', type=int, default=12000)
+    p.add_argument('--acronym', type=int, default=4500)
     a = p.parse_args()
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'dictionaries')
     oss = os.path.join(a.mozc, 'dictionary_oss')
@@ -180,8 +181,11 @@ def main():
         for l in words(f):
             c = min((katakana.get(x, NO) for x in l[1:]), default=NO)
             if c < NO: add(l[0], c + 2500)
+    first = set(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lattice-acronyms.txt'), encoding='utf-8').read().split('# IT の略語 (2 回目')[0].split())
     for l in words(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lattice-acronyms.txt')):
-        for x in l: add(x, 5000 if x in ('name', 'home', 'mode', 'memo', 'use') else 6500)
+        for x in l:
+            # 後の節の語で、ローマ字としても読めるもの (ama・mou・ide) は、日本語のことが多い
+            add(x, 5000 if x in ('name', 'home', 'mode', 'memo', 'use') else 6500 if romaji(x) and x in first else 8500 if romaji(x) else a.acronym)
     base = dict(cost)
     for x, c in base.items():
         if c >= 6700 or len(x) < 4: continue

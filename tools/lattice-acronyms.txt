@@ -12,3 +12,50 @@ llm nlp ocr tts stt rag gpt ml dl cnn rnn gan api apis pdca kpi okr roi kgi sla 
 sig cve cvss kpi faq pov dm rt sns gif bgm mv pv cm dj vj dtm daw midi vst wav mp aac flac hls rtmp obs fps hdr sdr rgb cmyk dpi ppi
 name home mode memo use
 desync resync
+
+# IT の略語 (2 回目に足した分)
+abi acpi adc afk ansi aot apm apk arm asm ast aws amd asin autoscaler avif avx bcrypt bff bfs bgm bios bleu blob bpf bpm bsd btrfs byod
+caas cad cam cdk cdp cdr cfs cgi cidr cisc cjs clr cmake cmd cmdb cmyk cname cnc cni cobol cookie cots cpan cr crc cri crlf crt crypto cuda cui cve cvs cwd cwe
+daas dag dao dapr dast dbms dcl ddos dev devops devtools dfs dhcp diff dkim dll dlp dma dmarc dmz dnn dnssec docx dotenv dpi dr dra drm dsl dto dtd
+ebpf ecc ecdsa edr efi eof eol epub erd esb esm eslint esxi etc ext faas fat fcm fido fifo figma flac fpga fps fqdn frp fs fsck
+gba gc gce gcc gcm gcr gdb ghcr gid gif gis gitops gmsa gnu golang gps grpc grub gtk gtm guid gzip
+haproxy hbm hdr heic helm hls hmr hpc hsm hsts htmx ia iaas ica icu idc idl idp idps ids iface iife iks imei imds infra init initramfs inode ios iops iot ipad ipam ipc ipsec iptables ipvs irc irq iso isp istio itil
+jar java javac jdbc jdk jni jpa jq jre json jsonl jsp jvm jwk jwks
+kata kcp kep kerberos kube kubeconfig kubelet kubernetes kustomize kvm kyverno
+lambda latex lcp ldap ldif led lerna lf lfs libc linux lint linter llvm lstm lte lts lua luks lvm lz
+macos makefile mbr mdns mdx mer metadata mfa micro midi mime minikube minio mkdir mlops mocha mongodb mp mpi mq mqtt mri msa msi mtls mtu mui mutex mysql
+namespace netlify netstat nginx nic nist nlb node nodejs noindex npm npmrc npx ntfs numa nuxt nvme nvidia
+oas oci oem oem ol olap ollama oom openapi openid opensearch openssl osi osint otlp otel ova oxc
+paas pam parquet pci pcie pcre pdb pem perl pgp php phpstorm pip pki plc png pnpm poe posix postgres postgresql postcss ppm ppt pptx prisma prod prometheus proto protobuf ps psr pubsub pull pv pycharm pypi pytest python pytorch
+qemu qos qps quic
+rabbitmq raft rails rancher raspi rce rdma rdp readme redis regexp rest rfc rgb rgba rhel risc rls rlhf rn rollup ros rpa rpc rpm rsc rst rsync rtk rtmp rtos rtsp runc runtime rust
+saas sagemaker sast sbom scp sctp sdn selinux sftp sgx shader sidecar siem sig sip smt smtp snmp soa soap soc spf spi splunk sqlite sre sso ssd ssrf stdout stg subnet sudo svc svelte svn swc swift sysctl syslog systemd
+tailwind tar tcp tcpdump tensorflow terraform tf tflops tftp tgz thp tmpfs tmux toc toml toolchain toolkit tpm tps tpu traefik ts tty tui
+ubuntu udev uefi ulid umd unix unixtime uptime usb util utils uv uwsgi
+vagrant vcpu venv vhd vim vite vitest vitepress vlan vmware vnc voip vscode vsphere vue vuex
+waf wasi wasm webauthn webgl webgpu webhook webp webpack webrtc websocket wi wifi wip wmi wpa wsgi wsl www wysiwyg
+xhr xlsx xslt xsrf yaml yarn yml zfs zip zsh zookeeper zustand
+argv async auth autofill autofocus autoplay backoff bitrate bool booleans breakpoint checkbox charset checksum classname codec codegen config configmap const crlf cron cronjob css cta daemon daemonset dataset datetime debounce
+decode dedupe deps devcontainer devserver dirname dropdown dtype endpoint enum env esbuild eval extern favicon fetch filename filepath flexbox formdata frontend backend fullstack func gitignore goroutine grep hostname href html
+iframe img immutable impl indexof inline innerhtml inplace isbn issn iterable keydown keyup keyframe kwargs lang libs lockfile lodash lookahead lowercase uppercase malloc memo mimetype minify monorepo mousedown mousemove mouseup mixin
+multipart mutate nav nonce noop npmjs nullable numpy onclick onerror onload onresize onscroll onsubmit onblur onfocus onkeydown pandas param params passkey passthrough pathname plaintext polyfill popover popup prefetch preload preconnect prerender prettier
+props pubkey querystring readonly readline redux refetch regex renderer repl reselect resolver rollback scikit sdk setinterval settimeout setter getter sha shebang signup signin signout singleton sitemap sourcemap srcset srcdoc stateful statefulset stateless replicaset storybook stylesheet
+subagent subdomain substring superuser symlink taint timestamp tooltip touchstart transpile treeshaking tsconfig tsx tuple typeof typedef typescript ulimit undefined unmount uint unref urlsearchparams useragent username userland usecase validator viewport vnode webassembly wildcard workdir workflow workspace xpath
+pointerdown pointermove pointerup textarea tbody thead tfoot colspan rowspan fieldset optgroup datalist figcaption noscript blockquote
+# 仕事・学校・くらしの略語
+abc aed ai aka ama asap atm atv au av bbc bbq bcc bd bgm bl bmi bmw bmx bot bpo btob btoc bts byob
+cad cbt cc cd cdg ceo cfo cg cgi cia cio clo cm cmo cnn co coo cop cosplay covid cpa cpc cpi cpm cr cs csr ct cto ctr cv cvr cxo
+ddr dhc di diy dj dl dna dnp doi dps ds dv dvd dx eap ebitda ec ecg ed edi edm edtech eep em ep eps epub esg esrb esta etc etf eu ev ex
+fa faq fax fbi fc fda ff fifa fm fob fps fta ftc fx fyi gdp gdpr gm gmail gmo gmt gnp gop gpa gps gta gw
+hd hdd hdmi hiv hp hq hr hrtech hsk iaea ibc ibm iban icbm icloud icu id ieee ihi iis ikea ilo imax imf inc insta ipa ipo iq ira isbn iso isu it itc itunes iupac
+jaf jal jan janis jas jasdaq jasrac jaxa jcb jfa jis jnn joc jp jpop jr jra jrn jst jta jtb kddi kfc kgb kgi km kpop kpi kyc
+la laser lcc lcd led lgbt lgbtq lh lng lp lpga lpg lte ltd ma mbti mc mice mit mlb mls mma mmo mmorpg mnp moba mof mou mp mpeg mr mri msn mtg mtv mvno mvp
+nasa nasdaq nato nba nbc nda nec neet nfc nfl nft nft nft ngo nhk nhl nisa nobel npb npo nsa ntt nyc nz
+oa obog oda odm oecd oem ojt ok opec ota otc ott ova pc pcr pdca pe pet pfi pga phd php pk pl pmo po pos pp ppm pr ps psp pta ptsd pv pvc pvp
+qc qr qol ra rcc rfid rh rna ro roa roe rom rpg rpm rss rt rtx rv sa sars sat sbi sd sdgs se sec sf sgp si sim sl sla smap smbc sms sns so sos sp spa spac spc spi ssl ssw stem suv sv
+tba tbd tbs td tedx tfp tgv tiktok tob toc todo toeic toefl tokyo tpo tpp tps tqm tv tver ucla uefa ufo uhf uk ul un unesco unicef uniqlo ups url us usa usd usj usp uv
+vat vc vcr vfx vhf vhs vip vod vol voip vpn vr vs vtuber wbc wbs who wifi wto wtf www xl xr yhvh youtube youtuber zozo
+# プログラムでよく使う関数の名前
+tostring tojson tolowercase touppercase tofixed getelementbyid queryselector queryselectorall addeventlistener removeeventlistener preventdefault stoppropagation innertext textcontent setattribute getattribute appendchild createelement
+parseint parsefloat stringify foreach indexof charat startswith endswith isnan isarray println printf sprintf scanf strlen strcmp memcpy malloc sizeof localstorage sessionstorage usestate useeffect usememo usecallback useref usecontext usereducer
+initialstate useactionstate useformstate usestate noexecute noschedule prefernoschedule mobx expo vxlan minikube mysqld posix downwardapi npv
