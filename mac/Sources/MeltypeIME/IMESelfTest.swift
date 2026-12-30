@@ -27,6 +27,8 @@ import Carbon.HIToolbox
 ///  15. Zenzai の遅さの休み (ZenzaiOverloadGuard): 休むまでの回数・休む長さの段と上限・落ち着いたら最初に戻る (要件 164)
 ///  16. 入力メニューの状態の行 (InputMenuStatus)・登録できたときの知らせ (QuickAddWord) (要件 164)
 ///  17. 自前の候補一覧 (OwnCandidateList・OwnCandidatePanel): 切り替え・どの窓を出すか・見える 1 行目と番号・置き直し・置き場所・キーを取らない (要件 173)
+///  18. 氷の見た目 (PanelLook・PanelPalette・OwnCandidateList.positionMark): 今までの値が変わらない・字とふちの読みやすさ・アクセントカラー・角の丸み・続きの印・同じ窓の使い回し (要件 190。
+///      窓を描いて比べるので、macOS の全体の設定 AppleAccentColor だけは読む)
 enum IMESelfTest {
     /// すべて通れば true。出力は辞書の管理画面の self-test と同じ (群ごとの件数・FAIL の行・最後に合計)。
     static func run(log: (String) -> Void) -> Bool {
@@ -55,6 +57,7 @@ enum IMESelfTest {
             ("Zenzai の遅さの休み", checkZenzaiOverload),
             ("入力メニューの状態の行", checkInputMenuStatus),
             ("自前の候補一覧", checkOwnCandidateList),
+            ("氷の見た目", checkIceLook),
         ]
         for (name, body) in groups {
             let before = checks
@@ -175,6 +178,8 @@ enum IMESelfTest {
             total += step.rows
         }
         check(total == 2, "トラックパッドは、行の高さ (\(L.rowHeight)) ごとに 1 行 (下へ 44pt で 2 行): \(total)")
+        let icy = L.wheelRows(pending: 0, delta: -44, precise: true, metrics: .ice)
+        check(icy.rows == 1 && icy.pending == 19 && L.wheelRows(pending: 19, delta: -6, precise: true, metrics: .ice).rows == 1, "氷では、行の高さ 25 ごとに 1 行 (44pt で 1 行、残りの 19pt は次に足す)")
         check(L.wheelRows(pending: 0, delta: -0.1, precise: false).rows == 1 && L.wheelRows(pending: 0, delta: 0.1, precise: false).rows == -1, "マウスの 1 目盛りは、小さくても 1 行")
         check(L.wheelRows(pending: 0, delta: -3, precise: false).rows == 3 && L.wheelRows(pending: 0, delta: 0, precise: false).rows == 0, "大きく回せば複数の行、動きが無ければ 0")
 
@@ -213,8 +218,9 @@ enum IMESelfTest {
         for width in [72, 120, 392] as [CGFloat] {
             for note in [nil, 0, 22, 60, 500] as [CGFloat?] {
                 for swatch in [false, true] {
-                    for leading in [L.plainLeading, L.numberGutter] {
-                        let row = NSRect(x: 0, y: 44, width: width, height: L.rowHeight)
+                    for (leading, rowHeight) in [(L.plainLeading, L.rowHeight), (L.numberGutter, L.rowHeight),
+                                                 (L.plainLeading, L.Metrics.ice.rowHeight), (L.Metrics.ice.numberGutter, L.Metrics.ice.rowHeight)] {
+                        let row = NSRect(x: 0, y: 44, width: width, height: rowHeight)
                         let layout = L.rowLayout(row, leading: leading, noteWidth: note, swatch: swatch)
                         let parts = [layout.text, layout.note, layout.swatch].compactMap { $0 }
                         let ordered = zip(parts, parts.dropFirst()).allSatisfy { $0.maxX <= $1.minX || $0.width == 0 || $1.width == 0 }
@@ -225,10 +231,13 @@ enum IMESelfTest {
         }
         check(badRows == 0, "行の中で重ならず、はみ出さない (違い \(badRows))")
         // 一覧の幅は、いちばん広い行の文字が切れない幅になる
-        for (text, note, swatch) in [(100, nil, false), (100, 22, false), (60, nil, true), (60, 22, true)] as [(CGFloat, CGFloat?, Bool)] {
-            let size = L.size(count: 3, widestText: text + L.tailWidth(noteWidth: note, swatch: swatch), predicting: false)
-            let row = NSRect(x: 0, y: 0, width: size.width - L.inset * 2, height: L.rowHeight)
-            check(L.rowLayout(row, leading: L.numberGutter, noteWidth: note, swatch: swatch).text.width >= text, "いちばん広い行の文字が切れない (注釈 \(note ?? 0)、色見本 \(swatch))")
+        for metrics in [L.Metrics.classic, .ice] {
+            for (text, note, swatch) in [(100, nil, false), (100, 22, false), (60, nil, true), (60, 22, true)] as [(CGFloat, CGFloat?, Bool)] {
+                let size = L.size(count: 3, widestText: text + L.tailWidth(noteWidth: note, swatch: swatch), predicting: false, metrics: metrics)
+                let row = NSRect(x: 0, y: 0, width: size.width - L.inset * 2, height: metrics.rowHeight)
+                check(L.rowLayout(row, leading: metrics.numberGutter, noteWidth: note, swatch: swatch).text.width >= text,
+                      "いちばん広い行の文字が切れない (行の高さ \(metrics.rowHeight)、注釈 \(note ?? 0)、色見本 \(swatch))")
+            }
         }
 
         // 置き場所の総当たり: 画面 1 枚・2 枚目 (座標が負)・全画面 (見える範囲の外の行)、行の位置、1〜9 行
@@ -245,9 +254,10 @@ enum IMESelfTest {
                         for y in stride(from: room.minY, through: room.maxY - height, by: 11) {
                             for (x, width) in [(room.minX, 1), (room.midX, 1), (room.maxX - 2, 1), (room.minX, 0), (room.midX, 0)] as [(CGFloat, CGFloat)] {
                                 let line = NSRect(x: x, y: y, width: width, height: height)
-                                for count in 1...9 {
-                                    let size = L.size(count: count, widestText: 200, predicting: false)
-                                    let frame = L.frame(size: size, line: line, mouse: .zero, predicting: false, screens: screens, fallback: screens[0].visibleFrame)
+                                for index in 0..<18 {
+                                    let metrics = index < 9 ? L.Metrics.classic : .ice   // 1〜9 行を、2 つの見た目の寸法で
+                                    let size = L.size(count: index % 9 + 1, widestText: 200, predicting: false, metrics: metrics)
+                                    let frame = L.frame(size: size, line: line, mouse: .zero, predicting: false, metrics: metrics, screens: screens, fallback: screens[0].visibleFrame)
                                     tried += 1
                                     if !display.frame.contains(frame) { outside += 1 }
                                     if !screens.filter({ $0.frame.intersects(frame) }).allSatisfy({ $0.frame == display.frame }) { wrongScreen += 1 }
@@ -269,6 +279,9 @@ enum IMESelfTest {
         let size = L.size(count: 9, widestText: 100, predicting: false)
         let below = L.frame(size: size, line: middle, mouse: .zero, predicting: false, screens: displays, fallback: screen)
         check(below.maxY == middle.minY - GridPlacement.lineGap && below.minX == middle.minX - L.inset - L.numberGutter, "行のすぐ下で、候補の文字が行の文字の左端にそろう")
+        let icyBelow = L.frame(size: L.size(count: 9, widestText: 100, predicting: false, metrics: .ice), line: middle, mouse: .zero, predicting: false,
+                               metrics: .ice, screens: displays, fallback: screen)
+        check(icyBelow.maxY == below.maxY && icyBelow.minX == middle.minX - L.inset - L.Metrics.ice.numberGutter, "氷でも、行のすぐ下で、候補の文字が行の文字の左端にそろう")
         let low = NSRect(x: 300, y: 88, width: 1, height: 14)
         check(L.frame(size: size, line: low, mouse: .zero, predicting: false, screens: displays, fallback: screen).minY == low.maxY + GridPlacement.lineGap, "下に入らなければ行のすぐ上")
         let mouse = NSPoint(x: 500, y: 600)
@@ -319,6 +332,142 @@ enum IMESelfTest {
         check(!panel.canBecomeKey && !panel.canBecomeMain, "一覧の窓は canBecomeKey・canBecomeMain が false")
         check(panel.host(for: ObjectIdentifier(panel)) == nil, "出していない一覧の枠は無い")
         check(!AnnotationPanel.shouldWatch(ownList: true) && AnnotationPanel.shouldWatch(ownList: false), "自前の一覧では意味のパネルの見張りを始めない (今の窓では始める)")
+    }
+
+    // ---- 18. 氷の見た目 (要件 190) ----
+
+    /// 1 つの色の組で、字・ふち・マウスを乗せた行の読みやすさを、うしろの明るさ 0〜1 で確かめる。足りない所の説明を返す。
+    private static func unreadable(_ p: PanelPalette) -> [String] {
+        var out: [String] = []
+        func need(_ name: String, _ a: PanelColor, _ b: PanelColor, _ least: Double, _ gray: Double? = nil) {
+            let ratio = a.contrast(b)
+            if ratio < least { out.append("\(name) \((ratio * 100).rounded() / 100)\(gray.map { " (うしろ \($0))" } ?? "")") }
+        }
+        for step in 0...20 {
+            let gray = Double(step) / 20
+            let ground = p.ground(behind: gray)
+            need("候補の字", p.text, ground, PanelPalette.minimumTextContrast, gray)
+            need("番号", p.number, ground, PanelPalette.minimumTextContrast, gray)
+            need("注釈", p.note, ground, PanelPalette.minimumTextContrast, gray)
+            need("選択のふち", p.ring, ground, PanelPalette.minimumRingContrast, gray)
+            let hovered = p.hover.over(ground)
+            need("マウスを乗せた行の字", p.text, hovered, PanelPalette.minimumTextContrast, gray)
+            need("マウスを乗せた行の面", hovered, ground, 1.1, gray)
+        }
+        for face in [p.selectionTop, p.selectionBottom] {
+            need("選択行の字", p.selectedText, face, PanelPalette.minimumTextContrast)
+            need("選択行の番号", p.selectedNumber, face, PanelPalette.minimumTextContrast)
+        }
+        return out
+    }
+
+    private static func checkIceLook(_ check: (Bool, String) -> Void) {
+        typealias L = OwnCandidateList
+        typealias P = GridCandidatePanel
+
+        // 色の計算そのもの
+        let white = PanelColor(0xFFFFFF), black = PanelColor(0x000000)
+        check(abs(white.contrast(black) - 21) < 0.001 && white.contrast(white) == 1, "白と黒の差は 21、同じ色は 1")
+        check(abs(PanelColor(0x007AFF).contrast(white) - 4.02) < 0.01, "今までの選択行 (#007AFF に白) は 4.02")
+        check(PanelColor(0x000000, alpha: 0.5).over(white) == PanelColor(red: 0.5, green: 0.5, blue: 0.5), "半分の黒を白に重ねると、真ん中の灰色")
+
+        // 今までの見た目 (隠し設定が OFF): 値が 1 つも変わっていない
+        let classic = PanelLook.classic, ice = PanelLook.ice
+        check(classic.candidateFont == .systemFont(ofSize: 13) && classic.numberFont == .monospacedDigitSystemFont(ofSize: 10, weight: .regular), "今までの字は 13pt、番号は 10pt")
+        check(classic.windowRadius == 6 && classic.rowRadius == 4 && classic.annotationRadius == 6 && classic.tipRadius == 4, "今までの丸みは、格子 6・選んだマス 4・意味 6・全文 4")
+        check(P.cellHeight == 22 && P.footerHeight == 14 && P.layout(count: 24, cellWidth: 64).contentSize == NSSize(width: 328, height: 132), "今までの格子は、マス 22・帯 14")
+        check(L.Metrics.classic == L.Metrics(rowHeight: 22, numberGutter: 18), "今までの行は、高さ 22・番号の欄 18")
+        check(AnnotationPanel.look(ownList: false) == .classic && AnnotationPanel.look(ownList: true) == .ice, "意味のパネルは、自前の一覧の横に出すときだけ氷")
+
+        // 氷の形: 内と外の角の中心がそろう・選択行の無い小さい窓でも丸みが入る
+        check(ice.windowRadius == L.inset + PanelLook.rowMargin + ice.rowRadius && P.inset == L.inset, "外側の丸み = 窓の余白 + 行の余白 + 選択行の丸み")
+        check(L.size(count: 9, widestText: 100, predicting: false, metrics: .ice).height == 233, "氷の 9 行の一覧は 233pt")
+        check(P.layout(count: 24, cellWidth: 64, look: .ice).contentSize == NSSize(width: 328, height: 28 * 5 + 16 + 8), "氷の格子は、マス 28・帯 16")
+        let oneLine = ("あ" as NSString).size(withAttributes: [.font: ice.candidateFont])
+        check(ice.tipRadius <= GridFullTextTip.panelSize(textSize: oneLine).height / 2, "全文のパネルは、1 行でも丸みが入る")
+        let meaningLine = ("あ" as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12)])
+        check(ice.annotationRadius <= (ceil(meaningLine.height) + 8) / 2, "意味のパネルは、1 行でも丸みが入る")
+        let medium = "あいうえお"
+        check(P.cellWidth(for: [medium], look: .ice) - GridCandidateView.numberGutter * 2 >= (medium as NSString).size(withAttributes: [.font: ice.candidateFont]).width,
+              "氷でも、120pt に収まる候補は、番号のあるマスで省略されない")
+        for number in 1...9 {
+            check((String(number) as NSString).size(withAttributes: [.font: ice.numberFont]).width <= GridCandidateView.numberGutter - 3, "氷の番号 \(number) は、マスの番号の欄に収まる")
+        }
+
+        // 読みやすさ: ライト・ダーク × コントラスト × 透明度 × アクセントカラー (マルチカラー・決まった 8 色・色の総当たり)
+        let systemColors: [(String, NSColor)] = [("青", .systemBlue), ("紫", .systemPurple), ("ピンク", .systemPink), ("赤", .systemRed), ("オレンジ", .systemOrange),
+                                                 ("黄", .systemYellow), ("緑", .systemGreen), ("グラファイト", .systemGray)]
+        for dark in [false, true] {
+            let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            for increaseContrast in [false, true] {
+                for reduceTransparency in [false, true] {
+                    let name = "\(dark ? "ダーク" : "ライト")・コントラスト \(increaseContrast)・透明度 \(reduceTransparency)"
+                    func palette(_ accent: PanelColor?) -> PanelPalette {
+                        .ice(dark: dark, increaseContrast: increaseContrast, reduceTransparency: reduceTransparency, accent: accent)
+                    }
+                    let plain = palette(nil)
+                    check(unreadable(plain).isEmpty, "氷の色が読める (\(name)): \(unreadable(plain))")
+                    check((plain.veil.alpha == 1) == (increaseContrast || reduceTransparency), "幕が不透明になるのは、コントラストを上げるか透明度を下げるとき (\(name))")
+                    check(plain.ringWidth == (increaseContrast ? 2 : 1), "選択のふちの太さ (\(name))")
+                    for (colorName, color) in systemColors {
+                        guard let accent = appearance.flatMap({ PanelColor(color, appearance: $0) }) else {
+                            check(false, "\(colorName) を読めない (\(name))")
+                            continue
+                        }
+                        let chosen = palette(accent)
+                        check(unreadable(chosen).isEmpty, "アクセントカラー \(colorName) でも読める (\(name)): \(unreadable(chosen))")
+                        check(chosen.text == plain.text && chosen.veil == plain.veil && chosen.number == plain.number && chosen.note == plain.note, "アクセントカラーで変わるのは、選択の面とふちだけ (\(colorName)・\(name))")
+                    }
+                    var failed = 0
+                    for value in 0..<343 {
+                        let accent = PanelColor(red: Double(value / 49) / 6, green: Double(value / 7 % 7) / 6, blue: Double(value % 7) / 6)
+                        if !unreadable(palette(accent)).isEmpty { failed += 1 }
+                    }
+                    check(failed == 0, "どんなアクセントカラー (343 色) でも読める (\(name)): 足りない \(failed)")
+                }
+            }
+        }
+
+        // 続きの印
+        var stray = 0, still = 0
+        for count in 0...60 {
+            let window = L.size(count: count, widestText: 100, predicting: false, metrics: .ice)
+            let marks = (0...max(count - 9, 0)).map { L.positionMark(count: count, top: $0, window: window) }
+            if count <= 9 {
+                if marks.contains(where: { $0 != nil }) { stray += 1 }
+                continue
+            }
+            let rects = marks.compactMap { $0 }
+            let room = NSRect(x: window.width - L.inset - PanelLook.rowMargin, y: L.markInset, width: L.inset + PanelLook.rowMargin, height: window.height - L.markInset * 2)
+            if rects.count != marks.count || !rects.allSatisfy({ room.insetBy(dx: -0.001, dy: -0.001).contains($0) }) { stray += 1 }
+            if abs((rects.first?.minY ?? 0) - room.minY) > 0.001 || abs((rects.last?.maxY ?? 0) - room.maxY) > 0.001 { still += 1 }
+            if zip(rects, rects.dropFirst()).contains(where: { $0.minY >= $1.minY }) { still += 1 }
+        }
+        check(stray == 0, "続きの印は 10 件からで、選択行と窓の端のあいだに収まる (違い \(stray))")
+        check(still == 0, "続きの印は、先頭でいちばん上、最後でいちばん下。下へ進むほど下がる (違い \(still))")
+
+        // 同じ格子を ON → OFF → ON と使い回しても、前の見た目が残らない (描いた絵で比べる)
+        let words = (1...24).map { "候補\($0)" }
+        func picture(_ looks: [PanelLook], dark: Bool) -> (size: NSSize, png: Data?) {
+            let panel = GridCandidatePanel()
+            panel.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            for look in looks { panel.update(candidates: words, selected: 6, look: look) }
+            guard let view = panel.contentView else { return (.zero, nil) }
+            let size = P.layout(count: words.count, cellWidth: P.cellWidth(for: words, look: panel.look), look: panel.look).contentSize
+            panel.setContentSize(size)
+            view.layoutSubtreeIfNeeded()
+            guard let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return (size, nil) }
+            view.cacheDisplay(in: view.bounds, to: image)
+            return (size, image.representation(using: .png, properties: [:]))
+        }
+        for dark in [false, true] {
+            let name = dark ? "ダーク" : "ライト"
+            let today = picture([.classic], dark: dark), icy = picture([.ice], dark: dark)
+            check(today.png != nil && icy.png != nil && today.png != icy.png, "今までと氷で、格子の絵が違う (\(name))")
+            let back = picture([.ice, .classic], dark: dark)
+            check(back.png == today.png && back.size == today.size, "氷で出した格子を OFF で出し直すと、今までと同じ絵 (\(name))")
+            check(picture([.ice, .classic, .ice], dark: dark).png == icy.png, "もう一度 ON にすると、氷の絵 (\(name))")
+        }
     }
 
     // ---- 15. Zenzai の遅さの休み (要件 164) ----

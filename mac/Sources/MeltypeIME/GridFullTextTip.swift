@@ -21,7 +21,6 @@ final class GridFullTextTip {
     static let verticalPadding: CGFloat = 3
     /// マスと全文のパネルの間。
     static let gap: CGFloat = 2
-    private static let cornerRadius: CGFloat = 4
 
     private let panel: NSPanel
     private let label: NSTextField
@@ -29,14 +28,14 @@ final class GridFullTextTip {
     /// 「透明度を下げる」の不透明な背景と「コントラストを上げる」の縁 (すりガラスの上・文字の奥)。
     private let frameView = GridFullTextFrameView()
     /// 3 行ぶんの高さ (同じラベル・同じ幅で "あ\nあ\nあ" を 1 回だけ測る)。これを超える分は切る。
-    private let maxTextHeight: CGFloat
+    private var maxTextHeight: CGFloat = 0
+    /// 今の見た目 (要件 190)。show で渡されたもの (格子と同じ) に合わせる。
+    private(set) var look = PanelLook.classic
     /// 出すときの短いフェード (要件 091。視差効果を減らすなら動かさない)。消すときはすぐ消す。
     private let fader = PanelFader()
 
     init() {
         label = NSTextField(wrappingLabelWithString: "")
-        label.font = GridCandidateView.font
-        label.textColor = NSColor.labelColor
         label.isSelectable = false
         label.maximumNumberOfLines = Self.maxLines
         // 折り返して 3 行まで、最後の行の末尾に「…」(意味のパネルと同じ設定。.byTruncatingTail だと NSTextField は 1 行にしてしまう)。
@@ -45,10 +44,6 @@ final class GridFullTextTip {
         label.preferredMaxLayoutWidth = Self.maxTextWidth
         // 読み上げでは格子のマスの要素 (要件 095) が全文を読むので、このパネルの文字は読ませない (二重に読まない)。
         label.setAccessibilityElement(false)
-
-        label.stringValue = "あ\nあ\nあ"
-        maxTextHeight = ceil(label.sizeThatFits(NSSize(width: Self.maxTextWidth, height: .greatestFiniteMagnitude)).height)
-        label.stringValue = ""
 
         panel = GridFullTextNSPanel(contentRect: NSRect(x: 0, y: 0, width: 100, height: 22),
                                     styleMask: [.borderless, .nonactivatingPanel],
@@ -65,12 +60,22 @@ final class GridFullTextTip {
         effect.material = .toolTip
         effect.blendingMode = .behindWindow
         effect.state = .active
-        effect.maskImage = GridCandidatePanel.roundedMask(radius: Self.cornerRadius)
-        frameView.cornerRadius = Self.cornerRadius
         // 並びの順で、背景と縁が奥・文字が手前になる。
         effect.addSubview(frameView)
         effect.addSubview(label)
         panel.contentView = effect
+        applyLook()
+    }
+
+    /// look に合わせて、角・背景・字を差し替え、3 行ぶんの高さを測り直す。
+    private func applyLook() {
+        label.font = look.candidateFont
+        label.textColor = look == .ice ? PanelPalette.labelColor(\.text) : NSColor.labelColor
+        label.stringValue = "あ\nあ\nあ"
+        maxTextHeight = ceil(label.sizeThatFits(NSSize(width: Self.maxTextWidth, height: .greatestFiniteMagnitude)).height)
+        label.stringValue = ""
+        effect.maskImage = GridCandidatePanel.roundedMask(radius: look.tipRadius)
+        frameView.look = look
     }
 
     // ---- 待ち時間・大きさ・置き場所の純粋な計算 (`Meltype --self-test` で確かめる) ----
@@ -116,7 +121,11 @@ final class GridFullTextTip {
     // ---- 出し入れ ----
 
     /// text を、cell (画面の座標。マスの枠) のすぐ下に出す。level は格子のパネルのレベル (その 1 つ上に出す)。
-    func show(text: String, cell: NSRect, above level: NSWindow.Level) {
+    func show(text: String, cell: NSRect, above level: NSWindow.Level, look: PanelLook) {
+        if look != self.look {
+            self.look = look
+            applyLook()
+        }
         label.stringValue = text
         let fit = label.sizeThatFits(NSSize(width: Self.maxTextWidth, height: .greatestFiniteMagnitude))
         let textSize = NSSize(width: min(ceil(fit.width), Self.maxTextWidth), height: min(ceil(fit.height), maxTextHeight))
@@ -148,9 +157,9 @@ private final class GridFullTextNSPanel: NSPanel {
 }
 
 /// 全文のパネルの背景と縁。「透明度を下げる」なら窓の背景色で覆い (すりガラスを透かさない)、「コントラストを上げる」なら文字の色の縁を付ける。
-/// ふだん (どちらも OFF) は何も描かない (すりガラスだけ)。
+/// ふだん (どちらも OFF) は何も描かない (すりガラスだけ)。「氷」(要件 190) では、いつも幕と窓のふちを塗る。
 private final class GridFullTextFrameView: NSView {
-    var cornerRadius: CGFloat = 4 {
+    var look = PanelLook.classic {
         didSet { needsDisplay = true }
     }
 
@@ -165,11 +174,15 @@ private final class GridFullTextFrameView: NSView {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
+        if look == .ice {
+            PanelPalette.current(effectiveAppearance).paintWindow(layer, radius: look.tipRadius)
+            return
+        }
         layer?.backgroundColor = PanelDisplayOptions.reduceTransparency ? NSColor.windowBackgroundColor.cgColor : NSColor.clear.cgColor
         let border = PanelDisplayOptions.tipBorderWidth(increaseContrast: PanelDisplayOptions.increaseContrast)
         layer?.borderWidth = border
         layer?.borderColor = border > 0 ? NSColor.labelColor.cgColor : nil
-        layer?.cornerRadius = cornerRadius
+        layer?.cornerRadius = look.tipRadius
         layer?.masksToBounds = true
     }
 

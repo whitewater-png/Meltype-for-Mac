@@ -6,7 +6,11 @@ import AppKit
 /// 自前の候補一覧 (要件 173。変換の一覧と予測の一覧) の窓。隠し設定が ON のときだけ作る (全入力欄で 1 つを共有)。
 /// キーもフォーカスも取らない。キーは今までどおり IMK → MeltypeInputController に届き、このパネルは本体の表示を写すだけ。
 /// 持ち主 (出した入力欄) を覚え、違う入力欄の後始末では消さない。別のアプリや Space に移ったら自分で隠す。
+/// 見た目はいつも「氷」(要件 190)。
 final class OwnCandidatePanel: NSPanel {
+    fileprivate static let look = PanelLook.ice
+    fileprivate static let metrics = OwnCandidateList.Metrics.ice
+
     /// 一度でも作ったら入る。OFF のときは nil のまま (窓も通知の受け取りも作らない)。
     private(set) static var existing: OwnCandidatePanel?
     static var shared: OwnCandidatePanel {
@@ -28,9 +32,11 @@ final class OwnCandidatePanel: NSPanel {
     private var onSystemHide: (() -> Void)?
 
     private let effect = NSVisualEffectView()
-    /// 「透明度を下げる」が ON のときだけ見せる不透明な背景 (格子と同じ)。
+    /// すりガラスの上に重ねる幕 (格子と同じ)。
     private let backdrop = GridBackdropView()
     private let listView = OwnCandidateListView()
+    /// 続きの印 (10 件目より先があるときだけ)。
+    private let markView = OwnCandidateMarkView()
     private let fader = PanelFader()
 
     init() {
@@ -51,12 +57,13 @@ final class OwnCandidatePanel: NSPanel {
         effect.material = .popover
         effect.blendingMode = .behindWindow
         effect.state = .active
-        effect.maskImage = GridCandidatePanel.roundedMask(radius: 6)
-        backdrop.isHidden = true
+        effect.maskImage = GridCandidatePanel.roundedMask(radius: Self.look.windowRadius)
+        backdrop.apply(Self.look, radius: Self.look.windowRadius)
         listView.onClick = { [weak self] index in self?.click(index) }
         listView.onWheel = { [weak self] event in self?.wheel(event) }
         effect.addSubview(backdrop)
         effect.addSubview(listView)
+        effect.addSubview(markView)
         contentView = effect
 
         let center = NSWorkspace.shared.notificationCenter
@@ -100,21 +107,24 @@ final class OwnCandidatePanel: NSPanel {
             let widest = next.candidates.indices.reduce(CGFloat(0)) { widest, index in
                 let text = next.candidates[index]
                 let tail = OwnCandidateList.tailWidth(noteWidth: OwnCandidateListView.noteWidth(next.note(index)), swatch: OwnCandidateList.color(text) != nil)
-                return max(widest, ceil((text as NSString).size(withAttributes: [.font: GridCandidateView.font]).width) + tail)
+                return max(widest, ceil((text as NSString).size(withAttributes: [.font: Self.look.candidateFont]).width) + tail)
             }
-            let size = OwnCandidateList.size(count: next.candidates.count, widestText: widest, predicting: next.predicting)
+            let size = OwnCandidateList.size(count: next.candidates.count, widestText: widest, predicting: next.predicting, metrics: Self.metrics)
             let screens = NSScreen.screens.map { (frame: $0.frame, visibleFrame: $0.visibleFrame) }
             let newFrame = OwnCandidateList.frame(size: size, line: line, mouse: NSEvent.mouseLocation, predicting: next.predicting,
-                                                  screens: screens, fallback: NSScreen.main?.visibleFrame ?? .zero)
+                                                  metrics: Self.metrics, screens: screens, fallback: NSScreen.main?.visibleFrame ?? .zero)
             setFrame(newFrame, display: false)
             backdrop.frame = NSRect(origin: .zero, size: newFrame.size)
-            backdrop.isHidden = !PanelDisplayOptions.reduceTransparency
             listView.frame = NSRect(origin: .zero, size: newFrame.size).insetBy(dx: OwnCandidateList.inset, dy: OwnCandidateList.inset)
+            markView.frame = NSRect(origin: .zero, size: newFrame.size)
             pendingWheel = 0
         }
         let announce = state == nil || state?.selected != next.selected || state?.candidates != next.candidates
         state = next
-        if changed || place { listView.update(next, announce: announce) }
+        if changed || place {
+            listView.update(next, announce: announce)
+            markView.update(count: next.candidates.count, top: next.top)
+        }
         if place {
             displayIfNeeded()
             invalidateShadow()
@@ -145,12 +155,14 @@ final class OwnCandidatePanel: NSPanel {
 
     private func wheel(_ event: NSEvent) {
         guard let current = state else { return }
-        let step = OwnCandidateList.wheelRows(pending: pendingWheel, delta: event.scrollingDeltaY, precise: event.hasPreciseScrollingDeltas)
+        let step = OwnCandidateList.wheelRows(pending: pendingWheel, delta: event.scrollingDeltaY, precise: event.hasPreciseScrollingDeltas,
+                                              metrics: Self.metrics)
         pendingWheel = step.pending
         let next = OwnCandidateList.scrolled(current, by: step.rows)
         guard next.top != current.top else { return }
         state = next
         listView.update(next, announce: false)
+        markView.update(count: next.candidates.count, top: next.top)
         onScroll?(next.top)
     }
 
@@ -165,13 +177,37 @@ final class OwnCandidatePanel: NSPanel {
     }
 
     @objc private func accessibilityDisplayOptionsChanged(_ notification: Notification) {
-        backdrop.isHidden = !PanelDisplayOptions.reduceTransparency
+        backdrop.needsDisplay = true
         listView.needsDisplay = true
+        markView.needsDisplay = true
         invalidateShadow()
     }
 }
 
-/// 一覧の中身。座標は左上が原点。選んだ行は青系の角丸 + 白文字、マウスを乗せた行は薄く塗る (格子と同じ色)。
+/// 続きの印 (要件 190)。窓と同じ大きさで、右の端に細い棒を 1 本だけ描く。クリックもホイールも一覧に通す。読み上げは一覧の値 (「7 / 24」) に任せる。
+private final class OwnCandidateMarkView: NSView {
+    private var count = 0
+    private var top = 0
+
+    override var isFlipped: Bool { true }
+    override var isOpaque: Bool { false }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func isAccessibilityElement() -> Bool { false }
+
+    func update(count: Int, top: Int) {
+        self.count = count
+        self.top = top
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let mark = OwnCandidateList.positionMark(count: count, top: top, window: bounds.size) else { return }
+        PanelPalette.current(effectiveAppearance).number.nsColor.setFill()
+        NSBezierPath(roundedRect: mark, xRadius: mark.width / 2, yRadius: mark.width / 2).fill()
+    }
+}
+
+/// 一覧の中身。座標は左上が原点。選んだ行は角丸の面とふち、マウスを乗せた行は薄く塗る (格子の「氷」と同じ色)。
 /// 行の右に、注釈 (英訳・全角・半角) と、候補が #rrggbb などのときの色見本を出す (第 2 段。読み上げは候補の文字のまま)。
 /// VoiceOver には候補の一覧として、見えている行ごとの要素を返し、選択が動いたら読み上げる (格子と同じ)。
 private final class OwnCandidateListView: NSView {
@@ -208,7 +244,8 @@ private final class OwnCandidateListView: NSView {
     }
 
     private func rowRect(_ row: Int) -> NSRect {
-        NSRect(x: 0, y: CGFloat(row) * OwnCandidateList.rowHeight, width: bounds.width, height: OwnCandidateList.rowHeight)
+        let height = OwnCandidatePanel.metrics.rowHeight
+        return NSRect(x: 0, y: CGFloat(row) * height, width: bounds.width, height: height)
     }
 
     private func row(at event: NSEvent) -> Int? {
@@ -218,39 +255,35 @@ private final class OwnCandidateListView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let state else { return }
-        let font = GridCandidateView.font
+        let look = OwnCandidatePanel.look
+        let font = look.candidateFont
         let lineHeight = ceil(font.ascender - font.descender + font.leading)
-        let numberFont = GridCandidateView.numberFont
+        let numberFont = look.numberFont
         let numberLineHeight = ceil(numberFont.ascender - numberFont.descender + numberFont.leading)
         let noteFont = OwnCandidateList.noteFont
         let noteLineHeight = ceil(noteFont.ascender - noteFont.descender + noteFont.leading)
-        let contrast = PanelDisplayOptions.increaseContrast
+        let palette = PanelPalette.current(effectiveAppearance)
+        let paint = PanelPaint.current(look, effectiveAppearance)
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byTruncatingTail
-        let leading = OwnCandidateList.leading(predicting: state.predicting)
+        let leading = OwnCandidateList.leading(predicting: state.predicting, metrics: OwnCandidatePanel.metrics)
         for (position, row) in rows.enumerated() {
             let rect = rowRect(position)
             let isSelected = row.index == state.selected
-            let highlight = NSBezierPath(roundedRect: rect.insetBy(dx: 1, dy: 1), xRadius: 4, yRadius: 4)
+            let isHovered = !isSelected && position == hovered
+            let highlight = rect.insetBy(dx: PanelLook.rowMargin, dy: PanelLook.rowMargin)
             if isSelected {
-                NSColor.controlAccentColor.setFill()
-                highlight.fill()
-                let border = PanelDisplayOptions.selectionBorderWidth(increaseContrast: contrast)
-                if border > 0 {
-                    NSColor.labelColor.setStroke()
-                    highlight.lineWidth = border
-                    highlight.stroke()
-                }
-            } else if position == hovered {
-                NSColor.labelColor.withAlphaComponent(PanelDisplayOptions.hoverAlpha(increaseContrast: contrast)).setFill()
-                highlight.fill()
+                palette.drawSelection(in: highlight, radius: look.rowRadius)
+            } else if isHovered {
+                paint.hover.setFill()
+                NSBezierPath(roundedRect: highlight, xRadius: look.rowRadius, yRadius: look.rowRadius).fill()
             }
             if let number = row.number {
                 (String(number) as NSString).draw(
-                    with: NSRect(x: 5, y: rect.minY + (rect.height - numberLineHeight) / 2, width: leading - 5, height: numberLineHeight),
+                    with: NSRect(x: 7, y: rect.minY + (rect.height - numberLineHeight) / 2, width: leading - 7, height: numberLineHeight),
                     options: [.usesLineFragmentOrigin],
                     attributes: [.font: numberFont,
-                                 .foregroundColor: isSelected ? NSColor.white.withAlphaComponent(0.8) : PanelDisplayOptions.numberColor(increaseContrast: contrast)])
+                                 .foregroundColor: isSelected ? paint.selectedNumber : isHovered ? paint.hoveredNumber : paint.number])
             }
             let text = state.candidates[row.index]
             let note = state.note(row.index)
@@ -260,20 +293,20 @@ private final class OwnCandidateListView: NSView {
                 with: NSRect(x: layout.text.minX, y: rect.minY + (rect.height - lineHeight) / 2, width: layout.text.width, height: lineHeight),
                 options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
                 attributes: [.font: font, .paragraphStyle: paragraph,
-                             .foregroundColor: isSelected ? NSColor.white : NSColor.labelColor])
+                             .foregroundColor: isSelected ? paint.selectedText : paint.text])
             if let note, let noteRect = layout.note {
                 (note as NSString).draw(
                     with: NSRect(x: noteRect.minX, y: rect.minY + (rect.height - noteLineHeight) / 2, width: noteRect.width, height: noteLineHeight),
                     options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
                     attributes: [.font: noteFont, .paragraphStyle: paragraph,
-                                 .foregroundColor: isSelected ? NSColor.white.withAlphaComponent(0.8) : PanelDisplayOptions.numberColor(increaseContrast: contrast)])
+                                 .foregroundColor: isSelected ? paint.selectedNumber : isHovered ? paint.hoveredNote : paint.note])
             }
-            if let color, let swatchRect = layout.swatch { drawSwatch(color, in: swatchRect, selected: isSelected) }
+            if let color, let swatchRect = layout.swatch { drawSwatch(color, in: swatchRect, edge: isSelected ? paint.selectedText : paint.number) }
         }
     }
 
     /// 色見本。透ける色は市松の上に重ねる。白・黒・透明でも、ライトとダークのどちらでも形が分かるように縁を付ける。
-    private func drawSwatch(_ color: OwnCandidateList.RGBA, in rect: NSRect, selected: Bool) {
+    private func drawSwatch(_ color: OwnCandidateList.RGBA, in rect: NSRect, edge: NSColor) {
         let shape = NSBezierPath(roundedRect: rect, xRadius: 3, yRadius: 3)
         NSGraphicsContext.saveGraphicsState()
         shape.addClip()
@@ -292,7 +325,7 @@ private final class OwnCandidateListView: NSView {
                 alpha: CGFloat(color.alpha) / 255).setFill()
         rect.fill(using: .sourceOver)
         NSGraphicsContext.restoreGraphicsState()
-        (selected ? NSColor.white : PanelDisplayOptions.numberColor(increaseContrast: PanelDisplayOptions.increaseContrast)).setStroke()
+        edge.setStroke()
         let border = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 2.5, yRadius: 2.5)
         border.lineWidth = 1
         border.stroke()

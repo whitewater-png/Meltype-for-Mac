@@ -20,6 +20,15 @@ enum OwnCandidateList {
     static let minWidth: CGFloat = 80
     static let maxWidth: CGFloat = 400
 
+    /// 行の寸法 (要件 190)。classic は上の値のまま。窓 (OwnCandidatePanel) は ice で描く。
+    struct Metrics: Equatable {
+        var rowHeight: CGFloat
+        var numberGutter: CGFloat
+
+        static let classic = Metrics(rowHeight: OwnCandidateList.rowHeight, numberGutter: OwnCandidateList.numberGutter)
+        static let ice = classic
+    }
+
     static func isEnabled(read: (String) -> Bool = { UserDefaults.standard.bool(forKey: $0) }) -> Bool {
         read(defaultsKey)
     }
@@ -130,12 +139,12 @@ enum OwnCandidateList {
 
     /// ホイールの動き (NSEvent.scrollingDeltaY) を行の数にする。precise (トラックパッド) は点の量をためて行の高さごとに 1 行、
     /// そうでない (マウスの目盛り) ものは、小さくても 1 行。
-    static func wheelRows(pending: CGFloat, delta: CGFloat, precise: Bool) -> (rows: Int, pending: CGFloat) {
+    static func wheelRows(pending: CGFloat, delta: CGFloat, precise: Bool, metrics: Metrics = .classic) -> (rows: Int, pending: CGFloat) {
         guard delta != 0 else { return (0, pending) }
         if precise {
             let total = pending - delta
-            let rows = Int(total / rowHeight)
-            return (rows, total - CGFloat(rows) * rowHeight)
+            let rows = Int(total / metrics.rowHeight)
+            return (rows, total - CGFloat(rows) * metrics.rowHeight)
         }
         let rows = max(1, Int(abs(delta).rounded()))
         return (delta < 0 ? rows : -rows, 0)
@@ -200,21 +209,35 @@ enum OwnCandidateList {
         return layout
     }
 
+    // ---- 続きの印 (要件 190) ----
+
+    /// 印の幅と、窓の右の端からの間。選択行と窓の端のあいだ (余白 4 + PanelLook.rowMargin 1) の真ん中に置く。
+    static let markWidth: CGFloat = 2.5
+    static let markGap: CGFloat = 1.25
+    /// 印が動く範囲を、窓の上下の端から空ける幅 (角の丸みに掛からない幅)。
+    static let markInset: CGFloat = 8
+    static let markMinHeight: CGFloat = 20
+
+    /// 一覧の右の端に出す、続きと今いる所の印 (窓の左上が原点)。全部見えていれば (9 件以下) nil。
+    static func positionMark(count: Int, top: Int, window: NSSize) -> NSRect? {
+        nil
+    }
+
     // ---- 大きさと置き場所 ----
 
-    static func leading(predicting: Bool) -> CGFloat { predicting ? plainLeading : numberGutter }
+    static func leading(predicting: Bool, metrics: Metrics = .classic) -> CGFloat { predicting ? plainLeading : metrics.numberGutter }
 
     /// 中身の大きさ。高さは行の数 (9 まで)、幅はいちばん広い行 (候補の文字 + 右の注釈と色見本。widestText) に合わせる。
-    static func size(count: Int, widestText: CGFloat, predicting: Bool) -> NSSize {
+    static func size(count: Int, widestText: CGFloat, predicting: Bool, metrics: Metrics = .classic) -> NSSize {
         let rows = min(max(count, 1), CandidateListTop.visibleRows)
-        let width = ceil(widestText) + leading(predicting: predicting) + trailing + inset * 2
-        return NSSize(width: min(max(width, minWidth), maxWidth), height: CGFloat(rows) * rowHeight + inset * 2)
+        let width = ceil(widestText) + leading(predicting: predicting, metrics: metrics) + trailing + inset * 2
+        return NSSize(width: min(max(width, minWidth), maxWidth), height: CGFloat(rows) * metrics.rowHeight + inset * 2)
     }
 
     /// 一覧の枠。行のすぐ下、入らなければすぐ上 (GridPlacement と同じ決め方)。候補の文字は、行の文字の左端にそろえる。
     /// 行の真ん中がある画面に出す。どの画面にも無ければ、重なりのいちばん大きい画面 (窓を画面の端からはみ出させたときも、行の近くに出す)。
     /// 行の位置が取れない・どの画面にも重ならないときは、格子と同じくマウスの位置。
-    static func frame(size: NSSize, line: NSRect?, mouse: NSPoint, predicting: Bool,
+    static func frame(size: NSSize, line: NSRect?, mouse: NSPoint, predicting: Bool, metrics: Metrics = .classic,
                       screens: [(frame: NSRect, visibleFrame: NSRect)], fallback: NSRect) -> NSRect {
         // 行 (キャレットは幅 0 のことがある) を 0.5pt ずつ広げて、画面との重なりを測る
         let overlaps: [(screen: NSRect, part: NSRect)] = line.map { line in
@@ -230,7 +253,7 @@ enum OwnCandidateList {
         let line = best == nil ? nil : line
         var placement = GridPlacement.beside(list: nil, line: line, mouse: mouse)
         if let line, let best {
-            placement.x = line.minX - inset - leading(predicting: predicting)
+            placement.x = line.minX - inset - leading(predicting: predicting, metrics: metrics)
             placement.screenPoint = NSPoint(x: best.part.midX, y: best.part.midY)
         }
         var area = placement.area(screens: screens) ?? fallback
