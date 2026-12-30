@@ -141,19 +141,21 @@ public sealed partial class CompositionController
     /// 単位・英単語・登録した語のすぐ後ろの助詞 (5kg|だけ) の答え (要件 144)。parts (今の答え) のままでよければ null。
     /// 変換エンジンは前に語があることを知らず、単独の語 (竹) と答える。読みの頭に英字を 1 文字付けて頼み直すと、語の後ろの助詞と読む。
     /// 頼み直した答えは、決めた助詞で始まるときだけ使う (いつも使うと、早く起きる → は約起きる のように、関係のない文が崩れる)。決まりは <see cref="TypedWordFollower"/>。
-    /// Zenzai が ON のときは、変換エンジンが前の文字を見て答えるので、何もしない。
+    /// Zenzai が ON のときは、変換エンジンが前の文字を見て答えるので、助詞は直さない。版・用・付き など (<see cref="ConvertSuffixAfterWord"/>) だけを見る。
     /// </summary>
     /// <param name="typedBefore">変換する読みのすぐ前の文字。</param>
+    /// <param name="context">parts を頼んだときの文脈。Zenzai が ON のときだけ使う。</param>
     /// <param name="follower">1 つ目の文節が助詞と決まったときの、その決まり。</param>
-    private IReadOnlyList<ConversionClause>? ConvertAfterTypedWord(string kana, IReadOnlyList<ConversionClause> parts, string typedBefore, out TypedWordFollower? follower)
+    private IReadOnlyList<ConversionClause>? ConvertAfterTypedWord(string kana, IReadOnlyList<ConversionClause> parts, string typedBefore, string? context, out TypedWordFollower? follower)
     {
         follower = null;
         var before = TypedWordFollower.Before(typedBefore);
-        if (before == TypedWord.None || parts.Count == 0 || _options.WideConversionContext()) return null;
+        if (before == TypedWord.None || parts.Count == 0) return null;
         // 答えは、見える形で比べる: 助詞だけの文節 (間で) は、後の決まり (Particles) で かな (まで) になる
         static string Shown(IEnumerable<ConversionClause> clauses) => string.Concat(clauses.Select(c => Particles.Contains(c.Reading) ? c.Reading : c.Text));
         var shown = Shown(parts);
-        if (TypedWordFollower.Find(kana, shown, before) is not { } found) return ConvertSuffixAfterWord(kana, shown, typedBefore);
+        if (_options.WideConversionContext()) return ConvertSuffixAfterWord(kana, shown, typedBefore, context, zenzai: true);
+        if (TypedWordFollower.Find(kana, shown, before) is not { } found) return ConvertSuffixAfterWord(kana, shown, typedBefore, null, zenzai: false);
         if (found.IsAnswer(shown))
         {
             follower = found;
@@ -171,11 +173,14 @@ public sealed partial class CompositionController
     /// 頼み方は <see cref="ConvertAfterTypedWord"/> と同じで、読みの頭に語を付けて頼み直す。決まりは <see cref="SuffixAfterWord"/>。
     /// 覚えた変換 (自分で選んだ 山は) は、今までどおり先に出す。
     /// </summary>
-    private IReadOnlyList<ConversionClause>? ConvertSuffixAfterWord(string kana, string shown, string typedBefore)
+    private IReadOnlyList<ConversionClause>? ConvertSuffixAfterWord(string kana, string shown, string typedBefore, string? context, bool zenzai)
     {
-        if (SuffixAfterWord.Find(kana, shown, _registeredBefore, typedBefore) is not { } suffix) return null;
-        if (EngineClauses(suffix.Head.Reading + kana, null) is not { } asked || WithoutHead(asked, suffix.Head.Reading, suffix.Head.Text) is not { Count: > 0 } answer) return null;
-        if (!suffix.Accepts(string.Concat(answer.Select(c => c.Text)))) return null;
+        if (SuffixAfterWord.Find(kana, shown, _registeredBefore, typedBefore, zenzai) is not { } suffix) return null;
+        var head = suffix.HeadFor(zenzai);
+        // 文脈も同じものを渡す: 渡さないと、後ろの同音異義語が変わる (月からの講演で → 付きからの公演で)
+        var asked = context is null ? EngineClauses(head.Reading + kana, null) : ConvertWithContext(head.Reading + kana, context);
+        if (asked is null || WithoutHead(asked, head.Reading, head.Text) is not { Count: > 0 } answer) return null;
+        if (!suffix.Accepts(string.Concat(answer.Select(c => c.Text)), zenzai)) return null;
         return suffix.MayBePlaceName && _registeredBefore is { } word && EngineClauses(word.Reading + kana, null) is { } whole
             && SuffixAfterWord.IsPlaceName(string.Concat(whole.Select(c => c.Text)), shown, word) ? null : answer;
     }
