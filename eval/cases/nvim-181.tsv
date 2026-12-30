@@ -19,10 +19,20 @@ nmap -sV localhost	nmap -sV localhost	full	要件 181
 kyouha nvim	今日はnvim	full	要件 181
 korewonvimdehiraku	これをnvimでひらく	full	要件 181
 sorewonmapdesiraberu	それをnmapでしらべる	full	要件 181 (要件 183 の後の崩れ)
+nvimdeuriagenodatawomiru	nvimでうりあげのdataをみる	full	要件 181 (文の残りの英単語も守る。査読)
+nvimdekonoapiwotukatteiru	nvimでこのapiをつかっている	full	要件 181 (文の残りの英単語も守る。査読)
+korewonmapdehiraiteusershakaku	これをnmapでひらいてusersはかく	full	要件 181 (文の残りの英単語も守る。査読)
+korewonvimdehiraiteyoyakunotimewokaeru	これをnvimでひらいてよやくのtimeをかえる	full	要件 181 (文の残りの英単語も守る。査読)
+settewiwonvimno	せってうぃをnvimの	full	要件 181 (文の残りの英単語も守る。査読)
+podwonvimdehiraku	podをnvimでひらく	full	要件 181 (文の残りの英単語も守る。査読)
+codewonmapdesiraberu	codeをnmapでしらべる	full	要件 181 (文の残りの英単語も守る。査読)
 gamenwonvimnisuru	がめんをnvimにする	full	要件 181 (要件 183 の後の崩れ)
 # カテゴリ: 守る (今までどおり)
 npm	npm	full	要件 181
 npmwotsukau	npmをつかう	full	要件 181
+nvmrc --version	nvmrc --version	full	要件 181 (nvm を足すと崩れる形。査読)
+nvmrc wotukau	nvmrc をつかう	full	要件 181 (nvm を足すと崩れる形。査読)
+nvmrc 20	nvmrc 20	full	要件 181 (nvm を足すと崩れる形。査読)
 npx	npx	full	要件 181
 nginx	nginx	full	要件 181
 neovim	neovim	full	要件 181
@@ -52,4 +62,4 @@ re-nmapwotsukau	れーんmapをつかう	full	要件 181 (〜ーん + map。査�
 3re-nmap	3れーんmap	full	要件 181 (〜ーん + map。査読 1 周目)
 co-nmap	こーんmap	full	要件 181 (〜ーん + map。査読 1 周目)
 e-nvim	えーんvim	full	要件 181 (〜ーん + map。査読 1 周目)
-sa-ba-nvm	さーばーんvm	full	要件 181 (〜ーん + map。査読 1 周目)
+sa-ba-nvm	さーばーnvm	full	要件 181 (要件 183 から、サーバー + nvm と読む)

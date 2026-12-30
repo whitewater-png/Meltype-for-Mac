@@ -186,6 +186,17 @@ public sealed partial class CompositionText
         return reading.Cheapest(whole) is { } english && english.Cost - best <= (text != 2 ? wordAndJapanese ? 0 : TextBonus1 : wordAndJapanese ? 4000 : TextBonus2);
     }
 
+    /// <summary>
+    /// 語ごとの判定が英語とした nvim・nmap (要件 181) を、重みの一覧 (lattice.bin) にある同じ長さの名前の綴りにする。重みを読むときだけ使う。
+    /// この 2 語は一覧に無いので、そのままでは をん|vim と読まれ、文の残りの区切りまで崩れる。一覧に足すと、にほん|map まで にほ|nmap になる。
+    /// </summary>
+    private static string WithListedNames(string run, List<Piece> now)
+    {
+        foreach (var piece in now)
+            if (piece.IsEnglish && run[piece.Start..piece.End] is "nvim" or "nmap") run = string.Concat(run.AsSpan(0, piece.Start), "nvme", run.AsSpan(piece.End));
+        return run;
+    }
+
     private List<Piece>? RunBySentence(SentenceLattice lattice, string raw, int start, int end, IReadOnlyList<CompositionSegment> segments, bool final)
     {
         // 頭の - (-tag・-verbose) は、語ごとの判定のまま
@@ -207,7 +218,7 @@ public sealed partial class CompositionText
         var before = previous == '\0' ? Before.Nothing : char.IsAscii(previous) ? Before.English : Before.Japanese;
         // 最後の並びは、確定するときも打っている間と同じ読み方をする (見えているとおりに確定する)
         var last = end == raw.Length;
-        var reading = lattice.Read(run, before, !last);
+        var reading = lattice.Read(WithListedNames(run, now), before, !last);
         if (reading.Cheapest() is not { } best) return null;
         // 英文の途中の語 (I love you の you)。Space ごとに確定するので、前の語は入力欄の文字でみる
         if (previous == ' ' && (next is '\0' or ' ' || char.IsPunctuation(next)) && EnglishTextBefore(raw, start) is var text and > 0)
@@ -303,8 +314,6 @@ public sealed partial class CompositionText
         if (best is [{ IsEnglish: true }] && now is [{ IsEnglish: true }, { IsEnglish: false } nano, { IsEnglish: true }] && run.AsSpan(nano.Start, nano.End - nano.Start) is "nano") return true;
         // 英単語の - (e-mail・bio-break)、数字が続く略語 (i18n)
         foreach (var piece in now) if (piece.IsEnglish && run.AsSpan(piece.Start, piece.End - piece.Start).Contains('-')) return true;
-        // を の後ろの nvim (korewo|nvim) の n を、前の日本語の ん にしない。n をどちらに付けるかは、語ごとの判定 (要件 181) に任せる
-        foreach (var piece in now) if (piece.IsEnglish && CompositionDetector.IsNameAfterFinalN(run[piece.Start..piece.End]) && best.Any(p => p.IsEnglish && p.Start == piece.Start + 1)) return true;
         // 括弧の前の 1 語 (foo(bar)) も、語ごとの判定のまま
         if (next is '(' or '[' or '{' && now is [{ IsEnglish: false }] && best is [{ IsEnglish: true }]) return true;
         if (char.IsAsciiDigit(next) && now[^1].IsEnglish) return true;

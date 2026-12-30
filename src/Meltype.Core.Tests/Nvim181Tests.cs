@@ -27,6 +27,14 @@ internal static class Nvim181Tests
             // 文全体の区切り (要件 183) が、n を前の日本語の ん にしていた
             ("sorewonmapdesiraberu", "それをnmapでしらべる"),
             ("gamenwonvimnisuru", "がめんをnvimにする"),
+            // 同じ文のほかの英単語 (data・api・users) を、かなにしない
+            ("nvimdeuriagenodatawomiru", "nvimでうりあげのdataをみる"),
+            ("nvimdekonoapiwotukatteiru", "nvimでこのapiをつかっている"),
+            ("korewonmapdehiraiteusershakaku", "これをnmapでひらいてusersはかく"),
+            ("korewonvimdehiraiteyoyakunotimewokaeru", "これをnvimでひらいてよやくのtimeをかえる"),
+            ("settewiwonvimno", "せってうぃをnvimの"),
+            ("podwonvimdehiraku", "podをnvimでひらく"),
+            ("codewonmapdesiraberu", "codeをnmapでしらべる"),
         ]);
 
     /// <summary>英字で確定した後に日本語を打っても、かなに書き換わらない。日本語を確定したすぐ後ろでも英字。</summary>
@@ -68,6 +76,10 @@ internal static class Nvim181Tests
             ("nmapuro", "んまぷろ"),
             ("npmwotsukau", "npmをつかう"),
             ("nginx", "nginx"),
+            // nvm を足しても、後ろの空白を変換にしない
+            ("nvmrc --version", "nvmrc --version"),
+            ("nvmrc wotukau", "nvmrc をつかう"),
+            ("nvmrc 20", "nvmrc 20"),
         ]);
 
     private static void Check((string Typed, string Expected)[] cases)

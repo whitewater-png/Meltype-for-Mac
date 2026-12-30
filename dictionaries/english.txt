@@ -295,5 +295,5 @@ cdn cmos jasrac gnp stuffit directx dll vtuber youtuber vtol vod voip vdi vpe vs
 bcc bbc byod ppv fdd unicef uhf usmca uwb ramdac tnt toefl netbios haccp paas
 posix
 
-# --- 頭の n が ん になっていたコマンドの名前 (要件 181。nvim → んvim)。日本語のすぐ後ろ (nihon|map) では英語にしない (CompositionDetector.TakesFinalN) ---
-nvim nvm nmap
+# --- 頭の n が ん になっていたコマンドの名前 (要件 181。nvim → んvim)。日本語のすぐ後ろ (nihon|map) では英語にしない (CompositionDetector.TakesFinalN)。nvmrc は、nvm を足すと nvm|rc に割れるので足す ---
+nvim nvm nmap nvmrc

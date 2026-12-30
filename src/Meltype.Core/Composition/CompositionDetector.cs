@@ -241,8 +241,6 @@ public sealed partial class CompositionDetector
     /// <summary>n を除いた残り (vim・vm・map) も英字として打つ語。日本語のすぐ後ろの n は、前の語の ん (にほん|map) かもしれない (要件 181)。</summary>
     private static readonly HashSet<string> NamesAfterFinalN = new(StringComparer.Ordinal) { "nvim", "nvm", "nmap" };
 
-    internal static bool IsNameAfterFinalN(string word) => NamesAfterFinalN.Contains(word);
-
     /// <summary>
     /// 単位 i から始まる word (nmap) が、日本語のすぐ後ろにあり、n を前の語の ん から取っているかもしれないか (nihon|map)。
     /// をん と続く日本語は無いので、を の後ろ (korewo|nvim) は除く。英字と覚えた語も、今までどおり英字。
