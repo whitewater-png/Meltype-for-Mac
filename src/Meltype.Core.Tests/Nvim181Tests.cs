@@ -24,6 +24,9 @@ internal static class Nvim181Tests
             ("nmap -sV localhost", "nmap -sV localhost"),
             ("kyouha nvim", "今日はnvim"),
             ("korewonvimdehiraku", "これをnvimでひらく"),
+            // 文全体の区切り (要件 183) が、n を前の日本語の ん にしていた
+            ("sorewonmapdesiraberu", "それをnmapでしらべる"),
+            ("gamenwonvimnisuru", "がめんをnvimにする"),
         ]);
 
     /// <summary>英字で確定した後に日本語を打っても、かなに書き換わらない。日本語を確定したすぐ後ろでも英字。</summary>

@@ -18,6 +18,8 @@ nmapwotsukau	nmapをつかう	full	要件 181
 nmap -sV localhost	nmap -sV localhost	full	要件 181
 kyouha nvim	今日はnvim	full	要件 181
 korewonvimdehiraku	これをnvimでひらく	full	要件 181
+sorewonmapdesiraberu	それをnmapでしらべる	full	要件 181 (要件 183 の後の崩れ)
+gamenwonvimnisuru	がめんをnvimにする	full	要件 181 (要件 183 の後の崩れ)
 # カテゴリ: 守る (今までどおり)
 npm	npm	full	要件 181
 npmwotsukau	npmをつかう	full	要件 181

@@ -303,6 +303,8 @@ public sealed partial class CompositionText
         if (best is [{ IsEnglish: true }] && now is [{ IsEnglish: true }, { IsEnglish: false } nano, { IsEnglish: true }] && run.AsSpan(nano.Start, nano.End - nano.Start) is "nano") return true;
         // 英単語の - (e-mail・bio-break)、数字が続く略語 (i18n)
         foreach (var piece in now) if (piece.IsEnglish && run.AsSpan(piece.Start, piece.End - piece.Start).Contains('-')) return true;
+        // を の後ろの nvim (korewo|nvim) の n を、前の日本語の ん にしない。n をどちらに付けるかは、語ごとの判定 (要件 181) に任せる
+        foreach (var piece in now) if (piece.IsEnglish && CompositionDetector.IsNameAfterFinalN(run[piece.Start..piece.End]) && best.Any(p => p.IsEnglish && p.Start == piece.Start + 1)) return true;
         // 括弧の前の 1 語 (foo(bar)) も、語ごとの判定のまま
         if (next is '(' or '[' or '{' && now is [{ IsEnglish: false }] && best is [{ IsEnglish: true }]) return true;
         if (char.IsAsciiDigit(next) && now[^1].IsEnglish) return true;
