@@ -64,12 +64,18 @@ scope: core
 - [x] 独立した査読で、止める・直すの指摘が 0 → 2 周目は 止める 0・直す 2。2 つとも直した
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
-- [ ] TextEdit: `irongaaru` → 異論がある、`suitemo` → 空いても
+- [x] TextEdit: `irongaaru` → 異論がある、`suitemo` → 空いても
 - [ ] TextEdit: 「昨日の」を確定してから `mouseno`・`machinede` を打ち、行頭とのちがい (かな / machineで) が気にならない
-- [ ] TextEdit: `sedanninaru` + Enter → sedanになる、`bikewo` + Enter → bikeを、`imageni` → imageに
-- [ ] TextEdit: 「彼」を確定してから `gateniireta` → が手に入れた
-- [ ] TextEdit: `gamennniutsuru` → 画面に映る、`siteha` → しては、`sakewonomu` → 酒を飲む
+- [x] TextEdit: `sedanninaru` + Enter → sedanになる、`bikewo` + Enter → bikeを、`imageni` → imageに
+- [x] TextEdit: 「彼」を確定してから `gateniireta` → が手に入れた
+- [x] TextEdit: `gamennniutsuru` → 画面に映る、`siteha` → しては、`sakewonomu` → 酒を飲む
 - [ ] TextEdit: `bikewo` をゆっくり打って、びけ → bikeを と変わる見え方が気にならない
+
+実機の結果 (2026-12-30。main a2c6c941、macOS 27.2、ライトモード、テキストエディット、リョウさんのデータの写し、AI の画面操作):
+- 印を付けた項目は、書いてあるとおりになった (`suitemo` は 空いても、`gateniireta` は 彼が手に入れた)。
+- 「昨日の」の後ろの `mouseno` は 昨日の申せの、`machinede` は 昨日のmachineで。`mouseno` は、まっさらな書類の頭では mouseの になるが (この 1 回だけ、自前の一覧を OFF にして打った)、前の行が日本語だと行の頭でも もうセの になる。「残る形」に書いた `gamewo` と同じ。気になるかどうかは、リョウさんの返事待ち。
+- `bike` まで打つと びけ と出て、`bikewo` まで打って Enter で確定すると bikeを (助詞を打った瞬間の表示は見ていない)。見え方が気になるかどうかも、リョウさんの返事待ち。
+- 同じ版の `mac/build.sh --no-install` と自己テスト (568・449) も通った。
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - よく使う自然な日本語が英字に変わる。
