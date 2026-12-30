@@ -60,3 +60,6 @@ scope: core
 - 別エージェントの査読 1 周目: 止める 0、直す 2 (「正解表に形が無い」の言い過ぎ、`docs/AGENT_STATE.md` の更新漏れ)、任意 2 (候補 2 の `mite, linux` の期待との違いを書く、`are,`・`sore,` の行を足す)。4 件とも直し、13 行で崩した木と検証をやり直した。
 - 査読 2 周目: 止める 0、直す 1 (背景の「行は無い」に「英単語と同じ綴りの日本語」の限定が抜けていた)、任意 0。その 1 文を直した (査読員は、この直しだけなら 3 周目は要らないと判断)。
 - 実装 1 周、査読 2 周。PR #194 (https://github.com/whitewater-png/Meltype-for-Mac/pull/194)。
+- 2026-12-30 (Mac): 要件 183・184 の入った main a1ca219c を取り込むと `mite-linuxdayo` が `mite-linuxだよ` になった (足したテストが赤)。文全体の区切りが、長音を英単語をつなぐ - と読んでいた。`CompositionText.Sentence.cs` の `KeepsWords` で、`mite-` の後ろに英単語が続く形だけを、語ごとの判定のままにした。はじめ「前の語だけなら日本語のほうが自然なとき」と広くしたところ、`node-react`・`site-linux`・`auto-linux`・`some-linux` などが崩れたので、語を絞った。`これをみてー`・`node-`・`auto-` の 3 行を正解表に足した (16 行)。
+- 測った数字 (main a1ca219c と比較、Mac): Core 2196 / 2196、正解表 2653 → 2655 / 2736 (broken 0 / fixed 2)、境界例 light 35,907 入力で変化 0。
+- 実機 (2026-12-30、テキストエディット、AI の画面操作。main 6e95fbbb + この PR の前の版 fe94f654 + PR #211 の版): `mite,linuxdayo` → みて、linuxだよ、`sore?linuxdayo` → それ?linuxだよ、`are!linuxdayo` → あれ!linuxだよ、`hello,world` → hello,world。記号が半角なのは設定による。**`mite-linuxdayo` の直しと Safari は未確認。**
