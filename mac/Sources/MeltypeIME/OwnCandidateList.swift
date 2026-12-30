@@ -211,9 +211,9 @@ enum OwnCandidateList {
 
     // ---- 続きの印 (要件 190) ----
 
-    /// 印の幅と、窓の右の端からの間。選択行と窓の端のあいだ (余白 4 + PanelLook.rowMargin 1) の真ん中に置く。
+    /// 印の幅と、窓の右の端からの間。窓のふちと選択行のあいだ (余白 4 + PanelLook.rowMargin 1) に、どちらにも触れないように置く。
     static let markWidth: CGFloat = 2.5
-    static let markGap: CGFloat = 1.25
+    static let markGap: CGFloat = 1.5
     /// 印が動く範囲を、窓の上下の端から空ける幅 (角の丸みに掛からない幅)。
     static let markInset: CGFloat = 8
     static let markMinHeight: CGFloat = 20

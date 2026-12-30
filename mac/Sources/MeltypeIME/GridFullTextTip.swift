@@ -120,8 +120,8 @@ final class GridFullTextTip {
 
     // ---- 出し入れ ----
 
-    /// text を、cell (画面の座標。マスの枠) のすぐ下に出す。level は格子のパネルのレベル (その 1 つ上に出す)。
-    func show(text: String, cell: NSRect, above level: NSWindow.Level, look: PanelLook) {
+    /// 見た目と文字を合わせて、窓の大きさを返す (窓は出さない。`--self-test` でも使う)。
+    func prepare(_ text: String, look: PanelLook) -> NSSize {
         if look != self.look {
             self.look = look
             applyLook()
@@ -134,7 +134,15 @@ final class GridFullTextTip {
         frameView.frame = NSRect(origin: .zero, size: size)
         // 「コントラストを上げる」「透明度を下げる」は出すたびに読み直す (出している時間は短いので、通知は見張らない)。
         frameView.needsDisplay = true
+        return size
+    }
 
+    /// 窓の中身 (`--self-test` で描いて比べる)。
+    var content: NSView { effect }
+
+    /// text を、cell (画面の座標。マスの枠) のすぐ下に出す。level は格子のパネルのレベル (その 1 つ上に出す)。
+    func show(text: String, cell: NSRect, above level: NSWindow.Level, look: PanelLook) {
+        let size = prepare(text, look: look)
         let center = NSPoint(x: cell.midX, y: cell.midY)
         let screen = NSScreen.screens.first { $0.frame.contains(center) } ?? NSScreen.main
         let area = screen?.visibleFrame ?? NSRect(origin: cell.origin, size: size)

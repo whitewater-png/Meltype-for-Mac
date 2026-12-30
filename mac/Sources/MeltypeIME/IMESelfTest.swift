@@ -446,27 +446,74 @@ enum IMESelfTest {
         check(stray == 0, "続きの印は 10 件からで、選択行と窓の端のあいだに収まる (違い \(stray))")
         check(still == 0, "続きの印は、先頭でいちばん上、最後でいちばん下。下へ進むほど下がる (違い \(still))")
 
-        // 同じ格子を ON → OFF → ON と使い回しても、前の見た目が残らない (描いた絵で比べる)
-        let words = (1...24).map { "候補\($0)" }
-        func picture(_ looks: [PanelLook], dark: Bool) -> (size: NSSize, png: Data?) {
-            let panel = GridCandidatePanel()
-            panel.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-            for look in looks { panel.update(candidates: words, selected: 6, look: look) }
-            guard let view = panel.contentView else { return (.zero, nil) }
-            let size = P.layout(count: words.count, cellWidth: P.cellWidth(for: words, look: panel.look), look: panel.look).contentSize
-            panel.setContentSize(size)
+        // 同じ窓を ON → OFF → ON と使い回しても、前の見た目が残らない。切り替えるたびに描き、最後の絵で比べる (窓は画面に出さない)
+        _ = NSApplication.shared   // 格子の読み上げの知らせの宛先
+        func draw(_ view: NSView, _ size: NSSize) -> NSBitmapImageRep? {
+            view.setFrameSize(size)
             view.layoutSubtreeIfNeeded()
-            guard let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return (size, nil) }
+            guard let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
             view.cacheDisplay(in: view.bounds, to: image)
-            return (size, image.representation(using: .png, properties: [:]))
+            return image
         }
+        func png(_ image: NSBitmapImageRep?) -> Data? { image?.representation(using: .png, properties: [:]) }
+        let words = (1...24).map { "候補\($0)" }
+        let selected = 6
         for dark in [false, true] {
             let name = dark ? "ダーク" : "ライト"
-            let today = picture([.classic], dark: dark), icy = picture([.ice], dark: dark)
-            check(today.png != nil && icy.png != nil && today.png != icy.png, "今までと氷で、格子の絵が違う (\(name))")
-            let back = picture([.ice, .classic], dark: dark)
-            check(back.png == today.png && back.size == today.size, "氷で出した格子を OFF で出し直すと、今までと同じ絵 (\(name))")
-            check(picture([.ice, .classic, .ice], dark: dark).png == icy.png, "もう一度 ON にすると、氷の絵 (\(name))")
+            guard let appearance = NSAppearance(named: dark ? .darkAqua : .aqua) else {
+                check(false, "見た目を作れない (\(name))")
+                continue
+            }
+
+            // 格子
+            func grid(_ looks: [PanelLook]) -> NSBitmapImageRep? {
+                let panel = GridCandidatePanel()
+                panel.appearance = appearance
+                var image: NSBitmapImageRep?
+                for look in looks {
+                    panel.update(candidates: words, selected: selected, look: look)
+                    let size = P.layout(count: words.count, cellWidth: P.cellWidth(for: words, look: look), look: look).contentSize
+                    image = panel.contentView.flatMap { draw($0, size) }
+                }
+                return image
+            }
+            /// 選んだマスの、字の無い所 (右の端の近く) の色。
+            func selectedColor(_ image: NSBitmapImageRep?, _ look: PanelLook) -> PanelColor? {
+                guard let image else { return nil }
+                let cellWidth = P.cellWidth(for: words, look: look)
+                let cell = GridCandidateView.cellRect(index: selected, columns: P.columns, cellWidth: cellWidth, cellHeight: look.gridCellHeight)
+                let scale = CGFloat(image.pixelsWide) / P.layout(count: words.count, cellWidth: cellWidth, look: look).contentSize.width
+                return image.colorAt(x: Int((P.inset + cell.maxX - 5) * scale), y: Int((P.inset + cell.midY) * scale))
+                    .flatMap { PanelColor($0, appearance: appearance) }
+            }
+            func near(_ color: PanelColor?, from a: PanelColor, to b: PanelColor) -> Bool {
+                guard let color else { return false }
+                func between(_ v: Double, _ x: Double, _ y: Double) -> Bool { v >= min(x, y) - 0.04 && v <= max(x, y) + 0.04 }
+                return between(color.red, a.red, b.red) && between(color.green, a.green, b.green) && between(color.blue, a.blue, b.blue)
+            }
+            let today = grid([.classic]), icy = grid([.ice])
+            let palette = PanelPalette.current(appearance)
+            check(near(selectedColor(icy, .ice), from: palette.selectionTop, to: palette.selectionBottom), "氷の格子は、選んだマスが氷の面 (\(name)): \(String(describing: selectedColor(icy, .ice)))")
+            let accent = PanelColor(NSColor.controlAccentColor, appearance: appearance) ?? black
+            check(near(selectedColor(today, .classic), from: accent, to: accent), "今までの格子は、選んだマスがアクセントカラー (\(name)): \(String(describing: selectedColor(today, .classic)))")
+            check(png(today) != nil && png(grid([.ice, .classic])) == png(today), "氷で出した格子を OFF で出し直すと、今までと同じ絵 (\(name))")
+            check(png(icy) != nil && png(grid([.ice, .classic, .ice])) == png(icy), "もう一度 ON にすると、氷の絵 (\(name))")
+
+            // 長い候補の全文のパネル・意味のパネル (意味のパネルは 1 つを使い回すので、今まで → 氷 → 今まで → 氷 の順に描く)
+            let long = "とても長い候補の全文"
+            func tip(_ looks: [PanelLook]) -> Data? {
+                let tip = GridFullTextTip()
+                tip.content.appearance = appearance
+                return png(looks.map { look in draw(tip.content, tip.prepare(long, look: look)) }.last ?? nil)
+            }
+            check(tip([.classic]) != nil && tip([.classic]) != tip([.ice]), "全文のパネルの絵が、今までと氷で違う (\(name))")
+            check(tip([.ice, .classic]) == tip([.classic]) && tip([.ice, .classic, .ice]) == tip([.ice]), "全文のパネルを使い回しても、前の見た目が残らない (\(name))")
+            let annotation = AnnotationPanel.shared
+            annotation.content.appearance = appearance
+            let meanings = [PanelLook.classic, .ice, .classic, .ice].map { png(draw(annotation.content, annotation.prepare("川にかけて、人が渡る物。", look: $0))) }
+            check(meanings[0] != nil && meanings[0] != meanings[1], "意味のパネルの絵が、今までと氷で違う (\(name))")
+            check(meanings[0] == meanings[2] && meanings[1] == meanings[3], "意味のパネルを使い回しても、前の見た目が残らない (\(name))")
+            annotation.content.appearance = nil
         }
     }
 

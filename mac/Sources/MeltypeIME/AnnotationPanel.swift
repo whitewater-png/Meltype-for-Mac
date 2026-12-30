@@ -135,8 +135,19 @@ final class AnnotationPanel {
     /// look に合わせて、角・背景・字の色を差し替える。同じ窓を使い回すので、前の見た目を 1 つも残さない。
     private func applyLook() {
         effect.maskImage = GridCandidatePanel.roundedMask(radius: look.annotationRadius)
-        label.textColor = look == .ice ? PanelPalette.labelColor(\.text) : NSColor.labelColor
-        if look == .ice { veil.apply(look, radius: look.annotationRadius) } else { veil.isHidden = true }
+        if look == .ice {
+            veil.apply(look, radius: look.annotationRadius)
+            applyIceColors()
+        } else {
+            veil.isHidden = true
+            label.textColor = NSColor.labelColor
+        }
+    }
+
+    /// 氷の字と幕の色は「コントラストを上げる」などで変わるので、出すたびに読み直す。
+    private func applyIceColors() {
+        label.textColor = PanelPalette.labelColor(\.number)
+        veil.displayOptionsChanged()
     }
 
     /// 表示中の候補ウィンドウ (IMKUIPanel)。見つからなければ nil。
@@ -163,16 +174,13 @@ final class AnnotationPanel {
     /// 見た目 (要件 190)。自前の候補一覧はいつも「氷」なので、その横に出すなら合わせる。
     static func look(ownList: Bool) -> PanelLook { ownList ? .ice : .classic }
 
-    /// 出せなかったときは隠して、理由を返す。
-    /// ownList: 自前の候補一覧の枠とレベル。nil なら macOS の候補ウィンドウを探す (今の窓)。
-    @discardableResult
-    func show(_ text: String, ownList: (frame: NSRect, level: NSWindow.Level)? = nil) -> ShowResult {
-        guard !text.isEmpty else { hide(); return .empty }
-        guard let host = ownList ?? Self.candidateWindow().map({ (frame: $0.frame, level: $0.level) }) else { hide(); return .noCandidateWindow }
-        let nextLook = Self.look(ownList: ownList != nil)
-        if nextLook != look {
-            look = nextLook
+    /// 見た目と文字を合わせて、窓の大きさを返す (窓は出さない。`--self-test` でも使う)。
+    func prepare(_ text: String, look: PanelLook) -> NSSize {
+        if look != self.look {
+            self.look = look
             applyLook()
+        } else if look == .ice {
+            applyIceColors()
         }
         label.stringValue = text
         let textSize = label.sizeThatFits(NSSize(width: Self.maxWidth - Self.padding * 2, height: .greatestFiniteMagnitude))
@@ -180,7 +188,19 @@ final class AnnotationPanel {
         let size = NSSize(width: ceil(textSize.width) + Self.padding * 2, height: textHeight + Self.padding)
         label.frame = NSRect(x: Self.padding, y: Self.padding / 2, width: ceil(textSize.width), height: textHeight)
         veil.frame = NSRect(origin: .zero, size: size)
-        if look == .ice { veil.displayOptionsChanged() }
+        return size
+    }
+
+    /// 窓の中身 (`--self-test` で描いて比べる)。
+    var content: NSView { effect }
+
+    /// 出せなかったときは隠して、理由を返す。
+    /// ownList: 自前の候補一覧の枠とレベル。nil なら macOS の候補ウィンドウを探す (今の窓)。
+    @discardableResult
+    func show(_ text: String, ownList: (frame: NSRect, level: NSWindow.Level)? = nil) -> ShowResult {
+        guard !text.isEmpty else { hide(); return .empty }
+        guard let host = ownList ?? Self.candidateWindow().map({ (frame: $0.frame, level: $0.level) }) else { hide(); return .noCandidateWindow }
+        let size = prepare(text, look: Self.look(ownList: ownList != nil))
 
         let frame = host.frame
         let center = NSPoint(x: frame.midX, y: frame.midY)
