@@ -280,7 +280,6 @@ public sealed partial class CompositionController
         var parts = right is null ? _converter.ConvertClauses(kana, context) : rightConverter!.ConvertClauses(kana, context, right);
         // 失敗 (null) は覚えない: 次のキー・Space・Backspace でもう一度試せるように
         if (parts is null) return null;
-        parts = _options.Reorder?.Invoke(kana, parts) ?? parts;
         if (_clauseCache.Count >= ClauseCacheLimit)
         {
             foreach (var old in _clauseCache.OrderBy(e => e.Value.Used).Take(ClauseCacheLimit / 8).Select(e => e.Key).ToList()) _clauseCache.Remove(old);
@@ -289,9 +288,27 @@ public sealed partial class CompositionController
         return parts;
     }
 
+    /// <summary>選び直した答え (要件 185)。打つたびに、変わっていない前の部分をまた比べないように覚えておく。</summary>
+    private readonly Dictionary<(string Kana, string Text, string Before), IReadOnlyList<ConversionClause>?> _reordered = [];
+
+    /// <summary>変換エンジンの答え parts を、文全体の自然さで選び直す (<see cref="CompositionOptions.Reorder"/>)。before は読みのすぐ前の語 (要件 191)。</summary>
+    private IReadOnlyList<ConversionClause> Reordered(string kana, IReadOnlyList<ConversionClause> parts, string before)
+    {
+        if (_options.Reorder is not { } reorder) return parts;
+        before = TypedWordFollower.LastWord(before);
+        var key = (kana, string.Concat(parts.Select(p => p.Text)), before);
+        if (!_reordered.TryGetValue(key, out var better))
+        {
+            if (_reordered.Count >= ClauseCacheLimit) _reordered.Clear();
+            _reordered[key] = better = reorder(kana, parts, before);
+        }
+        return better ?? parts;
+    }
+
     private void ClearConversionCaches()
     {
         _clauseCache.Clear();
+        _reordered.Clear();
         _detector.ClearSpanCache();
     }
 
@@ -318,9 +335,12 @@ public sealed partial class CompositionController
         parts ??= [new ConversionClause(kana, _converter.Convert(kana) ?? kana)];
         // 単位・英単語・登録した語のすぐ後ろの助詞は、前に語があると伝えて頼み直した答えを使う (5kg竹 → 5kgだけ。要件 144)
         TypedWordFollower? follower = null;
+        var engine = parts;
         if (!failed) parts = ConvertAfterTypedWord(kana, parts, _typedBefore, out follower) ?? parts;
         // 数字のすぐ後ろの 円・人・個 も、同じように頼み直す (1,980塩 → 1,980円。要件 149)
         if (!failed && follower is null) parts = ConvertAfterNumber(kana, parts, context) ?? parts;
+        // 頼み直した答えは、前の語を見て決めたものなので、選び直さない
+        if (!failed && ReferenceEquals(parts, engine)) parts = Reordered(kana, parts, _typedBefore);
         // 数字のすぐ後ろの 万・億・兆 + 助詞 (3マンの → 3万の。要件 155)
         if (!failed) parts = ScalesAfterNumber(kana, parts);
         // 読み全体が補助辞書・絵文字の辞書の語 (かんがえるかお → 🤔) なら、文節に分けずに 1 つの文節にして候補を出す。
@@ -459,7 +479,7 @@ public sealed partial class CompositionController
         DropCachesIfLearned();
         if (_conversionCache.TryGetValue(kana, out var cached)) return cached;
         var text = _converter.Convert(kana);
-        if (text is not null && _options.Reorder?.Invoke(kana, [new ConversionClause(kana, text)]) is { } better) text = string.Concat(better.Select(c => c.Text));
+        if (text is not null) text = string.Concat(Reordered(kana, [new ConversionClause(kana, text)], "").Select(c => c.Text));
         var converted = NormalizeHalfWidth(text ?? kana, kana);
         if (_conversionCache.Count > 256) _conversionCache.Clear();
         _conversionCache[kana] = converted;
