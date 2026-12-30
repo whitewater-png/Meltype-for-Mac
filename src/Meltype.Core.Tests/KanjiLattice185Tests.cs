@@ -71,6 +71,11 @@ internal static class KanjiLattice185Tests
             ("かくにんしてくれば", ["確認してくれば", "確認して来れば", "確認してクレバ"]),
             ("つかいやすければ", ["使いやすければ", "使い安ければ"]),
             ("よみにくければ", ["読みにくければ", "読み悪ければ"]),
+            // 区切りが同じで、同音の語だけが違う (要件 191)
+            ("けんのよさん", ["県の予算", "件の予算"]),
+            ("ごとうち", ["ご当地", "ご統治"]),
+            // 記号は、かな・漢字から替えない (要件 191)
+            ("さんぱーせんとをこえた", ["3パーセントを超えた", "3%を超えた"]),
             // 1 語だけの短い読み
             ("きのう", ["昨日", "機能", "帰納"]),
             ("よる", ["夜", "よる", "寄る"]),
@@ -125,6 +130,67 @@ internal static class KanjiLattice185Tests
         Assert.True(!KanjiLattice.IsWhole(head), "データの外を指す");
     }
 
+    /// <summary>英単語・単位・数のすぐ後ろ (要件 191)。語の続きとだけみると の見・版 が軽くなる形。</summary>
+    [Test]
+    public static void KeepsTheFirstCandidateAfterAWord()
+    {
+        foreach (var (before, reading, candidates) in new (string, string, string[])[]
+        {
+            ("iphone", "のみ", ["飲み", "ノミ", "のみ", "の身", "の見"]),
+            ("3", "じかんはんになった", ["時間半になった", "時間藩になった", "時間版になった"]),
+        })
+        {
+            var chosen = Lattice.Choose(reading, candidates, before);
+            Assert.True(chosen is null, $"{before}{reading} → {string.Concat(chosen?.Select(c => c.Text) ?? [])}");
+        }
+        // 前に語があっても、どちらとみても自然な方へは替える
+        var better = Lattice.Choose("でふうとうにきってをはった", ["で封筒に切ってを貼った", "で封筒に切手を貼った"], "iphone");
+        Assert.Equal("で封筒に切手を貼った", better is null ? null : string.Concat(better.Select(c => c.Text)), "iphone");
+    }
+
+    /// <summary>頼み直した答え (要件 144・152) は、選び直さない (のみの → の身の、用で → ようで)。</summary>
+    [Test]
+    public static void SessionKeepsParticlesAfterAWord()
+    {
+        foreach (var (keys, expected) in new[] { ("5kgnomino", "5kgのみの"), ("iphoneyoude", "iphone用で"), ("iphonemadenaosu", "iphoneまで直す"), ("5kgmadeokuru", "5kgまで送る") })
+        {
+            var session = MeltypeSession.CreateDefault(new AfterWordEngine(), AfterWordEngine.Candidates, null);
+            foreach (var c in keys) session.HandleKey(char.ToUpperInvariant(c), c, false, false, false, false);
+            session.HandleKey(VirtualKeys.Space, ' ', false, false, false, false);
+            var committed = session.HandleKey(VirtualKeys.Return, null, false, false, false, false);
+            Assert.Equal(expected, string.Concat(committed.Commits.Select(c => c.Text)), keys);
+        }
+    }
+
+    /// <summary>登録した語の後ろも同じ (香坂まで送る → 贈る にしない)。</summary>
+    [Test]
+    public static void KeepsParticlesAfterARegisteredWord()
+    {
+        var user = new UserDictionary(null);
+        user.Add("こうさか", "香坂");
+        var engine = new AfterWordEngine();
+        var keyboard = new CompositionTests.Keyboard(converter: engine, moreCandidates: AfterWordEngine.Candidates, userDictionary: user,
+            reorder: MeltypeSession.ReorderProvider(engine, AfterWordEngine.Candidates, () => false));
+        keyboard.Type("kousakamadeokuru \n");
+        Assert.Equal("香坂まで送る", string.Concat(keyboard.Host.Output), "確定");
+    }
+
+    private sealed class AfterWordEngine : IKanjiConverter
+    {
+        public static IReadOnlyList<string> Candidates(string reading) => reading switch
+        {
+            "のみの" => ["ノミの", "のみの", "蚤の", "飲みの", "の身の"],
+            "ようで" => ["葉で", "用で", "陽で", "ようで"],
+            "Aようで" => ["A用で"],
+            "までなおす" => ["間で直す", "まで直す", "間で治す", "間でなおす", "まで治す"],
+            "までおくる" => ["間で送る", "まで送る", "間で贈る", "まで贈る"],
+            _ => [],
+        };
+        public string? Convert(string hiragana) => Candidates(hiragana).FirstOrDefault() ?? hiragana;
+        public IReadOnlyList<ConversionClause>? ConvertClauses(string hiragana, string? context = null) =>
+            hiragana.StartsWith("まで", StringComparison.Ordinal) ? [new("まで", "間で"), new(hiragana[2..], Convert(hiragana)![2..])] : [new(hiragana, Convert(hiragana)!)];
+    }
+
     /// <summary>数字の後ろの頼み直し (要件 149) の答えも変えない。</summary>
     [Test]
     public static void SessionKeepsCounterAfterDigits()
@@ -176,10 +242,10 @@ internal static class KanjiLattice185Tests
         IReadOnlyList<ConversionClause> parts = new Engine().ConvertClauses("ふうとうにきってをはった")!;
         var on = true;
         var reorder = MeltypeSession.ReorderProvider(new Engine(), Candidates, () => on)!;
-        Assert.True(reorder("ふうとうにきってをはった", parts) is null, "Zenzai が ON");
+        Assert.True(reorder("ふうとうにきってをはった", parts, "") is null, "Zenzai が ON");
         on = false;
-        Assert.True(reorder("ふうとうにきってをはった", parts) is not null, "Zenzai が OFF");
-        Assert.True(reorder("ふうとうにきってをはった", [new("ふうとうにきってをはった", "学習した答え")]) is null, "一覧の 1 番目が、エンジンの答えと違う");
+        Assert.True(reorder("ふうとうにきってをはった", parts, "") is not null, "Zenzai が OFF");
+        Assert.True(reorder("ふうとうにきってをはった", [new("ふうとうにきってをはった", "学習した答え")], "") is null, "一覧の 1 番目が、エンジンの答えと違う");
         Assert.True(MeltypeSession.ReorderProvider(new Engine(), null, () => false) is null, "一覧が無い");
     }
 }

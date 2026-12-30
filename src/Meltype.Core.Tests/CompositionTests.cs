@@ -291,7 +291,8 @@ internal static class CompositionTests
             Func<string, IReadOnlyList<string>>? moreCandidates = null, UserDictionary? userDictionary = null, LanguageMemory? languages = null,
             TranslationDictionary? translations = null, TranslationHistory? translationHistory = null,
             Func<string, IReadOnlyList<string>>? predictions = null, DictionarySuggestions? suggestions = null, int suggestThreshold = 3,
-            Func<DateTime>? now = null, HiddenConversions? hidden = null, ContextRules? contextRules = null)
+            Func<DateTime>? now = null, HiddenConversions? hidden = null, ContextRules? contextRules = null,
+            Func<string, IReadOnlyList<ConversionClause>, string, IReadOnlyList<ConversionClause>?>? reorder = null)
         {
             Direct = direct;
             Controller = new CompositionController(Gate, Detector, converter ?? Converter, Host, new CompositionOptions
@@ -313,6 +314,7 @@ internal static class CompositionTests
                 ContextRules = contextRules ?? Rules,
                 History = history ?? new ConversionHistory(null),
                 MoreCandidates = moreCandidates,
+                Reorder = reorder,
                 Predictions = predictions,
                 UserDictionary = userDictionary,
                 Level = () => Level,
