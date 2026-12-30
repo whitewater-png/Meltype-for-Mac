@@ -35,7 +35,7 @@ scope: core
 - は・で・の など、を 以外の助詞のすぐ後ろ (`kyouhanvim` → きょうはんvim のまま)。`kouhanmap` (後半map)・`kakuninvm` (確認vm) と見分けられない。空白を入れれば英字になる。
 - `nihonpm` → にほnpm (前からある限界)。
 - `nvimdefileshaooi` → nvimdefileしゃおおい (英単語が助詞で始まるように見える形。`npmdefileshaooi` も同じ)。
-- `korewonvimmotukau` → これをんvimもつかう のまま。`nvmlsde`・`reactwonvimkemacs` は、んvmlsで・reactをnvimけまcs になる (珍しい綴り)。
+- `korewonvimmotukau` → これをんvimもつかう のまま。`re-nvmrc` は re-nvmrc (前は れーんvmrc)。途中だけ大文字の `nVim` は、後ろの data が だた になる。`nvmlsde`・`reactwonvimkemacs` は、んvmlsで・reactをnvimけまcs になる (珍しい綴り)。
 - `nvimmade` → んゔぃっまで のまま (`vimmade` → ゔぃっまで と同じ、前からある限界。`nvimkara` などは直る)。
 - `nnvim`・`nnmap` (n を 2 回) は、ん を打つ形なので んvim・んmap のまま。
 - 〜ん の途中で空白か確定をはさむ形 (`niho nmap`)。空白の後ろなので英字になる。
@@ -43,7 +43,7 @@ scope: core
 - n + 子音で始まるほかの語。1 語ずつの判断が要る。
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [x] 正解表: `eval/cases/nvim-181.tsv`。「直した」の行は実装前にすべて外れ、実装後は全行が当たる (`sa-ba-nvm` の期待は、要件 183 の後の さーばーnvm に直した)
+- [x] 正解表: `eval/cases/nvim-181.tsv`。「直した」の行は実装前 (main a2c6c941) にすべて外れ、実装後は全行が当たる (`sa-ba-nvm` の期待は、要件 183 の後の さーばーnvm に直した)
 - [x] テスト: `src/Meltype.Core.Tests/Nvim181Tests.cs`。直した形・確定した後に書き換わらない形・守る形
 - [x] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過、境界例 (`tools/boundary-sweep.sh` の light) の日本語の損失 0
 - [x] `node tools/check-dictionaries.mjs`・`node tools/check-terms.mjs` のエラー 0
@@ -65,6 +65,7 @@ scope: core
 - 査読 2 周目 (同じ査読員): 止める 0・直す 0。任意 1 (上のファイル名の形) は、ファイル名を打つほうが多いとみて直さず、非目標に書いた。
 - 2026-12-30 (Mac): 要件 183・184 の入った main を取り込んだ。文全体の区切り (183) の重みの一覧 (`lattice.bin`) に `nvim`・`nmap` が無いので、`korewonvimdehiraku` が これをんvimでひらく に戻った。はじめは、この形だけ語ごとの判定のままにした。
 - 査読 3 周目 (別のエージェント、約 5.5 万入力): 止める 1。その直し方だと、同じ文のほかの英単語が崩れた (`nvimdeuriagenodatawomiru` → nvimでうりあげのだたをみる)。直し方を替え、語ごとの判定が `nvim`・`nmap` とした所の重みを、一覧にある同じ長さの `nvme` の綴りで読むようにした (`CompositionText.WithListedNames`)。一覧に足す案は、にほん|map が にほ|nmap になるので採らない。`tools/make-lattice.py` にも、この 2 語を入れない行を足した。英単語 + を + nvim (`podwonvimdehiraku`)、`nvmrc` の後ろの空白も直した。
+- 査読 4 周目 (同じ査読員): 止める 0、直す 1 (今の版の数字が無い。下に書いた)、任意 4 (生成の道具・残る形・説明に反映)。
 - 正解表の 343 文の前・中・後ろに `nvim` をつないだ文の正解 (ん の境目の違いは数えない): main 298・321・327 → 316・323・330 で、`npm` につないだ同じ文と同じ数。〜ん + map・vm・vim の 4,176 入力は変化 0。
 - 測った数字 (main 495e40a8 と比較、Mac): Core 2210 / 2210、正解表 2702 → 2718 / 2799 (broken 0 / fixed 16。`nvim-181.tsv` は 61 / 61)、境界例 light 35,912 入力で損失 0・変化 1 (`nmap`)。
 - 実機 (2026-12-30、テキストエディット、AI の画面操作。main 6e95fbbb + この PR の前の版 638520a4 + PR #194 の版): `nvimwotsukau` → nvimを使う、`nihonmap` → にほんmap、`nmap` → nmap。`nvm use` は、テキストエディットをコード系アプリの扱いにして nvm use。**ターミナルと Safari そのもの、a1ca219c を取り込んだ後の版は未確認。**
