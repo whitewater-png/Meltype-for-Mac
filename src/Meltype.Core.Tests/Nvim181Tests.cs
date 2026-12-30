@@ -47,6 +47,12 @@ internal static class Nvim181Tests
             ("kakuninvm", "かくにんvm"),
             ("nihonvim", "にほんvim"),
             ("nihonnmap", "にほんmap"),
+            // 長音の後ろの ん は、接頭辞 (re-・co-) + - + 英単語 と同じ綴りになる
+            ("re-nmap", "れーんmap"),
+            ("re-nmapwotsukau", "れーんmapをつかう"),
+            ("3re-nmap", "3れーんmap"),
+            ("co-nmap", "こーんmap"),
+            ("e-nvim", "えーんvim"),
         ]);
 
     [Test]

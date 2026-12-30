@@ -1,13 +1,13 @@
 # 要件 181: nvim・nvm・nmap の頭の n を ん にしない (docs/requirements/181-nvim-english.md)。
 # 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打って Enter した結果を測る。実機の記録ではない。
 # カテゴリ: 直した
-nvim	nvim	full	要件 181 (docs/voice/2026-12-30.md 候補 1)
+nvim	nvim	full	要件 181 (docs/voice/2026-12-30.md 候補 1、voice/2026-12-30 ブランチ)
 nvimwo	nvimを	full	要件 181
 nvimde	nvimで	full	要件 181
 nvimkara	nvimから	full	要件 181
-nvimwotsukau	nvimをつかう	full	要件 181 (docs/voice/2026-12-30.md 候補 1)
-nvimdehiraku	nvimでひらく	full	要件 181 (docs/voice/2026-12-30.md 候補 1)
-nvim wo tsukau	nvim をつかう	full	要件 181 (docs/voice/2026-12-30.md 候補 1)
+nvimwotsukau	nvimをつかう	full	要件 181 (docs/voice/2026-12-30.md 候補 1、voice/2026-12-30 ブランチ)
+nvimdehiraku	nvimでひらく	full	要件 181 (docs/voice/2026-12-30.md 候補 1、voice/2026-12-30 ブランチ)
+nvim wo tsukau	nvim をつかう	full	要件 181 (docs/voice/2026-12-30.md 候補 1、voice/2026-12-30 ブランチ)
 nvim init.lua	nvim init.lua	full	要件 181
 nvm	nvm	full	要件 181
 nvm use	nvm use	full	要件 181
@@ -45,3 +45,9 @@ kannmaku	かんまく	full	要件 181
 konvini	こんゔぃに	full	要件 181
 donmai	どんまい	full	要件 181
 genmapu	げんまぷ	full	要件 181
+re-nmap	れーんmap	full	要件 181 (〜ーん + map。査読 1 周目)
+re-nmapwotsukau	れーんmapをつかう	full	要件 181 (〜ーん + map。査読 1 周目)
+3re-nmap	3れーんmap	full	要件 181 (〜ーん + map。査読 1 周目)
+co-nmap	こーんmap	full	要件 181 (〜ーん + map。査読 1 周目)
+e-nvim	えーんvim	full	要件 181 (〜ーん + map。査読 1 周目)
+sa-ba-nvm	さーばーんvm	full	要件 181 (〜ーん + map。査読 1 周目)

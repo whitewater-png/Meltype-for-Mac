@@ -1920,6 +1920,8 @@ public sealed partial class CompositionDetector
         var dash = lower.IndexOf('-');
         if (dash <= 0 || lower.IndexOf('-', dash + 1) >= 0) return false;
         var rest = lower[(dash + 1)..];
+        // re-n|map (れーん + map)・co-n|map (こーん + map) は、接頭辞ではなく長音の後ろの ん (要件 181)
+        if (NamesAfterFinalN.Contains(rest)) return false;
         return HyphenPrefixes.Contains(lower[..dash]) && rest.Length >= 3 && rest.All(char.IsAsciiLetterLower) && IsKnownEnglishWord(rest);
     }
 
