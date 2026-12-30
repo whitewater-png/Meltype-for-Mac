@@ -115,6 +115,12 @@ public sealed class CompositionOptions
     /// </summary>
     public Func<string, IReadOnlyList<string>>? MoreCandidates { get; init; }
 
+    /// <summary>
+    /// 変換エンジンの 1 番目の答え (読みと、文節) を、別の候補に選び直す (要件 185。Mac の azooKey で、Zenzai が OFF のとき)。
+    /// そのままでよければ null。無ければ (Mozc・Windows・テスト) 変換エンジンの順番のまま。
+    /// </summary>
+    public Func<string, IReadOnlyList<ConversionClause>, IReadOnlyList<ConversionClause>?>? Reorder { get; init; }
+
     /// <summary>読みに対する予測候補 (読み → 続きの語)。変換エンジンの予測 (Mac: azooKey) をつなぐ。null なら出さない。</summary>
     public Func<string, IReadOnlyList<string>>? Predictions { get; init; }
 
