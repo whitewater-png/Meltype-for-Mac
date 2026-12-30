@@ -49,6 +49,21 @@ internal static class KanjiLattice185Tests
             // 英字の名前・数の書き方
             ("ぎっとはぶにあげた", ["GitHubにあげた", "ギットハブに上げた"]),
             ("よんじゅうごかい", ["45回", "四十五回"]),
+            // 算用数字の入った読み (数えることばは、数の後ろかどうかで重みが違う)
+            ("35えん", ["35円", "35園"]),
+            ("3かいめ", ["3回目", "3会目"]),
+            // かなで打った時刻・人数
+            ("じゅうじから", ["10時から", "従事から"]),
+            ("さんじに", ["3時に", "惨事に", "3児に"]),
+            ("じゅうにん", ["10人", "住人"]),
+            // 挨拶・定型文。句読点で文が切れても同じ
+            ("よろしくおねがいします", ["よろしくお願いします", "よろしくおねがいします", "ヨロシクオネガイシマス"]),
+            ("よろしくおねがいします。", ["よろしくお願いします。", "よろしくおねがいします。", "ヨロシクオネガイシマス。"]),
+            ("こんごともよろしくおねがいします", ["今後ともよろしくお願いします", "今後ともよろしくおねがいします"]),
+            // 1 語だけの短い読み
+            ("きのう", ["昨日", "機能", "帰納"]),
+            ("よる", ["夜", "よる", "寄る"]),
+            ("した", ["下", "した", "舌"]),
         }) Assert.Equal(candidates[0], Chosen(reading, candidates), reading);
     }
 
@@ -97,6 +112,30 @@ internal static class KanjiLattice185Tests
         Assert.True(KanjiLattice.IsWhole(head), "前提: 中身が空の形");
         BitConverter.TryWriteBytes(head.AsSpan(20 + 8), 1);
         Assert.True(!KanjiLattice.IsWhole(head), "データの外を指す");
+    }
+
+    /// <summary>数字の後ろの頼み直し (要件 149) の答えも変えない。</summary>
+    [Test]
+    public static void SessionKeepsCounterAfterDigits()
+    {
+        var session = MeltypeSession.CreateDefault(new CounterEngine(), CounterEngine.Candidates, null);
+        foreach (var c in "35ennno") session.HandleKey(char.ToUpperInvariant(c), c, false, false, false, false);
+        session.HandleKey(VirtualKeys.Space, ' ', false, false, false, false);
+        var committed = session.HandleKey(VirtualKeys.Return, null, false, false, false, false);
+        Assert.Equal("35円の", string.Concat(committed.Commits.Select(c => c.Text)), "確定");
+    }
+
+    private sealed class CounterEngine : IKanjiConverter
+    {
+        public static IReadOnlyList<string> Candidates(string reading) => reading switch
+        {
+            "35えんの" => ["35円の", "35園の", "35縁の"],
+            "えんの" => ["円の", "園の", "縁の"],
+            _ => [],
+        };
+        public string? Convert(string hiragana) => Candidates(hiragana).FirstOrDefault();
+        public IReadOnlyList<ConversionClause>? ConvertClauses(string hiragana, string? context = null) =>
+            Convert(hiragana) is { } text ? [new(hiragana, text)] : null;
     }
 
     private sealed class Engine : IKanjiConverter

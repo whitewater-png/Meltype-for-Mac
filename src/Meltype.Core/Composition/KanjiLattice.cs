@@ -15,10 +15,12 @@ namespace Meltype.Composition;
 internal sealed unsafe class KanjiLattice
 {
     /// <summary>
-    /// エンジンの 1 番目以外を選ぶときに足す重み (区切りが違うとき・区切りは同じで字だけが違うとき) と、エンジンの候補に無い答えにさらに足す重み、エンジンがかなのままにした読みを替えるときに足す重み。
-    /// 字だけが違う同音の語は、つながりの重みでは見分けにくい (昨日の → 機能の) ので、はっきり軽いときだけ替える。
+    /// 1 番目以外を選ぶときに、その候補の重みに足す値。大きいほど替わりにくい。
+    /// NotFirst: 区切りが違うとき。SameBreaks: 区切りは同じで字だけが違うとき。同音の語は、つながりの重みでは見分けにくい (昨日の → 機能の)。
+    /// OneClause: 1 文節だけで字が違うとき (昨日 → 機能)。ToKana: 漢字をひらがなにしただけのとき (お願いします → おねがいします)。
+    /// NotOffered: エンジンの候補に無い答えに、さらに足す。FromKana: エンジンがかなのままにした読みを替えるときに、さらに足す。
     /// </summary>
-    private const int NotFirst = 500, SameBreaks = 1000, NotOffered = 1000, FromKana = 2000;
+    private const int NotFirst = 500, SameBreaks = 1000, OneClause = 1500, ToKana = 3000, NotOffered = 1000, FromKana = 2000;
     /// <summary>辞書に無い読みを、かなのまま 1 語とするときの重み (1 字目と、2 字目から) と、記号 1 字・数の重み。</summary>
     private const int Unknown = 9000, UnknownMore = 2500, Symbol = 5000, Numeral = 3500;
     private const int LongestWord = 15, LongestReading = 120, MostCandidates = 10;
@@ -78,7 +80,7 @@ internal sealed unsafe class KanjiLattice
     /// </summary>
     public IReadOnlyList<ConversionClause>? Choose(string reading, IReadOnlyList<string> candidates)
     {
-        if (candidates.Count == 0 || reading.Length is < 2 or > LongestReading) return null;
+        if (candidates.Count == 0 || reading.Length is < 2 or > LongestReading || !reading.All(c => Code(c) >= 0 || Marks.Contains(c))) return null;
         var words = new List<Word>();
         var starts = new int[reading.Length + 1];
         for (var i = 0; i < reading.Length; i++)
@@ -94,12 +96,15 @@ internal sealed unsafe class KanjiLattice
         if (firstPath is null && first.Any(char.IsAsciiLetter)) return null;
         // エンジンがかなのままにした読み (であっても) は、漢字にしにくくする
         if (first == reading) firstCost -= FromKana;
+        var numbers = Numbers(first);
         var (best, bestText, bestPath) = (firstCost, first, (List<ConversionClause>?)null);
         for (var i = 1; i < Math.Min(candidates.Count, MostCandidates); i++)
         {
             var (cost, path) = Cheapest(reading, words, starts, candidates[i]);
-            if (path is null || firstPath is null && !Digits(candidates[i]).SequenceEqual(Digits(first))) continue;
-            cost += firstPath is not null && (SameReadings(path, firstPath) || OnlyKana(candidates[i], first)) ? SameBreaks : NotFirst;
+            if (path is null || !Numbers(candidates[i]).SequenceEqual(numbers)) continue;
+            cost += OnlyKana(candidates[i], first) ? ToKana
+                : firstPath is null || !SameReadings(path, firstPath) ? NotFirst
+                : path.Count == 1 ? OneClause : SameBreaks;
             if (cost < best) (best, bestText, bestPath) = (cost, candidates[i], path);
         }
         // エンジンが出していない、辞書でいちばん軽い答え。数の書き方 (1・一) が違うものは使わない
@@ -107,12 +112,12 @@ internal sealed unsafe class KanjiLattice
         if (own + NotFirst + NotOffered < best && ownPath is not null)
         {
             var text = string.Concat(ownPath.Select(c => c.Text));
-            if (!candidates.Take(MostCandidates).Contains(text) && Digits(text).SequenceEqual(Digits(first))) (bestText, bestPath) = (text, ownPath);
+            if (!candidates.Take(MostCandidates).Contains(text) && !OnlyKana(text, first) && Numbers(text).SequenceEqual(numbers)) (bestText, bestPath) = (text, ownPath);
         }
         return bestText == first ? null : bestPath;
     }
 
-    /// <summary>first の漢字・カタカナの一部を、ひらがなにしただけの表記か (以下の通り → 以下のとおり)。どちらも正しいので、はっきり軽いときだけ替える。</summary>
+    /// <summary>first の漢字・カタカナの一部を、ひらがなにしただけの表記か (以下の通り → 以下のとおり)。</summary>
     private static bool OnlyKana(string text, string first)
     {
         var at = 0;
@@ -126,7 +131,16 @@ internal sealed unsafe class KanjiLattice
 
     private static bool SameReadings(List<ConversionClause> a, List<ConversionClause> b) => a.Select(c => c.Reading.Length).SequenceEqual(b.Select(c => c.Reading.Length));
 
-    private static IEnumerable<char> Digits(string text) => text.Where(c => c is >= '0' and <= '9' or >= '０' and <= '９' || "一二三四五六七八九十百千万".Contains(c));
+    /// <summary>表記の中の数と、そのすぐ後ろの字。これが 1 番目と違う候補には替えない (10時から → 従事から、3時に → 3児に)。</summary>
+    private static List<(char Digit, char Next)> Numbers(string text)
+    {
+        var numbers = new List<(char, char)>();
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] is >= '0' and <= '9' or >= '０' and <= '９' || "〇一二三四五六七八九十百千万".Contains(text[i])) numbers.Add((text[i], i + 1 < text.Length ? text[i + 1] : '\0'));
+        }
+        return numbers;
+    }
 
     /// <summary>読みを、表記 text になるように語に分ける、いちばん軽い分け方。text が null なら、どの表記でもよい。</summary>
     private (int Cost, List<ConversionClause>? Clauses) Cheapest(string reading, List<Word> words, int[] starts, string? text)
@@ -207,6 +221,9 @@ internal sealed unsafe class KanjiLattice
         return clauses;
     }
 
+    /// <summary>読みの中にあってよい記号。ほかの記号・数字・英字があれば、辞書の語のつながりでは比べられないので、エンジンの順番のまま。</summary>
+    private const string Marks = "、。，．！？";
+
     private int Connect(int right, int left) => _connect[right * _lefts + left] * 64;
 
     // ---- 辞書 ----
@@ -235,8 +252,8 @@ internal sealed unsafe class KanjiLattice
                 words.Add(new(start, start + n, KanjiNumber(number), Number, Number, -Numeral));
             }
         }
-        // かな以外 (、・数字・英字) は、同じ字のまま
-        if (longest == 0) words.Add(new(start, start + 1, reading[start].ToString(), Noun, Noun, Symbol));
+        // 句読点は、文の境目とみる
+        if (longest == 0) words.Add(new(start, start + 1, reading[start].ToString(), Edge, Edge, Symbol));
     }
 
     /// <summary>読みの語の並びの場所。無ければ null。</summary>
