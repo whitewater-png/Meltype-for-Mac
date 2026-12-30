@@ -160,6 +160,16 @@ public sealed class MeltypeSession
     internal static Func<bool> WideContextProvider(IKanjiConverter converter, Func<bool> zenzai) =>
         converter is MozcConverter ? () => false : zenzai;
 
+    /// <summary>
+    /// 変換エンジンの候補を、文全体の自然さで選び直す (要件 185)。Zenzai が ON のとき (前後の文字を見て答える) と、エンジンが Mozc のとき (同じ辞書の重みで選んである) は使わない。
+    /// 候補の一覧の 1 番目が、文節の答えと違うとき (一覧を取る間に学習が進んだなど) は、比べられないのでそのまま。
+    /// </summary>
+    internal static Func<string, IReadOnlyList<ConversionClause>, IReadOnlyList<ConversionClause>?>? ReorderProvider(
+        IKanjiConverter converter, Func<string, IReadOnlyList<string>>? candidates, Func<bool> zenzai) =>
+        converter is MozcConverter || candidates is null ? null : (kana, parts) =>
+            zenzai() || KanjiLattice.Shared is not { } lattice || candidates(kana) is not { Count: > 0 } list || list[0] != string.Concat(parts.Select(p => p.Text))
+                ? null : lattice.Choose(kana, list);
+
     /// <summary>カスタムローマ字表の取得。設定が OFF のときは load を呼ばない (ファイルに触れない)。</summary>
     internal static Func<RomajiTable?> CustomTableProvider(Func<bool> enabled, Func<string, RomajiTable?> load, string path) =>
         () => enabled() ? load(path) : null;
@@ -224,6 +234,7 @@ public sealed class MeltypeSession
             HiddenConversions = HiddenConversions.Shared,
             UserDictionary = UserDictionary.Shared(AppPaths.UserDictionaryFile),
             MoreCandidates = moreCandidates,
+            Reorder = ReorderProvider(converter, moreCandidates, () => shared.Current.Zenzai),
             Predictions = predictions,
             Prediction = () => shared.Current.Prediction,
             PredictionMinLength = () => shared.Current.PredictionMinLength,

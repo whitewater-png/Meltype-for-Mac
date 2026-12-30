@@ -55,6 +55,8 @@ internal static class NativeAotTrimTests
             "埋め込みの辞書 (dictionaries/*.txt)。埋め込みのリソースは刈り込まれない"),
         ("src/Meltype.Core/Detection/SentenceLattice.cs", "埋め込みのリソース", 1,
             "文全体の判定のデータ (dictionaries/lattice.bin。要件 183)。埋め込みのリソースは刈り込まれない。無ければ語ごとの判定だけになる"),
+        ("src/Meltype.Core/Composition/KanjiLattice.cs", "埋め込みのリソース", 1,
+            "漢字の候補を選び直すデータ (dictionaries/kanji.bin。要件 185)。埋め込みのリソースは刈り込まれない。無ければ変換エンジンの順番のままになる"),
         ("src/Meltype.Core/Composition/SessionWarmup.cs", "刈り込みの注釈", 1,
             "SharedLoad<T> の T に Lazy<T> と同じ DynamicallyAccessedMembers(PublicParameterlessConstructor) (要件 112。無いと IL2091)。残るのは使う型の引数なしの公開コンストラクターだけ"),
     ];
