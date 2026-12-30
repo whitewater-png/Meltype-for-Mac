@@ -508,7 +508,8 @@ internal static class CompositionTests
             ["takenoset"] = "たけのset",
             ["namenoset"] = "なめのset",
             ["agonoset"] = "あごのset",
-            ["menunoupdate"] = "めぬのupdate",
+            // menu は、要件 180 で入力の先頭の 語 + 助詞 が英語になった
+            ["menunoupdate"] = "menuのupdate",
             // の 以外の助詞は、今回は変えない (要件は の だけ)
             ["apiwaerror"] = "あぴわerror",
             ["apikaraerror"] = "あぴからerror",

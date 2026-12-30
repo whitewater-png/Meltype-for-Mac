@@ -1909,7 +1909,7 @@ internal static class RomajiTypoTests
     {
         // 本家 c6b281e (#69): v を含むスペルチェッカーの 5 文字以上の英単語は、ゔぃ と読める綴りでも英語 (いんviteしました になっていた)。
         // 本家のままだと de|vote (= devote) も 1 語の英語になり、githubdevote が githubでvote でなく githubdevote になる。
-        // 助詞 + 英単語 とも読める語は今までどおり (devotewo = でゔぉてを も変わらない。既知の限界として固定する)。
+        // 助詞 + 英単語 とも読める語は、英語の後ろでは今までどおり。入力の先頭の devotewo は、要件 180 で devoteを になった。
         var savedChecker = CompositionTests.Detector.SpellChecker;
         CompositionTests.Detector.SpellChecker = Detection.BuiltInWordChecker.Shared;
         try
@@ -1918,7 +1918,7 @@ internal static class RomajiTypoTests
             {
                 ("inviteshimashita", "inviteしました"), ("invitewookutta", "inviteをおくった"), ("kyouhainvite", "きょうはinvite"), ("invitewo", "inviteを"),
                 ("githubdevote", "githubでvote"), ("slackdevote", "slackでvote"), ("kyoudevote", "きょうでvote"),
-                ("devotewo", "でゔぉてを"), ("githubdevise", "githubでゔぃせ"), ("kyouhanovice", "きょうはのゔぃせ"),
+                ("devotewo", "devoteを"), ("githubdevise", "githubでゔぃせ"), ("kyouhanovice", "きょうはのゔぃせ"),
                 ("vanpaia", "ゔぁんぱいあ"),
             })
             {
@@ -1954,8 +1954,8 @@ internal static class RomajiTypoTests
             {
                 ("deriveyadevote", "deriveやでvote"), ("githubdevote", "githubでvote"), ("derivewo", "deriveを"), ("derive", "derive"),
                 ("inviteshimashita", "inviteしました"),
-                // 既知の限界 (KNOWN_LIMITS): 助詞 + 同梱の英単語とも読める語は、続けて打つと日本語側
-                ("devotewo", "でゔぉてを"), ("devisewo", "でゔぃせを"),
+                // 助詞 + 同梱の英単語とも読める語も、入力の先頭で助詞が続くなら英語 (要件 180)
+                ("devotewo", "devoteを"), ("devisewo", "deviseを"),
             })
             {
                 var k = new CompositionTests.Keyboard();
