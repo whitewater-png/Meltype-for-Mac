@@ -1,0 +1,65 @@
+# 要件 181: nvim・nvm・nmap の頭の n を ん にしない (docs/requirements/181-nvim-english.md)。
+# 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打って Enter した結果を測る。実機の記録ではない。
+# カテゴリ: 直した
+nvim	nvim	full	要件 181 (docs/voice/2026-12-30.md 候補 1、voice/2026-12-30 ブランチ)
+nvimwo	nvimを	full	要件 181
+nvimde	nvimで	full	要件 181
+nvimkara	nvimから	full	要件 181
+nvimwotsukau	nvimをつかう	full	要件 181 (docs/voice/2026-12-30.md 候補 1、voice/2026-12-30 ブランチ)
+nvimdehiraku	nvimでひらく	full	要件 181 (docs/voice/2026-12-30.md 候補 1、voice/2026-12-30 ブランチ)
+nvim wo tsukau	nvim をつかう	full	要件 181 (docs/voice/2026-12-30.md 候補 1、voice/2026-12-30 ブランチ)
+nvim init.lua	nvim init.lua	full	要件 181
+nvm	nvm	full	要件 181
+nvm use	nvm use	full	要件 181
+nvm install 20	nvm install 20	full	要件 181
+nmap	nmap	full	要件 181
+nmapde	nmapで	full	要件 181
+nmapwotsukau	nmapをつかう	full	要件 181
+nmap -sV localhost	nmap -sV localhost	full	要件 181
+kyouha nvim	今日はnvim	full	要件 181
+korewonvimdehiraku	これをnvimでひらく	full	要件 181
+sorewonmapdesiraberu	それをnmapでしらべる	full	要件 181 (要件 183 の後の崩れ)
+nvimdeuriagenodatawomiru	nvimでうりあげのdataをみる	full	要件 181 (文の残りの英単語も守る。査読)
+nvimdekonoapiwotukatteiru	nvimでこのapiをつかっている	full	要件 181 (文の残りの英単語も守る。査読)
+korewonmapdehiraiteusershakaku	これをnmapでひらいてusersはかく	full	要件 181 (文の残りの英単語も守る。査読)
+korewonvimdehiraiteyoyakunotimewokaeru	これをnvimでひらいてよやくのtimeをかえる	full	要件 181 (文の残りの英単語も守る。査読)
+settewiwonvimno	せってうぃをnvimの	full	要件 181 (文の残りの英単語も守る。査読)
+podwonvimdehiraku	podをnvimでひらく	full	要件 181 (文の残りの英単語も守る。査読)
+codewonmapdesiraberu	codeをnmapでしらべる	full	要件 181 (文の残りの英単語も守る。査読)
+gamenwonvimnisuru	がめんをnvimにする	full	要件 181 (要件 183 の後の崩れ)
+# カテゴリ: 守る (今までどおり)
+npm	npm	full	要件 181
+npmwotsukau	npmをつかう	full	要件 181
+nvmrc --version	nvmrc --version	full	要件 181 (nvm を足すと崩れる形。査読)
+nvmrc wotukau	nvmrc をつかう	full	要件 181 (nvm を足すと崩れる形。査読)
+nvmrc 20	nvmrc 20	full	要件 181 (nvm を足すと崩れる形。査読)
+npx	npx	full	要件 181
+nginx	nginx	full	要件 181
+neovim	neovim	full	要件 181
+vim	vim	full	要件 181
+nvmwotsukau	nvmをつかう	full	要件 181
+Nvim	Nvim	full	要件 181
+NVM	NVM	full	要件 181
+nihonmap	にほんmap	full	要件 181 (〜ん + map)
+nihonmapwotsukau	にほんmapをつかう	full	要件 181 (〜ん + map)
+kouhanmap	こうはんmap	full	要件 181 (〜ん + map)
+romanmap	ろまんmap	full	要件 181 (〜ん + map)
+kakuninvm	かくにんvm	full	要件 181 (〜ん + vm)
+nihonvim	にほんvim	full	要件 181 (〜ん + vim)
+nihonnmap	にほんmap	full	要件 181 (〜ん + map)
+nnde	んで	full	要件 181
+nda	んだ	full	要件 181
+nmai	んまい	full	要件 181
+nmaku	んまく	full	要件 181
+nmasaka	んまさか	full	要件 181
+nmapuro	んまぷろ	full	要件 181
+kannmaku	かんまく	full	要件 181
+konvini	こんゔぃに	full	要件 181
+donmai	どんまい	full	要件 181
+genmapu	げんまぷ	full	要件 181
+re-nmap	れーんmap	full	要件 181 (〜ーん + map。査読 1 周目)
+re-nmapwotsukau	れーんmapをつかう	full	要件 181 (〜ーん + map。査読 1 周目)
+3re-nmap	3れーんmap	full	要件 181 (〜ーん + map。査読 1 周目)
+co-nmap	こーんmap	full	要件 181 (〜ーん + map。査読 1 周目)
+e-nvim	えーんvim	full	要件 181 (〜ーん + map。査読 1 周目)
+sa-ba-nvm	さーばーnvm	full	要件 181 (要件 183 から、サーバー + nvm と読む)

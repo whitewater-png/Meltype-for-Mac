@@ -195,6 +195,8 @@ def main():
     for l in words(up('special', 'romanized-japanese.txt')):
         for x in l:
             if romaji(x.lower()): cost.pop(x.lower(), None)
+    # nihon|map が niho|nmap になるので入れない (nvmrc も、にほん|vmrc)。nvim・nmap の重みは CompositionText.WithListedNames が nvme の綴りで読む (要件 181)
+    for x in ('nvim', 'nmap', 'nvmrc'): cost.pop(x, None)
     print('english', len(cost), K, file=sys.stderr)
     # 英字の並びの重み (3 文字組)
     three = np.zeros((27, 27, 27))
