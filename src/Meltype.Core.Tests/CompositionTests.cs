@@ -518,7 +518,8 @@ internal static class CompositionTests
             // の の後ろがかなになる語。api と hero は、要件 183 で英字になった (前は あぴのね・あにめのへろ)
             ["apinone"] = "apiのね",
             ["animenohero"] = "あにめのhero",
-            ["ninjanogame"] = "にんじゃのがめ",
+            // 要件 184 で、game も日本語の中で英単語と読みやすくした (前は にんじゃのがめ)
+            ["ninjanogame"] = "にんじゃのgame",
             ["tokyonotime"] = "ときょのちめ",
         };
         // 打って Enter した結果 (eval/cases と同じ。set の t は Enter で英字に残る)

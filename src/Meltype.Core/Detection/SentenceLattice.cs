@@ -16,13 +16,20 @@ internal sealed unsafe class SentenceLattice
 {
     private const int Never = 1_000_000;
     // 一覧に無い英単語・大文字で始まる名前・すべて大文字の略語・頭だけ大文字・途中に大文字
-    private const int Unknown = 3800, UnknownName = 3800, Acronym = 6000, OneCapital = 3300, Capitalized = 600, MixedCase = 3300, StrayCapital = 10000;
+    private const int Unknown = 4600, LowerUnknown = 800, UnknownName = 3800, Acronym = 6000, OneCapital = 3300, Capitalized = 600, MixedCase = 3300, StrayCapital = 10000;
     private const int MaybeUnfinished = 2000, OneLetter = 6100, UnfinishedWord = 500, Alone = 550;
     // 日本語をあまり打たない綴り
     private const int CForK = 5000, CForT = 3000, SmallKana = 1600, V = 800, LoneN = 700;
     // 一覧に無い日本語の語と、その 1 音ごと。かなの打ちかけ
     private const int UnknownJapanese = 3900, UnknownKana = 2300, UnfinishedKana = 4500, UnfinishedReading = 4000, LongVowelAtStart = 5500;
     private const int LongestWord = 32;
+    // use・on などを頭に付けた名前 (onclick)。英単語 + 空白 の後ろの英単語。英単語に続けて打った、つなぎにくい語と 1 文字
+    private const int Prefixed = 1500, AfterEnglish = 1500, WordAfterWord = 1200, LetterAfterWord = 5000;
+    // 1 文字だけの母音 (a・i・o) は、かなのことが多い
+    private const int OneVowel = 2500;
+    /// <summary>かなとしても読めるが、英単語の後ろに空白をはさんで打てば英語のことが多い語 (strict mode)。</summary>
+    private static readonly System.Collections.Frozen.FrozenSet<string> s_nounsInJapanese = System.Collections.Frozen.FrozenSet.ToFrozenSet(["mode", "name", "node", "state", "page", "base", "date", "time", "data", "file", "image", "site", "role", "core", "api", "use", "code", "note", "game", "type", "table", "same", "one", "some", "home"]);
+    private static readonly string[] s_prefixes = ["on", "use", "is", "has", "get", "set"];
 
     /// <summary>
     /// 読み・綴りの木。節は浅い順に並び、同じ親の子は続いて並ぶ。値の有る節・子の有る節・兄弟の先頭の節を 1 節 1 ビットで持つ:
@@ -161,7 +168,7 @@ internal sealed unsafe class SentenceLattice
     private struct Node
     {
         public int Start, End, Left, Right, Cost, Total, Previous;
-        public bool English, Listed;
+        public bool English, Listed, Joins;
     }
 
     /// <summary>1 回の判定で使い回す場所 (入力のスレッドごと)。</summary>
@@ -231,18 +238,18 @@ internal sealed unsafe class SentenceLattice
             return CForK / Math.Max(1, count);
         }
 
-        private readonly void Add(int start, int end, int left, int right, int cost, bool english, bool listed = true)
+        private readonly void Add(int start, int end, int left, int right, int cost, bool english, bool listed = true, bool joins = false)
         {
             if (_scratch.Count == _scratch.Nodes.Length) Array.Resize(ref _scratch.Nodes, _scratch.Count * 2);
             _scratch.At[start].Add(_scratch.Count);
-            _scratch.Nodes[_scratch.Count++] = new Node { Start = start, End = end, Left = left, Right = right, Cost = cost, English = english, Listed = listed };
+            _scratch.Nodes[_scratch.Count++] = new Node { Start = start, End = end, Left = left, Right = right, Cost = cost, English = english, Listed = listed, Joins = joins };
         }
 
         private readonly void WordsAt(int i)
         {
             var hasRomaji = Japanese(i);
             if (_raw[i] == '-') Add(i, i + 1, _of._classHyphen, _of._classHyphen, 0, true);
-            else English(i, hasRomaji);
+            else { English(i, hasRomaji); PrefixedName(i); }
         }
 
         private readonly void English(int start, bool beginsJapanese)
@@ -275,16 +282,39 @@ internal sealed unsafe class SentenceLattice
                 if (last && !_final && node != 0 && _of._english.HasChildren(node) && !(whole && beginsJapanese) && length >= 3) known = Math.Min(known ?? int.MaxValue, 6700 + UnfinishedWord);
                 var unknown = Unknown + spelling + (last && !_final ? 0 : _of._letters[state * 27]);
                 int? cost;
-                if (length == 1 && capitals == 0) cost = OneLetter;
+                if (length == 1 && capitals == 0) cost = OneLetter + (IsVowel(c) ? OneVowel : 0);
                 else if (capitals == 0) cost = whole && unusual == 0 ? known : Math.Min(known ?? int.MaxValue, unfinishedKana && unusual == 0 ? unknown + MaybeUnfinished : unknown);
                 else if (capitals == length)
                 {
                     cost = Math.Min(known ?? int.MaxValue, length == 1 ? OneCapital : Acronym);
                     if (j < _raw.Length && _raw[j] is >= 'A' and <= 'Z') cost += StrayCapital;
                 }
-                else if (capitals > 1 || _raw[start] is not (>= 'A' and <= 'Z')) cost = known is { } k ? k + 0 : unknown;
+                else if (capitals > 1 || _raw[start] is not (>= 'A' and <= 'Z')) cost = known ?? unknown - LowerUnknown;
                 else cost = known + Capitalized ?? UnknownName + spelling;
-                if (cost is { } value1) Add(start, j, _of._classEnglish, _of._classEnglish, value1, true, listed: value >= 0 && length >= 2);
+                if (start == 0 && _before == Before.English && length >= 3 && known <= 6000 && (!whole || s_nounsInJapanese.Contains(_lower[..j]))) cost -= AfterEnglish;
+                if (cost is { } value1) Add(start, j, _of._classEnglish, _of._classEnglish, value1, true, listed: value >= 0 && length >= 2, joins: length >= 3 && (length >= 4 && value >= 0 && _raw[start] is >= 'A' and <= 'Z' || s_nounsInJapanese.Contains(_lower[start..j]) || !whole && !StartsLikeParticle(start)));
+            }
+        }
+
+        private readonly bool StartsLikeParticle(int at)
+        {
+            if (at + 2 > _lower.Length) return true;
+            return _lower.AsSpan(at, 2) is "de" or "no" or "to" or "ni" or "ha" or "ga" or "wo" or "mo" or "ya" or "yo" or "su" or "te" or "ka" or "na" or "ne" || _lower.AsSpan(at).StartsWith("made");
+        }
+
+        /// <summary>on・use・is などを英単語の頭に付けた名前 (onclick・usememo・ispending)。</summary>
+        private readonly void PrefixedName(int start)
+        {
+            foreach (var prefix in s_prefixes)
+            {
+                if (!_lower.AsSpan(start).StartsWith(prefix)) continue;
+                var node = 0;
+                for (var j = start + prefix.Length; j < _raw.Length && j < start + LongestWord; j++)
+                {
+                    if (_lower[j] is < 'a' or > 'z' || (node = _of._english.Child(node, _lower[j] - 'a' + 1)) == 0) break;
+                    if (j + 1 - start - prefix.Length < 4 || _of._english.Value(node) is not (>= 0 and var value)) continue;
+                    Add(start, j + 1, _of._classEnglish, _of._classEnglish, _of._englishCost[value] * 50 + Prefixed, true);
+                }
             }
         }
 
@@ -434,6 +464,8 @@ internal sealed unsafe class SentenceLattice
                         {
                             if (nodes[from].Total >= total) break;
                             var cost = nodes[from].Total + _of.Connect(nodes[from].Right, node.Left);
+                            // 助詞と同じ綴りで始まる語 (request|made・github|devote) と、かなとしても読める語 (rin|go) は、英単語どうしをつなぎにくくする
+                            if (node.English && nodes[from].English && node.Left == _of._classEnglish && nodes[from].Right == _of._classEnglish && !node.Joins) cost += node.End - node.Start == 1 ? LetterAfterWord : WordAfterWord;
                             if (cost < total) (total, previous) = (cost, from);
                         }
                     }
@@ -539,7 +571,7 @@ internal sealed unsafe class SentenceLattice
             right -= _classHalf;
         }
         if (left < _classes) return right < _classes ? _connect[right * _classes + left] * 50 : right == _classEnglish ? _after[left] : right == _classUnfinished && left == 0 ? 0 : Never;
-        if (left == _classEnglish) return right < _classes ? _before[right] : right == _classEnglish ? _connect[_noun * _classes + _noun] * 50 : right == _classHyphen ? 0 : Never;
+        if (left == _classEnglish) return right < _classes ? _before[right] : right == _classEnglish ? 0 : right == _classHyphen ? 0 : Never;
         if (left == _classHyphen) return right == _classEnglish || right == _number ? 0 : Never;
         if (left == _classUnfinished) return right == _classHyphen || right == _classUnfinished ? Never : 0;
         return Never;

@@ -1,0 +1,27 @@
+# 要件 184: 英単語まじりの文の精度の 2 回目。文はどれもこのファイルのために書いた。前半は、要件 184 の前は外れていた文
+YAMLfairudeDeploymentwotukuru	YAMLふぁいるでDeploymentをつくる	full	要件 184
+AWSsikakuwebwomiru	AWSしかくwebをみる	full	要件 184
+usememonotukaikata	usememoのつかいかた	full	要件 184
+initialstatewokimeru	initialstateをきめる	full	要件 184
+syokaihainitialstateninaru	しょかいはinitialstateになる	full	要件 184
+konogamehaomosiroi	このgameはおもしろい	full	要件 184
+ninjanogame	にんじゃのgame	full	要件 184
+strict modewotukau	strict modeをつかう	full	要件 184
+noexecuteniturusu	noexecuteにつるす	full	要件 184
+taintnokoukahanoscheduledesu	taintのこうかはnoscheduleです	full	要件 184
+mobxnohontai	mobxのほんたい	full	要件 184
+# 守る形 (前も今も同じ)
+zoverde	zoverで	full	要件 184
+kitaww	きたww	full	要件 184
+githubnanoiphone	githubなのiphone	full	要件 184
+ramenwotaberu	らめんをたべる	full	要件 184
+tepppai	てっっぱい	full	要件 184
+podyajobwosakujosuru	podやjobをさくじょする	full	要件 184
+kongetunonpvwokeisansuru	こんげつのnpvをけいさんする	full	要件 184
+kinougameniokita	きのうがめにおきた	full	要件 184
+soredehadamenanode	それではだめなので	full	要件 184
+kondonodatewokimeru	こんどのだてをきめる	full	要件 184
+# 〜ので を node にしない (上野・中野、平気)
+uenonodedekiru	うえののでできる	full	要件 184
+nakanonodesimasu	なかののでします	full	要件 184
+sumahonodeheiki	すまほのでへいき	full	要件 184

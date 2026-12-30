@@ -220,6 +220,8 @@ public sealed partial class CompositionText
                 return isNow ? null : [whole];
             }
         }
+        // 母音の無い 2 文字 (vs・js・kg) は、かなにならない。英字として、後ろの空白を残す
+        if (start == 0 && end == raw.Length && now is [{ IsEnglish: false }] && run.ToLowerInvariant() is ("js" or "ts" or "vs" or "kg" or "km" or "cm" or "st" or "th" or "rd" or "yr" or "hr" or "hrs")) return [new Piece(0, run.Length, true)];
         if (run.Length < 3) return null;
         // 1 音ずつ消して残った っ (kitte を 1 音消した きっ) は、英単語 (kit) にしない
         if (end == raw.Length && _pending.Length == 0 && _units is [.., { Kana: "っ", Raw.Length: 1 }]) return null;
@@ -253,6 +255,9 @@ public sealed partial class CompositionText
             TypoCorrector?.Fix(run, final: true) is { } typo && TypoIsNatural(run, typo.Right)) return null;
         if (margin == Keep || kept is { } same && same.Cost - best.Cost < margin) return null;
         if (mixed) _sentenceRuns.Add((start, end));
+        // 一覧に無い名前 (zover|de) の頭の 1 音を日本語にして、短い語 (ver) を取り出さない。まとめて 1 つの名前にする
+        if (now is [{ IsEnglish: true }] && best.Pieces is [{ IsEnglish: false, End: <= 2 } sound, { IsEnglish: true } word, { IsEnglish: false } after] && word.End - word.Start <= 3 && !IsParticle(run.AsSpan(0, sound.End)))
+            return [new Piece(0, word.End, true), after];
         return best.Pieces;
     }
 
@@ -266,6 +271,9 @@ public sealed partial class CompositionText
     /// <summary>途中に大文字がある名前を、語ごとの判定と違う所で区切るのに要る差。</summary>
     private const int CamelGain = 6000;
 
+    /// <summary>大文字のある名前と日本語の長い並びを、守る決まりに関わらず分けるのに要る差。</summary>
+    private const int MixedGain = 8000;
+
     /// <summary>語ごとの判定をそのまま使う。</summary>
     private const int Keep = int.MaxValue;
 
@@ -276,8 +284,15 @@ public sealed partial class CompositionText
     /// <param name="open">並びの続きを、これから打つかもしれない。</param>
     private bool KeepsWords(SentenceLattice lattice, string run, List<Piece> now, bool nowListed, List<Piece> best, char next, bool open, int gain)
     {
+        if (IsClearlyMixed(run, now, best, gain)) return false;
         // 1 つの語だけの入力 (sushi・data・mine) は、語ごとの判定と学習に任せる。文全体でみて分かるのは、英単語と日本語の境目
         if (best.Count == 1 && now.Count == 1 && (now[0].IsEnglish || IsAllKana(run.ToLowerInvariant()) || open && !lattice.IsListed(run))) return true;
+        // きたww
+        if (run.EndsWith("ww", StringComparison.Ordinal) && best is [{ IsEnglish: true }]) return true;
+        // 英字と読んでいた 1 語 (ramen) を、かなの途中 (ram|en) で切らない
+        if (now is [{ IsEnglish: true }] && best.Count > 1 && best[0].IsEnglish && run[best[0].End] is ('a' or 'i' or 'u' or 'e' or 'o') && IsAllKana(run.ToLowerInvariant())) return true;
+        // 英単語 + なの + 英単語 を、1 つの名前にしない (github|nano|iphone)
+        if (best is [{ IsEnglish: true }] && now is [{ IsEnglish: true }, { IsEnglish: false } nano, { IsEnglish: true }] && run.AsSpan(nano.Start, nano.End - nano.Start) is "nano") return true;
         // 英単語の - (e-mail・bio-break)、数字が続く略語 (i18n)
         foreach (var piece in now) if (piece.IsEnglish && run.AsSpan(piece.Start, piece.End - piece.Start).Contains('-')) return true;
         // 括弧の前の 1 語 (foo(bar)) も、語ごとの判定のまま
@@ -307,7 +322,7 @@ public sealed partial class CompositionText
         // かなだけで読める並びの、拗音や つ の途中 (おk|や・ぶs|は・はt|すう) で切らない
         if (now.All(p => !p.IsEnglish) && IsAllKana(run.ToLowerInvariant()))
             for (var i = 0; i + 1 < best.Count; i++)
-                if (best[i].IsEnglish && !best[i + 1].IsEnglish && (run.AsSpan(best[i + 1].Start).StartsWith("ya") && run[best[i].End - 1] is not ('a' or 'i' or 'u' or 'e' or 'o' or 'n') ||
+                if (best[i].IsEnglish && !best[i + 1].IsEnglish && (run.AsSpan(best[i + 1].Start).StartsWith("ya") && run[best[i].End - 1] is not ('a' or 'i' or 'u' or 'e' or 'o' or 'n') && !(best[i].End - best[i].Start >= 3 && gain >= 4200 && lattice.IsListed(run[best[i].Start..best[i].End])) ||
                     run[best[i].End - 1] == 't' && run.AsSpan(best[i + 1].Start).StartsWith("su") && !StartsWithSuru(run.AsSpan(best[i + 1].Start)) ||
                     run[best[i].End - 1] == 's' && best[i].End - best[i].Start <= 3 && run.AsSpan(best[i + 1].Start).StartsWith("ha"))) return true;
         // 頭の 1 文字だけを日本語にして、英単語を取り出さない (u|int|teigi)
@@ -335,6 +350,8 @@ public sealed partial class CompositionText
                 !now.Any(p => p.IsEnglish && p.End == piece.Start - 2 && run.AsSpan(p.End, 2) is "no") && !EndsBeforeNoun(run.AsSpan(0, piece.Start))) return true;
             // 〜ので|すむ・〜ので|しぬ の途中 (nodes|umu) で切らない
             if (wasJapanese && word == "nodes" && piece.End < run.Length && run[piece.End] is ('i' or 'u')) return true;
+            // かなの間の、同じ子音 2 つ (te|pp|pai) は、つまる音の打ちすぎ
+            if (wasJapanese && word.Length == 2 && word[0] == word[1] && piece.Start > 0 && piece.End < run.Length) return true;
             // もう背 の前に日本語があるとき、mouse にするかは、語ごとの判定 (要件 182) に任せる
             if (wasJapanese && word == "mouse") return true;
             // いんふぉ〜 (infothin|mento)、Tシャツの打ちかけ (t|sha)
@@ -362,10 +379,29 @@ public sealed partial class CompositionText
         return false;
     }
 
+    /// <summary>英字の名前の後ろに続く形 (助詞・上・内・および・または) で始まるか。</summary>
+    private static bool StartsWithJoint(ReadOnlySpan<char> text)
+    {
+        foreach (var joint in (string[])["no", "wo", "ga", "ha", "ni", "de", "to", "mo", "ya", "ka", "ue", "uti", "uchi", "oyobi", "mataha"])
+            if (text.StartsWith(joint)) return true;
+        return false;
+    }
+
+    /// <summary>日本語の終わりの 1、2 文字か助詞に、大文字の名前がつながった形か (ha|PC)。</summary>
+    private static bool StartsBeforeName(ReadOnlySpan<char> text) => text.IndexOfAnyInRange('A', 'Z') is var upper and > 0 && (upper <= 2 || IsParticle(text[..upper]));
+
+    /// <summary>大文字のある名前と日本語をつないだ長い並び (YAMLfairudeDeploymentwo) が、丸ごと英字か、名前の途中が日本語になっていて、分けたほうがずっと軽いか。</summary>
+    private static bool IsClearlyMixed(string run, List<Piece> now, List<Piece> best, int gain) =>
+        gain >= MixedGain && run.AsSpan().ContainsAnyInRange('A', 'Z') && (now.All(p => p.IsEnglish) || now.Any(p => !p.IsEnglish && run.AsSpan(p.Start, p.End - p.Start).ContainsAnyInRange('A', 'Z'))) &&
+        best.Any(p => p.IsEnglish && p.End - p.Start >= 3) && best.Any(p => !p.IsEnglish && StartsWithJoint(run.AsSpan(p.Start, p.End - p.Start))) && !best.Any(p => p.IsEnglish && StartsBeforeName(run.AsSpan(p.Start, p.End - p.Start))) && best.All(p => p.IsEnglish || !run.AsSpan(p.Start, p.End - p.Start).ContainsAnyInRange('A', 'Z'));
+
     /// <summary>語ごとの判定 (now) を文全体の区切り (best) に替えるのに、どれだけ軽くなる必要があるか。</summary>
     private static int Margin(string run, List<Piece> now, bool nowListed, List<Piece> best, bool listed, bool spaced, bool open, int gain)
     {
         var margin = SentenceMargin;
+        if (IsClearlyMixed(run, now, best, gain)) return margin;
+        // 語ごとの判定が英単語とした所を、もっと長い英単語にする (initials|tate と initialstate)
+        if (listed && !run.AsSpan().ContainsAnyInRange('A', 'Z') && now.Count == best.Count && now[0].IsEnglish && best[0].IsEnglish && best[0].End > now[0].End && now.Count == 2 && best[0].End - now[0].End >= 3) return 0;
         if (now.All(p => p.IsEnglish))
         {
             // 空白で区切った英文の中の語・英単語だけのつながり (dark|mode)・途中から大文字の名前 (parseJSONtoObject)
@@ -378,7 +414,7 @@ public sealed partial class CompositionText
         }
         // 境目が 1 文字ずれるだけで、どちらも読める (event|shashin と events|hashin、atarasi|ios と atarasii|os)
         if (nowListed && now.Count == best.Count && now.Zip(best).All(p => p.First.IsEnglish == p.Second.IsEnglish && Math.Abs(p.First.Start - p.Second.Start) <= 1) && !best.Zip(now).Any(p => p.First.IsEnglish && p.First.Start == p.Second.Start + 1 && p.First.End - p.First.Start > 2))
-            margin = run.Contains("sapuri", StringComparison.Ordinal) || run.EndsWith("ios", StringComparison.Ordinal) ? 2300 : 1200;
+            margin = run.Contains("sapuri", StringComparison.Ordinal) || run.EndsWith("ios", StringComparison.Ordinal) ? 2300 : 1600;
         for (var i = 0; i < best.Count; i++)
         {
             var piece = best[i];
@@ -399,13 +435,34 @@ public sealed partial class CompositionText
             if (open && piece.Start > 0 && piece.End == run.Length && (word.Length <= 3 && EndsUnfinished(word) || !SentenceLattice.Shared!.IsListed(word))) margin = Math.Max(margin, 2000);
             // 短い英単語のために、かなの途中 (ro|ma|ji の m と a の間) や、つまる音 (got|to) で切る
             if (word.Length <= 3 && run.Length <= 14 && piece.End < run.Length && (run[piece.End] is 'a' or 'i' or 'u' or 'e' or 'o' || piece.Start == 0 && run.Length <= 6 && run[piece.End] == word[^1]) && word[^1] is not ('a' or 'i' or 'u' or 'e' or 'o') && IsAllKana(run.ToLowerInvariant())) margin = Math.Max(margin, 3000);
-            if (IsAllKana(word)) margin = Math.Max(margin, s_oftenInJapanese.Contains(word) ? (word == "home" || run.Length <= 10 ? 1200 : 0) : word == "code" ? 4500 : 2500);
+            // かなだけで読める並びの、かな 1 つの途中 (さうんどふぉんと の font|hi、おーる の wall) で切る。pod|うち・pod|あいだ は、英単語の後ろに続く形
+            if (word is not "ip" && IsAllKana(run.ToLowerInvariant()) && (CutsKana(run, piece.Start) || CutsKana(run, piece.End) && !StartsWithPlace(run.AsSpan(piece.End)))) margin = Math.Max(margin, 3000);
+            // かなの途中 (pu|sho|n の sh と o の間) で切って、残りを日本語にする
+            if (word is not "ip" && i > 0 && i + 1 < best.Count && !IsParticle(run.AsSpan(piece.Start - 2 < 0 ? 0 : piece.Start - 2, 2)) && run[piece.End] is ('a' or 'i' or 'u' or 'e' or 'o') && word[^1] is not ('a' or 'i' or 'u' or 'e' or 'o' or 'n') && IsAllKana(run.ToLowerInvariant())) margin = Math.Max(margin, 2000);
+            if (IsAllKana(word)) margin = Math.Max(margin, s_oftenInJapanese.Contains(word) ? (word == "home" || word is "game" or "mode" && !run.AsSpan(0, piece.Start).EndsWith("no") || run.Length <= 10 ? 1200 : 0) : word == "code" ? 4500 : 2500);
         }
         return margin;
     }
 
     /// <summary>ローマ字としても読めるが、日本語の文の中でそのまま打つことの多い英単語。</summary>
-    private static readonly System.Collections.Frozen.FrozenSet<string> s_oftenInJapanese = System.Collections.Frozen.FrozenSet.ToFrozenSet(["api", "ui", "node", "name", "use", "todo", "state", "data", "file", "time", "image", "beta", "home"]);
+    private static readonly System.Collections.Frozen.FrozenSet<string> s_oftenInJapanese = System.Collections.Frozen.FrozenSet.ToFrozenSet(["api", "ui", "node", "name", "use", "todo", "state", "data", "file", "time", "image", "beta", "home", "game", "base", "mode", "meta", "site", "date", "role", "core"]);
+
+    /// <summary>かなだけで読める並びの、かな 1 つの綴りの途中か (n|da)。</summary>
+    private static bool CutsKana(string run, int cut)
+    {
+        var lower = run.ToLowerInvariant();
+        for (var at = 0; at < cut;)
+        {
+            if (!SentenceRomaji.UnitAt(lower, at, out _, out var stop)) return false;
+            if (stop > cut) return true;
+            at = stop;
+        }
+        return false;
+    }
+
+    /// <summary>名前のすぐ後ろに助詞なしで続く、母音で始まる言葉 (内・間・以外・以上・上)。</summary>
+    private static bool StartsWithPlace(ReadOnlySpan<char> text) =>
+        text.StartsWith("uti") || text.StartsWith("uchi") || text.StartsWith("aida") || text.StartsWith("igai") || text.StartsWith("ijou") || text.StartsWith("izyou") || text.StartsWith("ue");
 
     private static bool IsAllKana(string word)
     {
@@ -427,13 +484,13 @@ public sealed partial class CompositionText
     private static bool StartsLikeAfterNode(ReadOnlySpan<char> text)
     {
         if (text.Length == 0) return true;
-        foreach (var verb in (string[])["dek", "nar", "nat", "nao", "naka", "nai", "yar", "yat", "yam", "yas", "tom", "tor", "tot", "tob", "nom", "non", "nok", "nob", "nor", "hay", "haz", "haj", "hana", "hai", "mou", "mot", "mor", "nig", "nih"])
+        foreach (var verb in (string[])["dek", "nar", "nat", "nao", "naka", "nai", "yar", "yat", "yam", "yas", "tom", "tor", "tot", "tob", "nom", "non", "nok", "nob", "nor", "hay", "haz", "haj", "hana", "hai", "mou", "mot", "mor", "nig", "nih", "niaw", "heik", "karak", "demuk"])
             if (text.StartsWith(verb)) return false;
         return StartsWithParticle(text);
     }
 
-    /// <summary>後ろに名詞が来て、ので は来ない終わり方か (この・すべての・には)。くだもの・着物 は除く。</summary>
-    private static bool EndsBeforeNoun(ReadOnlySpan<char> text) => text.EndsWith("no") && !text.EndsWith("mono") || text.EndsWith("niha");
+    /// <summary>後ろに名詞が来て、ので は来ない終わり方か (この・すべての・には)。くだもの・着物・上野・中野・吉野 は除く。</summary>
+    private static bool EndsBeforeNoun(ReadOnlySpan<char> text) => text.EndsWith("no") && !text.EndsWith("mono") && !text.EndsWith("ueno") && !text.EndsWith("nakano") && !text.EndsWith("yosino") && !text.EndsWith("yoshino") || text.EndsWith("niha");
 
     private static bool IsParticle(ReadOnlySpan<char> text) => text is "no" or "wo" or "ga" or "ha" or "ni" or "de" or "to" or "mo" or "he" or "ya";
 
