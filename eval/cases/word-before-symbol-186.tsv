@@ -1,4 +1,4 @@
-# 本家 (meltype/Meltype) の #3657 (2026-12-28) に報告された誤判定の形で、この fork では起きないものを守る行。期待は今の Mac 版 Core の出力 (今も当たる行)。
+# 本家 (meltype/Meltype) の #3657 (2026-12-28) に報告された誤判定の形で、この fork では起きないもの (- の形は要件 183 の後に起きたので直した) を守る行。期待は今の Mac 版 Core の出力 (今も当たる行)。
 # 本家では、記号 (, ! ? -) の後ろに英単語があると、記号の前の みて・あれ・それ が英字 (mite・are・sore。どれも英単語の綴り) のまま残った。
 # 逆向きに、前が英語 (hello) のときは、記号も前の語も英字のまま確定することも守る。
 # 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打った結果を測る。実機の記録ではない。漢字の形 (見て) は測れない。
@@ -16,6 +16,8 @@ kore,linuxdayo	これ、linuxだよ	full	本家 #3657 (本家でも起きない�
 korewomite-linuxdayo	これをみてーlinuxだよ	full	要件 186 (前に日本語が付く形。要件 183 の後の崩れ)
 node-linuxdayo	node-linuxだよ	full	要件 186 (名前の頭になる英単語は英字のまま)
 auto-linuxdayo	auto-linuxだよ	full	要件 186 (名前の頭になる英単語は英字のまま)
+Hermite-Gaussian	Hermite-Gaussian	full	要件 186 (〜mite で終わる英単語。査読)
+marmite-toastdayo	marmite-toastだよ	full	要件 186 (〜mite で終わる英単語。査読)
 mite,pythondayo	みて、pythonだよ	full	要件 186 (作例: 後ろが別の英単語)
 mite,linux	みて、linux	full	要件 186 (作例: 後ろに日本語が続かない形)
 hello,world	hello,world	full	要件 186 (作例: 前が英語なら、記号も前の語も英字のまま)

@@ -1669,6 +1669,8 @@ internal static class RomajiTypoTests
             ("korewomite-linuxdayo", "これをみてーlinuxだよ"),
             ("node-linuxdayo", "node-linuxだよ"),
             ("auto-linuxdayo", "auto-linuxだよ"),
+            ("Hermite-Gaussian", "Hermite-Gaussian"),
+            ("marmite-toastdayo", "marmite-toastだよ"),
             ("are!linuxdayo", "あれ！linuxだよ"),
             ("are,linuxdayo", "あれ、linuxだよ"),
             ("sore,linuxdayo", "それ、linuxだよ"),
