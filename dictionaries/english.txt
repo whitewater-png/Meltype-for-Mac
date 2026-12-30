@@ -294,3 +294,6 @@ ubereats apec fft ftth mvno lng llc aiff atm adv avif oled qol kddi covid
 cdn cmos jasrac gnp stuffit directx dll vtuber youtuber vtol vod voip vdi vpe vsop
 bcc bbc byod ppv fdd unicef uhf usmca uwb ramdac tnt toefl netbios haccp paas
 posix
+
+# --- 頭の n が ん になっていたコマンドの名前 (要件 181。nvim → んvim)。日本語のすぐ後ろ (nihon|map) では英語にしない (CompositionDetector.TakesFinalN) ---
+nvim nvm nmap

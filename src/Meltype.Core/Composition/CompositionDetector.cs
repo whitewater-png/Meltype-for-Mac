@@ -238,6 +238,17 @@ public sealed partial class CompositionDetector
         return list;
     });
 
+    /// <summary>n を除いた残り (vim・vm・map) も英字として打つ語。日本語のすぐ後ろの n は、前の語の ん (にほん|map) かもしれない (要件 181)。</summary>
+    private static readonly HashSet<string> NamesAfterFinalN = new(StringComparer.Ordinal) { "nvim", "nvm", "nmap" };
+
+    /// <summary>
+    /// 単位 i から始まる word (nmap) が、日本語のすぐ後ろにあり、n を前の語の ん から取っているかもしれないか (nihon|map)。
+    /// をん と続く日本語は無いので、を の後ろ (korewo|nvim) は除く。英字と覚えた語も、今までどおり英字。
+    /// </summary>
+    private bool TakesFinalN(IReadOnlyList<CompositionUnit> units, int i, string word) =>
+        i > 0 && word[0] == 'n' && NamesAfterFinalN.Contains(word) &&
+        IsKanaRun(units[i - 1].Raw) && units[i - 1].Kana != "を" && Memory?.Get(word) is not true;
+
     /// <summary>
     /// 綴りの頭が助詞に読める語 (ga|te = が手、no|te = の手、no|un = の運、de|an = で案) か。日本語や英語を確定したすぐ後ろ・英語のすぐ後ろでは、
     /// 助詞から打ち始めた続き (彼 → gateniireta = が手に入れた、github|de|vote) なので英語にしない (要件 180)。
@@ -712,6 +723,8 @@ public sealed partial class CompositionDetector
                 // 打った英字のすぐ後ろの での は、固有名詞の Deno ではない (Zoom|deno が Enter でも英字のまま確定していた。要件 143)。打ちかけの子音が続く denon は、別の語かもしれないので除く
                 if (!kanaInput && table.Raw(i, j) == "deno" && (j < n || pending.Length == 0) && Memory?.Get("deno") is not true &&
                     (i > 0 ? units[i - 1].Raw is [.., var letter] && char.IsAsciiLetter(letter) : afterLetter)) continue;
+                // にほん|map を にほ|nmap に割らない (要件 181)
+                if (!kanaInput && PrecededByEnglish(i) != true && TakesFinalN(units, i, table.Raw(i, j) + (j == n ? pending : ""))) continue;
                 // lan・laos・lagos は、泣き声や ふぁ などの形、長い英単語の頭なら、ここでは英語の区間にしない (要件 124)
                 if (!kanaInput && KeepsSmallKana(units, i, table.Raw(i, j) + (j == n ? pending : ""), j < n ? table.Raw(j, n) + pending : "", PrecededByEnglish(i) == true, final)) continue;
                 // 1 文字の単位のすぐ後ろの、一覧の英単語 (4K|monitor|を)。手動のときは、今までどおり英字にしない (要件 146)
