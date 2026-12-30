@@ -7,6 +7,7 @@
 このほか、次のものを含みます (詳しくは下の各節)。
 
 - **辞書データ**: JMdict (CC BY-SA 4.0)、ウィクショナリー日本語版 (CC BY-SA 4.0)、SCOWL、Unicode CLDR 由来のデータなど (「辞書」の節)
+- **日英の区切りを選ぶデータ** (`dictionaries/lattice.bin`): [Mozc](https://github.com/google/mozc) の辞書データ (BSD-3-Clause と、IPAdic (NAIST)・ICOT・沖縄辞書のライセンス) などを元に作ったもの (「辞書」の節)
 - **専門用語集のサンプル** (`dictionaries/terms-*.txt`): 利用者が自分の用途に合わせて育てていくための出発点としての語彙 (「専門用語集」の節)
 - **ビルド時に取り込む部品**: azooKey の変換エンジンと辞書 (MIT・Apache-2.0)、Swift の各ライブラリ、.NET ランタイム (「Mac 版がビルド時に取り込むもの」の節)
 
@@ -357,6 +358,56 @@ and Australian word list.  It is under the following copyright:
   SUCH DAMAGE.
 ```
 
+### 日英の区切りを選ぶデータ (dictionaries/lattice.bin)
+
+打った文全体を見て日本語と英語の区切りを選ぶのに使います。次のものを元に、`tools/make-lattice.py` で作りました。入っているのは、日本語の読み (ひらがな)・品詞をまとめた組とそのつながりの重み・英単語の綴りと重み・英字の並びの重みです。漢字の表記は入っていません。
+
+| 元にしたもの | 使ったもの | 著作権・ライセンス |
+| --- | --- | --- |
+| [Mozc](https://github.com/google/mozc) (コミット `a069a88d4cb5c011de0f9aebb6c149a1c808d904`) の `src/data/dictionary_oss` | 読みと語の重み (`dictionary00.txt`〜`dictionary09.txt`)、品詞の一覧 (`id.def`)、品詞のつながりの重み (`connection_single_column.txt`)。漢字の表記を除き、重い語を外し、品詞をまとめて減らした。英字で書かれた語は、英単語の綴りと重みにも使う | Mozc: BSD-3-Clause (Copyright 2010-2018, Google Inc.)。辞書: IPAdic (Copyright 2000, 2001, 2002, 2003 Nara Institute of Science and Technology)・ICOT Free Software の条件・沖縄辞書 (Public Domain)。全文は `mac/Resources/Licenses/Mozc-LICENSE.txt` (Meltype.app では `Contents/Resources/Licenses/Mozc-LICENSE.txt`) |
+| [meltype/Meltype](https://github.com/meltype/Meltype) (コミット `419986efdedd940c27ff4e7b9e41e34cf05afa08`) の `dictionaries/` の英単語の一覧と語の辞書 (`engine/`・`special/` の一部と、`words/*.txt` のうち名前に generated・wikipedia・contributors・voice-synthesis が入らないもの) | 英単語の綴り | 下の 2 行のもののほかは GPL-3.0-or-later (Copyright (C) 2026 雪代 / Yukishiro、Meltype Contributors) |
+| 同じ本家の `special/english-words.generated.txt` | 英単語の綴り | SCOWL の大きさ 80 までから作られたもの (Copyright 2000-2018 by Kevin Atkinson ほか)。全文は上の「よく使う英単語」の節 |
+| 同じ本家の `special/katakana-spellings.generated.txt` と、それと Mozc のカタカナの名詞から作られた `engine/loanwords.txt` | 英単語の綴り (重みは Mozc のカタカナ語の重みから) | 前者は JMdict (EDRDG、[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) から作られ、CMUdict で照合されたもの。CMUdict の全文は下にある |
+| このリポジトリの `english.txt`・`english-words.txt`・`english-readable.txt`・`propernouns.txt`・`terms-*.txt` と `tools/lattice-acronyms.txt` | 英単語の綴り | それぞれの節のとおり。`tools/lattice-acronyms.txt` は Meltype のために作成したもの (GPL-3.0-or-later) |
+
+CMUdict の LICENSE の全文:
+
+```
+Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+   The contents of this file are deemed to be source code.
+
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in
+   the documentation and/or other materials provided with the
+   distribution.
+
+This work was supported in part by funding from the Defense Advanced
+Research Projects Agency, the Office of Naval Research and the National
+Science Foundation of the United States of America, and by member
+companies of the Carnegie Mellon Sphinx Speech Consortium. We acknowledge
+the contributions of many volunteers to the expansion and improvement of
+this dictionary.
+
+THIS SOFTWARE IS PROVIDED BY CARNEGIE MELLON UNIVERSITY ``AS IS'' AND
+ANY EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL CARNEGIE MELLON UNIVERSITY
+NOR ITS EMPLOYEES BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
 ### 絵文字の辞書 (dictionaries/emoji-cldr.txt)
 
 Unicode CLDR の絵文字の日本語の名前・キーワード (common/annotations/ja.xml, common/annotationsDerived/ja.xml) から、読みを付けて作りました。Unicode License v3 (SPDX: Unicode-3.0) です。
@@ -409,4 +460,5 @@ SPDX-License-Identifier: Unicode-3.0
 
 `dictionaries/` の辞書 (日本語・英語の単語、固有名詞、同音異義語の候補、文脈の手がかり) は Meltype のために作成したもので、
 Meltype 本体と同じライセンス (GPL-3.0-or-later) です。
+`dictionaries/english-frequent.txt` (英文でよく使う英単語) は、本家のコミット `419986ef` の `dictionaries/engine/english-frequent.txt` をそのまま写したものです (GPL-3.0-or-later、Copyright (C) 2026 Meltype Contributors)。
 固有名詞の辞書に含まれる製品名・会社名は各社の商標です。

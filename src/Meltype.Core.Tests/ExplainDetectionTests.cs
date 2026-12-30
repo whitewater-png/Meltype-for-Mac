@@ -83,23 +83,23 @@ internal static class ExplainDetectionTests
         var path = TempFile(out var cleanup);
         try
         {
-            // api は英語とも日本語 (あぴ) とも読める。日本語と判定される文でも、学習した語は自動の判定より優先される。
-            var empty = Explain("apiwotsukau", new LanguageMemory(null));
-            var memory = Memory(path, ("api", true));
-            var learned = Explain("apiwotsukau", memory);
+            // bun は英語とも日本語 (ぶん) とも読める (api は、要件 183 で学習が無くても英語になったので、例を替えた)。日本語と判定される文でも、学習した語は自動の判定より優先される。
+            var empty = Explain("bunwotsukau", new LanguageMemory(null));
+            var memory = Memory(path, ("bun", true));
+            var learned = Explain("bunwotsukau", memory);
             Assert.True(Segments(learned) != Segments(empty), $"学習すると区間が変わる ({Segments(empty)} → {Segments(learned)})");
-            Assert.True(Segments(learned).StartsWith("EN:api", StringComparison.Ordinal), "api は英語になる: " + Segments(learned));
+            Assert.True(Segments(learned).StartsWith("EN:bun", StringComparison.Ordinal), "bun は英語になる: " + Segments(learned));
 
             var off = Variant(learned, "memory-off");
             Assert.True(off is { } && off[3] == "1" && off[2] == Segments(empty), "学習を全部外すと、学習前と同じ区間に戻る");
-            var without = Variant(learned, "memory-without:api");
-            Assert.True(without is { } && without[3] == "1" && without[2] == Segments(empty), "api だけ外しても戻る");
+            var without = Variant(learned, "memory-without:bun");
+            Assert.True(without is { } && without[3] == "1" && without[2] == Segments(empty), "bun だけ外しても戻る");
 
             // 区間に含まれない語は、外す候補に出ない
-            var other = Memory(TempFile(out var cleanup2), ("github", true), ("api", true));
+            var other = Memory(TempFile(out var cleanup2), ("github", true), ("bun", true));
             try
             {
-                Assert.True(Variant(Explain("apiwotsukau", other), "memory-without:github") is null, "含まれない語は出さない");
+                Assert.True(Variant(Explain("bunwotsukau", other), "memory-without:github") is null, "含まれない語は出さない");
             }
             finally { cleanup2(); }
         }
@@ -241,7 +241,7 @@ internal static class ExplainDetectionTests
         try
         {
             var empty = new LanguageMemory(null);
-            var learned = Memory(path, ("api", true), ("sushi", false));
+            var learned = Memory(path, ("api", true), ("bun", true), ("sushi", false));
             // (学習, 前の文字, 後ろの文字) の 3 通り × 入力のいくつか。画面の答え (ExplainDetection の 1 行目) = IME の答え
             var scenarios = new (string Name, LanguageMemory Memory, string Before, string After)[]
             {
@@ -250,7 +250,7 @@ internal static class ExplainDetectionTests
                 ("学習あり", learned, "", ""),
                 ("なし", empty, "", ""),
             };
-            var inputs = new[] { "repo", "sushi", "api", "kyouhasushidesu", "apiwotsukau", "kyouhagithubwotsukau", "meetingwoshimasu", "nihongo", "hello" };
+            var inputs = new[] { "repo", "sushi", "api", "kyouhasushidesu", "apiwotsukau", "bunwotsukau", "kyouhagithubwotsukau", "meetingwoshimasu", "nihongo", "hello" };
             foreach (var (name, memory, before, after) in scenarios)
             {
                 foreach (var level in new[] { DetectionLevel.Balanced, DetectionLevel.Aggressive })
@@ -263,8 +263,8 @@ internal static class ExplainDetectionTests
                     }
                 }
             }
-            // 学習が答えに効く例 (一致しているだけでなく、学習の有無で違う答えを比べている)
-            Assert.True(TypedIntoIme("apiwotsukau", learned, "", "", DetectionLevel.Balanced) != TypedIntoIme("apiwotsukau", empty, "", "", DetectionLevel.Balanced), "学習ありと無しで IME の答えが違う例");
+            // 学習が答えに効く例 (一致しているだけでなく、学習の有無で違う答えを比べている)。api は、要件 183 で学習が無くても英語になったので bun (ぶん) で見る
+            Assert.True(TypedIntoIme("bunwotsukau", learned, "", "", DetectionLevel.Balanced) != TypedIntoIme("bunwotsukau", empty, "", "", DetectionLevel.Balanced), "学習ありと無しで IME の答えが違う例");
         }
         finally { cleanup(); }
     }
@@ -296,7 +296,8 @@ internal static class ExplainDetectionTests
     {
         // K84 (NSSpellChecker の答えの表での比較): 日本語を含む入力全体をスペルチェッカーが英単語と答え、英字のままになる。
         // スペルチェッカーが入力全体を英単語と答える場合、同梱の英単語表で判定し直すと区間が変わり、変わった向き (英字が多い) を出す。
-        var inputs = new[] { "residentsga", "konosugarwo", "beginsmo", "bokumoexplains", "senseidefaculty", "kyoutotelevision" };
+        // 要件 183 で、残りの 6 つはスペルチェッカーの答えに関わらず 語 + 日本語 に分かれるようになった (変わらないことを見る)。natsufes・harufes (なつフェス) は今も変わる
+        var inputs = new[] { "natsufes", "harufes", "residentsga", "konosugarwo", "beginsmo", "bokumoexplains", "senseidefaculty", "kyoutotelevision" };
         var moreEnglish = 0;
         foreach (var typed in inputs)
         {

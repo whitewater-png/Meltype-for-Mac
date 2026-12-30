@@ -60,7 +60,7 @@ internal static class Upstream1030W18Tests
         var expected = new Dictionary<string, string>
         {
             ["shats"] = "しゃつ", ["shatswokiru"] = "しゃつをきる", ["shatdesu"] = "しゃつです",
-            ["osshru"] = "おっしゃる", ["ossna"] = "おっさん", ["appwo"] = "あっぷを", ["appdesu"] = "あっぷです",
+            ["osshru"] = "おっしゃる", ["ossna"] = "おっさん", ["appwo"] = "appを", ["appdesu"] = "appです", // app は要件 183 で英字になった (前は あっぷを・あっぷです)
         };
         foreach (var (typed, want) in expected)
             Assert.Equal(want, Committed(typed), typed);

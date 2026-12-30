@@ -128,7 +128,8 @@ internal static class RemainingMisses163Tests
 
         // 守り: 日本語の促音 + 英単語 (きっと・ねっと・ちゃっと等) を壊さない (main と同じ結果)
         Assert.Equal("きっとpython", Commit("kittopython"), "きっとpython は促音日本語のまま");
-        Assert.Equal("ねっとしょ", Commit("nettoshop"), "nettoshop は main と同じく netとshop に割らない");
+        // 要件 183 で shop が英字になった (前は ねっとしょ)
+        Assert.Equal("ねっとshop", Commit("nettoshop"), "nettoshop は netとshop に割らない");
         Assert.Equal("ちゃっとgpt", Commit("chattogpt"), "ちゃっとgpt は促音日本語のまま");
 
         // 守り: camelCase / PascalCase 識別子・英文脈・単一英単語・日本語を壊さない

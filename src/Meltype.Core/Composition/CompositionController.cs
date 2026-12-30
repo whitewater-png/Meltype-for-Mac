@@ -165,6 +165,7 @@ public sealed partial class CompositionController
         _host = host;
         _options = options ?? new CompositionOptions();
         _text.CodeApp = () => _options.CodeApp();
+        _text.IsAbbreviation = typed => _options.ConsonantAbbreviations() && _options.Candidates?.Lookup(typed.ToLowerInvariant()) is { Count: > 0 };
         _text.EndsWithPlainArgument = EndsWithPlainArgument;
         _text.Level = () => _options.Level();
         _text.TypoCorrector = _options.RomajiTypos;

@@ -474,7 +474,8 @@ internal static class CompositionTests
             // 後ろが英単語でなければ、今までどおり日本語 (守り)
             ["sushigatabetai"] = "すしがたべたい",
             ["linewookuru"] = "lineをおくる",
-            ["apino"] = "あぴの",
+            // 要件 183 で api が英字になった (前は あぴの)
+            ["apino"] = "apiの",
         };
         foreach (var (typed, expected) in cases)
         {
@@ -510,13 +511,13 @@ internal static class CompositionTests
             ["agonoset"] = "あごのset",
             // menu は、要件 180 で入力の先頭の 語 + 助詞 が英語になった
             ["menunoupdate"] = "menuのupdate",
-            // の 以外の助詞は、今回は変えない (要件は の だけ)
+            // の 以外の助詞。要件 183 で api + から・と も英字になった (前は あぴからerror・あぴとerror)
             ["apiwaerror"] = "あぴわerror",
-            ["apikaraerror"] = "あぴからerror",
-            ["apitoerror"] = "あぴとerror",
-            // の の後ろがかなになる語なら、前も今までどおり
-            ["apinone"] = "あぴのね",
-            ["animenohero"] = "あにめのへろ",
+            ["apikaraerror"] = "apiからerror",
+            ["apitoerror"] = "apiとerror",
+            // の の後ろがかなになる語。api と hero は、要件 183 で英字になった (前は あぴのね・あにめのへろ)
+            ["apinone"] = "apiのね",
+            ["animenohero"] = "あにめのhero",
             ["ninjanogame"] = "にんじゃのがめ",
             ["tokyonotime"] = "ときょのちめ",
         };
@@ -871,7 +872,7 @@ internal static class CompositionTests
         {
             ("zhang", "zhang"), ("Zhang", "Zhang"), ("zlib", "zlib"), ("Zlatan", "Zlatan"), ("zkSync", "zkSync"), ("Zhou", "Zhou"), ("ZK", "ZK"),
             ("kyouhazlibwotsukau", "きょうはzlibをつかう"), ("kyouhazhang", "きょうはzhang"),
-            ("(zlib)", "(zlib)"), ("\"zkp\"", "”zkp”"), ("foo.zlib", "ふぉお。zlib"),
+            ("(zlib)", "(zlib)"), ("\"zkp\"", "\"zkp\"") /* 要件 183 で zkp が英字の語になり、引用符も半角になった (前は ”zkp”) */, ("foo.zlib", "ふぉお。zlib"),
             ("buzzkill", "buzzkill"), ("bzl", "bzl"), ("quizlet", "quizlet"), ("wizkid", "wizkid"),
             ("mizjwonomu", "みずをのむ"), ("mazjnoke", "まずのけ"), ("hazkimeru", "はじめる"), ("kozlsite", "こぞして"),
         })
@@ -1082,7 +1083,7 @@ internal static class CompositionTests
             ("mainichi", "まいにち"), ("mainasu", "まいなす"), ("maina-", "まいなー"), ("mainen", "まいねん"),
             // 日本語のすぐ後ろの まいん は日本語 (うまいんです・あまいんだよ・くまいんだ)。まいんち (毎日)、remaindo (リマインド) も日本語
             ("umaindesu", "うまいんです"), ("amaindayo", "あまいんだよ"), ("semainjanai", "せまいんじゃない"), ("kumainda", "くまいんだ"),
-            ("mainchi", "まいんち"), ("remaindo", "れまいんど"), ("korehadomainde", "これはどまいんで"),
+            ("mainchi", "まいんち"), ("remaindo", "れまいんど"), ("korehadomainde", "これはdomainで") /* 要件 183 で domain が英字になった (前は これはどまいんで) */,
             // 同じ一覧の、n で終わる語 + n で始まる助詞 (lesson + ni)
             ("lessonnituite", "lessonについて"),
         })
@@ -2057,7 +2058,9 @@ internal static class CompositionTests
         {
             ("Tel:", "Tel:"), ("Fax:", "Fax:"), ("Tex:", "Tex:"), ("Tel: 03-1234-5678 desu", "Tel: 03-1234-5678 です"),
             // 最後まで読める語・句読点は今までどおり日本語
-            ("Kyou:", "きょう:"), ("Tel,", "てl、"),
+            ("Kyou:", "きょう:"),
+            // 要件 183 で , の前の Tel も英字になった (前は てl、)
+            ("Tel,", "Tel、"),
         })
         {
             var k = new Keyboard();

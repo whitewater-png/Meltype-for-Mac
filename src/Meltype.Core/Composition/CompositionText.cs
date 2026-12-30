@@ -31,7 +31,7 @@ public readonly record struct CompositionSegment(bool IsEnglish, string Kana, st
 /// (k, ky, n …) だけを Pending に残す。BackSpace は 1 音ずつ消える。
 /// 英単語の判定は区間ごとに行うので、「きょうは google」のように日本語の後ろの英単語だけが英字になる。
 /// </summary>
-public sealed class CompositionText
+public sealed partial class CompositionText
 {
     // 単位の列。変える操作はすべて UnitList を通り、そのたびに版 (Version) が進む (要件 111: 区間分けの覚えの鍵に使う)。
     private readonly UnitList _units = new();
@@ -1888,7 +1888,7 @@ public sealed class CompositionText
             // コマンドの後ろの n も、打ち終わりで ん に変えず、見えているとおり英字にする (rm n log。要件 139)
             if (final && IsLoneNArgument) return [new CompositionSegment(true, "", "n")];
             var segments = _detector.Segment(units, Pending, PrecedingEnglishFor(units), FollowingEnglish, EffectiveLevel, PrecedingEnglishSentence, KanaInput, final, PrecedingWordStart, PrecedingOpener, CompositionDetector.IsNewlineAfter(PrecedingTail), CompositionDetector.IsNumberAfter(PrecedingTail), CodeApp(), AfterCommand, PrecedingTail, AfterLetter);
-            return NumberedRedirect(units, segments, final) ?? segments;
+            return NumberedRedirect(units, segments, final) ?? BySentence(units, segments, final);
         }
         var result = new List<CompositionSegment>();
         void Add(CompositionSegment segment)
@@ -2671,6 +2671,10 @@ public sealed class CompositionText
         // 今の表示で英字に見えている文字 (きょうは|meeting|です の meeting)。ここは直さない
         // (表示では英単語なのに、確定したら g が が に直されて めえちんがです になっていた)。
         var shownEnglish = EnglishMask();
+        // 文全体で英単語まじりと読んだ並びは、直した文のほうがはっきり自然なときだけ直す (要件 183)。覚え (Segments) を使うと消えていることがあるので、ここで計算し直す
+        SegmentsWithoutCache(final: true);
+        var sentenceRuns = _sentenceRuns.ToList();
+        var englishText = _englishTextRuns.ToList();
         // 1 音確定で見え方を固定した文字 (Google の g を確定したあとの oogle、10 を確定したあとの mm) を含む並びも直さない
         // (知っている語の一部でなくても、見えていたまま確定する。数字はもう確定していて、数字の後ろの単位とは分からないため)。
         var frozenChars = new List<bool>();
@@ -2697,14 +2701,15 @@ public sealed class CompositionText
             var unitAfterNumber = start > 0 && _units[start - 1].Raw is [var digit] && char.IsAsciiDigit(digit) &&
                 UnitWords.Any(u => letters.StartsWith(u, StringComparison.OrdinalIgnoreCase));
             var frozenRun = Enumerable.Range(runOffset, letters.Length).Any(i => i < frozenChars.Count && frozenChars[i]);
-            if (!unitAfterNumber && !frozenRun && letters.All(char.IsAsciiLetterLower) && !_detector.IsKnownEnglishWord(letters) &&
+            if (!unitAfterNumber && !frozenRun && !englishText.Any(r => r.Start < runOffset + letters.Length && r.End > runOffset) && letters.All(char.IsAsciiLetterLower) && !_detector.IsKnownEnglishWord(letters) &&
                 corrector.FirstUnreadable(letters, final: true) is var first and > 0 &&
                 !(runOffset + first < shownEnglish.Count && shownEnglish[runOffset + first]) &&
                 // 数字のすぐ前の短い英字 (kaibunsyo|rta|2026 の rta) は略語。打ち間違いとして直さない
                 !(end < _units.Count && _units[end].Raw is [var after] && char.IsAsciiDigit(after) && first >= letters.Length - 6) &&
                 !(runOffset == 0 && ShownAsEnglishBeforeParticle(letters, first)) &&
                 !ContainsEnglishWord(letters, first) &&
-                corrector.Fix(letters, final: true) is { } fix && !SpoilsName(fix, mark, afterLongVowel: start > 0 && _units[start - 1].Raw == "-", rest: string.Concat(_units.Skip(end).Select(u => u.Raw)) + (atEnd ? "" : Pending) + (mark == '\0' ? "" : mark)))
+                corrector.Fix(letters, final: true) is { } fix &&
+                (!sentenceRuns.Any(r => r.Start < runOffset + letters.Length && r.End > runOffset) || TypoIsNatural(letters, fix.Right)) && !SpoilsName(fix, mark, afterLongVowel: start > 0 && _units[start - 1].Raw == "-", rest: string.Concat(_units.Skip(end).Select(u => u.Raw)) + (atEnd ? "" : Pending) + (mark == '\0' ? "" : mark)))
             {
                 Diagnostics.Log.Decision($"ローマ字の打ち間違いを直しました: {Diagnostics.Log.Text(fix.Wrong)}→{Diagnostics.Log.Text(fix.Right)}");
                 var analysis = _detector.Romaji.AnalyzeFragment(fix.Right);

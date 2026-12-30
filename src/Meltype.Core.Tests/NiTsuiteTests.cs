@@ -38,7 +38,7 @@ internal static class NiTsuiteTests
         {
             ("init", "init"), ("initsuite", "initsuite"), ("unitsuite", "unitsuite"), ("npminit", "npminit"),
             ("kyouhainitshita", "きょうはinitした"), ("kyouhaunitsuru", "きょうはunitする"), ("kyouhaunits", "きょうはunits"), ("kyouhaunitshita", "きょうはunitした"),
-            ("korewoinitsuru", "これをinitする"), ("korewounitsuru", "これをunitする"), ("sorewounitsuika", "それをunitすいか"),
+            ("korewoinitsuru", "これをinitする"), ("korewounitsuru", "これをunitする"), ("sorewounitsuika", "それをうについか") /* 要件 183 で日本語になった (前は それをunitすいか) */,
             ("commitsuru", "commitする"), ("kyouhacommitsuru", "きょうはcommitする"), ("shutshita", "shutした"), ("reflectsareta", "reflectされた"),
         })
             Assert.Equal(expected, Committed(typed), typed);
@@ -48,12 +48,13 @@ internal static class NiTsuiteTests
     public static void KnownLoss_InitAfterKana()
     {
         // 受け入れた損 (要件 040): かなで終わる語 (助詞に限らない。reinit の れ も) に空白なしで続けた init + tsu… (initする・initsuru) は、に + つ と読む。
-        // 期待値は今の出力で、望ましい出力ではない (変更前は れinitする・にほんいinitする など)。
-        // 期待値は今の出力 (望ましい出力ではない)。この挙動が変わったら、要件 040 の「得と損」を見直す
+        // (変更前は れinitする・にほんいinitする など)。
+        // 要件 183 で、文全体では init + する のほうが自然と分かるようになり、reinit のほかは損ではなくなった
+        // (前は きょうはいにつる・ここでいにつる・きょうはいにて・にほんいにつる)。reinitsuru は今も損 (期待値は今の出力)。
         foreach (var (typed, expected) in new[]
         {
-            ("kyouhainitsuru", "きょうはいにつる"), ("kokodeinitsuru", "ここでいにつる"), ("kyouhainits", "きょうはいにて"),
-            ("reinitsuru", "れいにつる"), ("nihonninitsuru", "にほんいにつる"),
+            ("kyouhainitsuru", "きょうはinitする"), ("kokodeinitsuru", "ここでinitする"), ("kyouhainits", "きょうはinits"),
+            ("reinitsuru", "れいにつる"), ("nihonninitsuru", "にほんinitする"),
         })
             Assert.Equal(expected, Committed(typed), typed);
     }
