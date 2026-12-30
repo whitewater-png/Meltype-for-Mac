@@ -175,6 +175,8 @@ public sealed partial class CompositionText
     {
         var word = run.ToLowerInvariant();
         if (IsParticleLike(word) || CompositionDetector.IsJapaneseOriginWord(word)) return false;
+        // 英語の一覧にもあるが、日本語のことがずっと多い語 (New York samui)
+        if (word is "samui" or "itai" or "netai" or "sora" or "dane") return false;
         if (s_frequent.Value.Contains(word)) return isNow || text == 2 || !s_afterNoun.Contains(word);
         if (word.Length < 3) return false;
         // 製品の名前の後ろの まで・でも (Visual Studio Code|made。要件 147) は、語ごとの判定に任せる
@@ -268,7 +270,7 @@ public sealed partial class CompositionText
     private const int Keep = int.MaxValue;
 
     /// <summary>日本語の綴りか打ち間違いのことが多く、日本語の中では英単語にしない語 (jibun|def|totemo = じぶんでとても、obsha = おんしゃ)。</summary>
-    private static readonly System.Collections.Frozen.FrozenSet<string> s_rarelyInJapanese = System.Collections.Frozen.FrozenSet.ToFrozenSet(["def", "obs", "alma", "lagos", "taco", "choco", "poet", "suite", "deno", "sent", "teats", "dome", "bayou"]);
+    private static readonly System.Collections.Frozen.FrozenSet<string> s_rarelyInJapanese = System.Collections.Frozen.FrozenSet.ToFrozenSet(["def", "obs", "alma", "lagos", "taco", "choco", "poet", "suite", "deno", "sent", "teats", "dome", "bayou", "wakatte", "kites", "rend"]);
 
     /// <summary>語ごとの判定の区切りのほうを、重みに関わらず守る形か。</summary>
     /// <param name="open">並びの続きを、これから打つかもしれない。</param>
@@ -328,6 +330,8 @@ public sealed partial class CompositionText
             if (wasJapanese && word.Length == 1 && (piece.Start > 0 || run.AsSpan(1).StartsWith("ch"))) return true;
             // つまる音 (i|tta・a|tta・i|ssho) から、it・at・is を取り出さない
             if (wasJapanese && word.Length == 2 && word[0] is ('a' or 'i' or 'u' or 'e' or 'o') && piece.End < run.Length && word[1] == run[piece.End] && now.All(p => !p.IsEnglish || p.Start >= piece.End || p.End <= piece.Start)) return true;
+            // 自分ので|できる・スマホので|よければ。node なら nodeで|できる と で が付くので、すぐ後ろに動詞が続けば ので
+            if (wasJapanese && piece.Start > 0 && word == "node" && StartsWithVerbAfterDe(run.AsSpan(piece.End)) && now.Any(p => !p.IsEnglish && p.Start <= piece.Start && p.End > piece.End)) return true;
             // もう背 の前に日本語があるとき、mouse にするかは、語ごとの判定 (要件 182) に任せる
             if (wasJapanese && word == "mouse") return true;
             // いんふぉ〜 (infothin|mento)、Tシャツの打ちかけ (t|sha)
@@ -415,6 +419,14 @@ public sealed partial class CompositionText
 
     private static bool StartsWithSuru(ReadOnlySpan<char> text) =>
         text.StartsWith("suru") || text.StartsWith("shit") || text.StartsWith("shima") || text.StartsWith("sita") || text.StartsWith("site") || text.StartsWith("sima") || text.StartsWith("sare");
+
+    /// <summary>「〜ので」のすぐ後ろに続く動詞・形容詞で始まるか (できる・よければ・いい・する・直す・済む)。</summary>
+    private static bool StartsWithVerbAfterDe(ReadOnlySpan<char> text)
+    {
+        foreach (var verb in (string[])["dek", "yoi", "yok", "yor", "ii", "ika", "iki", "iko", "iku", "itt", "naos", "naor", "naot", "kaer", "kaet", "kake", "sum", "sun", "tame", "tuka", "tsuka", "suru", "nar", "nat"])
+            if (text.StartsWith(verb)) return true;
+        return false;
+    }
 
     private static bool IsParticle(ReadOnlySpan<char> text) => text is "no" or "wo" or "ga" or "ha" or "ni" or "de" or "to" or "mo" or "he" or "ya";
 

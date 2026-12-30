@@ -95,7 +95,6 @@ internal sealed unsafe class SentenceLattice
 
     private SentenceLattice(byte* data)
     {
-        if (*(uint*)data != 0x32544C4D) throw new InvalidDataException("lattice.bin");
         var head = (int*)data;
         (_classes, _noun, _number) = (head[1], head[2], head[3]);
         var table = (uint*)(data + 24);
@@ -127,7 +126,20 @@ internal sealed unsafe class SentenceLattice
         if (stream is null) return null;
         var copy = (byte*)NativeMemory.AlignedAlloc((nuint)stream.Length, 16);
         stream.ReadExactly(new Span<byte>(copy, (int)stream.Length));
-        return new SentenceLattice(copy);
+        if (IsWhole(new ReadOnlySpan<byte>(copy, (int)stream.Length))) return new SentenceLattice(copy);
+        NativeMemory.AlignedFree(copy);
+        return null;
+    }
+
+    /// <summary>印と、26 個の組がどれもデータの中に収まっているか。</summary>
+    internal static bool IsWhole(ReadOnlySpan<byte> data)
+    {
+        const int Tables = 26, Head = 24 + Tables * 8;
+        if (data.Length < Head) return false;
+        var head = MemoryMarshal.Cast<byte, uint>(data[..Head]);
+        if (head[0] != 0x32544C4D || head[4] != Tables) return false;
+        for (var i = 6; i < head.Length; i += 2) if (head[i] < Head || (long)head[i] + head[i + 1] > data.Length) return false;
+        return true;
     }
 
     /// <summary>一覧にある英単語か。</summary>

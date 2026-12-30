@@ -5,6 +5,7 @@ konodatawokakuninnsite	このdataをかくにんして	full	要件 183
 sassokucodewokakinaosu	さっそくcodeをかきなおす	full	要件 183
 kokodecachewokesu	ここでcacheをけす	full	要件 183
 senpainocodewoyomu	せんぱいのcodeをよむ	full	要件 183
+clusternonodewoherasu	clusterのnodeをへらす	full	要件 183
 uinodezainwonaosu	uiのでざいんをなおす	full	要件 183
 komakaiuinozurewonaosu	こまかいuiのずれをなおす	full	要件 183
 clusternonodewoherasu	clusterのnodeをへらす	full	要件 183
@@ -45,3 +46,9 @@ tomatotonasuwoitameru	とまととなすをいためる	full	要件 183: 守る
 sumaidearu	すまいである	full	要件 183: 守る
 nemuinodehayakuneru	ねむいのではやくねる	full	要件 183: 守る
 samuinodesotonidenai	さむいのでそとにでない	full	要件 183: 守る
+jibunnnodedekiru	じぶんのでできる	full	要件 183: 守る
+orenodedekita	おれのでできた	full	要件 183: 守る
+sumahonodedekiru	すまほのでできる	full	要件 183: 守る
+muryounodedekimasu	むりょうのでできます	full	要件 183: 守る
+senseinodeyokereba	せんせいのでよければ	full	要件 183: 守る
+futsuunodedekakeru	ふつうのででかける	full	要件 183: 守る

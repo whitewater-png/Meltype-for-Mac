@@ -175,4 +175,18 @@ internal static class SentenceLattice183Tests
                 Assert.Equal(text.Raw, string.Concat(text.Segments(final).Select(s => s.Raw)), typed);
         }
     }
+
+    /// <summary>壊れたデータ (途中で切れた・印が違う) は使わず、語ごとの判定だけにする。</summary>
+    [Test]
+    public static void BrokenData_IsNotUsed()
+    {
+        using var stream = typeof(SentenceLattice).Assembly.GetManifestResourceStream("Meltype.dictionaries.lattice.bin")!;
+        var data = new byte[stream.Length];
+        stream.ReadExactly(data);
+        Assert.Equal(true, SentenceLattice.IsWhole(data), "そのまま");
+        Assert.Equal(false, SentenceLattice.IsWhole(data.AsSpan(0, data.Length - 1)), "1 バイト足りない");
+        Assert.Equal(false, SentenceLattice.IsWhole(data.AsSpan(0, 100)), "頭だけ");
+        data[0] ^= 1;
+        Assert.Equal(false, SentenceLattice.IsWhole(data), "印が違う");
+    }
 }
