@@ -16,7 +16,7 @@ public struct ZenzaiStatus: Equatable {
         case ready
         /// 取得できなかった・検査に通らなかった。error に理由。設定は OFF に戻してある。
         case failed
-        /// 動いたが、1 キーの変換が遅いので、この IME のプロセスだけ OFF にしている (IME を起動し直すまで)。
+        /// 動いたが、1 キーの変換が遅いので、しばらく休ませている (時間がたつか、入力メニューから戻る。要件 164)。
         case slow
         /// 検査は通ったが、モデルを読み込めなかったので、この IME のプロセスだけ OFF にしている (IME を起動し直すまで)。
         case loadFailed
@@ -80,7 +80,7 @@ public struct ZenzaiStatus: Equatable {
         case .failed:
             return "失敗: \(error ?? "理由は分かりません")"
         case .slow:
-            return "変換が遅いため一時的に OFF (Meltype を起動し直すと戻ります)"
+            return "変換が遅いため休止中 (しばらくすると自動で戻ります。入力メニューからすぐ戻すこともできます)"
         case .loadFailed:
             return "モデルを読み込めなかったため一時的に OFF (Meltype を起動し直すと戻ります)"
         }

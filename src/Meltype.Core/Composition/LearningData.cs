@@ -80,6 +80,17 @@ public static class LearningData
     }
 
     /// <summary>
+    /// 少し待ってまとめている学習データの保存 (要件 166) を、今すべて書く。入力欄を離れるときと、IME が終わるときに呼ぶ。
+    /// 書くものが無ければファイルに触らない。どのスレッドからでも呼べる。
+    /// </summary>
+    public static void Flush()
+    {
+        ConversionHistory.FlushShared();
+        DictionarySuggestions.FlushShared();
+        TranslationHistory.FlushShared();
+    }
+
+    /// <summary>
     /// 既定の保存場所 (<see cref="AppPaths"/>) の学習データをすべて消す。入力欄のセッションがなくても呼べる
     /// (共有インスタンスはパスごとにプロセス内で 1 つなので、ここで取り直しても同じものが消える)。成功したら true。
     /// </summary>

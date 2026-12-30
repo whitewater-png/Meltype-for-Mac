@@ -42,7 +42,9 @@ node tools/check-dictionaries.mjs
 node tools/check-terms.mjs
 python3 tools/test_update_cask.py
 python3 tools/test_upstream_watch.py
+python3 tools/test_upstream_words.py
 python3 tools/test_kanji_bench.py
+python3 tools/test_bench_compare.py
 python3 tools/test_llm_rerank_eval.py
 python3 tools/test_llm_correct_eval.py
 ```

@@ -109,6 +109,9 @@ public sealed class RomajiDetector
     private static readonly Dictionary<string, string> SpellingToKana = BuildSpellingMap(Table);
     private static readonly Dictionary<string, string> CompositionSpellingToKana = BuildSpellingMap([.. Table, .. CompositionTable]);
     private static readonly HashSet<string> CompositionPartials = BuildPartials(CompositionSpellingToKana);
+    /// <summary>変換ボックスで読む綴りと、その打ちかけ (<see cref="SentenceRomaji"/> が使う)。</summary>
+    internal static Dictionary<string, string> CompositionSpellings => CompositionSpellingToKana;
+    internal static HashSet<string> CompositionBeginnings => CompositionPartials;
     private static readonly Dictionary<string, string[]> KanaToSpellings = Table.ToDictionary(e => e.Kana, e => e.Spellings);
     private static readonly HashSet<string> PartialSpellings = BuildPartials(SpellingToKana);
 

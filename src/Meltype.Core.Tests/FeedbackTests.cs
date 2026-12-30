@@ -85,7 +85,7 @@ internal static class FeedbackTests
                 ("a.b.c", "あ。b。c"), ("x.y.z", "x。y。z"), ("Mr.Tanaka", "Mr。Tanaka"), ("Meltype.dll", "Meltype.dll"),
                 // 辞書に入れなかった綴り (ariana = アリアナ、iann = イアン) と、辞書の語の頭になる日本語の語は、今までどおり
                 ("ariana", "ありあな"), ("iann", "いあん"), ("kyouhaarianawo", "きょうはありあなを"), ("aria", "ありあ"), ("ariawase", "ありあわせ"),
-                ("chai", "ちゃい"), ("chain", "ちゃいん"), ("chairo", "ちゃいろ"), ("kyouhaiannwo", "きょうはいあんを"),
+                ("chai", "ちゃい"), ("chain", "chain") /* 要件 176 で英語になった */, ("chairo", "ちゃいろ"), ("kyouhaiannwo", "きょうはいあんを"),
             })
             {
                 var k = new CompositionTests.Keyboard();
@@ -228,7 +228,7 @@ internal static class FeedbackTests
                 ("chekkuauto", "ちぇっくあうと"), ("shattoauto", "しゃっとあうと"), ("aidea", "あいであ"), ("mini", "みに"), ("auto", "あうと"),
                 ("umanushi", "うまぬし"), ("gemu", "げむ"), ("geta", "げた"), ("jamu", "じゃむ"), ("kodomo", "こども"), ("imagawa", "いまがわ"),
                 // 辞書に入れなかった AI の名前は、今までの答えのまま (既知の限界)
-                ("minimax", "みにmax"), ("nemotron", "ねもちろん"), ("aider", "あいで"), ("autogen", "あうとげん"), ("manus", "まぬs"),
+                ("minimax", "minimax") /* 要件 183 で英字になり、限界ではなくなった (前は みにmax) */, ("nemotron", "ねもちろん"), ("aider", "あいで"), ("autogen", "あうとげん"), ("manus", "まぬs"),
                 // codegemma (code + gemma): 要件 038 で code を english-readable.txt に入れたので、全体が英字になる (以前は こでgemma)
                 ("codegemma", "codegemma"),
             })
@@ -853,7 +853,7 @@ internal static class LanguageLearningTests
                 // summary.json (2026-10-05): 音の途中から始まる英単語 (kara|na|l の anal、da|me|x の amex) で小書き文字が崩れていた
                 ("yakaranala", "やからなぁ"), ("damexe", "だめぇ"), ("hotelya", "hotelや"),
                 // 本家 #104 (P45-5): 英単語 (moral) の最後の l + tu が っ にならなかった。英単語 + つ (hotel|tukau) は今までどおり
-                ("moraltute", "もらって"), ("hoteltukau", "hotelつかう"), ("hoteltsukau", "hotelつかう"), ("mailtukau", "mailつかう"), ("realtukau", "realつかう"), ("tooltukau", "toolつかう"), ("sukilltute", "すkillつて"), ("Moraltute", "Moralつて"),
+                ("moraltute", "もらって"), ("hoteltukau", "hotelつかう"), ("hoteltsukau", "hotelつかう"), ("mailtukau", "mailつかう"), ("realtukau", "realつかう"), ("tooltukau", "toolつかう"), ("sukilltute", "すきっって") /* 要件 183 で日本語になった (前は すkillつて。意味の無い綴り) */, ("Moraltute", "Moralつて"),
                 // 笑いの w (文末の w が消えていた、ww が っw になっていた)。英単語の最後の w はそのまま
                 ("kiyagattaw", "きやがったw"), ("daneww", "だねww"), ("toottawwwww", "とおったwwwww"), ("wwww", "wwww"), ("kitaww!", "きたww！"), ("new", "new"), ("aww", "aww"),
                 // 読めない略語の最後の c + は・や (vrc|ya が vr|ちゃ になっていた)。読める語 (まち) と大文字の略語の後ろ (EDちゃう) は分けない
@@ -904,7 +904,9 @@ internal static class LanguageLearningTests
                 ("sounitsuite", "そうについて"), ("hontounitsukareta", "ほんとうにつかれた"), ("kaijounitsukuto", "かいじょうにつくと"),
                 ("kyouhacommitsuru", "きょうはcommitする"), ("editsuru", "editする"), ("unitsuite", "unitsuite"), ("unitsuushin", "unitすうしん"), ("unit test", "unit test"),
                 // 助詞の を の後ろの u は伸ばす音ではない (これをunsetする。査読の指摘)
-                ("korewounsetsuru", "これをunsetする"), ("sorewounitsuika", "それをunitすいか"),
+                ("korewounsetsuru", "これをunsetする"),
+                // 要件 183 で 〜についか と読むようになった (前は それをunitすいか)
+                ("sorewounitsuika", "それをうについか"),
             })
             {
                 var k = new CompositionTests.Keyboard();
@@ -1128,7 +1130,7 @@ internal static class RomajiTypoTests
         // z・q は a の隣のキー (s・d・k・r なども母音の隣)。前が 1 音だけでは打ち間違いの根拠が無い (略語・変数名・ファイル名かもしれない) ので消さない。
         foreach (var (typed, expected) in new[]
         {
-            ("baz", "ばz"), ("kaz", "かz"), ("saz", "さz"), ("taz", "たz"), ("haz", "はz"), ("baq", "ばq"), ("kaq", "かq"),
+            ("baz", "baz") /* 要件 183 で英字の語になった (前は ばz) */, ("kaz", "かz"), ("saz", "さz"), ("taz", "たz"), ("haz", "はz"), ("baq", "ばq"), ("kaq", "かq"),
             ("bas", "ばs"), ("kas", "かs"), ("aq", "あq"), ("foo_bar_baz", "foo_bar_baz"), ("foo_bar_baq", "foo_bar_baq"), ("kanz", "かんz"),
         })
         {
@@ -1152,7 +1154,7 @@ internal static class RomajiTypoTests
         {
             foreach (var (typed, expected) in new[]
             {
-                ("jazz", "jazz"), ("quiz", "quiz"), ("pizza", "pizza"), ("buzz", "buzz"), ("fizz", "fizz"), ("qr", "qr"), ("xz", "xz"), ("zzz", "っっz"),
+                ("jazz", "jazz"), ("quiz", "quiz"), ("pizza", "pizza"), ("buzz", "buzz"), ("fizz", "fizz"), ("qr", "qr"), ("xz", "xz"), ("zzz", "zzz") /* 要件 183 で英字になった (前は っっz) */,
                 ("qa", "qあ"), ("kazu", "かず"), ("bax", "ばx"), ("bak", "ばk"), ("bab", "ばb"),
                 // 前が 2 音以上の打ち間違いは今までどおり直す (余計な 1 文字・隣のキー・z の打ち間違い)
                 ("yorosikuy", "よろしく"), ("desuh", "です"), ("desuy", "です"), ("arigatpu", "ありがとう"), ("onegaishimsu", "おねがいします"),
@@ -1170,7 +1172,7 @@ internal static class RomajiTypoTests
             var off = new CompositionTests.Keyboard();
             off.CorrectTypos = false;
             off.Type("baz\n");
-            Assert.Equal("ばz", off.Host.Document);
+            Assert.Equal("baz", off.Host.Document); // 要件 183 で英字の語になった (前は ばz)
         }
         finally
         {
@@ -1183,7 +1185,7 @@ internal static class RomajiTypoTests
     {
         // Q1 の補足 (査読 R5): Space・記号の直前の確定も同じ FixTypos を通る。baz? や def baz(): でも z を消さない。
         // 既知の限界: 前が 2 音以上で、最後が 1 文字の付属語 (ば・は・た) で終わるものは、z・q が今も消える
-        // (foobaz → ふぉおば、kyouhaz → きょうは)。直すと tabetaz → たべた のような本物の打ち間違いの補正も失われるので、直していない。
+        // (foobaz → fooば、kyouhaz → きょうは)。直すと tabetaz → たべた のような本物の打ち間違いの補正も失われるので、直していない。
         // 将来この限界を塞ぐ・広げるときに赤になるよう、現在の答えを固定する
         var savedChecker = CompositionTests.Detector.SpellChecker;
         CompositionTests.Detector.SpellChecker = Detection.BuiltInWordChecker.Shared;
@@ -1191,8 +1193,9 @@ internal static class RomajiTypoTests
         {
             foreach (var (typed, expected) in new[]
             {
-                ("baz?", "ばz？"), ("def baz():", "def ばz():"),
-                ("foobaz", "ふぉおば"), ("kyouhaz", "きょうは"), ("tabetaz", "たべた"),
+                // 要件 183 で baz は英字になった (前は ばz？・def ばz():)。foobaz は foo が英字になっただけで、z が消える限界は同じ (前は ふぉおば)
+                ("baz?", "baz？"), ("def baz():", "def baz():"),
+                ("foobaz", "fooば"), ("kyouhaz", "きょうは"), ("tabetaz", "たべた"),
             })
             {
                 var k = new CompositionTests.Keyboard();
@@ -1809,12 +1812,12 @@ internal static class RomajiTypoTests
                 ("wasuretaindesu", "わすれたいんです"), ("wakaretaindesu", "わかれたいんです"), ("ogottendesu", "おごってんです"), ("nigottendayo", "にごってんだよ"),
                 // 査読 R7/R8 で見つかった型: 訓令式 (tu/si)・れ+あそん・すれば・れ+ふせ。tube・basin・reason・ensure・refuse・devin を外したので日本語のまま
                 ("betubetu", "べつべつ"), ("motubeki", "もつべき"), ("nakerebasinpai", "なければしんぱい"), ("koreasonde", "これあそんで"), ("ouensureba", "おうえんすれば"), ("korefusegu", "これふせぐ"), ("oreasondekuru", "おれあそんでくる"),
-                // ちゃん付けの名前+げ…: change を入れないので日本語のまま (change 自体は ちゃんげ のまま = 本家 #411 は直さない判断)
-                ("yuuchangenki", "ゆうちゃんげんき"), ("hanakochangeki", "はなこちゃんげき"), ("korehachangeshitehoshii", "これはちゃんげしてほしい"),
+                // ちゃん付けの名前+げ…: change を入れないので日本語のまま。change 自体は、要件 183 で文の中では英字になった (前は これはちゃんげしてほしい)
+                ("yuuchangenki", "ゆうちゃんげんき"), ("hanakochangeki", "はなこちゃんげき"), ("korehachangeshitehoshii", "これはchangeしてほしい"),
                 ("tomatowotabeta", "とまとをたべた"), ("korehamakeshitehoshii", "これはまけしてほしい"), ("nikkoutetsuduki", "にっこうてつづき"),
-                // 限界 (入れていない語): 今までの答えのまま
-                ("korehacodewokaku", "これはこでをかく"), ("korehasidegaii", "これはしでがいい"), ("korehawhitedayo", "これはうぃてだよ"), ("korehanotewotoru", "これはのてをとる"),
-                ("korehaimagewokesu", "これはいまげをけす"), ("korehaideawodasu", "これはいであをだす"),
+                // 限界 (入れていない語): 今までの答えのまま。code と image は、要件 183 で英字になり限界ではなくなった (前は これはこでをかく・これはいまげをけす)
+                ("korehacodewokaku", "これはcodeをかく"), ("korehasidegaii", "これはしでがいい"), ("korehawhitedayo", "これはwhiteだよ") /* 要件 176 で入れた */, ("korehanotewotoru", "これはのてをとる"),
+                ("korehaimagewokesu", "これはimageをけす"), ("korehaideawodasu", "これはいであをだす"),
             })
             {
                 var k = new CompositionTests.Keyboard();
@@ -1922,7 +1925,7 @@ internal static class RomajiTypoTests
             ("SuperRossini", "SuperRossini"), ("SunGizmo", "SunGizmo"), ("GoPinto", "GoPinto"),
             ("UserGuide", "UserGuide"), ("StyleGuide", "StyleGuide"), ("JsonDecode", "JsonDecode"), ("TokyoKyoto", "TokyoKyoto"), ("FromToronto", "FromToronto"),
             ("GrandPiano", "GrandPiano"), ("SuperDomino", "SuperDomino"), ("BigTomato", "BigTomato"), ("TokyoYamaha", "TokyoYamaha"),
-            ("IsaacNewtonno", "IsaacNewtonno"), ("AlexanderHamiltonno", "AlexanderHamiltonno"),
+            ("IsaacNewtonno", "IsaacNewtonの") /* 要件 183 で の を分けるようになった (前は IsaacNewtonno) */, ("AlexanderHamiltonno", "AlexanderHamiltonno"),
             // 既存の区切り (知っている語 + 助詞) は変えない
             ("BigBangtoha", "BigBangとは"), ("BigBangtoiudouga", "BigBangというどうが"), ("GeorgeWashingtonga", "GeorgeWashingtonが"),
         })
@@ -1938,7 +1941,7 @@ internal static class RomajiTypoTests
     {
         // 本家 c6b281e (#69): v を含むスペルチェッカーの 5 文字以上の英単語は、ゔぃ と読める綴りでも英語 (いんviteしました になっていた)。
         // 本家のままだと de|vote (= devote) も 1 語の英語になり、githubdevote が githubでvote でなく githubdevote になる。
-        // 助詞 + 英単語 とも読める語は今までどおり (devotewo = でゔぉてを も変わらない。既知の限界として固定する)。
+        // 助詞 + 英単語 とも読める語は、英語の後ろでは今までどおり。入力の先頭の devotewo は、要件 180 で devoteを になった。
         var savedChecker = CompositionTests.Detector.SpellChecker;
         CompositionTests.Detector.SpellChecker = Detection.BuiltInWordChecker.Shared;
         try
@@ -1947,7 +1950,7 @@ internal static class RomajiTypoTests
             {
                 ("inviteshimashita", "inviteしました"), ("invitewookutta", "inviteをおくった"), ("kyouhainvite", "きょうはinvite"), ("invitewo", "inviteを"),
                 ("githubdevote", "githubでvote"), ("slackdevote", "slackでvote"), ("kyoudevote", "きょうでvote"),
-                ("devotewo", "でゔぉてを"), ("githubdevise", "githubでゔぃせ"), ("kyouhanovice", "きょうはのゔぃせ"),
+                ("devotewo", "devoteを"), ("githubdevise", "githubdevise"), ("kyouhanovice", "きょうはnovice"), // 要件 183 で devise・novice が英字になった (前は githubでゔぃせ・きょうはのゔぃせ)
                 ("vanpaia", "ゔぁんぱいあ"),
             })
             {
@@ -1983,8 +1986,8 @@ internal static class RomajiTypoTests
             {
                 ("deriveyadevote", "deriveやでvote"), ("githubdevote", "githubでvote"), ("derivewo", "deriveを"), ("derive", "derive"),
                 ("inviteshimashita", "inviteしました"),
-                // 既知の限界 (KNOWN_LIMITS): 助詞 + 同梱の英単語とも読める語は、続けて打つと日本語側
-                ("devotewo", "でゔぉてを"), ("devisewo", "でゔぃせを"),
+                // 助詞 + 同梱の英単語とも読める語も、入力の先頭で助詞が続くなら英語 (要件 180)
+                ("devotewo", "devoteを"), ("devisewo", "deviseを"),
             })
             {
                 var k = new CompositionTests.Keyboard();
@@ -2026,8 +2029,10 @@ internal static class RomajiTypoTests
                 ("kyouhaderive", "きょうはderive"), ("konoderive", "このderive"), ("kyouhadelivery", "きょうはdelivery"),
                 ("kyounotopics", "きょうのtopics"), ("kyouhamoments", "きょうはmoments"),
                 // 今までどおり分ける: 同梱の表の語 (user・vice・vote) が残りになる 助詞 + 英単語
-                ("dochiramouserga", "どちらもuserが"), ("kyouhanovice", "きょうはのゔぃせ"), ("githubdevote", "githubでvote"),
+                ("dochiramouserga", "どちらもuserが"), ("githubdevote", "githubでvote"),
                 ("derive", "derive"), ("derivewo", "deriveを"),
+                // 要件 183 で novice が英字になった (前は きょうはのゔぃせ)
+                ("kyouhanovice", "きょうはnovice"),
                 // 残り (vised・mads・shes) が同梱の表の語でもスペルチェッカーが語と言わないなら、K82 の前と同じく分けない。
                 // 守りを「同梱の表の語なら分ける」と広げると、きょうはでゔぃsed・きょうはのまds・きょうははしぇあを になっていた
                 ("kyouhadevised", "きょうはdevised"), ("konodevised", "このdevised"), ("kyouhanomads", "きょうはnomads"),
@@ -2075,10 +2080,11 @@ internal static class RomajiTypoTests
                 ("sometealcoholic", "そめてalcoholic"),
                 // 今までどおり: 長い語が助詞 1 つより後ろの英字まで続くなら、同梱の一覧に無い語でも長い語を取る (hiring ではなく ringtone)
                 ("hiringtone", "ひringtone"), ("kyouharingtone", "きょうはringtone"), ("dealpine", "でalpine"),
-                // 今までどおり: 長い語が同梱の一覧の語 (until|de の tilde、ultra|de の trade) なら捨てる (変更前と同じ答えを固定しているだけ。どちらも外れで、正しい答えではない)
-                ("untilde", "うんtilde"), ("kyouhaultrade", "きょうはうltrade"),
+                // 長い語が同梱の一覧の語 (until|de の tilde、ultra|de の trade) のとき。untilde は要件 183 で直った (前は うんtilde)。kyouhaultrade は要件 183 で う が u になっただけで、今も外れ (前は きょうはうltrade)
+                ("untilde", "untilで"), ("kyouhaultrade", "きょうはultrade"),
                 // 今までどおり: 見つけた区間 (zover) が同梱の一覧の語でないときの答え (この 2 件は他の条件でも同じ答えになり、条件 B(X) だけを守るテストにはなっていない)
-                ("zoverde", "zoverde"), ("zoverdesu", "ぞゔぇです"),
+                // 要件 183 で で・です を分けるようになった (前は zoverde・ぞゔぇです)
+                ("zoverde", "zoverで"), ("zoverdesu", "zoverです"),
             })
             {
                 var k = new CompositionTests.Keyboard();
@@ -2182,7 +2188,8 @@ internal static class RomajiTypoTests
                 // 今までどおり: 母音 1 つの単位からの語でも、同梱の一覧の語 (idol) なら l を英字に残す
                 ("kyouidol", "きょうidol"),
                 // 今までどおり: 記号の後ろ (英字の並びの頭) から始まる語は、スペルチェッカーでも見る (変更前と同じ答えを固定しているだけ。外れで、正しい答えではない)
-                ("kyou,umolike", "きょう、umolいけ"),
+                // 要件 183 で直った (前は きょう、umolいけ)
+                ("kyou,umolike", "きょう、うもlike"),
             })
             {
                 var k = new CompositionTests.Keyboard();

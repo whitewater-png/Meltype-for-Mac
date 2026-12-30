@@ -293,7 +293,8 @@ internal static class AzikSymbolKeyTests
     public static void C1_HastKt_FixDoesNotTouchOffOrEnglish()
     {
         // 表 OFF・表なしは従来のまま (hast が語なら きょうhastkt のまま)。hast 単独・英文・知っている英単語も表 ON で変わらない。
-        string[] probes = { "hast", "hast the", "kyouhast", "hastkt", "string", "ring", "apple", "stop", "last", "must", "stereo", "hastily", "hasten", "I hast not", "stkt", "kyouhastktdesu" };
+        // kyouhast は、要件 183 で OFF が きょうはst になった (前は きょうhast)。表の綴り (st) を含む並びは、表 ON では文全体の判定をせず前のままなので、比べる例から外した。
+        string[] probes = { "hast", "hast the", "hastkt", "string", "ring", "apple", "stop", "last", "must", "stereo", "hastily", "hasten", "I hast not", "stkt", "kyouhastktdesu" };
         WithMacLike(() =>
         {
             var off = probes.Select(w => WithOff(() => Run(w + "\n"))).ToArray();

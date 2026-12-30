@@ -239,6 +239,9 @@ internal static class CompositionTests
         /// <summary>かな + w を笑いにするか (CompositionOptions.LaughterAfterKana)。既定は OFF。</summary>
         public bool LaughterAfterKana { get; set; }
 
+        /// <summary>すべて小文字で打った英語の固有名詞を正しい大文字・小文字に自動で整えるか (CompositionOptions.ProperNounAutoCase)。既定は OFF。</summary>
+        public bool ProperNounAutoCase { get; set; }
+
         /// <summary>クリップボードの文字を候補に出すか (CompositionOptions.ClipboardCandidates)。既定は OFF。</summary>
         public bool ClipboardCandidates { get; set; }
 
@@ -333,6 +336,7 @@ internal static class CompositionTests
                 SpaceAroundEnglish = () => SpaceAroundEnglish,
                 EnterCommitsAsShown = () => EnterCommitsAsShown,
                 AlphanumericKeyStartsAsTyped = () => AlphanumericKeyStartsAsTyped,
+                ProperNounAutoCase = () => ProperNounAutoCase,
                 Punctuation = () => Punctuation,
                 FullWidthSymbols = () => FullWidthSymbols,
                 SymbolWidth = () => SymbolWidth,
@@ -470,7 +474,8 @@ internal static class CompositionTests
             // 後ろが英単語でなければ、今までどおり日本語 (守り)
             ["sushigatabetai"] = "すしがたべたい",
             ["linewookuru"] = "lineをおくる",
-            ["apino"] = "あぴの",
+            // 要件 183 で api が英字になった (前は あぴの)
+            ["apino"] = "apiの",
         };
         foreach (var (typed, expected) in cases)
         {
@@ -504,15 +509,17 @@ internal static class CompositionTests
             ["takenoset"] = "たけのset",
             ["namenoset"] = "なめのset",
             ["agonoset"] = "あごのset",
-            ["menunoupdate"] = "めぬのupdate",
-            // の 以外の助詞は、今回は変えない (要件は の だけ)
+            // menu は、要件 180 で入力の先頭の 語 + 助詞 が英語になった
+            ["menunoupdate"] = "menuのupdate",
+            // の 以外の助詞。要件 183 で api + から・と も英字になった (前は あぴからerror・あぴとerror)
             ["apiwaerror"] = "あぴわerror",
-            ["apikaraerror"] = "あぴからerror",
-            ["apitoerror"] = "あぴとerror",
-            // の の後ろがかなになる語なら、前も今までどおり
-            ["apinone"] = "あぴのね",
-            ["animenohero"] = "あにめのへろ",
-            ["ninjanogame"] = "にんじゃのがめ",
+            ["apikaraerror"] = "apiからerror",
+            ["apitoerror"] = "apiとerror",
+            // の の後ろがかなになる語。api と hero は、要件 183 で英字になった (前は あぴのね・あにめのへろ)
+            ["apinone"] = "apiのね",
+            ["animenohero"] = "あにめのhero",
+            // 要件 184 で、game も日本語の中で英単語と読みやすくした (前は にんじゃのがめ)
+            ["ninjanogame"] = "にんじゃのgame",
             ["tokyonotime"] = "ときょのちめ",
         };
         // 打って Enter した結果 (eval/cases と同じ。set の t は Enter で英字に残る)
@@ -866,7 +873,7 @@ internal static class CompositionTests
         {
             ("zhang", "zhang"), ("Zhang", "Zhang"), ("zlib", "zlib"), ("Zlatan", "Zlatan"), ("zkSync", "zkSync"), ("Zhou", "Zhou"), ("ZK", "ZK"),
             ("kyouhazlibwotsukau", "きょうはzlibをつかう"), ("kyouhazhang", "きょうはzhang"),
-            ("(zlib)", "(zlib)"), ("\"zkp\"", "”zkp”"), ("foo.zlib", "ふぉお。zlib"),
+            ("(zlib)", "(zlib)"), ("\"zkp\"", "\"zkp\"") /* 要件 183 で zkp が英字の語になり、引用符も半角になった (前は ”zkp”) */, ("foo.zlib", "ふぉお。zlib"),
             ("buzzkill", "buzzkill"), ("bzl", "bzl"), ("quizlet", "quizlet"), ("wizkid", "wizkid"),
             ("mizjwonomu", "みずをのむ"), ("mazjnoke", "まずのけ"), ("hazkimeru", "はじめる"), ("kozlsite", "こぞして"),
         })
@@ -1077,7 +1084,7 @@ internal static class CompositionTests
             ("mainichi", "まいにち"), ("mainasu", "まいなす"), ("maina-", "まいなー"), ("mainen", "まいねん"),
             // 日本語のすぐ後ろの まいん は日本語 (うまいんです・あまいんだよ・くまいんだ)。まいんち (毎日)、remaindo (リマインド) も日本語
             ("umaindesu", "うまいんです"), ("amaindayo", "あまいんだよ"), ("semainjanai", "せまいんじゃない"), ("kumainda", "くまいんだ"),
-            ("mainchi", "まいんち"), ("remaindo", "れまいんど"), ("korehadomainde", "これはどまいんで"),
+            ("mainchi", "まいんち"), ("remaindo", "れまいんど"), ("korehadomainde", "これはdomainで") /* 要件 183 で domain が英字になった (前は これはどまいんで) */,
             // 同じ一覧の、n で終わる語 + n で始まる助詞 (lesson + ni)
             ("lessonnituite", "lessonについて"),
         })
@@ -2000,8 +2007,10 @@ internal static class CompositionTests
     {
         var property = typeof(Settings).GetProperty(nameof(Settings.TypeDigitsAfterConversion))!;
         var description = property.GetCustomAttribute<DescriptionAttribute>()!.Description;
-        foreach (var example in new[] { "図1", "表3", "zu", "hyou" })
+        foreach (var example in new[] { "表3", "hyou" })
             Assert.True(description.Contains(example), $"説明に「{example}」の例がある");
+        // zu の 1 番目の候補は ず で、読み 1 文字の語は覚えないので、製品では 図1 にならない (2026-12-29 の実機)
+        Assert.True(!description.Contains("図1"), "製品でそのとおりにならない例を書かない");
         Assert.True(description.Contains("↓"), "ON のあとの選び方 (↓/Space で動かしてから) を書く");
     }
 
@@ -2050,7 +2059,9 @@ internal static class CompositionTests
         {
             ("Tel:", "Tel:"), ("Fax:", "Fax:"), ("Tex:", "Tex:"), ("Tel: 03-1234-5678 desu", "Tel: 03-1234-5678 です"),
             // 最後まで読める語・句読点は今までどおり日本語
-            ("Kyou:", "きょう:"), ("Tel,", "てl、"),
+            ("Kyou:", "きょう:"),
+            // 要件 183 で , の前の Tel も英字になった (前は てl、)
+            ("Tel,", "Tel、"),
         })
         {
             var k = new Keyboard();

@@ -1,0 +1,37 @@
+# Meltype 英文でよく使う英単語 (多い順)
+# 英文の中の語のコストを、この順番から決める (n 番目の語が出る割合は、およそ 1/10n)。辞書に組み込むので、直したら辞書を作り直す。
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Meltype Contributors
+the to of and a in is i you it that for on with this be are not have as was but at by from or if we can your an will they all my do so what
+one just he me out no up get like about more would when some there their has how time now who his her which than them then its our been were
+she him had could should other into only also any make want need know use see new it's i'm don't way think good here go because work very
+take over most even after first well too back these those where why right did much people us come before down off let that's you're may
+please still am really does same say many something look going through thanks every again few own another find while give help being between
+might since such each always both must never until using used without around yes sure lot things thing day best long last great better thank
+sorry next part put try got said set read run add show start open file code problem question love feel call today everything anything
+nothing end place home life year world man can't didn't doesn't i'll i've let's isn't won't there's what's he's we're they're page name data
+user line number change check two three hello hi point works working made done able ask tell keep move play turn seem leave mean talk
+believe hold bring happen write provide sit stand lose pay meet include continue learn understand watch follow stop create speak allow grow
+walk win offer remember consider appear buy wait serve die send expect build stay fall cut reach kill remain school state family student
+group country hand case week company system program night room mother area money story fact month book eye job word business issue side kind
+head house service friend father power hour game often law car city community president team minute idea body information ago lead social
+whether later already once small large big old high different little important public bad early young certain free full real nice happy hard
+easy ready possible available true false error test text list value type key image link click select button window message version update
+install download delete copy save load close press enter below above per via instead maybe enough almost though although however against
+during under within across behind together tomorrow yesterday morning everyone someone anyone else soon far away yet ever quite rather
+probably actually
+site water live hear begin eat sleep drive study teach forget receive report spend break listen bit guy men woman women girl boy kid kids
+child children friends brother sister wife husband baby dog cat food door table phone computer internet web website email mail post search
+video music movie song picture photo news words reason problems questions answer example info detail details lists item items town street
+road office store shop hotel station bus train bike flight trip afternoon evening tonight monday tuesday wednesday thursday friday
+saturday sunday months weeks days hours minutes second seconds late twice half low short simple fine cool wrong sad busy tired hot cold
+warm black white red blue green yellow four five six seven eight nine ten hundred thousand million percent price cost sale order card bank
+note notes title date size color project issues errors fix bug tests path folder files command default setting settings option options
+screen mode keys values function method class object string column row field form input output result results request response server
+client host port network device app apps software hardware windows process memory disk database query index api token password account
+login profile private access control support release branch commit commits push pull merge review pages comment comments feature features
+changes changed added removed fixed updated required allowed expected current previous following total maximum minimum document documents
+section chapter figure map level rate amount average rest parts top bottom left middle inside outside front face eyes hair heart voice
+light sound air fire sun moon sky sea tree flower rain snow wind summer winter spring party games sport ball player winner join visit
+enjoy hope wish care worry mind matter sense chance luck plan plans goal deal choice rule rules human history language english japanese
+japan american america china europe tokyo market design art style model machine energy space earth star

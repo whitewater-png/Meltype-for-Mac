@@ -215,7 +215,7 @@ public sealed class Settings
     public bool ContinueAfterConversion { get; set; }
 
     [Category("1. 全般"), DisplayName("変換直後の数字は入力として打つ"),
-     Description("Space や Tab で変換した直後に打った数字を、候補の番号ではなく、そのまま数字として入力します。例: zu Space 1 → 図1、hyou Space 3 → 表3、hyou Space 10 → 表10、denwa wa 03-1234-5678。OFF のときは、変換した直後から数字キーで候補を選びます (Space の直後の 2 で 2 番の候補)。ON にすると、Space の直後の数字では候補を選べなくなります。候補を動かした後 (↓・もう一度 Space・PageDown・← →) は、今までどおり数字キーで候補を選んで確定できます。")]
+     Description("Space や Tab で変換した直後に打った数字を、候補の番号ではなく、そのまま数字として入力します。例: hyou Space 3 → 表3、hyou Space 10 → 表10、denwa wa 03-1234-5678。OFF のときは、変換した直後から数字キーで候補を選びます (Space の直後の 2 で 2 番の候補)。ON にすると、Space の直後の数字では候補を選べなくなります。候補を動かした後 (↓・もう一度 Space・PageDown・← →) と、確定した文字の再変換 (選んで Shift+Space、確定直後の F6) では、数字キーで候補を選んで確定できます。")]
     public bool TypeDigitsAfterConversion { get; set; }
 
     [Category("1. 全般"), DisplayName("Shift+Enter で確定して改行"),
@@ -248,6 +248,15 @@ public sealed class Settings
     [Browsable(false)]
     public bool TabGridCandidates { get; set; }
 
+    /// <summary>
+    /// 試作 (要件 168): Mac のコードエディター (ターミナルを除く) の日本語入力で、コードの行では英字をそのままアプリに渡し、コメント・文字列の中だけ日本語にするか。
+    /// 既定は OFF。画面には出さない (config.json に書いて試す。効くかどうかが、エディターがキャレットの前の文字を返すかで決まり、実機で確かめきれていないため)。
+    /// </summary>
+    [Category("1. 全般"), DisplayName("コードの行では英字のままにする (試作)"),
+     Description("コードエディターの日本語入力で、コードの行では英字のまま打ち、コメントや文字列の中だけ日本語にします。")]
+    [Browsable(false)]
+    public bool CodeLineContext { get; set; }
+
     [Category("1. 全般"), DisplayName("確定した直後の語を Ctrl+' / Ctrl+J で直す"),
      Description("確定した直後の語を Ctrl+' で英字に、Ctrl+J でかなに直します (F10 / F6 と同じ)。ターミナルの Ctrl+J (改行) と重なるので既定は OFF。現在は Mac 版だけで動きます。")]
     public bool ToggleLastWordCtrlKeys { get; set; }
@@ -279,6 +288,10 @@ public sealed class Settings
     [Category("1. 全般"), DisplayName("かな + w を笑い (ねw・さw) にする"),
      Description("ね・さ などの 1 文字のかなの後ろの w を、英単語 (new・saw) にせず笑いの w にします (なるほどnew → なるほどねw)。英単語の new や saw を打つ人は OFF のままにしてください。")]
     public bool LaughterAfterKana { get; set; }
+
+    [Category("1. 全般"), DisplayName("固有名詞の大文字を自動で整える"),
+     Description("すべて小文字で打った英語の固有名詞 (iphone・github・macos など、2 文字目以降に大文字を含む語) を、正しい大文字・小文字の形 (iPhone・GitHub・macOS) に自動で整えます。自分で大文字を混ぜて打った語、ドメイン・識別子の一部 (github.com)、引用符やバッククォートの中、URL やパスは変えません。F9 / F10 で英字にしたときは打ったままが優先されます。既定は OFF です。")]
+    public bool ProperNounAutoCase { get; set; }
 
     [Category("1. 全般"), DisplayName("クリップボードの文字を候補に出す"),
      Description("くりっぷぼーど・ぺーすと を変換したときに、クリップボードの 1 行 (200 文字まで) を候補に出します。変換した瞬間に 1 回だけ読み、保存も送信もしません。パスワード管理ソフトなど「履歴に残さない」印のある内容は読みません。既定は OFF です。")]

@@ -24,6 +24,9 @@ import Carbon.HIToolbox
 ///  12. Zenzai の設定の見張り (ZenzaiPollTiming・ZenzaiWatchCoalescer): タイマーの間隔と許容幅・続けて届く知らせを 1 回にまとめる (要件 115)
 ///  13. 縦の候補一覧の見えている先頭 (CandidateListTop): 範囲の中の移動・下へ出る・上へ出る・1 つずつ動かしたときと同じ (要件 119)
 ///  14. 格子の置き場所 (GridPlacement): 縦の一覧と同じ側の、入力の行のすぐ隣・行を覆わない・画面からはみ出さない・行の位置が分からないとき (要件 131)
+///  15. Zenzai の遅さの休み (ZenzaiOverloadGuard): 休むまでの回数・休む長さの段と上限・落ち着いたら最初に戻る (要件 164)
+///  16. 入力メニューの状態の行 (InputMenuStatus)・登録できたときの知らせ (QuickAddWord) (要件 164)
+///  17. 自前の候補一覧 (OwnCandidateList・OwnCandidatePanel): 切り替え・どの窓を出すか・見える 1 行目と番号・置き直し・置き場所・キーを取らない (要件 173)
 enum IMESelfTest {
     /// すべて通れば true。出力は辞書の管理画面の self-test と同じ (群ごとの件数・FAIL の行・最後に合計)。
     static func run(log: (String) -> Void) -> Bool {
@@ -49,6 +52,9 @@ enum IMESelfTest {
             ("縦の候補一覧の見えている先頭", checkCandidateListTop),
             ("格子の置き場所", checkGridPlacement),
             ("補助アプリとの連携", checkCompanionBridge),
+            ("Zenzai の遅さの休み", checkZenzaiOverload),
+            ("入力メニューの状態の行", checkInputMenuStatus),
+            ("自前の候補一覧", checkOwnCandidateList),
         ]
         for (name, body) in groups {
             let before = checks
@@ -58,6 +64,346 @@ enum IMESelfTest {
         for failure in failures { log("FAIL: \(failure)") }
         log(failures.isEmpty ? "PASS: \(checks) 件" : "FAIL: \(failures.count) / \(checks) 件")
         return failures.isEmpty
+    }
+
+    // ---- 17. 自前の候補一覧 (要件 173) ----
+
+    private static func checkOwnCandidateList(_ check: (Bool, String) -> Void) {
+        typealias L = OwnCandidateList
+
+        // 切り替え: 値が無い・OFF → 今の窓。ON → 自前
+        var keys: [String] = []
+        check(!L.isEnabled(read: { keys.append($0); return false }) && L.isEnabled(read: { keys.append($0); return true }), "切り替えは、読んだ値のとおり (無い・OFF なら false)")
+        check(keys == ["MeltypeOwnCandidateList", "MeltypeOwnCandidateList"], "読むキーは MeltypeOwnCandidateList")
+
+        // どの窓を出すか: 今の updateCandidates の分かれ方を書き写したものと、全組み合わせで比べる
+        var wrongOff = 0, wrongOn = 0
+        for converting in [false, true] {
+            for grid in [nil, false, true] as [Bool?] {
+                for predictions in [0, 1, 2, 9] {
+                    for count in [0, 1, 2, 9, 10, 50] {
+                        let today: L.Window
+                        if converting && grid == true && count > 1 { today = .grid }
+                        else if !converting && predictions > 0 { today = .imkPredictions }
+                        else if converting && count > 1 { today = .imkConversion }
+                        else { today = .none }
+                        let off = L.window(own: false, converting: converting, grid: grid, predictionCount: predictions, candidateCount: count)
+                        let on = L.window(own: true, converting: converting, grid: grid, predictionCount: predictions, candidateCount: count)
+                        if off != today { wrongOff += 1 }
+                        let expected: L.Window = today == .imkPredictions ? .ownPredictions : today == .imkConversion ? .ownConversion : today
+                        if on != expected { wrongOn += 1 }
+                    }
+                }
+            }
+        }
+        check(wrongOff == 0, "OFF の答えは、今の updateCandidates の分かれ方と同じ (違い \(wrongOff))")
+        check(wrongOn == 0, "ON は、一覧と予測だけが自前になる (違い \(wrongOn))")
+
+        // 操作列: 画面の番号と知らせた 1 行目・選んだ候補が見えること・ホイール以外は今の数え方と同じ
+        func words(_ n: Int) -> [String] { (0..<n).map { "語\($0)" } }
+        var seed: UInt64 = 173
+        func random(_ limit: Int) -> Int {
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            return Int((seed >> 33) % UInt64(limit))
+        }
+        var numberWrong = 0, hidden = 0, differs = 0, steps = 0, wheels = 0
+        for count in 1...60 {
+            for useWheel in [false, true] {
+                var state: L.State?
+                var selected = 0
+                var shown = 0, todayTop = 0   // 今の updateCandidates の数え方 (moveDown / moveUp で 1 つずつ動かした結果)
+                for _ in 0..<300 {
+                    var wheeled = false
+                    switch random(useWheel ? 6 : 4) {
+                    case 0: selected = (selected + 1) % count
+                    case 1: selected = (selected + count - 1) % count
+                    case 2: selected = min(selected + 9, count - 1)
+                    case 3: selected = max(selected - 9, 0)
+                    default:
+                        guard let current = state else { continue }
+                        state = L.scrolled(current, by: random(41) - 20)
+                        wheeled = true
+                        wheels += 1
+                    }
+                    if !wheeled {
+                        state = L.next(state, predicting: false, candidates: words(count), clause: 0, selected: selected)
+                        if selected < shown - selected { shown = 0; todayTop = 0 }
+                        shown = selected
+                        todayTop = CandidateListTop.after(top: todayTop, selected: shown)
+                    }
+                    guard let now = state else { continue }
+                    steps += 1
+                    let rows = L.rows(now)
+                    if rows.count != min(count, 9) || rows.enumerated().contains(where: { $1.number != $0 + 1 || $1.index != now.top + $0 }) { numberWrong += 1 }
+                    if !wheeled && !rows.contains(where: { $0.index == selected }) { hidden += 1 }
+                    if !useWheel && now.top != todayTop { differs += 1 }
+                }
+            }
+        }
+        check(steps > 30_000 && wheels > 4_000 && numberWrong == 0, "画面の番号 n は、知らせる 1 行目 + n - 1 の候補 (\(steps) 手・ホイール \(wheels) 回・違い \(numberWrong))")
+        check(hidden == 0, "選んだ候補は、ホイールの直後を除きいつも見えている (見えない \(hidden))")
+        check(differs == 0, "ホイール以外では、見えている 1 行目は今の数え方と同じ (違い \(differs))")
+
+        var state = L.next(nil, predicting: false, candidates: words(30), clause: 0, selected: 0)
+        state = L.next(state, predicting: false, candidates: words(30), clause: 0, selected: 15)
+        check(state.top == 7, "選択 0 → 15: 先頭は 7")
+        check(L.next(state, predicting: false, candidates: words(30), clause: 0, selected: 6).top == 0, "大きく戻る (15 → 6) と一覧を読み直して先頭は 0 (今の決まり)")
+        let wheeled = L.scrolled(state, by: 10)
+        check(wheeled.top == 17 && wheeled.selected == 15, "ホイールは先頭だけを動かし、選択は変えない")
+        check(L.scrolled(state, by: 100).top == 21 && L.scrolled(state, by: -100).top == 0, "ホイールは端で止まる")
+        check(L.next(wheeled, predicting: false, candidates: words(30), clause: 0, selected: 15).top == 15, "回した後のキーは、選択が動かなくても選んだ行が見えるようにずれる")
+        check(L.next(wheeled, predicting: false, candidates: words(30), clause: 0, selected: 16).top == 16, "回した後に選択を動かすと、選んだ行が見えるようにずれる")
+        check(L.next(state, predicting: false, candidates: words(12), clause: 1, selected: 0).top == 0, "候補が変われば先頭から")
+        let clicked = L.clicked(state, index: 7)
+        check(clicked.selected == 7 && clicked.top == 7 && L.next(clicked, predicting: false, candidates: words(30), clause: 0, selected: 7).top == 7,
+              "クリックで見えている行を選んでも、一覧はずれない")
+
+        // 予測: 番号は出さず、Tab で入るまでは何も選んでいない
+        let idle = L.next(nil, predicting: true, candidates: words(12), clause: 0, selected: -1)
+        check(idle.selected == -1 && idle.top == 0, "予測で selectedPrediction == -1 なら、選んでいる行が無い")
+        check(L.rows(idle).count == 9 && L.rows(idle).allSatisfy { $0.number == nil }, "予測には番号を出さない")
+        let entered = L.next(idle, predicting: true, candidates: words(12), clause: 0, selected: 10)
+        check(entered.selected == 10 && L.rows(entered).contains { $0.index == 10 }, "予測で選んだ行は見える")
+        check(L.next(entered, predicting: true, candidates: words(12), clause: 0, selected: -1).selected == -1, "予測の選択から抜けると、選んでいる行が無くなる")
+
+        // ホイールの量
+        var pending: CGFloat = 0
+        var total = 0
+        for _ in 0..<11 {
+            let step = L.wheelRows(pending: pending, delta: -4, precise: true)
+            pending = step.pending
+            total += step.rows
+        }
+        check(total == 2, "トラックパッドは、行の高さ (\(L.rowHeight)) ごとに 1 行 (下へ 44pt で 2 行): \(total)")
+        check(L.wheelRows(pending: 0, delta: -0.1, precise: false).rows == 1 && L.wheelRows(pending: 0, delta: 0.1, precise: false).rows == -1, "マウスの 1 目盛りは、小さくても 1 行")
+        check(L.wheelRows(pending: 0, delta: -3, precise: false).rows == 3 && L.wheelRows(pending: 0, delta: 0, precise: false).rows == 0, "大きく回せば複数の行、動きが無ければ 0")
+
+        // 置き直し
+        check(L.needsPlacement(nil, predicting: false, candidates: words(3), clause: 0), "出していなければ置く")
+        let placed = L.next(nil, predicting: false, candidates: words(12), clause: 0, selected: 0)
+        check(!L.needsPlacement(placed, predicting: false, candidates: words(12), clause: 0), "選択だけが動いたときは置き直し不要")
+        check(L.needsPlacement(placed, predicting: false, candidates: words(11), clause: 0), "候補が変われば置き直す")
+        check(L.needsPlacement(placed, predicting: false, candidates: words(12), clause: 1), "文節が変われば置き直す")
+        check(L.needsPlacement(placed, predicting: true, candidates: words(12), clause: 0), "予測と変換が入れ替われば置き直す")
+
+        // 大きさ
+        check(L.size(count: 3, widestText: 20, predicting: false).height == 3 * L.rowHeight + L.inset * 2, "高さは行の数で決まる")
+        check(L.size(count: 50, widestText: 20, predicting: false).height == 9 * L.rowHeight + L.inset * 2, "高さは 9 行まで")
+        check(L.size(count: 3, widestText: 2000, predicting: false).width == 400 && L.size(count: 3, widestText: 1, predicting: true).width == 80, "幅は 80〜400pt")
+
+        // 色見本 (第 2 段): 候補の文字そのものが #rgb・#rrggbb・#rrggbbaa のときだけ
+        check(L.color("#fff") == L.RGBA(red: 255, green: 255, blue: 255), "#fff は白")
+        check(L.color("#30b0e8") == L.RGBA(red: 0x30, green: 0xB0, blue: 0xE8) && L.color("#30B0E8") == L.color("#30b0e8"), "#30b0e8 (大文字も同じ)")
+        check(L.color("#30b0e880") == L.RGBA(red: 0x30, green: 0xB0, blue: 0xE8, alpha: 0x80), "#30b0e880 は透ける色")
+        for text in ["#ffff1", "#ffff", "#xyz", "#", "", "fff", "色は#fff", "#fff ", " #fff", "＃ｆｆｆ", "#ｆｆｆ", "#1", "#fffffffff", "#+12"] {
+            check(L.color(text) == nil, "色ではない: \(text)")
+        }
+
+        // 行の右の注釈 (第 2 段): 自前の一覧では行の中だけ、今の窓では横のパネルだけ
+        let noted = L.next(nil, predicting: false, candidates: ["日本語", "Japanese", "ＡＢＣ"], notes: [nil, "英訳", " "], clause: 0, selected: 0)
+        check(noted.note(0) == nil && noted.note(1) == "英訳" && noted.note(2) == nil && noted.note(3) == nil, "行の注釈は候補と同じ順。無い・空白・範囲の外は出さない")
+        check(L.scrolled(noted, by: 1).notes == noted.notes && L.clicked(noted, index: 1).notes == noted.notes, "ホイールとクリックで注釈は消えない")
+        check(AnnotationContent.panelNote("英訳", inRow: true) == nil && AnnotationContent.panelNote("英訳", inRow: false) == "英訳", "注釈は、自前の一覧なら行の中だけ、今の窓なら横のパネルだけ")
+        check(!L.needsPlacement(noted, predicting: false, candidates: noted.candidates, notes: noted.notes, clause: 0), "注釈が同じなら置き直さない")
+        check(L.needsPlacement(noted, predicting: false, candidates: noted.candidates, notes: [], clause: 0), "注釈が変われば (幅が変わるので) 置き直す")
+
+        // 行の中の置き場所: 候補の文字・注釈・色見本が重ならず、行からはみ出さない
+        check(L.tailWidth(noteWidth: nil, swatch: false) == 0, "注釈も色見本も無ければ、右に幅を取らない")
+        var badRows = 0
+        for width in [72, 120, 392] as [CGFloat] {
+            for note in [nil, 0, 22, 60, 500] as [CGFloat?] {
+                for swatch in [false, true] {
+                    for leading in [L.plainLeading, L.numberGutter] {
+                        let row = NSRect(x: 0, y: 44, width: width, height: L.rowHeight)
+                        let layout = L.rowLayout(row, leading: leading, noteWidth: note, swatch: swatch)
+                        let parts = [layout.text, layout.note, layout.swatch].compactMap { $0 }
+                        let ordered = zip(parts, parts.dropFirst()).allSatisfy { $0.maxX <= $1.minX || $0.width == 0 || $1.width == 0 }
+                        if !ordered || !parts.allSatisfy({ $0.width == 0 || row.contains($0) }) || (layout.swatch != nil) != swatch || (layout.note != nil) != (note != nil) { badRows += 1 }
+                    }
+                }
+            }
+        }
+        check(badRows == 0, "行の中で重ならず、はみ出さない (違い \(badRows))")
+        // 一覧の幅は、いちばん広い行の文字が切れない幅になる
+        for (text, note, swatch) in [(100, nil, false), (100, 22, false), (60, nil, true), (60, 22, true)] as [(CGFloat, CGFloat?, Bool)] {
+            let size = L.size(count: 3, widestText: text + L.tailWidth(noteWidth: note, swatch: swatch), predicting: false)
+            let row = NSRect(x: 0, y: 0, width: size.width - L.inset * 2, height: L.rowHeight)
+            check(L.rowLayout(row, leading: L.numberGutter, noteWidth: note, swatch: swatch).text.width >= text, "いちばん広い行の文字が切れない (注釈 \(note ?? 0)、色見本 \(swatch))")
+        }
+
+        // 置き場所の総当たり: 画面 1 枚・2 枚目 (座標が負)・全画面 (見える範囲の外の行)、行の位置、1〜9 行
+        let displays: [(frame: NSRect, visibleFrame: NSRect)] = [
+            (NSRect(x: 0, y: 0, width: 2056, height: 1329), NSRect(x: 0, y: 42, width: 2056, height: 1248)),
+            (NSRect(x: -1920, y: -300, width: 1920, height: 1080), NSRect(x: -1920, y: -300, width: 1920, height: 1055)),
+            (NSRect(x: 2056, y: 0, width: 1280, height: 800), NSRect(x: 2136, y: 0, width: 1200, height: 775)),
+        ]
+        var tried = 0, outside = 0, covers = 0, apart = 0, wrongScreen = 0
+        for screens in [[displays[0]], displays] {
+            for display in screens {
+                for room in [display.visibleFrame, display.frame] {
+                    for height in [13, 18, 40] as [CGFloat] {
+                        for y in stride(from: room.minY, through: room.maxY - height, by: 11) {
+                            for (x, width) in [(room.minX, 1), (room.midX, 1), (room.maxX - 2, 1), (room.minX, 0), (room.midX, 0)] as [(CGFloat, CGFloat)] {
+                                let line = NSRect(x: x, y: y, width: width, height: height)
+                                for count in 1...9 {
+                                    let size = L.size(count: count, widestText: 200, predicting: false)
+                                    let frame = L.frame(size: size, line: line, mouse: .zero, predicting: false, screens: screens, fallback: screens[0].visibleFrame)
+                                    tried += 1
+                                    if !display.frame.contains(frame) { outside += 1 }
+                                    if !screens.filter({ $0.frame.intersects(frame) }).allSatisfy({ $0.frame == display.frame }) { wrongScreen += 1 }
+                                    if frame.intersects(NSRect(x: x, y: y, width: 1, height: height)) { covers += 1 }   // 幅 0 の行は、1pt として見る
+                                    if max(frame.minY - line.maxY, line.minY - frame.maxY) > GridPlacement.lineGap { apart += 1 }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        check(tried > 50_000 && outside == 0, "総当たり (\(tried) 通り): 画面からはみ出さない (\(outside))")
+        check(wrongScreen == 0, "総当たり: 行と別の画面に出ない (\(wrongScreen))")
+        check(covers == 0, "総当たり: 行を覆わない (\(covers))")
+        check(apart == 0, "総当たり: 行から離れない (全画面の Dock の帯の行を含む) (\(apart))")
+        let screen = displays[0].visibleFrame
+        let middle = NSRect(x: 300, y: 700, width: 1, height: 14)
+        let size = L.size(count: 9, widestText: 100, predicting: false)
+        let below = L.frame(size: size, line: middle, mouse: .zero, predicting: false, screens: displays, fallback: screen)
+        check(below.maxY == middle.minY - GridPlacement.lineGap && below.minX == middle.minX - L.inset - L.numberGutter, "行のすぐ下で、候補の文字が行の文字の左端にそろう")
+        let low = NSRect(x: 300, y: 88, width: 1, height: 14)
+        check(L.frame(size: size, line: low, mouse: .zero, predicting: false, screens: displays, fallback: screen).minY == low.maxY + GridPlacement.lineGap, "下に入らなければ行のすぐ上")
+        let mouse = NSPoint(x: 500, y: 600)
+        for unusable in [nil, NSRect(x: 9000, y: 9000, width: 1, height: 14)] as [NSRect?] {
+            let frame = L.frame(size: size, line: unusable, mouse: mouse, predicting: false, screens: displays, fallback: screen)
+            check(frame.maxY == mouse.y && frame.minX == mouse.x, "行の位置が取れない・どの画面にも無いなら、格子と同じくマウスの位置")
+        }
+
+        // 行の真ん中が画面の外でも、行が画面に重なっていれば、行の近くに出す (窓を画面の端からはみ出させたとき)
+        let farMouse = NSPoint(x: 1000, y: 600)
+        let sticking: [(String, NSRect)] = [
+            ("左の端", NSRect(x: -300, y: 700, width: 400, height: 14)),   // 負の座標の画面が無いので、真ん中は画面の外
+            ("右の端", NSRect(x: 2000, y: 700, width: 200, height: 14)),
+            ("下の端", NSRect(x: 300, y: -10, width: 1, height: 14)),
+            ("下の端の幅 0 のキャレット", NSRect(x: 300, y: -10, width: 0, height: 14)),
+            ("上の端", NSRect(x: 300, y: 1322, width: 1, height: 18)),
+            ("右の端ちょうどの幅 0 のキャレット", NSRect(x: 2056, y: 700, width: 0, height: 14)),
+        ]
+        for (name, line) in sticking {
+            let frame = L.frame(size: size, line: line, mouse: farMouse, predicting: false, screens: [displays[0]], fallback: screen)
+            let near = max(frame.minY - line.maxY, line.minY - frame.maxY) <= GridPlacement.lineGap && !frame.intersects(line)
+            check(near && displays[0].frame.contains(frame), "画面の\(name)からはみ出した行でも、行の近くで画面の中に出す: \(frame)")
+        }
+        // 2 枚にまたがる行は、重なりの大きい方の画面
+        let straddle = NSRect(x: -50, y: 300, width: 80, height: 14)   // 左の画面に 50pt、主の画面に 30pt
+        check(displays[1].frame.contains(L.frame(size: size, line: straddle, mouse: farMouse, predicting: false, screens: displays, fallback: screen)),
+              "2 枚の画面にまたがる行は、重なりの大きい方の画面に出す")
+
+        // 別のアプリに移った知らせ: 持ち主の入力欄のアプリのものなら隠さない (遅れて届いた知らせで、出したばかりの一覧を消さない)
+        check(!L.hidesOnActivation(activated: "com.apple.TextEdit", owner: "com.apple.TextEdit"), "持ち主と同じアプリの知らせでは隠さない")
+        check(L.hidesOnActivation(activated: "com.apple.Safari", owner: "com.apple.TextEdit"), "別のアプリに移ったら隠す")
+        check(L.hidesOnActivation(activated: nil, owner: "com.apple.TextEdit") && L.hidesOnActivation(activated: "com.apple.Safari", owner: nil)
+              && L.hidesOnActivation(activated: nil, owner: nil), "どちらかのアプリが分からなければ隠す")
+
+        // 持ち主: 前の入力欄の後始末が、次の入力欄の一覧を消さない
+        let first = NSObject(), second = NSObject()
+        let a = ObjectIdentifier(first), b = ObjectIdentifier(second)
+        var ownership = L.Ownership()
+        check(!ownership.owns(a), "持ち主がいなければ、何も消さない")
+        _ = ownership.adopt(a)
+        check(ownership.owns(a) && !ownership.owns(b), "自分の一覧は消せる。ほかの入力欄は消せない")
+        check(!ownership.adopt(a), "同じ入力欄が続けて出すときは、隠さない")
+        check(ownership.adopt(b), "別の入力欄が出すときは、前の一覧を隠す")
+        check(!ownership.owns(a) && ownership.owns(b), "前の入力欄の後始末は、次の入力欄の一覧を消さない")
+
+        // 窓はキーもフォーカスも取らない・自前の一覧では見張りを始めない
+        let panel = OwnCandidatePanel()
+        check(!panel.canBecomeKey && !panel.canBecomeMain, "一覧の窓は canBecomeKey・canBecomeMain が false")
+        check(panel.host(for: ObjectIdentifier(panel)) == nil, "出していない一覧の枠は無い")
+        check(!AnnotationPanel.shouldWatch(ownList: true) && AnnotationPanel.shouldWatch(ownList: false), "自前の一覧では意味のパネルの見張りを始めない (今の窓では始める)")
+    }
+
+    // ---- 15. Zenzai の遅さの休み (要件 164) ----
+
+    /// durations の長さのキーを 1 つずつ流し、休むことになったキーの番号と長さを返す。
+    private static func pauses(_ guardState: inout ZenzaiOverloadGuard, from first: Int = 0, _ durations: [Double]) -> [(key: Int, pause: TimeInterval)] {
+        var out: [(key: Int, pause: TimeInterval)] = []
+        for (index, seconds) in durations.enumerated() {
+            if let pause = guardState.note(key: first + index, seconds: seconds) { out.append((index, pause)) }
+        }
+        return out
+    }
+
+    private static func checkZenzaiOverload(_ check: (Bool, String) -> Void) {
+        typealias G = ZenzaiOverloadGuard
+        check(G.slowSeconds == 0.3 && G.streakLimit == 3, "遅いとみなす時間と回数は今までと同じ (0.3 秒・3 回)")
+        check(zip(G.pauses, G.pauses.dropFirst()).allSatisfy { $0 < $1 } && (G.pauses.last ?? 0) <= 120, "休む長さは段ごとに延び、上限は 120 秒")
+
+        var first = G()
+        let tripped = pauses(&first, [0.4, 0.4, 0.4])
+        check(tripped.count == 1 && tripped.first?.key == 2 && tripped.first?.pause == G.pauses[0], "遅いキーが 3 回続いたら、いちばん短い長さだけ休む")
+        var broken = G()
+        check(pauses(&broken, [0.4, 0.4, 0.1, 0.4, 0.4, 0.1]).isEmpty, "間に遅くないキーが入れば、数え直す")
+        var edge = G()
+        check(pauses(&edge, [0.25, 0.29, 0.25, 0.29]).isEmpty, "0.3 秒以下は遅いと数えない")
+
+        // 1 キーの中の続けた呼び出しは合計で見て、1 キーで 1 回だけ数える
+        var same = G()
+        var sameTrips: [Int] = []
+        for key in 0..<3 {
+            for _ in 0..<4 where same.note(key: key, seconds: 0.12) != nil { sameTrips.append(key) }
+        }
+        check(sameTrips == [2], "同じキーの呼び出しは合計で見て、1 キーで 1 回だけ数える")
+        // 打つ速さによらない: 遅くないキーをいくら続けても休まず、遅いキーが続けば間が空かなくても休む (時刻は使わない)
+        var fast = G()
+        check(pauses(&fast, Array(repeating: 0.06, count: 1000)).isEmpty, "1 キー 60 ms なら、どれだけ続けて打っても休まない")
+        var jammed = G()
+        check(pauses(&jammed, Array(repeating: 0.4, count: 3)).map(\.key) == [2], "打鍵がたまるほど遅ければ、3 キー目で休む")
+        let serial = MeltypeConverter.keySerial
+        MeltypeConverter.noteKeyStart()
+        check(MeltypeConverter.keySerial != serial, "操作ごとに番号が変わる")
+
+        // 戻るたびにまた遅ければ、段が上がり、上限で止まる
+        var repeated = G()
+        var lengths: [TimeInterval] = pauses(&repeated, [0.4, 0.4, 0.4]).map(\.pause)
+        for round in 1...5 {
+            let again = pauses(&repeated, from: 1000 * round, [0.4, 0.4])
+            check(again.count == 1 && again.first?.key == G.streakLimitAfterPause - 1, "戻ったあとは、遅いキー \(G.streakLimitAfterPause) 回で休む (\(round) 回目)")
+            lengths += again.map(\.pause)
+        }
+        check(lengths == [5, 30, 120, 120, 120, 120], "休む長さは 5 → 30 → 120 秒で、上限のまま続く: \(lengths)")
+
+        // 落ち着いたら最初の段に戻る。それより少なければ戻らない
+        var healed = G()
+        _ = pauses(&healed, [0.4, 0.4, 0.4])
+        _ = pauses(&healed, from: 1000, Array(repeating: 0.05, count: G.healthyKeysToForget + 1))
+        check(healed.level == 0, "遅くないキーが \(G.healthyKeysToForget) 回続いたら、休む長さを最初に戻す")
+        var notYet = G()
+        _ = pauses(&notYet, [0.4, 0.4, 0.4])
+        _ = pauses(&notYet, from: 1000, Array(repeating: 0.05, count: G.healthyKeysToForget - 1) + [0.4, 0.05, 0.05])
+        check(notYet.level == 1, "続く前に遅いキーが入れば、段はそのまま")
+    }
+
+    // ---- 16. 入力メニューの状態の行・登録の知らせ (要件 164) ----
+
+    private static func checkInputMenuStatus(_ check: (Bool, String) -> Void) {
+        typealias S = InputMenuStatus
+        check(S.zenzai(enabled: false, suspension: .slow, ready: true, busy: true) == .off, "設定が OFF なら、休んでいても何も出さない")
+        check(S.zenzai(enabled: true, suspension: .slow, ready: true, busy: false) == .slow, "遅さで休んでいる")
+        check(S.zenzai(enabled: true, suspension: .loadFailed, ready: true, busy: false) == .loadFailed, "読み込めない")
+        check(S.zenzai(enabled: true, suspension: nil, ready: true, busy: false) == .ready, "使える")
+        check(S.zenzai(enabled: true, suspension: nil, ready: false, busy: true) == .preparing, "取得・検査の途中")
+        check(S.zenzai(enabled: true, suspension: nil, ready: false, busy: false) == .off, "ON にした直後でまだ始めていなければ、何も出さない")
+
+        check(S.lines(zenzai: .off, learningPaused: false).isEmpty, "知らせることが無ければ、行を出さない (今までのメニューのまま)")
+        check(S.lines(zenzai: .slow, learningPaused: false).map(\.action) == [.resumeZenzai], "遅さで休んでいる行は、選ぶとすぐ戻す")
+        check(S.lines(zenzai: .loadFailed, learningPaused: false).map(\.action) == [.none], "読み込めないときは、戻す操作を出さない (待っても直らない)")
+        check(S.lines(zenzai: .ready, learningPaused: true).map(\.action) == [.resumeLearning, .none], "学習の一時停止は、いちばん上に出し、選ぶと再開する")
+        let all: [S.Zenzai] = [.off, .preparing, .ready, .slow, .loadFailed]
+        let titles = all.flatMap { S.lines(zenzai: $0, learningPaused: false) }.map(\.title)
+        check(Set(titles).count == all.count - 1 && titles.allSatisfy { !$0.isEmpty }, "状態ごとに違う文を出す")
+
+        check(QuickAddWord.registeredMessage(word: "記号等") == "「記号等」をユーザー辞書に登録しました", "登録できたことを知らせる文")
+        let long = QuickAddWord.registeredMessage(word: String(repeating: "長", count: 100))
+        check(long.contains("…") && long.count < 45, "長い語は途中で切る")
     }
 
     // ---- 13. 縦の候補一覧の見えている先頭 (要件 119) ----
@@ -220,6 +566,18 @@ enum IMESelfTest {
 
     // ---- 9. 格子の番号と位置 (要件 095) ----
 
+    /// 文字の色を、その見た目 (ダーク・ライト) で決めて灰色の地に重ねたときの明るさの差 (WCAG の比。1 なら同じ色)。
+    private static func numberContrast(_ color: NSColor, appearance: NSAppearance.Name, background: Double) -> Double {
+        var gray = background
+        NSAppearance(named: appearance)?.performAsCurrentDrawingAppearance {
+            guard let c = color.usingColorSpace(.sRGB) else { return }
+            gray = Double(c.redComponent) * Double(c.alphaComponent) + background * (1 - Double(c.alphaComponent))
+        }
+        func luminance(_ v: Double) -> Double { v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        let a = luminance(gray), b = luminance(background)
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    }
+
     static func checkGridNumbers(_ check: (Bool, String) -> Void) {
         typealias G = GridCandidateView
         typealias P = GridCandidatePanel
@@ -266,6 +624,23 @@ enum IMESelfTest {
         check(PanelDisplayOptions.hoverAlpha(increaseContrast: false) == 0.08, "ふだんのマウスの塗りは今までどおり 0.08")
         check(PanelDisplayOptions.hoverAlpha(increaseContrast: true) > PanelDisplayOptions.hoverAlpha(increaseContrast: false), "コントラストを上げるならマウスの塗りを濃く")
         check(PanelDisplayOptions.selectionBorderWidth(increaseContrast: false) == 0, "ふだんは選んだマスに縁なし")
+
+        // 番号の字の色。すりガラスの地は後ろの書類で変わるので、暗い・中くらい・明るい地のどれでも読める差があること。
+        for (name, backgrounds) in [(NSAppearance.Name.vibrantDark, [0.13, 0.31, 0.50]), (.vibrantLight, [0.96, 0.80, 0.60])] {
+            for background in backgrounds {
+                for contrast in [false, true] {
+                    let ratio = numberContrast(PanelDisplayOptions.numberColor(increaseContrast: contrast), appearance: name, background: background)
+                    check(ratio >= 2.5, "番号の字が地に溶けない (\(name.rawValue)、地 \(background)、コントラストを上げる \(contrast)): \(ratio)")
+                }
+            }
+        }
+        for dark in [false, true] {
+            check(PanelDisplayOptions.numberAlpha(dark: dark, increaseContrast: true) > PanelDisplayOptions.numberAlpha(dark: dark, increaseContrast: false), "コントラストを上げるなら番号を濃く (ダーク \(dark))")
+        }
+        // 1 つの色を使い回しても、ダークでは白・ライトでは黒になる (「7 / 24」の字は、見た目を切り替えた後も同じ色の指定のまま)。
+        let shared = PanelDisplayOptions.numberColor(increaseContrast: false)
+        check(numberContrast(shared, appearance: .vibrantDark, background: 0) > 5 && numberContrast(shared, appearance: .vibrantDark, background: 1) < 1.1, "番号の色はダークで白")
+        check(numberContrast(shared, appearance: .vibrantLight, background: 1) > 4 && numberContrast(shared, appearance: .vibrantLight, background: 0) < 1.1, "番号の色はライトで黒")
         check(PanelDisplayOptions.selectionBorderWidth(increaseContrast: true) > 0, "コントラストを上げるなら選んだマスに縁")
 
         // 読み上げのラベル
@@ -849,5 +1224,147 @@ enum IMESelfTest {
               && CompanionBridgeLogic.effectiveModeName(appKind: .disabled, currentMode: "jp", kanaInput: false, romanModeID: "roman") == "disabled"
               && CompanionBridgeLogic.effectiveModeName(appKind: .general, currentMode: "jp", kanaInput: true, romanModeID: "roman") == "kana",
               "実効モード名の分類")
+
+        // 要件 159 (P4・P6): 導入元の判別 (Homebrew / 通常 / 外部) と更新ダイアログ文面・パーサー
+        let home = "/Users/tester"
+        let inMethods = "\(home)/Library/Input Methods/Meltype.app"
+        check(InstallOrigin.detect(bundlePath: inMethods, resolvedBundlePath: inMethods, resolvedExpectedPath: inMethods, hasCaskEntries: { _ in false }) == .inPlace,
+              "Caskroom が無ければ通常導入 (.inPlace)")
+        check(InstallOrigin.detect(bundlePath: inMethods, resolvedBundlePath: inMethods, resolvedExpectedPath: inMethods, hasCaskEntries: { $0 == "/opt/homebrew/Caskroom/meltype-for-mac" }) == .homebrew,
+              "Apple Silicon の Caskroom に中身があれば Homebrew")
+        check(InstallOrigin.detect(bundlePath: inMethods, resolvedBundlePath: inMethods, resolvedExpectedPath: inMethods, hasCaskEntries: { $0 == "/usr/local/Caskroom/meltype-for-mac" }) == .homebrew,
+              "Intel の Caskroom に中身があれば Homebrew")
+        check(InstallOrigin.detect(bundlePath: inMethods, resolvedBundlePath: "/opt/homebrew/Caskroom/meltype-for-mac/1.5.0/Meltype-mac/Meltype.app", resolvedExpectedPath: inMethods, hasCaskEntries: { _ in false }) == .homebrew,
+              "シンボリックリンク先が Caskroom なら Homebrew")
+        check(InstallOrigin.detect(bundlePath: inMethods, resolvedBundlePath: "/tmp/build/Meltype.app", resolvedExpectedPath: inMethods, hasCaskEntries: { _ in false }) == .external,
+              "Input Methods から外部ビルドへのシンボリックリンクは .external")
+        check(InstallOrigin.detect(bundlePath: "/tmp/build/Meltype.app", resolvedBundlePath: "/tmp/build/Meltype.app", resolvedExpectedPath: inMethods, hasCaskEntries: { _ in true }) == .external,
+              "Input Methods 外の開発ビルドは Caskroom があっても .external")
+
+        // hasInstalledCaskDirectory: 空・.DS_Store・.metadata・通常ファイルは false、バージョンディレクトリのみ true
+        let caskTmp = folder.appendingPathComponent("caskroom", isDirectory: true)
+        let fm = FileManager.default
+        try? fm.createDirectory(at: caskTmp, withIntermediateDirectories: true)
+        check(!InstallOrigin.hasInstalledCaskDirectory(at: caskTmp.path), "空 Caskroom は Homebrew 扱いしない")
+        fm.createFile(atPath: caskTmp.appendingPathComponent(".DS_Store").path, contents: Data())
+        try? fm.createDirectory(at: caskTmp.appendingPathComponent(".metadata"), withIntermediateDirectories: true)
+        fm.createFile(atPath: caskTmp.appendingPathComponent("README.txt").path, contents: Data())
+        check(!InstallOrigin.hasInstalledCaskDirectory(at: caskTmp.path), ".DS_Store・.metadata・通常ファイルのみは Homebrew 扱いしない")
+        try? fm.createDirectory(at: caskTmp.appendingPathComponent("1.5.0"), withIntermediateDirectories: true)
+        check(InstallOrigin.hasInstalledCaskDirectory(at: caskTmp.path), "バージョンディレクトリがあれば Homebrew")
+
+        // NativeCore.parseUpdateOffer: 5 行互換・6 行以上要約・5 行未満拒否
+        let validSha = String(repeating: "a", count: 64)
+        let dlUrl = "https://github.com/whitewater-png/Meltype-for-Mac/releases/download/v1.6.0-mac/Meltype-mac-1.6.0.zip"
+        let relUrl = "https://github.com/whitewater-png/Meltype-for-Mac/releases/tag/v1.6.0-mac"
+        let parsed5 = NativeCore.parseUpdateOffer("1.6.0\n\(dlUrl)\n\(validSha)\n1024\n\(relUrl)")
+        check(parsed5?.version == "1.6.0" && parsed5?.summary == "", "5 行互換パース")
+        let parsed7 = NativeCore.parseUpdateOffer("1.6.0\n\(dlUrl)\n\(validSha)\n1024\n\(relUrl)\n・変更1\n・変更2")
+        check(parsed7?.summary == "・変更1\n・変更2", "6 行目以降の複数行要約を復元")
+        check(NativeCore.parseUpdateOffer("1.6.0\n\(dlUrl)\n\(validSha)\n1024") == nil, "5 行未満は nil")
+        check(NativeCore.parseUpdateOffer("1.6.0\n\(dlUrl)\n\(validSha)\nnotanumber\n\(relUrl)") == nil, "不正サイズは nil")
+
+        let sampleOffer = UpdateOffer(
+            version: "1.6.0",
+            downloadUrl: URL(string: dlUrl)!,
+            sha256: validSha,
+            size: 1024,
+            releaseUrl: URL(string: relUrl)!,
+            summary: "・Zenzai を GPU で高速化\n・辞書管理を改善"
+        )
+        let pInPlace = UpdatePrompt.build(offer: sampleOffer, currentVersion: "1.5.0", origin: .inPlace)
+        check(pInPlace.allowsInPlaceUpdate && pInPlace.buttons == ["あとで", "詳細", "更新する"] && pInPlace.defaultButton == "更新する",
+              "通常導入は更新するボタンあり")
+        check(pInPlace.text.contains("主な変更点:\n・Zenzai を GPU で高速化"), "要約が本文に含まれる")
+        check(!UpdatePrompt.notificationBody(origin: .inPlace).contains("brew upgrade"), "通常導入の通知文には brew コマンドを入れない")
+        check(!UpdatePrompt.notificationBody(origin: .external).contains("brew upgrade"), "外部導入の通知文には brew コマンドを入れない")
+
+        let pBrew = UpdatePrompt.build(offer: sampleOffer, currentVersion: "1.5.0", origin: .homebrew)
+        check(!pBrew.allowsInPlaceUpdate && pBrew.buttons == ["あとで", "詳細"] && pBrew.defaultButton == "詳細",
+              "Homebrew 導入は更新するボタンを出さない")
+        check(pBrew.text.contains("brew upgrade --cask meltype-for-mac") && pBrew.text.contains("主な変更点:"),
+              "Homebrew 導入は brew upgrade と要約を案内する")
+        check(UpdatePrompt.notificationBody(origin: .homebrew).contains("brew upgrade --cask meltype-for-mac"),
+              "Homebrew 通知文にも brew コマンドが入る")
+
+        let noNotesOffer = UpdateOffer(
+            version: "1.6.0",
+            downloadUrl: sampleOffer.downloadUrl,
+            sha256: sampleOffer.sha256,
+            size: 1024,
+            releaseUrl: sampleOffer.releaseUrl,
+            summary: ""
+        )
+        let pNoNotes = UpdatePrompt.build(offer: noNotesOffer, currentVersion: "1.5.0", origin: .external)
+        check(!pNoNotes.allowsInPlaceUpdate && !pNoNotes.text.contains("主な変更点:"), "要約が空なら見出しを出さない")
+        check(UpdatePrompt.sanitizeSummary("ab\u{0007}c\u{202E}d\u{2028}e\n次の行") == "abcde\n次の行", "Swift 側でも制御文字・Bidi・行区切りを除去する")
+        let clippedChars = UpdatePrompt.sanitizeSummary(String(repeating: "あ", count: 700))
+        check(clippedChars.count <= 600 && clippedChars.hasSuffix("…"), "Swift 側でも 600 文字以内に収め … を付ける")
+        let clippedLines = UpdatePrompt.sanitizeSummary((1...15).map { "行\($0)" }.joined(separator: "\n"))
+        check(clippedLines.split(separator: "\n").count <= 10 && clippedLines.hasSuffix("…"), "Swift 側でも 10 行以内に収め … を付ける")
+
+        // 要件 160 (Q2): BenchStats・BenchReport JSON
+        check(BenchStats.percentile(sorted: [], p: 0.5) == 0, "空配列のパーセンタイルは 0")
+        check(BenchStats.percentile(sorted: [10], p: 0.95) == 10, "1 要素のパーセンタイルはその値")
+        check(BenchStats.percentile(sorted: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], p: 0.50) == 5
+              && BenchStats.percentile(sorted: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], p: 0.95) == 10
+              && BenchStats.percentile(sorted: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], p: 0.0) == 1
+              && BenchStats.percentile(sorted: [1, 2, 3], p: -0.5) == 1
+              && BenchStats.percentile(sorted: [1, 2, 3], p: 1.5) == 3
+              && BenchStats.percentile(sorted: [1, 2, 3], p: .nan) == 0
+              && BenchStats.percentile(sorted: [1, 2, 3], p: .infinity) == 0,
+              "nearest-rank パーセンタイル計算と境界・非有限値ガード")
+        let s = BenchStats.summarize([3.0, 1.0, .nan, 2.0, .infinity, 4.0])
+        check(s.mean == 2.5 && s.p50 == 2.0 && s.max == 4.0 && s.total == 10.0, "summarize の集計と非有限値除外")
+        let sEmpty = BenchStats.summarize([.nan, .infinity])
+        check(sEmpty.mean == 0 && sEmpty.total == 0, "有効値が無い summarize は 0")
+        check(BenchStats.parseJsonOption([]) == .text, "引数なしは .text")
+        check(BenchStats.parseJsonOption(["--json"]) == .jsonStdout, "--json のみは .jsonStdout")
+        check(BenchStats.parseJsonOption(["--json", "/tmp/out.json"]) == .jsonFile("/tmp/out.json"), "--json <path> は .jsonFile")
+        check(BenchStats.parseJsonOption(["--json=/tmp/out.json"]) == .jsonFile("/tmp/out.json"), "--json=<path> も .jsonFile")
+        if case .invalid = BenchStats.parseJsonOption(["--json", ""]) { check(true, "空パスは invalid") } else { check(false, "空パスは invalid") }
+        if case .invalid = BenchStats.parseJsonOption(["--json="]) { check(true, "--json= の空パスは invalid") } else { check(false, "--json= の空パスは invalid") }
+        if case .invalid = BenchStats.parseJsonOption(["--json", "--other"]) { check(true, "次がフラグなら invalid") } else { check(false, "次がフラグなら invalid") }
+        if case .invalid = BenchStats.parseJsonOption(["--jsno"]) { check(true, "未知フラグは invalid") } else { check(false, "未知フラグは invalid") }
+        if case .invalid = BenchStats.parseJsonOption(["--json", "a", "b"]) { check(true, "余剰引数は invalid") } else { check(false, "余剰引数は invalid") }
+        let sampleReport = BenchReport(
+            schemaVersion: 1,
+            converterInitMs: 12.5,
+            coldFirstKeyMs: 45.0,
+            perKey: [BenchReport.PerKeyEntry(chars: 100, mode: "new", meanMs: 2.1, p50Ms: 1.9, p95Ms: 4.5, maxMs: 8.2, totalMs: 210.0)],
+            paths: BenchReport.PathStats(allFreshMs: 5.0, changedMs: 2.0, noChangeMs: 1.0, samples: 20),
+            correctness: BenchReport.CorrectnessStats(passed: true, conversionMismatches: 0)
+        )
+        let encodedReport = sampleReport.encodedJson()
+        let decodedReport = encodedReport.flatMap { try? JSONDecoder().decode(BenchReport.self, from: Data($0.utf8)) }
+        check(decodedReport == sampleReport, "BenchReport の JSON 往復一致")
+
+        // 要件 161 (U4・U14・K80): 意味パネルの即表示デバウンスと注釈 (view.notes) 結合・デコード互換
+        check(AnnotationContent.showDelay > 0 && AnnotationContent.showDelay <= 0.2, "極小デバウンス (0 < showDelay <= 0.2s)")
+        check(AnnotationContent.selectedNote(notes: nil, selectedIndex: 0) == nil, "notes が nil なら nil")
+        check(AnnotationContent.selectedNote(notes: ["英訳", nil, "  "], selectedIndex: 0) == "英訳", "選択位置の注釈を返す")
+        check(AnnotationContent.selectedNote(notes: ["英訳", nil, "  "], selectedIndex: 1) == nil, "注釈が nil の位置は nil")
+        check(AnnotationContent.selectedNote(notes: ["英訳", nil, "  "], selectedIndex: 2) == nil, "空白だけの注釈は nil")
+        check(AnnotationContent.selectedNote(notes: ["英訳"], selectedIndex: 5) == nil, "範囲外の index は nil")
+        check(AnnotationContent.selectedNote(notes: ["英訳"], selectedIndex: -1) == nil, "負の index は nil")
+        check(AnnotationContent.compose(note: nil, meaning: nil) == nil, "両方空なら nil")
+        check(AnnotationContent.compose(note: "全角", meaning: nil) == "全角", "注釈のみ")
+        check(AnnotationContent.compose(note: nil, meaning: "川を渡る構造物") == "川を渡る構造物", "意味のみ")
+        check(AnnotationContent.compose(note: "英訳", meaning: "複雑な") == "英訳\n複雑な", "注釈と意味を 2 行に結合")
+        check(AnnotationContent.compose(note: "英訳", meaning: "英訳") == "英訳", "完全一致の重複は 1 つにまとめる")
+        check(AnnotationContent.compose(note: "英訳", meaning: "英訳: complex") == "英訳: complex", "先頭一致の重複も 1 つにまとめる")
+        check(AnnotationContent.compose(note: "英訳", meaning: "英訳：complex") == "英訳：complex", "全角コロン先頭一致の重複もまとめる")
+        check(AnnotationContent.cacheKey(selectedIndex: 0, note: nil, meaning: nil, dictionaryWord: nil) == nil, "表示内容無しなら key は nil")
+        let keyA = AnnotationContent.cacheKey(selectedIndex: 0, note: "英訳", meaning: nil, dictionaryWord: "bridge")
+        let keyB = AnnotationContent.cacheKey(selectedIndex: 0, note: nil, meaning: nil, dictionaryWord: "bridge")
+        let keyC = AnnotationContent.cacheKey(selectedIndex: 0, note: "a|m:b", meaning: nil, dictionaryWord: nil)
+        let keyD = AnnotationContent.cacheKey(selectedIndex: 0, note: "a", meaning: "b", dictionaryWord: nil)
+        check(keyA != nil && keyB != nil && keyA != keyB && keyC != keyD, "CacheKey が note の有無・区切り記号で衝突しない")
+        let jsonWithNotes = #"{"text":"橋","converting":true,"selectedIndex":1,"selectedClause":0,"hint":"","candidates":["橋","bridge"],"clauses":["橋"],"meaning":null,"predictions":[],"selectedPrediction":-1,"notes":[null,"英訳"]}"#
+        let viewWithNotes = try? JSONDecoder().decode(CompositionView.self, from: Data(jsonWithNotes.utf8))
+        check(viewWithNotes != nil && AnnotationContent.selectedNote(in: viewWithNotes!) == "英訳", "notes 付き JSON をデコードして注釈を取れる")
+        let jsonWithoutNotes = #"{"text":"橋","converting":true,"selectedIndex":0,"selectedClause":0,"hint":"","candidates":["橋"],"clauses":["橋"],"meaning":"川を渡る","predictions":[],"selectedPrediction":-1}"#
+        let viewWithoutNotes = try? JSONDecoder().decode(CompositionView.self, from: Data(jsonWithoutNotes.utf8))
+        check(viewWithoutNotes != nil && viewWithoutNotes?.notes == nil && AnnotationContent.selectedNote(in: viewWithoutNotes!) == nil, "notes なしの旧 JSON も後方互換で読める")
     }
 }

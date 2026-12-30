@@ -65,4 +65,34 @@ public sealed class ProperNouns
 
     /// <summary>正しい大文字小文字の形。固有名詞でなければ null。</summary>
     public string? Canonical(string lower) => _canonical.TryGetValue(lower, out var word) ? word : null;
+
+    /// <summary>
+    /// すべて小文字で打った語を自動で正しい大文字・小文字に直す形 (iphone → iPhone、iphone's → iPhone's)。直さないなら null。
+    /// 直すのは、小文字と 2 文字目以降の大文字を両方含む固有名詞 (iPhone・GitHub・macOS など) だけ。
+    /// 先頭だけ大文字 (Google) や全大文字 (LINE) の語、自分で大文字を混ぜて打った語 (IPHONE) はそのままにする。
+    /// </summary>
+    public string? AutoCanonical(string raw) =>
+        string.IsNullOrEmpty(raw) ? null : AutoCanonical(raw.AsSpan());
+
+    /// <summary>部分文字列を割り当てずに判定する Span 版の <see cref="AutoCanonical(string)"/>。</summary>
+    public string? AutoCanonical(ReadOnlySpan<char> raw)
+    {
+        if (raw.IsEmpty) return null;
+        var possessive = raw.Length > 2 && raw.EndsWith("'s", StringComparison.Ordinal);
+        var stem = possessive ? raw[..^2] : raw;
+        if (!_canonical.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(stem, out var word) || !IsMixedInternalUpper(word)) return null;
+        return possessive ? word + "'s" : word;
+    }
+
+    private static bool IsMixedInternalUpper(string word)
+    {
+        var hasLower = false;
+        var hasInternalUpper = false;
+        for (var i = 0; i < word.Length; i++)
+        {
+            if (char.IsAsciiLetterLower(word[i])) hasLower = true;
+            else if (i > 0 && char.IsAsciiLetterUpper(word[i])) hasInternalUpper = true;
+        }
+        return hasLower && hasInternalUpper;
+    }
 }

@@ -238,3 +238,12 @@
 ぶれいなっくす brainux
 ちょくだい chokudai
 ゆきこーだー yukicoder
+
+# 要件 169 (本家の words/brands.txt から選んだもの)
+ちーむす Teams
+えれこむ ELECOM
+だいなぶっく dynabook
+あいぞとーぷ iZotope
+あずーきー azooKey
+はずきー Hazkey
+もずきー Mozkey

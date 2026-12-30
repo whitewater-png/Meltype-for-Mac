@@ -208,12 +208,80 @@ public sealed partial class CompositionDetector
     /// <summary>english-readable.txt の語か (ローマ字として最後まで読めても英語にする語)。</summary>
     public bool IsReadableEnglishWord(string lower) => ReadableEnglish.Value.ContainsWord(lower);
 
+    /// <summary>english-readable-head.txt の語か (入力の先頭と英語の後ろでだけ英語にする語)。</summary>
+    internal bool IsHeadOnlyEnglishWord(string lower) => HeadOnlyEnglish.Value.ContainsWord(lower);
+
     private static readonly Lazy<WordList> ReadableEnglish = new(() =>
     {
         var list = new WordList();
         foreach (var word in DictionarySource.Load("english-readable.txt", null)) list.Add(word);
+        foreach (var word in DictionarySource.Load("english-readable-head.txt", null)) list.Add(word);
         return list;
     });
+
+    /// <summary>english-readable-head.txt の語 (cope・reason)。綴りが日本語の途中 (これ|遊んで) によく現れるので、入力の先頭と英語の後ろでだけ英語にする (要件 176)。</summary>
+    private static readonly Lazy<WordList> HeadOnlyEnglish = new(() =>
+    {
+        var list = new WordList();
+        foreach (var word in DictionarySource.Load("english-readable-head.txt", null)) list.Add(word);
+        return list;
+    });
+
+    /// <summary>
+    /// english-readable-particle.txt の語 (bike・sedan)。入力の先頭 (か英語のすぐ後ろ) で、すぐ後ろに助詞が続くときだけ英語にする (要件 180)。
+    /// 日本語の語 (さけ・ひで) と、助詞まで含めて日本語になる綴り (site|ha = しては) は入れていない。
+    /// </summary>
+    private static readonly Lazy<WordList> EnglishBeforeParticle = new(() =>
+    {
+        var list = new WordList();
+        foreach (var word in DictionarySource.Load("english-readable-particle.txt", null)) list.Add(word);
+        return list;
+    });
+
+    /// <summary>
+    /// 綴りの頭が助詞に読める語 (ga|te = が手、no|te = の手、no|un = の運、de|an = で案) か。日本語や英語を確定したすぐ後ろ・英語のすぐ後ろでは、
+    /// 助詞から打ち始めた続き (彼 → gateniireta = が手に入れた、github|de|vote) なので英語にしない (要件 180)。
+    /// </summary>
+    private static bool StartsLikeParticle(string lower) => Detection.DictionaryDetector.StartsWithParticle(lower) is not null;
+
+    /// <summary>
+    /// 頭が助詞に読める語のうち、日本語や英語を確定したすぐ後ろ (前の行が日本語のときの行頭も) でも英語にする語 (昨日の|mouse|no。要件 182)。
+    /// の手 (note)・が目 (game)・と県 (token) のように、助詞 + よく使う日本語になる語は入れない。
+    /// </summary>
+    private const string EnglishAfterCommitted = "mouse";
+
+    /// <summary>mouse に続くと日本語になる綴り: もう背が高い・もう背伸び・も失せにくい・も失せ物・申せと言う・もう瀬戸際・もうせがまれ (要件 182)。</summary>
+    private static readonly string[] JapaneseAfterMouse =
+        ["gataka", "gahiku", "ganobi", "hataka", "hahiku", "hanobi", "notaka", "nohiku", "nobi", "nobasu", "nobashi", "nobasi", "nobasa", "nobase", "nobaso", "wonoba", "womuku", "womuke", "womuki", "womui",
+         "nikui", "mono", "hashina", "hasina", "moshina", "mosina", "hashimase", "hasimase", "moshimase", "mosimase", "toiu", "toitt", "toieba", "toiwa", "toiima", "tonoko",
+         "togiwa", "tomono", "tonaika", "motare", "gamana", "gamare", "ganda", "gande", "gannda", "gannde"];
+
+    private static readonly string[] TwoUnitParticles = ["kara", "made", "yori", "dake"];
+
+    /// <summary>
+    /// 区間の次の 1 単位。先頭の english-readable-particle.txt の語の後ろだけは、2 単位の助詞 (bike|kara) を助詞と分かるように 2 単位をつなげる
+    /// (1 単位目の ka だけでは、日本語の続きと区別できない)。
+    /// </summary>
+    private static string NextAfter(IReadOnlyList<CompositionUnit> units, SpanTable table, int i, int j, string pending)
+    {
+        var n = units.Count;
+        if (i == 0 && j + 1 < n && units[j].Raw + units[j + 1].Raw is var two && TwoUnitParticles.Contains(two) && EnglishBeforeParticle.Value.ContainsWord(table.Raw(i, j))) return two;
+        // 日本語になる続き (mouse|nobi) は、4 単位先まで見ないと助詞 (mouse|no) と区別できない
+        if (i == 0 && j + 1 < n && table.Raw(i, j) == EnglishAfterCommitted) return string.Concat(units.Skip(j).Take(4).Select(u => u.Raw)) + (j + 4 >= n ? pending : "");
+        return units[j].Raw + (j + 1 == n ? pending : "");
+    }
+
+    /// <summary>english-readable-particle.txt の語 lower の後ろに助詞 (next の頭) が続き、日本語の語の頭にはならないか。before は前が英語か (IsEnglishSpanCore と同じ)。</summary>
+    private bool IsEnglishBeforeParticle(string lower, string? next, int before, bool startOfInput) =>
+        lower.Length >= 4 && next is { Length: > 0 } && (startOfInput || before > 0) && EnglishBeforeParticle.Value.ContainsWord(lower) &&
+        !(StartsLikeParticle(lower) && (before != 0 || !startOfInput) && !(startOfInput && lower == EnglishAfterCommitted && !JapaneseAfterMouse.Any(j => next.StartsWith(j, StringComparison.OrdinalIgnoreCase)))) &&
+        // infodemikku (インフォデミック) の途中
+        !(lower == "info" && next.StartsWith("de", StringComparison.OrdinalIgnoreCase)) &&
+        (Detection.DictionaryDetector.StartsWithParticle(next.ToLowerInvariant()) is not (null or "wa") || TwoUnitParticles.Any(p => next.StartsWith(p, StringComparison.OrdinalIgnoreCase))) &&
+        !ContinuesJapaneseWord(lower, next);
+
+    /// <summary>english-readable-particle.txt の語か。</summary>
+    internal bool IsEnglishBeforeParticleWord(string lower) => EnglishBeforeParticle.Value.ContainsWord(lower);
 
     /// <summary>
     /// english.txt の「日本語由来で英語としても使われる語」(sushi, anime, tofu …)。本家 Pull Request #317 と同じ読み方。
@@ -329,8 +397,9 @@ public sealed partial class CompositionDetector
         // 途中の区間 (… flow) だけを英語にすると「sたcこvえrflow」のようになってしまう。
         // ただし先頭が辞書の英単語として区切れている (github に push) ならその区切りを使う。
         var whole = Raw(units, 0, units.Count) + pending;
+        if (level != DetectionLevel.Manual && SplitEnglishToEnglish(units, pending, whole, precedingEnglish, englishSentence) is { } toSplit) return toSplit;
         if (UnknownWordThenJapanese(units, pending, segments, level, whole) is { } split) return split;
-        if (level != DetectionLevel.Manual && !segments[0].IsEnglish && Memory?.Get(whole.ToLowerInvariant()) != false && IsUnknownEnglishWord(whole) && !IsTableOnlySpelling(whole))
+        if (level != DetectionLevel.Manual && !segments[0].IsEnglish && !StartsWithYaBeforeEnglish(segments, precedingEnglish, englishSentence) && Memory?.Get(whole.ToLowerInvariant()) != false && IsUnknownEnglishWord(whole) && !IsTableOnlySpelling(whole))
         {
             return [new CompositionSegment(true, "", whole)];
         }
@@ -606,6 +675,8 @@ public sealed partial class CompositionDetector
             // 英語の語 + 数字のすぐ後ろの英単語 (part1026|beta、win11|pro) は、ローマ字として読めても英語 (ベタ にしない)。
             // 助詞で始まるなら日本語 (PS5|wokaitai)。
             if (!kanaInput && found < 0 && level != DetectionLevel.Manual && AlphanumericSuffixEnd(units, i, pending, segments, japaneseStart, precedingTail, inSentence) is var suffix and > 0) found = suffix;
+            // 数字を含む固有名詞・技術略語・化学式 (i18n・l10n・h2o・a11y・k8s・e2e など。要件 163)
+            if (!kanaInput && found < 0 && level != DetectionLevel.Manual && AlphanumericProperNounEnd(units, i, pending, final, PrecededByEnglish(i) == true) is var alphaProper and > 0) found = alphaProper;
             // 英語の区間になれるのは、英字 (と ') だけでできた、長すぎない区間 (IsEnglishSpan を参照)。
             // それ以外の区間は判定するまでもなく英語ではないので、判定を飛ばす (長い文で、打つたびに全部の区間を調べて遅くなっていた)。
             var upperStart = table.StartsWithUpper(i);
@@ -667,7 +738,7 @@ public sealed partial class CompositionDetector
                 var english = kanaInput
                     ? IsEnglishSpanKana(table.Raw(i, j), table.Kana(i, j), atEnd: j == n, BeforeScore(i), after, level, final)
                     : IsEnglishSpan(table.Raw(i, j) + (j == n ? pending : ""), atEnd: j == n, BeforeScore(i), after, startOfInput: i == 0, level, final, endsWord: symbolsAfter,
-                        unreadable: table.HasUnreadable(i, j) || EndsWithLoneSokuon(units, j), next: j < n ? units[j].Raw + (j + 1 == n ? pending : "") : null,
+                        unreadable: table.HasUnreadable(i, j) || EndsWithLoneSokuon(units, j) || EndsWithDoubledConsonant(units, table, i, j), next: j < n ? NextAfter(units, table, i, j, pending) : null,
                         // 略語の形の語 (api) + の + 英単語 (apinoerror)。先に安い条件 (の・残りの長さ) を見てから文字列を作る (長い文で遅くしない)
                         noThenEnglish: j + 1 < n && !symbolsAfter && units[j].Raw == "no" && table.Length(j + 1, n, pending) >= 3 &&
                             IsSpelledAcronym(table.Raw(i, j).ToLowerInvariant()) && IsEnglishWordAfterNo(table.Raw(j + 1, n) + pending),
@@ -698,7 +769,12 @@ public sealed partial class CompositionDetector
                     {
                         if (table.Length(k, e, pending) < foundLength || !ReferenceMode && table.Length(k, e, pending) > lengthLimit) continue;
                         var word = table.Raw(k, e) + (e == n ? pending : "");
-                        if (word.Length >= foundLength && IsLongEnglishWord(word) &&
+                        if (word.Length >= foundLength &&
+                            (IsLongEnglishWord(word) ||
+                             i == 0 && !foundListed && foundLength == 3 &&
+                             table.Raw(i, found).StartsWith("ya", StringComparison.Ordinal) &&
+                             word.Length >= 4 && word.All(char.IsAsciiLetter) &&
+                             word.ToLowerInvariant() is var wLower && !_romaji.Analyze(wLower).IsValid && IsBundledEnglishWord(wLower)) &&
                             !(foundListed && !IsBundledEnglishWord(word.ToLowerInvariant()) && word[Raw(units, k, found).Length..] is var rest &&
                                 (IsParticle(rest) || !inSentence && IsKanaWordAfterEnglish(rest))))
                         {
@@ -1431,7 +1507,9 @@ public sealed partial class CompositionDetector
         if (char.IsAsciiLetterLower(span[0]) && span.Skip(1).Any(char.IsAsciiLetterUpper) && _proper.Canonical(lower) != span) return false;
         // 短い区間の最後の子音が、次の音と合わせて っ になる (u|lo|t + ti = ぉっち) なら、英単語 (lot) ではなく日本語の途中
         if (lower.Length <= 4 && next is [var following, ..] && char.ToLowerInvariant(following) == lower[^1] && lower[^1] is not ('a' or 'i' or 'u' or 'e' or 'o' or 'n') &&
-            _romaji.AnalyzeFragment(lower[..^1]) is { IsValid: true, Partial: "" })
+            _romaji.AnalyzeFragment(lower[..^1]) is { IsValid: true, Partial: "" } &&
+            // 同梱の一覧の 4 文字の語 + 助詞 (exam|mo、need|de) は、EndsWithDoubledConsonant が見分けている (要件 180)
+            !(unreadable && lower.Length == 4 && lower[^1] is 'd' or 'k' or 'm' or 'w' or 't'))
         {
             return false;
         }
@@ -1511,7 +1589,9 @@ public sealed partial class CompositionDetector
         // ただし、続く 1 音と合わせて日本語の語の頭になるなら日本語 (main + do = マインド・マインドセット。main + de = main で は英語。Q11)。
         // main・domain は、日本語のすぐ後ろでは使わない (う + まいんです = うまいんです、あまいんだよ、せまいんじゃない。査読 R33)。
         if (lower.Length >= 4 && ReadableEnglish.Value.ContainsWord(lower) && !ContinuesJapaneseWord(lower, next) &&
-            !(!startOfInput && before < 0 && NotAfterJapanese.Contains(lower))) return true;
+            !(!startOfInput && before < 0 && (NotAfterJapanese.Contains(lower) || HeadOnlyEnglish.Value.ContainsWord(lower)))) return true;
+        // 助詞が続くときだけ英語にする語 (bike|wo・sedan|ni。english-readable-particle.txt、要件 180)
+        if (IsEnglishBeforeParticle(lower, next, before, startOfInput)) return true;
         // c 行の綴りで読める語 (care = かれ、can = かん) が日本語の途中にあるなら、日本語を打っている (fucarete → ふかれて、shoucanshi → しょうかんし)。
         // 入力全体がその語だけのときは英語。
         if (!(startOfInput && atEnd))
@@ -2479,6 +2559,185 @@ public sealed partial class CompositionDetector
         return Memory?.Get(lower) == true || _english.Words.ContainsWord(lower) || _proper.Contains(lower);
     }
 
+    /// <summary>
+    /// 全体が「小文字の同梱英単語/固有名詞 + 助詞と (to) + 小文字の同梱英単語/固有名詞」(devtoprod・rdstoredshift)
+    /// であり、促音 (っ + to = っと)・camelCase・英文中・学習済み/カスタム表/日本語モード語のいずれにも該当しないとき、
+    /// 3 区間 (EN | JA:と | EN) に分ける (要件 163)。
+    /// </summary>
+    private List<CompositionSegment>? SplitEnglishToEnglish(IReadOnlyList<CompositionUnit> units, string pending, string whole, bool? precedingEnglish, bool englishSentence)
+    {
+        if (precedingEnglish == true || englishSentence || whole.Length < 8 || units.Count < 3) return null;
+        // ホットパス最適化: 先に促音でない小文字 "to" 単位の存在をゼロアロケーションで確認する
+        var hasTo = false;
+        for (var k = 1; k < units.Count - 1; k++)
+        {
+            if (units[k].Raw == "to" && units[k - 1].Kana != "っ")
+            {
+                hasTo = true;
+                break;
+            }
+        }
+        if (!hasTo) return null;
+        if (!whole.All(char.IsAsciiLetterLower)) return null;
+        if (Memory?.Get(whole) == false || IsKnownEnglishWord(whole) || IsTableOnlySpelling(whole) ||
+            _romaji.Analyze(whole) is { IsValid: true, Partial: "" or "n" })
+        {
+            return null;
+        }
+        var kanaInJa = KanaInJapaneseMode();
+        for (var k = 1; k < units.Count - 1; k++)
+        {
+            if (units[k].Raw != "to" || units[k - 1].Kana == "っ") continue;
+            var left = Raw(units, 0, k);
+            var right = Raw(units, k + 1, units.Count) + pending;
+            if (left.Length < 3 || right.Length < 3) continue;
+            if (Memory?.Get(left) == false || Memory?.Get(right) == false) continue;
+            if (kanaInJa && (KanaInJapaneseModeWords.ContainsWord(left) || KanaInJapaneseModeWords.ContainsWord(right))) continue;
+            if (!IsBundledEnglishWord(left) || !IsBundledEnglishWord(right)) continue;
+            if (_romaji.Analyze(left) is { IsValid: true, Partial: "" or "n" }) continue;
+            if (_romaji.Analyze(right) is { IsValid: true, Partial: "" or "n" }) continue;
+            return
+            [
+                new CompositionSegment(true, "", left),
+                Japanese(units, k, k + 1, ""),
+                new CompositionSegment(true, "", right),
+            ];
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// すでに「小文字の助詞 ya + 4 文字以上の小文字の同梱英単語」に分かれているか (yapython → やpython、要件 163)。
+    /// IsUnknownEnglishWord(whole) がこの区切りを 1 語の英字に潰さないようにする (toString・nofollow・desync 等の英語接頭辞・camelCase には触れない)。
+    /// </summary>
+    private bool StartsWithYaBeforeEnglish(IReadOnlyList<CompositionSegment> segments, bool? precedingEnglish, bool englishSentence)
+    {
+        if (precedingEnglish == true || englishSentence || segments.Count < 2 || segments[0].IsEnglish || !segments[1].IsEnglish) return false;
+        if (segments[0].Raw != "ya") return false;
+        var word = segments[1].Raw;
+        return word.Length >= 4 && char.IsAsciiLetterLower(word[0]) && IsBundledEnglishWord(word);
+    }
+
+    /// <summary>
+    /// 数字を含む既知の固有名詞・技術略語・化学式 (i18n・l10n・h2o・a11y・k8s・e2e・n8n など。要件 163) の終わり位置。違えば -1。
+    /// </summary>
+    private int AlphanumericProperNounEnd(IReadOnlyList<CompositionUnit> units, int start, string pending, bool final, bool precededByEnglish)
+    {
+        var firstRaw = units[start].Raw;
+        if (firstRaw.Length == 0 || !char.IsAsciiLetter(firstRaw[0])) return -1;
+        // ホットパス最適化: start から最大 8 文字分の連続英数字 (末尾 pending 含む) に数字が 1 つも無ければアロケーション無しで即抜ける
+        var scanLen = 0;
+        var anyDigit = false;
+        for (var k = start; k < units.Count && scanLen < 8; k++)
+        {
+            var u = units[k].Raw;
+            if (u.Length == 0) break;
+            var allAlnum = true;
+            foreach (var ch in u)
+            {
+                if (char.IsAsciiDigit(ch)) anyDigit = true;
+                else if (!char.IsAsciiLetter(ch)) { allAlnum = false; break; }
+            }
+            if (!allAlnum) break;
+            scanLen += u.Length;
+        }
+        if (!anyDigit && pending.Length > 0 && scanLen < 8)
+        {
+            foreach (var ch in pending)
+            {
+                if (char.IsAsciiDigit(ch)) { anyDigit = true; break; }
+                if (!char.IsAsciiLetter(ch)) break;
+            }
+        }
+        if (!anyDigit) return -1;
+
+        // 直前の境界チェック:
+        // - 先頭 (start == 0)・英語区間の直後・空白/記号の直後は許可
+        // - 日本語かな単位の直後は、助詞 (きょうは|i18n 等) のときだけ許可し、mae2eki・ie2en・shio2oku・dai18n 等の誤爆を防ぐ
+        if (start > 0 && !precededByEnglish)
+        {
+            var prev = units[start - 1];
+            if (!IsWordBoundaryRaw(prev.Raw))
+            {
+                var prevLower = prev.Raw.ToLowerInvariant();
+                var isKanaParticle = prev.Kana != prev.Raw && (IsParticle(prevLower) || prevLower == "ya");
+                if (!isKanaParticle) return -1;
+            }
+        }
+
+        var raw = "";
+        var hasDigit = false;
+        var bestEnd = -1;
+        string? bestLower = null;
+        for (var k = start; k < units.Count; k++)
+        {
+            var u = units[k].Raw;
+            if (u.Length == 0 || !u.All(char.IsAsciiLetterOrDigit)) break;
+            if (raw.Length + u.Length > 8) break;
+            raw += u;
+            if (u.Any(char.IsAsciiDigit)) hasDigit = true;
+            if (hasDigit)
+            {
+                var lower = raw.ToLowerInvariant();
+                if (_proper.Contains(lower) && Memory?.Get(lower) != false)
+                {
+                    bestEnd = k + 1;
+                    bestLower = lower;
+                }
+            }
+            if (k + 1 == units.Count && pending.Length > 0 && pending.All(char.IsAsciiLetterOrDigit) && raw.Length + pending.Length <= 8)
+            {
+                var withPending = raw + pending;
+                if (hasDigit || pending.Any(char.IsAsciiDigit))
+                {
+                    var lower = withPending.ToLowerInvariant();
+                    if (_proper.Contains(lower) && Memory?.Get(lower) != false)
+                    {
+                        bestEnd = units.Count;
+                        bestLower = lower;
+                    }
+                }
+            }
+        }
+        if (bestEnd <= start || bestLower is null) return -1;
+        // 末尾まで一致した (pending 消費含む) ならそのまま採用
+        if (bestEnd == units.Count)
+        {
+            if (pending.Length > 0 && pending.All(char.IsAsciiLetterOrDigit))
+            {
+                var full = (Raw(units, start, units.Count) + pending).ToLowerInvariant();
+                if (!_proper.Contains(full) || Memory?.Get(full) == false)
+                {
+                    // 入力中 (!final) の末尾にローマ字の打ちかけ子音 1〜2 文字 (e2et・e2es 等) がある間は、略語が かな にちらつかないように維持する
+                    if (!final && pending.Length <= 2 && pending.All(char.IsAsciiLetter)) return bestEnd;
+                    return -1;
+                }
+            }
+            return bestEnd;
+        }
+        // 直後が数字 (h2o2 など) は別識別子なので不採用
+        var nextUnit = units[bestEnd];
+        if (IsDigit(nextUnit)) return -1;
+        // 直後が英字で始まるなら、直後の連続英字区間 (記号・数字・空白の手前まで) が助詞またはローマ字として読める日本語 (e2etesuto. / e2etesutodegithub / i18nde 等) のときだけ採用
+        if (nextUnit.Raw is [var nextFirst, ..] && char.IsAsciiLetter(nextFirst))
+        {
+            var alphaEnd = bestEnd;
+            while (alphaEnd < units.Count && units[alphaEnd].Raw.Length > 0 && units[alphaEnd].Raw.All(char.IsAsciiLetter)) alphaEnd++;
+            var trailingPending = alphaEnd == units.Count && pending.Length > 0 && pending.All(char.IsAsciiLetter) ? pending : "";
+            var rest = (Raw(units, bestEnd, alphaEnd) + trailingPending).ToLowerInvariant();
+            var startsParticle = TrailingParticles.Any(p => rest.StartsWith(p, StringComparison.Ordinal)) || rest.StartsWith("ya", StringComparison.Ordinal);
+            if (startsParticle) return bestEnd;
+            var romaji = _romaji.Analyze(rest);
+            if (romaji.IsValid && (!final || romaji.Partial is "" or "n")) return bestEnd;
+            // 後ろに日本語 + 別英単語 (e2etesutodegithub 等) が続く場合: 先頭 2 音以上がかなとして読めているなら日本語の後続とみなす
+            var leadingKanaUnits = 0;
+            for (var m = bestEnd; m < alphaEnd && units[m].Kana != units[m].Raw; m++) leadingKanaUnits++;
+            if (leadingKanaUnits >= 2) return bestEnd;
+            return -1;
+        }
+        return bestEnd;
+    }
+
     /// <summary>最初の 3 文字以内でローマ字として読めなくなる、4 文字以上の語 (日本語の打ち間違いでもないもの)。</summary>
     private bool IsUnknownEnglishWord(string raw)
     {
@@ -2527,6 +2786,52 @@ public sealed partial class CompositionDetector
     /// </summary>
     private static bool EndsWithLoneSokuon(IReadOnlyList<CompositionUnit> units, int end) =>
         end >= 2 && end < units.Count && units[end - 1] is { Kana: "っ", Raw.Length: 1 } && units[end - 2].Kana == "ん";
+
+    /// <summary>1 音が、名詞の後ろに付く助詞 (は・が・を・に・の・で・と・も) の形か。や は やめて などの語の頭に多いので入れない。</summary>
+    internal static bool EndsWithParticleKana(string kana) => kana is "は" or "が" or "を" or "に" or "の" or "で" or "と" or "も";
+
+    /// <summary>
+    /// 区間 [i, j) が、同梱の一覧の英単語 (4 文字以上) の最後の子音で終わり、すぐ後ろが同じ子音の助詞か (tarried|desu、exam|mo、view|wo、tenet|to、book|kara。要件 175・180)。
+    /// 子音が後ろと合わさって っ に読まれるが、っで は日本語の語の途中にほとんど無く、っも・っを は無いので、読めない英字を含む区間と同じに扱う。
+    /// っと は日本語に多い (ぼうっと) ので、後ろまで読んで日本語の語なら扱わない。
+    /// </summary>
+    private bool EndsWithDoubledConsonant(IReadOnlyList<CompositionUnit> units, SpanTable table, int i, int j)
+    {
+        if (j >= units.Count || j - i < 2 || units[j - 1] is not { Kana: "っ", Raw: [var last] } || (last, units[j].Raw) is not (('d', "de") or ('m', "mo") or ('w', "wo") or ('t', "to") or ('k', "ka"))) return false;
+        // っか は日本語に多い (いっかい) ので、入力の先頭の 英単語 + から (book|kara) だけ
+        if (last == 'k' && !(i == 0 && j + 1 < units.Count && units[j + 1].Raw == "ra")) return false;
+        if (i > 0 && char.IsAsciiLetter(units[i - 1].Raw[^1]) && !(EndsWithParticleKana(units[i - 1].Kana) && IsAfterCommonJapanese(units, i))) return false;
+        if (table.Raw(i, j) is not { Length: >= 4 } word || !IsBundledEnglishWord(word) || IsJapaneseReading(table.Kana(i, j + 1))) return false;
+        if (last is 'm' or 'w') return true;
+        if (last == 'k') return IsCommonJapanese?.Invoke(word + "ka") != true;
+        if (last == 't' && (JapaneseWithTo.Contains(word) || IsCommonJapanese?.Invoke(word + "to") == true)) return false;
+        // 入力の先頭の need・paid は、ねえ・ぱい と読めても、ねえっで とは続かない
+        return (last == 'd' && i == 0 || !IsJapaneseReading(table.Kana(i, j - 1))) && !JapaneseRunsInto(units, i, j - 1);
+    }
+
+    /// <summary>と まで含めると、日本語 (ぽうっと) やカタカナ語 (ポエット・ミヌエット・ファゴット) になる英単語。よく使う読みの一覧には無い。</summary>
+    private static readonly HashSet<string> JapaneseWithTo = new(StringComparer.Ordinal) { "bayonet", "beret", "chariot", "fagot", "habitat", "minuet", "omit", "poet", "pout" };
+
+    /// <summary>i の前の、英字の並びの全体が、よく使う日本語か (きょうは|foamed)。語の途中の も (も|metedde = もめてっで) は違う。</summary>
+    private bool IsAfterCommonJapanese(IReadOnlyList<CompositionUnit> units, int i)
+    {
+        var start = i;
+        while (start > 0 && units[start - 1].Raw.Length > 0 && units[start - 1].Raw.All(c => char.IsAsciiLetterLower(c) || c == '-')) start--;
+        return IsInflectedJapanese(units, start, i);
+    }
+
+    /// <summary>i より前から始まり end で終わる、よく使う日本語があるか (つと|めて の つとめて)。英単語の前の助詞に見える 1 音 (と) が、語の途中のときに使う。</summary>
+    private bool JapaneseRunsInto(IReadOnlyList<CompositionUnit> units, int i, int end)
+    {
+        for (var k = i - 1; k >= 0 && units[k].Raw.Length > 0 && units[k].Raw.All(c => char.IsAsciiLetterLower(c) || c == '-'); k--)
+        {
+            if (IsInflectedJapanese(units, k, end)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>単位 [start, end) が、活用した形も含めて、よく使う日本語か (ながめて・はやびけ)。</summary>
+    internal bool IsInflectedJapanese(IReadOnlyList<CompositionUnit> units, int start, int end) => IsCommonJapanese?.Invoke(Raw(units, start, end)) == true;
 
     private static bool HasUnreadable(IReadOnlyList<CompositionUnit> units, int start, int end)
     {

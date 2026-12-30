@@ -16,6 +16,8 @@ final class MeltypeInputController: IMKInputController {
     private var gridPanel: GridCandidatePanel?
     /// 格子を出したときの場所 (要件 131)。IMK の候補バーは隠すので、2 回目以降は測り直さずこの場所に置き直す。
     private var gridPlacement: GridPlacement?
+    /// 変換と予測の一覧を自前のパネル (OwnCandidatePanel) で出すか (要件 173 の隠し設定。既定は OFF)。変換ボックスを開いた最初の表示で読む。
+    private var useOwnList = false
     private var hasMarkedText = false
     /// 直前に本体から受け取った表示。候補ウィンドウのクリックが変換の候補か予測かを見分けるのに使う。
     private var lastView: CompositionView?
@@ -59,7 +61,10 @@ final class MeltypeInputController: IMKInputController {
     }
 
     deinit {
+        meaningWorkItem?.cancel()
+        meaningWorkItem = nil
         SuggestionPanel.shared.hide(ifOwner: ObjectIdentifier(self))
+        OwnCandidatePanel.existing?.hide(ifOwner: ObjectIdentifier(self))
         NativeCore.shared.destroySession(session)
     }
 
@@ -148,6 +153,7 @@ final class MeltypeInputController: IMKInputController {
         // 本体 (学習・提案・ログ) にも何も渡さず、周りの文字 (surroundingText) も読まない。未確定の文字が残っていれば先に確定する。
         // 注意: この判定はシステム全体の状態なので、ほかのアプリが秘匿入力を付けたままにしていると、そのあいだ Meltype はどこでも素通しになる。
         if IsSecureEventInputEnabled() {
+            meaningKey = nil
             CompanionBridge.shared.emitSecureInput()
             if hasMarkedText { apply(NativeCore.shared.commit(session), to: client) }
             return false
@@ -174,6 +180,8 @@ final class MeltypeInputController: IMKInputController {
             notifyCompanionMode()
             return true
         case kVK_JIS_Kana:
+            // 英数だったときは何も起きない (日本語入力のまま押したときだけ)。長押しの繰り返しは数えない
+            if !event.isARepeat { NativeCore.shared.preferJapaneseLine(session) }
             NativeCore.shared.setDirect(session, false)
             client.selectMode(Self.japaneseModeID)
             currentMode = Self.japaneseModeID
@@ -243,7 +251,11 @@ final class MeltypeInputController: IMKInputController {
             return true
         }
 
-        let (before, after) = hasMarkedText ? (nil, nil) : surroundingText(of: client)
+        // 前後の文字は、相手のアプリへの問い合わせ 3 回で読む (Google ドキュメントなどでは遅い)。変換ボックスがあるときと、
+        // 本体が見ないとき (英数・全体の OFF。要件 165) は読まない。
+        let (before, after) = hasMarkedText || !NativeCore.shared.needsSurroundingText(session) ? (nil, nil) : surroundingText(of: client)
+        // コードエディターでは、行がコードかコメントかを見るために、前の行も含めて長めに読む (要件 168 の試作。設定が OFF なら読まない)
+        if !hasMarkedText, NativeCore.shared.wantsLineBefore(session) { NativeCore.shared.setLineBefore(session, lineBefore(of: client)) }
         Self.trace("surroundingText before=\(Self.cut(before)) after=\(Self.cut(after))")
         guard let result = NativeCore.shared.handleKey(session, vk: vk, character: character, modifiers: modifiers, before: before, after: after) else {
             Self.trace("handleKey の結果なし")
@@ -334,6 +346,7 @@ final class MeltypeInputController: IMKInputController {
         meaningKey = nil
         Self.trace("deactivateServer bundle=\(bundleID ?? "nil")")
         commitComposition(sender)
+        LearningFlush.flushInBackground()
         hideCandidateWindows()
         SuggestionHint.misspelling.hide()
         AnnotationPanel.shared.hide()
@@ -348,10 +361,11 @@ final class MeltypeInputController: IMKInputController {
         candidateList
     }
 
-    /// 候補ウィンドウを隠す (IMK の 1 行バーと、自前の格子のパネル)。
+    /// 候補ウィンドウを隠す (IMK の 1 行バーと、自前の一覧・格子のパネル)。
     /// 格子を出し直すときだけ includingGrid = false にして、自前のパネルはそのまま使い回す (点滅させない)。
     private func hideCandidateWindows(includingGrid: Bool = true) {
         candidatesWindow?.hide()
+        OwnCandidatePanel.existing?.hide(ifOwner: ObjectIdentifier(self))
         if includingGrid {
             gridPanel?.hide()
             gridPlacement = nil
@@ -365,6 +379,16 @@ final class MeltypeInputController: IMKInputController {
     private func visibleCandidatesWindow() -> IMKCandidates? {
         if let column = candidatesWindow, column.isVisible() { return column }
         return nil
+    }
+
+    /// この入力欄が出している自前の一覧の枠 (画面座標)。出していなければ nil。
+    private var ownListFrame: NSRect? {
+        OwnCandidatePanel.existing?.host(for: ObjectIdentifier(self))?.frame
+    }
+
+    /// 変換・予測の一覧が見えているか (候補の意味を出してよいかの判断)。
+    private var isCandidateListVisible: Bool {
+        useOwnList ? ownListFrame != nil : visibleCandidatesWindow() != nil
     }
 
     /// updateCandidates で候補ウィンドウの選択を合わせている間か (そのときの候補ウィンドウからの通知は無視する)。
@@ -416,9 +440,23 @@ final class MeltypeInputController: IMKInputController {
 
     override func menu() -> NSMenu! {
         let menu = NSMenu()
+        // 今の状態 (要件 164)。知らせるだけの行は action を付けないので押せない
+        let zenzai = InputMenuStatus.zenzai(enabled: NativeCore.shared.zenzaiEnabled, suspension: ZenzaiModel.shared.suspension,
+                                            ready: ZenzaiModel.shared.isReady, busy: ZenzaiModel.shared.isBusy)
+        let status = InputMenuStatus.lines(zenzai: zenzai, learningPaused: NativeCore.shared.learningPaused)
+        for line in status {
+            let action: Selector?
+            switch line.action {
+            case .none: action = nil
+            case .resumeZenzai: action = #selector(resumeZenzai(_:))
+            case .resumeLearning: action = #selector(toggleLearningPause(_:))
+            }
+            menu.addItem(withTitle: line.title, action: action, keyEquivalent: "")
+        }
+        if !status.isEmpty { menu.addItem(.separator()) }
         // メニューを開いたとき、前の確認から 24 時間たっていれば裏で確認する (OFF のときは何もしない。メニューは待たせない)
         UpdateManager.shared.checkIfDue()
-        // 新しい版が見つかっていれば先頭に出す (選ぶと確認のダイアログ。自動では入れない)
+        // 新しい版が見つかっていれば上のほうに出す (選ぶと確認のダイアログ。自動では入れない)
         if let offer = UpdateManager.shared.offer {
             menu.addItem(withTitle: "新しい版があります (v\(offer.version))…", action: #selector(startUpdate(_:)), keyEquivalent: "")
             menu.addItem(.separator())
@@ -433,7 +471,12 @@ final class MeltypeInputController: IMKInputController {
         // 画面は別のアプリ「Meltype 辞書」で開く。ユーザー辞書・専門用語集の一覧・登録・編集・削除もそこで行う
         menu.addItem(withTitle: "設定・辞書…", action: #selector(openDictionaryManager(_:)), keyEquivalent: "")
         menu.addItem(withTitle: "選択中の文字をユーザー辞書に登録…", action: #selector(registerWord(_:)), keyEquivalent: "")
-        menu.addItem(withTitle: "辞書の登録提案の履歴を消去", action: #selector(clearSuggestions(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: "絵文字と記号…", action: #selector(openCharacterPalette(_:)), keyEquivalent: "")
+        if NativeCore.shared.supportsLearningPause {
+            let pauseToggle = menu.addItem(withTitle: "学習を一時停止", action: #selector(toggleLearningPause(_:)), keyEquivalent: "")
+            pauseToggle.state = NativeCore.shared.learningPaused ? .on : .off
+        }
+        menu.addItem(withTitle: "辞書の登録提案の履歴を消去…", action: #selector(clearSuggestions(_:)), keyEquivalent: "")
         menu.addItem(withTitle: "学習データをすべて消去…", action: #selector(clearLearningData(_:)), keyEquivalent: "")
         let updateToggle = menu.addItem(withTitle: "更新を確認する", action: #selector(toggleUpdateCheck(_:)), keyEquivalent: "")
         updateToggle.state = UpdateManager.shared.isEnabled ? .on : .off
@@ -454,6 +497,21 @@ final class MeltypeInputController: IMKInputController {
             NSApp.activate(ignoringOtherApps: true)
             failure.runModal()
         }
+    }
+
+    /// 遅さで休んでいる Zenzai を、待たずに戻す。
+    @objc private func resumeZenzai(_ sender: Any?) {
+        MeltypeConverter.shared.resumeZenzaiNow()
+    }
+
+    /// 「学習を一時停止」の ON/OFF。すべての入力欄に効く。保存しないので、Meltype を起動し直すと OFF に戻る。
+    @objc private func toggleLearningPause(_ sender: Any?) {
+        NativeCore.shared.setLearningPaused(!NativeCore.shared.learningPaused)
+    }
+
+    /// macOS の「絵文字と記号」(文字ビューア) を開く。
+    @objc private func openCharacterPalette(_ sender: Any?) {
+        NSApp.orderFrontCharacterPalette(nil)
     }
 
     @objc private func startUpdate(_ sender: Any?) {
@@ -517,8 +575,18 @@ final class MeltypeInputController: IMKInputController {
         )
     }
 
+    /// 登録提案の履歴を消す (確認あり)。
     @objc private func clearSuggestions(_ sender: Any?) {
         SuggestionPanel.shared.hide()
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "辞書の登録提案の履歴を消去しますか？"
+        alert.informativeText = "登録の提案と、提案のために数えた回数、「登録しない」にした記録を消します。元に戻せません。ユーザー辞書と変換の学習は消えません。"
+        // 取り消せない操作なので、Return で押される先頭のボタンはキャンセルにする。
+        alert.addButton(withTitle: "キャンセル")
+        alert.addButton(withTitle: "消去")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertSecondButtonReturn else { return }
         NativeCore.shared.clearSuggestions(session)
     }
 
@@ -593,8 +661,11 @@ final class MeltypeInputController: IMKInputController {
                 self.isRegisteringWord = false
                 guard let reading else { return }
                 // osascript のダイアログは、渡した文字の濁点を分けた形 (こ + U+3099) で返す (実機で確かめた)。登録の検証は合成した形だけを通すので、そろえてから登録する。
-                if let error = NativeCore.shared.addUserWord(self.session, reading: QuickAddWord.normalized(reading), word: QuickAddWord.normalized(word)) {
+                let registered = QuickAddWord.normalized(word)
+                if let error = NativeCore.shared.addUserWord(self.session, reading: QuickAddWord.normalized(reading), word: registered) {
                     self.showSelectionError(error)
+                } else if let client = self.client() as? IMKTextInput {
+                    SuggestionHint.shared.show(QuickAddWord.registeredMessage(word: registered), near: client)
                 }
             }
         }
@@ -794,7 +865,7 @@ final class MeltypeInputController: IMKInputController {
             let hint = SuggestionHint.misspelling
             // 入力欄ごとに InputController が違うので、毎回いまの格子を見るように付け直す。
             hint.obstacles = { [weak self] in
-                [Self.visibleCandidateBarFrame(),
+                [self?.useOwnList == true ? self?.ownListFrame : Self.visibleCandidateBarFrame(),
                  (self?.gridPanel?.isVisible == true) ? self?.gridPanel?.frame : nil,
                  AnnotationPanel.shared.visibleFrame].compactMap { $0 }
             }
@@ -807,7 +878,7 @@ final class MeltypeInputController: IMKInputController {
     }
 
     private func hideComposition(client: IMKTextInput) {
-        // 変換が終わったら、候補の意味の待ち (1.5 秒のタイマー・辞書の completion) を止め、出している意味のパネルも隠す (meaningKey の didSet)。
+        // 変換が終わったら、候補の意味の待ち (DispatchWorkItem・辞書の completion) を止め、出している意味のパネルも隠す (meaningKey の didSet)。
         // 別の入力欄の候補ウィンドウに前の語の意味が出る・同じ語を再変換したときに待たずに出る、を防ぐ (R55 推奨 1。deactivateServer も commitComposition でここを通る)。
         meaningKey = nil
         if hasMarkedText {
@@ -840,48 +911,69 @@ final class MeltypeInputController: IMKInputController {
         text.addAttributes(attributes, range: range)
     }
 
-    /// 候補で少し (1.5 秒) 止まったら、その候補の意味を候補ウィンドウの横の自前のパネルに出す (Windows 版と同じ)。
-    /// 書き換えるたびに世代を進めて隠す (待っているタイマー・辞書の completion も止まる)。
-    private var meaningKey: String? {
+    /// 候補を選んだ直後 (AnnotationContent.showDelay) に、注釈 (view.notes) と意味を候補ウィンドウの横の自前のパネルに出す。
+    /// 書き換えるたびに世代を進め、待ち中の DispatchWorkItem を取り消し、前候補の古いパネルをすぐ隠す (O20)。
+    private var meaningKey: AnnotationContent.CacheKey? {
         didSet {
             meaningGeneration &+= 1
+            meaningWorkItem?.cancel()
+            meaningWorkItem = nil
             AnnotationPanel.shared.hide()
         }
     }
+    /// 待ち中の意味パネル表示タスク (候補移動・確定・フォーカス喪失時に cancel() で確実に止める)。
+    private var meaningWorkItem: DispatchWorkItem?
     /// meaningKey を書くたびに進める番号。タイマーと辞書の completion はこれで比べる。確定 (nil) → 同じ語の再変換で key が
-    /// 同じに戻っても、確定前に仕掛けたタイマーが 1.5 秒を待たずに意味を出さないため (R56 任意 2)。
+    /// 同じに戻っても、確定前に仕掛けたタスクが意味を出さないため (R56 任意 2)。
     private var meaningGeneration = 0
 
     private func scheduleMeaning(_ view: CompositionView) {
+        // 自前の一覧では、注釈は行の右に出ている (要件 173 第 2 段)
+        let note = AnnotationContent.panelNote(AnnotationContent.selectedNote(in: view), inRow: useOwnList)
+        let meaning = AnnotationContent.normalized(view.meaning)
         // Core の意味が無く、選んでいる候補が英字の語なら、macOS の辞書で引く (端末内・通信なし)。
-        let word = view.meaning == nil && view.candidates.indices.contains(view.selectedIndex) ? view.candidates[view.selectedIndex] : nil
+        let word = meaning == nil && view.candidates.indices.contains(view.selectedIndex) ? view.candidates[view.selectedIndex] : nil
         let dictionaryWord = word.flatMap { CandidateDictionary.isLookupWord($0) ? $0 : nil }
-        let key = view.meaning.map { "\(view.selectedIndex):\($0)" } ?? dictionaryWord.map { "\(view.selectedIndex):dict:\($0)" }
+        let key = AnnotationContent.cacheKey(selectedIndex: view.selectedIndex, note: note, meaning: meaning, dictionaryWord: dictionaryWord)
         guard key != meaningKey else { return }
         meaningKey = key
         guard key != nil else { return }
         let generation = meaningGeneration
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+        let item = DispatchWorkItem { [weak self] in
+            guard let self, self.meaningGeneration == generation else { return }
+            self.meaningWorkItem = nil
             // 可視なのは格子か 1 列のどちらか 1 つ。切り替えで隠れたら意味を出さない (可視ウィンドウを基準にする)。
-            guard let self, self.meaningGeneration == generation, self.visibleCandidatesWindow() != nil else { return }
-            if let meaning = view.meaning {
-                self.presentMeaning(meaning)
-            } else if let dictionaryWord {
-                // 辞書は別のキューで引く。戻ってきたとき候補が変わっていなければ (meaningGeneration が同じ) 出す。
+            guard self.isCandidateListVisible else { return }
+            if let initialText = AnnotationContent.compose(note: note, meaning: meaning) {
+                self.presentMeaning(initialText)
+            }
+            if let dictionaryWord {
+                // 辞書は別のキューで引く。戻ってきたとき候補が変わっていなければ (meaningGeneration が同じ) 注釈と合わせて出す。
                 CandidateDictionary.lookup(dictionaryWord) { [weak self] summary in
                     guard let self, self.meaningGeneration == generation, let summary,
-                          self.visibleCandidatesWindow() != nil else { return }
-                    self.presentMeaning(summary)
+                          self.isCandidateListVisible,
+                          let combined = AnnotationContent.compose(note: note, meaning: summary) else { return }
+                    self.presentMeaning(combined)
                 }
             }
         }
+        meaningWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + AnnotationContent.showDelay, execute: item)
     }
 
     /// 候補の意味を、候補ウィンドウの横の自前のパネルに出す。IMKCandidates.showAnnotation は macOS 26 で注釈の窓が作られず
     /// 何も出ない (実機のトレースで確認) ので使わない。入力モード (「あ」) の表示もやめた。語・意味はログに書かない。
     private func presentMeaning(_ text: String) {
-        guard !IsSecureEventInputEnabled() else { return }
-        switch AnnotationPanel.shared.show(text) {
+        guard !IsSecureEventInputEnabled() else {
+            AnnotationPanel.shared.hide()
+            return
+        }
+        let ownList = useOwnList ? OwnCandidatePanel.existing?.host(for: ObjectIdentifier(self)) : nil
+        guard !useOwnList || ownList != nil else {
+            AnnotationPanel.shared.hide()
+            return
+        }
+        switch AnnotationPanel.shared.show(text, ownList: ownList) {
         case .shown: break
         case .empty: Self.trace("意味のパネル: 文字が空")
         case .noCandidateWindow: Self.trace("意味のパネル: 候補ウィンドウが見つからない")
@@ -917,7 +1009,7 @@ final class MeltypeInputController: IMKInputController {
     /// 2 回目以降は同じ場所へ置き直す (バーを隠したあとは測り直せない)。
     private func showGrid(_ view: CompositionView) {
         // 隠す前に候補バーの位置を控える (隠したあとでは枠が残らない)。
-        let barFrame = Self.visibleCandidateBarFrame()
+        let barFrame = useOwnList ? ownListFrame : Self.visibleCandidateBarFrame()
         hideCandidateWindows(includingGrid: false)
         meaningKey = nil
         candidateList = view.candidates
@@ -967,7 +1059,11 @@ final class MeltypeInputController: IMKInputController {
     }
 
     private func updateCandidates(_ view: CompositionView) {
+        // 窓の種類は、候補を何も出していないとき (変換ボックスを開いた最初の表示) に読む。変換の途中では変えない (要件 173)
+        if lastView == nil { useOwnList = OwnCandidateList.isEnabled() }
         lastView = view
+        // 自前の一覧を使うときの格子・予測・変換。一覧を出さない表示 (false) は、下の今までの経路で片付ける
+        if useOwnList, updateOwnCandidates(view) { return }
         guard let columnWindow = candidatesWindow else { return }
         // 設定「Tab で候補を格子状に広げる」: 本体 (Core) が格子を求めているときだけ、自前のパネルで 5 列に描く。
         // macOS 26 の IMKit は IMKCandidatePanelType を無視して常に 1 行のバーで描き、右端の下向き三角
@@ -1032,6 +1128,82 @@ final class MeltypeInputController: IMKInputController {
         }
     }
 
+    /// 自前の一覧 (要件 173) を使うときの updateCandidates。格子・予測・変換のどれかを出したら true。
+    /// macOS の候補ウィンドウは出さない。分かれ方は OwnCandidateList.window (下の今までの経路と同じ)。
+    private func updateOwnCandidates(_ view: CompositionView) -> Bool {
+        let window = OwnCandidateList.window(own: true, converting: view.converting, grid: view.grid,
+                                             predictionCount: view.predictions.count, candidateCount: view.candidates.count)
+        guard window != .none else { return false }
+        let owner = ObjectIdentifier(self)
+        let panel = OwnCandidatePanel.shared
+        panel.adopt(owner: owner, app: bundleID,
+                    onSelect: { [weak self] index in self?.selectFromOwnList(index) },
+                    onScroll: { [weak self] top in self?.ownListScrolled(to: top) },
+                    onSystemHide: { [weak self] in
+                        // 別のアプリ・Space に移った。一覧はパネルが隠すので、ここでは格子と意味を片付ける
+                        guard let self, self.useOwnList else { return }
+                        // 一覧が見えない間の数字キーは、出し直すときと同じく先頭から数える
+                        if self.lastView?.converting == true {
+                            self.listTop = 0
+                            NativeCore.shared.setCandidateListTop(self.session, 0)
+                        }
+                        self.gridPanel?.hide()
+                        self.gridPlacement = nil
+                        self.meaningKey = nil
+                    })
+        if window == .grid {
+            showGrid(view)
+            return true
+        }
+        gridPanel?.hide()
+        gridPlacement = nil
+        if IsSecureEventInputEnabled() {
+            meaningKey = nil
+            panel.hide(ifOwner: owner)
+            return true
+        }
+        let predicting = window == .ownPredictions
+        let candidates = predicting ? view.predictions : view.candidates
+        let notes = predicting ? [] : view.notes ?? []
+        let clause = predicting ? 0 : view.selectedClause
+        let previous = panel.state(for: owner)
+        // 中身が変わった・出していないときだけ、入力欄に行の位置を聞いて置き直す
+        let place = OwnCandidateList.needsPlacement(previous, predicting: predicting, candidates: candidates, notes: notes, clause: clause)
+        if place || predicting { meaningKey = nil }
+        candidateList = candidates
+        let next = OwnCandidateList.next(previous, predicting: predicting, candidates: candidates, notes: notes, clause: clause,
+                                         selected: predicting ? view.selectedPrediction : view.selectedIndex)
+        panel.present(next, place: place, line: place ? lineRect(client: client()) : nil)
+        shownIndex = max(next.selected, 0)
+        listTop = next.top
+        if !predicting {
+            // 見えている 1 行目を本体へ知らせる (数字キーは見えている番号で選ぶ。要件 119)
+            NativeCore.shared.setCandidateListTop(session, listTop)
+            scheduleMeaning(view)
+        }
+        return true
+    }
+
+    /// 自前の一覧の行が押された。今の窓のクリックと同じく、変換では選ぶだけ、予測では確定する。
+    private func selectFromOwnList(_ index: Int) {
+        Self.trace("selectFromOwnList index=\(index) list=\(candidateList.count)")
+        guard candidateList.indices.contains(index), let client: IMKTextInput = self.client() else { return }
+        if index != lastView?.selectedIndex { meaningKey = nil }
+        shownIndex = index
+        if lastView?.converting == false {
+            apply(NativeCore.shared.selectPrediction(session, index: index), to: client)
+        } else {
+            apply(NativeCore.shared.selectCandidate(session, index: index), to: client)
+        }
+    }
+
+    /// 自前の一覧をホイールで回した。画面の番号と数字キーが同じになるように、すぐ本体へ知らせる (要件 173)。↓ などで動かしたのと同じに数える (要件 178)。
+    private func ownListScrolled(to top: Int) {
+        guard lastView?.converting == true else { return }
+        listTop = top
+        NativeCore.shared.scrollCandidateList(session, top)
+    }
+
     /// 予測候補を候補ウィンドウに出す。Tab で入るまで (selectedPrediction == -1) は一覧を出すだけで、選択は動かさない
     /// (IMKCandidates に「非選択」は無いので先頭に青いバーが乗る)。
     private func updatePredictions(_ view: CompositionView, window: IMKCandidates) {
@@ -1061,6 +1233,19 @@ final class MeltypeInputController: IMKInputController {
         }
         while shownIndex < target { window.moveDown(nil); shownIndex += 1 }
         while shownIndex > target { window.moveUp(nil); shownIndex -= 1 }
+    }
+
+    /// コードの行を見分けるために読む長さ (UTF-16)。複数行のコメント・文字列の始まりが、これより前にあると分からない。
+    private static let lineBeforeLength = 2000
+
+    /// キャレットより前の長い文字列。読めない・頼んだ長さと違うものしか返さないアプリでは nil (分からないときは、今までどおり日本語にする)。
+    private func lineBefore(of client: IMKTextInput) -> String? {
+        let selection = client.selectedRange()
+        guard selection.location != NSNotFound, selection.location > 0 else { return nil }
+        let length = min(Self.lineBeforeLength, selection.location)
+        guard let text = client.attributedSubstring(from: NSRange(location: selection.location - length, length: length))?.string,
+              (text as NSString).length == length else { return nil }
+        return text
     }
 
     /// 入力欄のキャレットの前後の文字列 (それぞれ 20 文字まで)。取れなければ nil。
@@ -1098,7 +1283,7 @@ final class MeltypeInputController: IMKInputController {
             typing: typing,
             composing: composing,
             obstacles: [
-                Self.visibleCandidateBarFrame(),
+                useOwnList ? ownListFrame : Self.visibleCandidateBarFrame(),
                 (gridPanel?.isVisible == true) ? gridPanel?.frame : nil,
                 AnnotationPanel.shared.visibleFrame,
                 SuggestionHint.misspelling.visibleFrame,
