@@ -221,12 +221,16 @@ public sealed partial class CompositionText
             }
         }
         // 母音の無い 2 文字 (vs・js・kg) は、かなにならない。英字として、後ろの空白を残す
-        if (start == 0 && end == raw.Length && now is [{ IsEnglish: false }] && run.ToLowerInvariant() is ("js" or "ts" or "vs" or "kg" or "km" or "cm" or "st" or "th" or "rd" or "yr" or "hr" or "hrs")) return [new Piece(0, run.Length, true)];
+        if (start == 0 && end == raw.Length && now is [{ IsEnglish: false }] && run.ToLowerInvariant() is ("js" or "ts" or "vs" or "kg" or "km" or "cm" or "st" or "th" or "rd" or "yr" or "hr" or "hrs") && !StaysJapanese(run)) return [new Piece(0, run.Length, true)];
         if (run.Length < 3) return null;
         // 1 音ずつ消して残った っ (kitte を 1 音消した きっ) は、英単語 (kit) にしない
         if (end == raw.Length && _pending.Length == 0 && _units is [.., { Kana: "っ", Raw.Length: 1 }]) return null;
         // 設定「子音の略入力を候補に出す」が ON のときの略入力 (ast → 明日)
         if (end - start == raw.Length && now is [{ IsEnglish: false }] && best.Pieces is [{ IsEnglish: true }] && IsAbbreviation(run)) return null;
+        // 語ごとの判定が助詞の前までを名前にしているとき (Nintendo|no)、名前の途中 (Nint|endono) で切らず、名前の終わりへ境目を移す
+        if (now is [{ IsEnglish: true } full, { IsEnglish: false } joined, ..] && char.IsAsciiLetterUpper(run[0]) && char.IsAsciiLetterLower(run[full.End - 1]) && StartsWithParticle(run.AsSpan(joined.Start)) &&
+            best.Pieces is [{ IsEnglish: true } cutHead, { IsEnglish: false } cutName, ..] && cutHead.End < full.End && cutName.End > full.End && !StartsWithJoint(run.AsSpan(cutHead.End)))
+            (best.Pieces[0], best.Pieces[1]) = (full, new Piece(full.End, cutName.End, false));
         var mixed = best.Pieces.Any(p => p.IsEnglish);
         if (Same(best.Pieces, now))
         {
@@ -257,9 +261,13 @@ public sealed partial class CompositionText
         if (mixed) _sentenceRuns.Add((start, end));
         // 一覧に無い名前 (zover|de) の頭の 1 音を日本語にして、短い語 (ver) を取り出さない。まとめて 1 つの名前にする
         if (now is [{ IsEnglish: true }] && best.Pieces is [{ IsEnglish: false, End: <= 2 } sound, { IsEnglish: true } word, { IsEnglish: false } after] && word.End - word.Start <= 3 && !IsParticle(run.AsSpan(0, sound.End)))
-            return [new Piece(0, word.End, true), after];
+            return StaysJapanese(run[..word.End]) ? null : [new Piece(0, word.End, true), after];
         return best.Pieces;
     }
+
+    /// <summary>利用者が日本語と覚えさせた語・日本語入力中はかなにする一覧の語・略入力か。</summary>
+    private bool StaysJapanese(string word) => _detector.Memory?.Get(word.ToLowerInvariant()) == false || IsAbbreviation(word) ||
+        _detector.KanaInJapaneseMode() && _detector.KanaInJapaneseModeWords.ContainsWord(word.ToLowerInvariant());
 
     /// <summary>語ごとの判定が英字にした区間 (<paramref name="part"/>) の、<paramref name="at"/> から始まる所に、英語と覚えた語 (webdemo の demo) があるか。</summary>
     private bool LearnedInside(string run, Piece part, int at)
@@ -352,6 +360,8 @@ public sealed partial class CompositionText
             if (wasJapanese && word == "nodes" && piece.End < run.Length && run[piece.End] is ('i' or 'u')) return true;
             // かなの間の、同じ子音 2 つ (te|pp|pai) は、つまる音の打ちすぎ
             if (wasJapanese && word.Length == 2 && word[0] == word[1] && piece.Start > 0 && piece.End < run.Length) return true;
+            // 水野もでした・本もでした
+            if (wasJapanese && word == "mode" && piece.Start > 0 && (run.AsSpan(piece.End).StartsWith("sita") || run.AsSpan(piece.End).StartsWith("shita"))) return true;
             // もう背 の前に日本語があるとき、mouse にするかは、語ごとの判定 (要件 182) に任せる
             if (wasJapanese && word == "mouse") return true;
             // いんふぉ〜 (infothin|mento)、Tシャツの打ちかけ (t|sha)
@@ -390,9 +400,17 @@ public sealed partial class CompositionText
     /// <summary>日本語の終わりの 1、2 文字か助詞に、大文字の名前がつながった形か (ha|PC)。</summary>
     private static bool StartsBeforeName(ReadOnlySpan<char> text) => text.IndexOfAnyInRange('A', 'Z') is var upper and > 0 && (upper <= 2 || IsParticle(text[..upper]));
 
+    /// <summary>小文字も含む大文字の名前のすぐ後ろが、助詞で始まらない日本語か (Nint|endono・Tan|akano)。名前の途中で切っている。一覧にある 4 文字からの語 (Node|izen) は除く。</summary>
+    private static bool CutsName(string run, List<Piece> best)
+    {
+        for (var i = 0; i + 1 < best.Count; i++)
+            if (best[i].IsEnglish && !best[i + 1].IsEnglish && char.IsAsciiLetterUpper(run[best[i].Start]) && char.IsAsciiLetterLower(run[best[i].End - 1]) && !(best[i].End - best[i].Start >= 4 && SentenceLattice.Shared!.IsListed(run[best[i].Start..best[i].End])) && !StartsWithJoint(run.AsSpan(best[i + 1].Start))) return true;
+        return false;
+    }
+
     /// <summary>大文字のある名前と日本語をつないだ長い並び (YAMLfairudeDeploymentwo) が、丸ごと英字か、名前の途中が日本語になっていて、分けたほうがずっと軽いか。</summary>
     private static bool IsClearlyMixed(string run, List<Piece> now, List<Piece> best, int gain) =>
-        gain >= MixedGain && run.AsSpan().ContainsAnyInRange('A', 'Z') && (now.All(p => p.IsEnglish) || now.Any(p => !p.IsEnglish && run.AsSpan(p.Start, p.End - p.Start).ContainsAnyInRange('A', 'Z'))) &&
+        gain >= MixedGain && !CutsName(run, best) && run.AsSpan().ContainsAnyInRange('A', 'Z') && (now.All(p => p.IsEnglish) || now.Any(p => !p.IsEnglish && run.AsSpan(p.Start, p.End - p.Start).ContainsAnyInRange('A', 'Z'))) &&
         best.Any(p => p.IsEnglish && p.End - p.Start >= 3) && best.Any(p => !p.IsEnglish && StartsWithJoint(run.AsSpan(p.Start, p.End - p.Start))) && !best.Any(p => p.IsEnglish && StartsBeforeName(run.AsSpan(p.Start, p.End - p.Start))) && best.All(p => p.IsEnglish || !run.AsSpan(p.Start, p.End - p.Start).ContainsAnyInRange('A', 'Z'));
 
     /// <summary>語ごとの判定 (now) を文全体の区切り (best) に替えるのに、どれだけ軽くなる必要があるか。</summary>

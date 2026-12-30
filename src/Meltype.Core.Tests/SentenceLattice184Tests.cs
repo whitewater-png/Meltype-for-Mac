@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Yukishiro
 
+using Meltype.Composition;
+using Meltype.Config;
 using Meltype.Detection;
 
 namespace Meltype.Tests;
@@ -8,22 +10,45 @@ namespace Meltype.Tests;
 /// <summary>要件 184: 英単語まじりの文の日英の区切り (要件 183) の 2 回目の改善。正解表: eval/cases/sentence-184.tsv。</summary>
 internal static class SentenceLattice184Tests
 {
-    private static string Committed(string keys)
+    private static string Committed(string keys, LanguageMemory? memory = null) => Typed(keys + "\n", memory);
+
+    private static string Typed(string keys, LanguageMemory? memory = null)
     {
         var detector = CompositionTests.Detector;
-        var previous = detector.SpellChecker;
-        detector.SpellChecker = BuiltInWordChecker.Shared;
+        var (previous, previousMemory) = (detector.SpellChecker, detector.Memory);
+        (detector.SpellChecker, detector.Memory) = (BuiltInWordChecker.Shared, memory);
         try
         {
-            var k = new CompositionTests.Keyboard();
-            k.Type(keys + "\n");
+            var k = new CompositionTests.Keyboard(languages: memory);
+            k.Type(keys);
             return k.Host.Document;
         }
         finally
         {
-            detector.SpellChecker = previous;
+            (detector.SpellChecker, detector.Memory) = (previous, previousMemory);
         }
     }
+
+    private static LanguageMemory LearnedJapanese(string word)
+    {
+        var memory = new LanguageMemory(null);
+        for (var i = 0; i < 2; i++) memory.Remember(word, false, explicitChoice: true);
+        return memory;
+    }
+
+    /// <summary>日本語と覚えさせた語は、英字にまとめない。km などの後ろの空白も、覚えさせていれば変換のまま。</summary>
+    [Test]
+    public static void LearnedJapanese_IsRespected()
+    {
+        Assert.Equal("km ", Typed("km "), "km + 空白");
+        Assert.True(Typed("km ", LearnedJapanese("km")) != "km ", "日本語と覚えさせた km は、空白で確定しない");
+        Assert.True(Committed("zoverde", LearnedJapanese("zover")) != "zoverで", "日本語と覚えさせた zover を英字の 1 語にしない");
+    }
+
+    /// <summary>大文字の名前の途中を日本語にしない。</summary>
+    [Test]
+    public static void CapitalNames_AreNotCut() =>
+        Expect(("Nintendonodata", "Nintendoのdata"), ("Tanakanoserverwomiru", "Tanakanoserverwomiru"), ("Toyotanogame", "Toyotaのgame"), ("Kyotonodata", "Kyotoのdata"));
 
     private static void Expect(params (string Typed, string Expected)[] cases)
     {
@@ -52,6 +77,6 @@ internal static class SentenceLattice184Tests
     /// <summary>日本語だけの文と、つまる音の打ちすぎ。</summary>
     [Test]
     public static void Japanese_IsUnchanged() =>
-        Expect(("kitaww", "きたww"), ("tepppai", "てっっぱい"), ("uenonodedekiru", "うえののでできる"), ("nakanonodesimasu", "なかののでします"), ("sumahonodeheiki", "すまほのでへいき"),
+        Expect(("kitaww", "きたww"), ("uenomodeshita", "うえのもでした"), ("mizunomodesitaga", "みずのもでしたが"), ("tepppai", "てっっぱい"), ("uenonodedekiru", "うえののでできる"), ("nakanonodesimasu", "なかののでします"), ("sumahonodeheiki", "すまほのでへいき"),
             ("hikitudukinodenihaiti", "ひきつづきのでにはいち"), ("kinougameniokita", "きのうがめにおきた"));
 }
