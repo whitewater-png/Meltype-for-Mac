@@ -8,7 +8,8 @@ genmai-90M は zenz-v3.2-small を元に学習し直したモデルなので、�
 入力は次の 2 つに固定する (違うファイルなら止まる)。取得はしない:
   https://huggingface.co/Miwa-Keita/zenz-v3.2-small-gguf/resolve/c67e03e07d215c869f591b274c1631170d3e11fe/ggml-model-Q5_K_M.gguf
   https://huggingface.co/subdiox/genmai-90M/resolve/v1.0.0/model.safetensors
-できたモデルのライセンスは CC BY-SA 4.0 (元の 2 つと同じ)。著作者は GGUF の中にも書く。numpy・gguf・safetensors と、llama.cpp の llama-quantize が要る。
+できたモデルのライセンスは CC BY-SA 4.0。genmai-90M が CC BY-SA 4.0 で、zenz-v3.2-small は配布元の表示が食い違うので CC BY-SA 4.0 として扱う (要件 047)。
+著作者と、平均した改変版であることは GGUF の中にも書く。numpy・gguf・safetensors と、llama.cpp の llama-quantize が要る。
 """
 import argparse, hashlib, os, subprocess, sys
 
@@ -47,6 +48,8 @@ def main():
     p.add_argument('--quantize', required=True, help='llama.cpp の llama-quantize')
     p.add_argument('--out', required=True)
     a = p.parse_args()
+    if not 0 < a.ratio < 1:
+        sys.exit('--ratio は 0 より大きく 1 より小さい数にしてください')
     for path, want in ((a.zenz, ZENZ_SHA), (a.genmai, GENMAI_SHA)):
         if sha256(path) != want:
             sys.exit(f'SHA-256 が決めた値と違うので止めます: {path}')
@@ -95,7 +98,9 @@ def main():
     writer.write_tensors_to_file()
     writer.close()
     try:
-        subprocess.run([a.quantize, temporary, a.out, 'Q5_K_M'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run([a.quantize, temporary, a.out, 'Q5_K_M'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    except subprocess.CalledProcessError as e:
+        sys.exit(f'llama-quantize が失敗しました ({e.returncode}):\n{e.stderr[-2000:]}')
     finally:
         os.remove(temporary)
     print(f'{a.out}: {os.path.getsize(a.out)} バイト、SHA-256 {sha256(a.out)}')
