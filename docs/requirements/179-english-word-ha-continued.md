@@ -62,9 +62,11 @@ scope: core
 - [ ] 独立した査読で、止める・直すの指摘が 0 → 3 周目は 止める 0・直す 2。2 つとも直し、査読員は 4 周目は要らないとした
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
-- [ ] TextEdit: `usershaii` + Enter → usersはいい、`fileshaooi` + Enter → filesは多い (漢字になってもよい)
-- [ ] TextEdit: `eventshashinten` + Enter → event写真展、`kaishahaooi` → 会社は多い
-- [ ] TextEdit: `usershakantan` をゆっくり打って、途中の表示の揺れが気にならない
+- [x] TextEdit: `usershaii` + Enter → usersはいい、`fileshaooi` + Enter → filesは多い (漢字になってもよい)
+- [x] TextEdit: `eventshashinten` + Enter → event写真展、`kaishahaooi` → 会社は多い
+- [ ] TextEdit: `usershakantan` をゆっくり打って、途中の表示の揺れが気にならない (最後は usersは簡単 になった。途中の見え方は未確認)
+
+実機の結果 (2026-12-30。main a2c6c941、macOS 27.2、ライトモード、テキストエディット、リョウさんのデータの写し、AI の画面操作): usersはいい・filesは多い・event写真展・会社は多い。同じ版の `mac/build.sh --no-install` と自己テスト (568・449) も通った。
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - よく使う自然な日本語が英字に変わる。
