@@ -37,6 +37,7 @@ scope: core
 - `nvimmade` → んゔぃっまで のまま (`vimmade` → ゔぃっまで と同じ、前からある限界。`nvimkara` などは直る)。
 - `nnvim`・`nnmap` (n を 2 回) は、ん を打つ形なので んvim・んmap のまま。
 - 〜ん の途中で空白か確定をはさむ形 (`niho nmap`)。空白の後ろなので英字になる。
+- 長音の ーん にファイル名が続く形 (`to-nvim.lua`・`e-nmap.lua`) は、ファイル名として英字になる (前は とーんvim.lua)。
 - n + 子音で始まるほかの語。1 語ずつの判断が要る。
 
 ## 完成条件 (先に決める。機械で判定できる形)
@@ -44,7 +45,7 @@ scope: core
 - [x] テスト: `src/Meltype.Core.Tests/Nvim181Tests.cs`。直した形・確定した後に書き換わらない形・守る形
 - [x] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過、境界例 (`tools/boundary-sweep.sh` の light) の日本語の損失 0
 - [x] `node tools/check-dictionaries.mjs`・`node tools/check-terms.mjs` のエラー 0
-- [ ] 実装者とは別の査読員の指摘が無い
+- [x] 実装者とは別の査読員の指摘が無い
 
 ## Mac 実機チェックリスト (人が確かめる。すべて未確認)
 - [ ] TextEdit: `nvimwotsukau` Enter → nvimを使う (かなでもよい)
@@ -59,3 +60,4 @@ scope: core
 - 2026-12-30 定期タスク (クラウド)。`english.txt` に 3 語を足し、`CompositionDetector` に、〜ん + map・vm・vim を守る条件を足した。
 - 測った数字 (main a2c6c941 と比較): Core 2178/2178、正解表 2516 → 2533 / 2621 (broken 0 / fixed 17。`nvim-181.tsv` は 32 → 49 / 49)、境界例 light 35,912 入力で日本語の損失 0・英語の損失 0・変化 5 (どれも `nmap` の直り)。境界例 full・品質テストの内訳・Mac のビルドは測っていない。
 - 査読 1 周目 (別のエージェント、約 3.4 万入力を base と比較): 止める 1。長音の後ろの ん (`re-nmap` れーんmap・`co-nmap`・`e-nvim`) が、接頭辞 + `-` + 英単語とみなされて英字になっていた。正解表とテストに足して赤を確かめてから直した。文書の指摘も直した。
+- 査読 2 周目 (同じ査読員): 止める 0・直す 0。任意 1 (上のファイル名の形) は、ファイル名を打つほうが多いとみて直さず、非目標に書いた。
