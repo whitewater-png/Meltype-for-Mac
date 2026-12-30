@@ -16,11 +16,11 @@ internal sealed unsafe class KanjiLattice
 {
     /// <summary>
     /// 1 番目以外を選ぶときに、その候補の重みに足す値。大きいほど替わりにくい。
-    /// NotFirst: 区切りが違うとき。SameBreaks: 区切りは同じで字だけが違うとき。同音の語は、つながりの重みでは見分けにくい (昨日の → 機能の)。
-    /// OneClause: 1 文節だけで字が違うとき (昨日 → 機能)。ToKana: 漢字をひらがなにしただけのとき (お願いします → おねがいします)。
+    /// NotFirst: 区切りが違うとき。SameBreaks: 区切りは同じで字だけが違うとき。同音の語は、つながりの重みでは見分けにくい (昨日の → 機能の、県の予算 → 件の予算)。
+    /// ToKana: 漢字をひらがなにしただけのとき (お願いします → おねがいします)。
     /// NotOffered: エンジンの候補に無い答えに、さらに足す。FromKana: エンジンがかなのままにした読みを替えるときに、さらに足す。
     /// </summary>
-    private const int NotFirst = 500, SameBreaks = 1000, OneClause = 1500, ToKana = 3000, NotOffered = 1000, FromKana = 2000;
+    private const int NotFirst = 500, SameBreaks = 1500, ToKana = 3000, NotOffered = 1000, FromKana = 2000;
     /// <summary>辞書に無い読みを、かなのまま 1 語とするときの重み (1 字目と、2 字目から) と、記号 1 字・数の重み。</summary>
     private const int Unknown = 9000, UnknownMore = 2500, Symbol = 5000, Numeral = 3500;
     private const int LongestWord = 15, LongestReading = 120, MostCandidates = 10;
@@ -78,7 +78,18 @@ internal sealed unsafe class KanjiLattice
     /// <summary>
     /// 候補 (エンジンの順) の中から、いちばん自然なものを文節に分けて返す。エンジンの 1 番目のままでよいとき・分からないときは null。
     /// </summary>
-    public IReadOnlyList<ConversionClause>? Choose(string reading, IReadOnlyList<string> candidates)
+    /// <param name="before">読みのすぐ前の英単語・単位・数 (iPhone・5kg・3)。無ければ空。</param>
+    public IReadOnlyList<ConversionClause>? Choose(string reading, IReadOnlyList<string> candidates, string before = "")
+    {
+        var chosen = Choose(reading, candidates, Edge);
+        if (chosen is null || before.Length == 0) return chosen;
+        // 前に語があるときは、文の頭とみても、名詞や数の続きとみても同じ答えになるときだけ替える。
+        // 文の頭とだけみると 5kgのみの → 5kgの身の、続きとだけみると iPhone飲み → iPhoneの見 になる (要件 191)
+        var following = Choose(reading, candidates, char.IsDigit(before[^1]) ? Number : Noun);
+        return following is not null && following.Select(c => c.Text).SequenceEqual(chosen.Select(c => c.Text)) ? chosen : null;
+    }
+
+    private List<ConversionClause>? Choose(string reading, IReadOnlyList<string> candidates, int start)
     {
         if (candidates.Count == 0 || reading.Length is < 2 or > LongestReading || !reading.All(c => Code(c) >= 0 || Marks.Contains(c))) return null;
         var words = new List<Word>();
@@ -91,7 +102,7 @@ internal sealed unsafe class KanjiLattice
         starts[reading.Length] = words.Count;
 
         var first = candidates[0];
-        var (firstCost, firstPath) = Cheapest(reading, words, starts, first);
+        var (firstCost, firstPath) = Cheapest(reading, words, starts, first, start);
         // 英字の名前 (GitHub) は、辞書の語に分けられなくてもそのまま
         if (firstPath is null && first.Any(char.IsAsciiLetter)) return null;
         // エンジンがかなのままにした読み (であっても) は、漢字にしにくくする
@@ -100,15 +111,15 @@ internal sealed unsafe class KanjiLattice
         var (best, bestText, bestPath) = (firstCost, first, (List<ConversionClause>?)null);
         for (var i = 1; i < Math.Min(candidates.Count, MostCandidates); i++)
         {
-            var (cost, path) = Cheapest(reading, words, starts, candidates[i]);
+            var (cost, path) = Cheapest(reading, words, starts, candidates[i], start);
             if (path is null || !Numbers(candidates[i]).SequenceEqual(numbers)) continue;
             cost += OnlyKana(candidates[i], first) ? ToKana
                 : firstPath is null || !SameReadings(path, firstPath) ? NotFirst
-                : path.Count == 1 ? OneClause : SameBreaks;
+                : SameBreaks;
             if (cost < best) (best, bestText, bestPath) = (cost, candidates[i], path);
         }
         // エンジンが出していない、辞書でいちばん軽い答え。数の書き方 (1・一) が違うものは使わない
-        var (own, ownPath) = Cheapest(reading, words, starts, null);
+        var (own, ownPath) = Cheapest(reading, words, starts, null, start);
         if (own + NotFirst + NotOffered < best && ownPath is not null)
         {
             var text = string.Concat(ownPath.Select(c => c.Text));
@@ -131,21 +142,21 @@ internal sealed unsafe class KanjiLattice
 
     private static bool SameReadings(List<ConversionClause> a, List<ConversionClause> b) => a.Select(c => c.Reading.Length).SequenceEqual(b.Select(c => c.Reading.Length));
 
-    /// <summary>表記の中の数と、そのすぐ後ろの字。これが 1 番目と違う候補には替えない (10時から → 従事から、3時に → 3児に)。</summary>
+    /// <summary>表記の中の数と、そのすぐ後ろの字。これが 1 番目と違う候補には替えない (10時から → 従事から、3時に → 3児に)。記号も同じ (パーセント → %)。</summary>
     private static List<(char Digit, char Next)> Numbers(string text)
     {
         var numbers = new List<(char, char)>();
         for (var i = 0; i < text.Length; i++)
         {
-            if (text[i] is >= '0' and <= '9' or >= '０' and <= '９' || "〇一二三四五六七八九十百千万".Contains(text[i])) numbers.Add((text[i], i + 1 < text.Length ? text[i + 1] : '\0'));
+            if (!char.IsLetter(text[i]) || text[i] is >= '0' and <= '9' or >= '０' and <= '９' || "〇一二三四五六七八九十百千万".Contains(text[i])) numbers.Add((text[i], i + 1 < text.Length ? text[i + 1] : '\0'));
         }
         return numbers;
     }
 
     /// <summary>読みを、表記 text になるように語に分ける、いちばん軽い分け方。text が null なら、どの表記でもよい。</summary>
-    private (int Cost, List<ConversionClause>? Clauses) Cheapest(string reading, List<Word> words, int[] starts, string? text)
+    private (int Cost, List<ConversionClause>? Clauses) Cheapest(string reading, List<Word> words, int[] starts, string? text, int start)
     {
-        var steps = new List<Step> { new(0, Edge, 0, -1, -1) };
+        var steps = new List<Step> { new(0, start, 0, -1, -1) };
         var at = new List<int>[reading.Length + 1];
         at[0] = [0];
         for (var i = 0; i < reading.Length; i++)
