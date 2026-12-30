@@ -245,12 +245,12 @@ public sealed partial class CompositionDetector
     private static bool StartsLikeParticle(string lower) => Detection.DictionaryDetector.StartsWithParticle(lower) is not null;
 
     /// <summary>
-    /// 頭が助詞に読める語のうち、日本語や英語を確定したすぐ後ろ (前の行が日本語のときの行頭も) でも英語にする語 (昨日の|mouse|no。要件 181)。
+    /// 頭が助詞に読める語のうち、日本語や英語を確定したすぐ後ろ (前の行が日本語のときの行頭も) でも英語にする語 (昨日の|mouse|no。要件 182)。
     /// の手 (note)・が目 (game)・と県 (token) のように、助詞 + よく使う日本語になる語は入れない。
     /// </summary>
     private const string EnglishAfterCommitted = "mouse";
 
-    /// <summary>mouse に続くと日本語になる綴り: もう背が高い・もう背伸び・も失せにくい・も失せ物・申せと言う・もう瀬戸際・もうせがまれ (要件 181)。</summary>
+    /// <summary>mouse に続くと日本語になる綴り: もう背が高い・もう背伸び・も失せにくい・も失せ物・申せと言う・もう瀬戸際・もうせがまれ (要件 182)。</summary>
     private static readonly string[] JapaneseAfterMouse =
         ["gataka", "gahiku", "ganobi", "hataka", "hahiku", "hanobi", "notaka", "nohiku", "nobi", "nobasu", "nobashi", "nobasi", "nobasa", "nobase", "nobaso", "wonoba", "womuku", "womuke", "womuki", "womui",
          "nikui", "mono", "hashina", "hasina", "moshina", "mosina", "hashimase", "hasimase", "moshimase", "mosimase", "toiu", "toitt", "toieba", "toiwa", "toiima", "tonoko",

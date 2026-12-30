@@ -5,7 +5,7 @@ source: 要件 180 の実機の確認 (2026-12-30)
 scope: core
 ---
 
-# 181 日本語を確定した後ろでも mouse + 助詞 を英語にする (昨日のmouseの)
+# 182 日本語を確定した後ろでも mouse + 助詞 を英語にする (昨日のmouseの)
 
 ## 背景 (誰が、何に困っているか)
 - 要件 180 の実機の確認で、「昨日の」を確定した後の `mouseno` が 昨日の申せの、前の行が日本語のときの行頭で もうセの になった (テキストエディット)。まっさらな書類の頭では mouseの。
@@ -30,7 +30,7 @@ scope: core
 - 打っている途中は、`mousega` が mouseが、`mousegataka` で もうせがたか と戻る。
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [x] 正解表 `eval/cases/mouse-181.tsv`、テスト `MouseAfterJapanese181Tests` (直す前は、英語にする行がすべて外れ)
+- [x] 正解表 `eval/cases/mouse-182.tsv`、テスト `MouseAfterJapanese182Tests` (直す前は、英語にする行がすべて外れ)
 - [x] `tools/eval-compare.sh` で broken 0、境界例 light の変化 0
 - [x] せ・うせ で始まる同梱の読みを、もう・も の後ろに付けて日本語の後ろで打ち、変わるのは mouse + 助詞 とも読める形だけ
 - [x] まっさらな書類の頭の打鍵で、変化 0

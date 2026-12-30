@@ -3,8 +3,8 @@
 
 namespace Meltype.Tests;
 
-/// <summary>要件 181: 日本語を確定したすぐ後ろ (前の行が日本語のときの行頭も) でも、mouse + 助詞 を英語にする (昨日の|mouseの)。</summary>
-internal static class MouseAfterJapanese181Tests
+/// <summary>要件 182: 日本語を確定したすぐ後ろ (前の行が日本語のときの行頭も) でも、mouse + 助詞 を英語にする (昨日の|mouseの)。</summary>
+internal static class MouseAfterJapanese182Tests
 {
     /// <summary>助詞が続けば英語。</summary>
     [Test]
