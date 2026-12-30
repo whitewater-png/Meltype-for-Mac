@@ -1,0 +1,47 @@
+# 要件 183: 文全体の区切りで決める。文はどれもこのファイルのために書いた。前半は、要件 183 の前は外れていた 日本語と英単語の混ざった文
+# IT
+konoapiwotukatteiru	このapiをつかっている	full	要件 183
+konodatawokakuninnsite	このdataをかくにんして	full	要件 183
+sassokucodewokakinaosu	さっそくcodeをかきなおす	full	要件 183
+kokodecachewokesu	ここでcacheをけす	full	要件 183
+senpainocodewoyomu	せんぱいのcodeをよむ	full	要件 183
+uinodezainwonaosu	uiのでざいんをなおす	full	要件 183
+komakaiuinozurewonaosu	こまかいuiのずれをなおす	full	要件 183
+clusternonodewoherasu	clusterのnodeをへらす	full	要件 183
+dockernoimagewokarukusuru	dockerのimageをかるくする	full	要件 183
+backoffLimitwofuyasu	backoffLimitをふやす	full	要件 183
+jobnobackoffLimitwofuyasu	jobのbackoffLimitをふやす	full	要件 183
+dbnobackupwotoru	dbのbackupをとる	full	要件 183
+jissounomaeniapinosiyouwoyomu	じっそうのまえにapiのしようをよむ	full	要件 183
+imageworesizesuru	imageをresizeする	full	要件 183
+konofilenonamewokaeru	このfileのnameをかえる	full	要件 183
+# 仕事
+ashitanomeetingnoagendawotukuru	あしたのmeetingのagendaをつくる	full	要件 183
+senshuunokpiwomatomeru	せんしゅうのkpiをまとめる	full	要件 183
+infranohiyouwomitumoru	infraのひようをみつもる	full	要件 183
+kaishanodatawotorikomu	かいしゃのdataをとりこむ	full	要件 183
+uriagenodatawomiru	うりあげのdataをみる	full	要件 183
+yoyakunotimewokaeru	よやくのtimeをかえる	full	要件 183
+# 暮らし
+kyounotodowokaku	きょうのtodoをかく	full	要件 183
+konocafenolattegasuki	このcafeのlatteがすき	full	要件 183
+kodomotozoowoarukimawatta	こどもとzooをあるきまわった	full	要件 183
+appnotuutiwokiru	appのつうちをきる	full	要件 183
+haikeinoimagewokaeru	はいけいのimageをかえる	full	要件 183
+# 守る: 英単語 (image・node・todo・data・name・make・demo・sake・suma など) と同じ綴りを含む、日本語だけの文
+soreimagekitekina	それいまげきてきな	full	要件 183: 守る
+imagekiwomiteiru	いまげきをみている	full	要件 183: 守る
+kodomonodearu	こどものである	full	要件 183: 守る
+kawaiitodoke	かわいいとどけ	full	要件 183: 守る
+kyounotodoke	きょうのとどけ	full	要件 183: 守る
+konotodokewodasu	このとどけをだす	full	要件 183: 守る
+yamadatarousan	やまだたろうさん	full	要件 183: 守る
+hadatanoteire	はだたのていれ	full	要件 183: 守る
+amewonamenagaraaruku	あめをなめながらあるく	full	要件 183: 守る
+makenikuikimochi	まけにくいきもち	full	要件 183: 守る
+sokodematteite	そこでまっていて	full	要件 183: 守る
+sakenonomisugi	さけののみすぎ	full	要件 183: 守る
+tomatotonasuwoitameru	とまととなすをいためる	full	要件 183: 守る
+sumaidearu	すまいである	full	要件 183: 守る
+nemuinodehayakuneru	ねむいのではやくねる	full	要件 183: 守る
+samuinodesotonidenai	さむいのでそとにでない	full	要件 183: 守る

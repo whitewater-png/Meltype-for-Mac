@@ -9,6 +9,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>Meltype.Core</AssemblyName>
     <RootNamespace>Meltype</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Version>1.6.0</Version>
     <Product>Meltype</Product>
     <Authors>Yukishiro</Authors>
@@ -19,6 +20,7 @@
     <InternalsVisibleTo Include="Meltype.Tests" />
     <InternalsVisibleTo Include="Meltype.Core.Tests" />
     <InternalsVisibleTo Include="MeltypeNative" />
+    <EmbeddedResource Include="..\..\dictionaries\lattice.bin" LogicalName="Meltype.dictionaries.lattice.bin" Condition="Exists('..\..\dictionaries\lattice.bin')" />
     <EmbeddedResource Include="..\..\dictionaries\*.txt" LogicalName="Meltype.dictionaries.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

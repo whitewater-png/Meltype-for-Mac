@@ -72,10 +72,12 @@ internal static class TsuAfterTe153Tests
 
     [Test]
     public static void Req153_KnownLoss_EnglishRightAfterKana() => AllCommit(
-        // 受け入れた損 (リョウさん 2026-12-27「案 B で承認」)。期待値は今の出力で、望ましい出力ではない。変わったら要件 153 の「損の形」を見直す
-        ("kyouhakaratsuru", "きょうはからつる"), ("kyouhakarats", "きょうはからts"), ("kyouhateats", "きょうはてあて"), ("kyouhatenets", "きょうはてねts"),
-        ("tabetebaitsuru", "たべてばいつる"), ("kyouhabaits", "きょうはばits"), ("atodeshoutsuru", "あとでしょうつる"), ("atodeshouts", "あとでしょうts"),
-        ("imasuitsuru", "いますいつる"), ("imasuits", "いますits"), ("dakarabats", "だからばts"), ("imasentsuru", "いませんつる"));
+        // 受け入れた損 (リョウさん 2026-12-27「案 B で承認」) だった形。要件 183 で多くが英単語のままになった
+        // (前は きょうはからつる・きょうはからts・きょうはてねts・たべてばいつる・きょうはばits・あとでしょうつる・あとでしょうts・いますいつる・だからばts)。
+        // 今も損なのは kyouhateats・imasuits・imasentsuru (期待値は今の出力で、望ましい出力ではない)
+        ("kyouhakaratsuru", "きょうはkaratする"), ("kyouhakarats", "きょうはkarats"), ("kyouhateats", "きょうはてあて"), ("kyouhatenets", "きょうはtenets"),
+        ("tabetebaitsuru", "たべてbaitする"), ("kyouhabaits", "きょうはbaits"), ("atodeshoutsuru", "あとでshoutする"), ("atodeshouts", "あとでshouts"),
+        ("imasuitsuru", "いまsuitする"), ("imasuits", "いますits"), ("dakarabats", "だからbats"), ("imasentsuru", "いませんつる"));
 
     /// <summary>同梱の一覧に、macOS のスペルチェッカーだけが英単語と答える綴りを足したもの。</summary>
     private sealed class ExtraWordsChecker(params string[] words) : IWordChecker
@@ -95,8 +97,8 @@ internal static class TsuAfterTe153Tests
                 // れば + いつ: bait は長い英単語 rebait の終わりでもあるが、日本語として読む
                 ("surebaitsumo", "すればいつも"), ("nakerebaitsumo", "なければいつも"), ("dekirebaitsuka", "できればいつか"), ("ikebaatsui", "いけばあつい"), ("kireinautsukushii", "きれいなうつくしい"),
                 ("dakarabatsugunn", "だからばつぐん"), ("tabetarabatsugunn", "たべたらばつぐん"), ("sorenarabatsugunn", "それならばつぐん"),
-                // 語の頭の rebait は英単語のまま。かなの後ろは受け入れた損
-                ("rebaitsuru", "rebaitする"), ("kyouharebaitsuru", "きょうはればいつる"), ("taberebahuts", "たべればふts"));
+                // 語の頭の rebait は英単語のまま。かなの後ろは受け入れた損 (huts は要件 183 で英字になった。前は たべればふts)
+                ("rebaitsuru", "rebaitする"), ("kyouharebaitsuru", "きょうはればいつる"), ("taberebahuts", "たべればhuts"));
         }
         finally { CompositionTests.Detector.SpellChecker = previous; }
     }

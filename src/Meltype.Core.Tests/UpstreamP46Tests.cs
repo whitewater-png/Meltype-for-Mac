@@ -245,8 +245,9 @@ internal static class UpstreamP46Tests
     public static void P46_15_Data_StaysEnglish_ExceptAfterJapanese()
     {
         // 本家 #34: data が だた になっていた。english-readable.txt に足し、main・domain と同じく日本語のすぐ後ろでは英語にしない
-        // (kyouhadatawo = きょうはだたを。日本語の語の終わり + data の綴りが、はだ + た などと読めるため)。
-        ExpectCommitted(("data", "data"), ("datawo", "dataを"), ("dataha", "dataは"), ("kyouhadatawo", "きょうはだたを"), ("kyouhadata", "きょうはだた"));
+        // (日本語の語の終わり + data の綴りが、はだ + た などと読めるため)。
+        // 要件 183 の文全体の判定で、日本語のすぐ後ろの data も英字になった (前は きょうはだたを・きょうはだた)。
+        ExpectCommitted(("data", "data"), ("datawo", "dataを"), ("dataha", "dataは"), ("kyouhadatawo", "きょうはdataを"), ("kyouhadata", "きょうはdata"));
     }
 
     [Test]
@@ -488,7 +489,7 @@ internal static class UpstreamP46Tests
             ("infobesity", "infobesity"), ("infobesitywo", "infobesityを"), ("kyouhainfobesity", "きょうはinfobesity"),
             ("vibecoding", "vibecoding"), ("oem3", "oem3"), ("Xcode", "Xcode"), ("DeepSeek", "DeepSeek"), ("Mozc", "Mozc"),
             ("guesstimation", "guesstimation"), ("greedflationwo", "greedflationを"), ("robonomicswo", "robonomicsを"), ("netizenrywo", "netizenryを"),
-            ("japanese", "japanese"), ("japanesewo", "japaneseを"), ("data", "data"), ("datawo", "dataを"), ("kyouhadatawo", "きょうはだたを"),
+            ("japanese", "japanese"), ("japanesewo", "japaneseを"), ("data", "data"), ("datawo", "dataを"), ("kyouhadatawo", "きょうはdataを"), // 要件 183 で英字になった (前は きょうはだたを)
             ("adtech", "adtech"), ("adtechwo", "adtechを"), ("kyouhaadtech", "きょうはadtech"), ("kyouhaadtechwo", "きょうはadtechを"));
     }
 
@@ -726,11 +727,12 @@ internal static class UpstreamP46Tests
         // 当てる写し方は捕まえていない」は、捕まえていないのが 14 文字以上だけと読めたが、3〜5 文字の辞書に無い並びの例が無かった (この書き方は 16 回目の査読 RZ1-02 で直した)。
         // 開発機の NSSpellChecker と同梱の表で 5 つの木に流した答えも、上の略語の例と同じ形 (入力の頭の頭が小文字の語は今の頭が小文字の語と、ima の後の頭が大文字の語は
         // 今の頭が大文字の語と、ima の守りは今の守りと同じ木で崩れる)。
+        // 要件 183: kyouha…suru の形は、文全体の判定で きょうは|…Cement|する と読めて、INFORMATION のほかは直った (前は …Cえmentする)
         foreach (var abbr in new[] { "PC", "API", "HTTP", "HTTPS", "NASDAQ", "WARNING", "UNDERSTANDING", "HTTPSAPI", "GITHUBAPI", "JSONAPI", "HTTPSAPIJP", "NASDAQJPAPI", "HTTPSAPIJSON", "GITHUBAPIJSON", "JPN", "QWER", "JETRO", "SYSTEM", "PASSWORD", "DIRECTORY", "TECHNOLOGY", "INFORMATION", "RELATIONSHIP" })
         {
             ExpectCommitted(new NsLikeChecker(), ($"kyouha{abbr}Amentsuru", $"きょうは{abbr}Amentする"), ($"kyouha{abbr}amentsuru", $"きょうは{abbr}amentする"),
                 ($"ima{abbr}amentsu", $"いま{abbr}amentす"), ($"{abbr}Amentsu", $"{abbr}Amentす"), ($"{abbr}amentsu", $"{abbr}amentす"), ($"ima{abbr}Amentsu", $"いま{abbr}Amentす"),
-                ($"kyouha{abbr}Cementsuru", $"きょうは{abbr}Cえmentする"), ($"ima{abbr}Cementsu", $"いま{abbr}Cえmentす"), ($"{abbr}Cementsu", $"{abbr}Cえmentす"),
+                ($"kyouha{abbr}Cementsuru", abbr == "INFORMATION" ? "きょうはINFORMATIONCえmentする" : $"きょうは{abbr}Cementする"), ($"ima{abbr}Cementsu", $"いま{abbr}Cえmentす"), ($"{abbr}Cementsu", $"{abbr}Cえmentす"),
                 ($"kyouha{abbr}emolumentsuru", $"きょうは{abbr}emolumentする"), ($"ima{abbr}emolumentsu", $"いま{abbr}emolumentす"), ($"{abbr}emolumentsu", $"{abbr}emolumentす"));
             foreach (var checker in new Detection.IWordChecker[] { Detection.BuiltInWordChecker.Shared, new NsLikeChecker() })
                 ExpectCommitted(checker, ($"kyouha{abbr}pantsuwokau", $"きょうは{abbr}ぱんつをかう"), ($"ima{abbr}pantsu", $"いま{abbr}ぱんつ"), ($"{abbr}pantsu", $"{abbr}ぱんつ"));
@@ -747,29 +749,30 @@ internal static class UpstreamP46Tests
         // (並び 5 × 形 18) のどれの答えも変えない。21 回目に 26 字の 468 入力で測っても、どれの答えも変えない)。
         foreach (var abbr in new[] { "X", "A" })
             ExpectCommitted(new NsLikeChecker(), ($"kyouha{abbr}Amentsuru", $"きょうは{abbr}Amentする"), ($"ima{abbr}Amentsu", $"いま{abbr}Amentす"), ($"{abbr}Amentsu", $"{abbr}Amentす"),
-                ($"kyouha{abbr}Cementsuru", $"きょうは{abbr}Cえmentする"), ($"ima{abbr}Cementsu", $"いま{abbr}Cえmentす"), ($"{abbr}Cementsu", $"{abbr}Cえmentす"));
+                ($"kyouha{abbr}Cementsuru", $"きょうは{abbr}Cementする"), ($"ima{abbr}Cementsu", $"いま{abbr}Cえmentす"), ($"{abbr}Cementsu", $"{abbr}Cえmentす"));
         // 頭が A 以外の大文字の母音の語 (Element) の例を、23 の並びのすべて × 位置 3 に、答えの形で 3 つの組に分けて置き、1 文字の並び X・A × 位置 3 を 4 つ目の組にする
         // (17 回目に位置 3 つに 1 つずつ足し、18 回目に
         // 英字のまま残る 7 つの並びに、19 回目に 23 の並びのすべてにし、20 回目に 1 文字の並びの 4 つ目の組を足した。上の略語の並びの注のとおり、形には入れていない)。
         // 今のコードの答えは、開発機の NSSpellChecker で流しても、この模擬の判定器と同じ (75 入力。NS では 4 つの組のどれも取り込み前と main も同じ答えで、P46 だけの木と P46-47 の前の統合は …Eぇめんつ(る) に崩れる
         // (並びは崩れない)。同梱の表では、どの木でも …Eぇめんつ(る) に崩れる)。
         // 1 つ目の組: Element が英字のまま残る 7 つの並び。
+        // 要件 183 で、する まで打たない形 (…Elementsu。語として通らない入力) は 〜めんつ と読むようになった (前は …Elementsu)。JPN・HTTP・HTTPS・SYSTEM の入力の頭と、…Elementsuru (Elementする) は前のまま
         foreach (var abbr in new[] { "PC", "JPN", "HTTP", "QWER", "HTTPS", "JETRO", "SYSTEM" })
-            ExpectCommitted(new NsLikeChecker(), ($"kyouha{abbr}Elementsuru", $"きょうは{abbr}Elementする"), ($"ima{abbr}Elementsu", $"いま{abbr}Elementsu"), ($"{abbr}Elementsu", $"{abbr}Elementsu"));
+            ExpectCommitted(new NsLikeChecker(), ($"kyouha{abbr}Elementsuru", $"きょうは{abbr}Elementする"), ($"ima{abbr}Elementsu", $"いま{abbr}Eぇめんつ"), ($"{abbr}Elementsu", abbr is "PC" or "QWER" or "JETRO" ? $"{abbr}Eぇめんつ" : $"{abbr}Elementsu"));
         // 2 つ目の組: 2〜6 文字の残りの 2 つ (3 文字の辞書の語の API と、6 文字の NASDAQ)。Element は英字のまま残るが、並びの頭が崩れる (API は 3 つの位置のどれも あPI、
         // NASDAQ は kyouha・ima の後で んASDAQ。入力の頭では NASDAQElementsu のまま)。並びの頭の崩れは、取り込み前と main も同じ答え (P46 で入ったものではない) で、
         // その答えが変わると、この 6 入力の期待値も変わる。開発機の NSSpellChecker は NASDAQ を語と答え、この模擬の判定器は語と答えない (答えは同じ)。
-        ExpectCommitted(new NsLikeChecker(), ("kyouhaAPIElementsuru", "きょうはあPIElementする"), ("imaAPIElementsu", "いまあPIElementsu"), ("APIElementsu", "あPIElementsu"),
-            ("kyouhaNASDAQElementsuru", "きょうはんASDAQElementする"), ("imaNASDAQElementsu", "いまんASDAQElementsu"), ("NASDAQElementsu", "NASDAQElementsu"));
+        ExpectCommitted(new NsLikeChecker(), ("kyouhaAPIElementsuru", "きょうはAPIElementする"), ("imaAPIElementsu", "いまAPIElementsu"), ("APIElementsu", "APIElementsu"),
+            ("kyouhaNASDAQElementsuru", "きょうはNASDAQElementする"), ("imaNASDAQElementsu", "いまNASDAQEぇめんつ"), ("NASDAQElementsu", "NASDAQElementsu")); // 要件 183 で並びの頭が崩れなくなった (前は きょうはあPIElementする・きょうはんASDAQElementする)
         // 3 つ目の組: 7 文字以上の 14 の並び。Element の ment は英字のまま残るが、頭が Eぇ に崩れる。Eぇ は取り込み前の木から同じ答えで (上の注の「別の規則」)、
         // その規則を直すと、この 42 入力の期待値も変わる。
         foreach (var abbr in new[] { "WARNING", "UNDERSTANDING", "HTTPSAPI", "GITHUBAPI", "JSONAPI", "HTTPSAPIJP", "NASDAQJPAPI", "HTTPSAPIJSON", "GITHUBAPIJSON",
                      "PASSWORD", "DIRECTORY", "TECHNOLOGY", "INFORMATION", "RELATIONSHIP" })
-            ExpectCommitted(new NsLikeChecker(), ($"kyouha{abbr}Elementsuru", $"きょうは{abbr}Eぇmentする"), ($"ima{abbr}Elementsu", $"いま{abbr}Eぇmentす"), ($"{abbr}Elementsu", $"{abbr}Eぇmentす"));
+            ExpectCommitted(new NsLikeChecker(), ($"kyouha{abbr}Elementsuru", abbr == "INFORMATION" ? "きょうはINFORMATIONEぇmentする" : $"きょうは{abbr}Elementする") /* 要件 183 で INFORMATION のほかは直った (前は …Eぇmentする) */, ($"ima{abbr}Elementsu", $"いま{abbr}Eぇmentす"), ($"{abbr}Elementsu", $"{abbr}Eぇmentす"));
         // 4 つ目の組: 1 文字の並び (子音の字の X と、母音の字の A)。Element は英字のまま残る。X は英字のまま、A は 3 つの位置のどれも あ になる (取り込み前と main も
         // 同じ答え。P46 で入ったものではない。その答えが変わると、この 3 入力の期待値も変わる)。20 回目の査読 SD1-01。
         ExpectCommitted(new NsLikeChecker(), ("kyouhaXElementsuru", "きょうはXElementする"), ("imaXElementsu", "いまXElementsu"), ("XElementsu", "XElementsu"),
-            ("kyouhaAElementsuru", "きょうはあElementする"), ("imaAElementsu", "いまあElementsu"), ("AElementsu", "あElementsu"));
+            ("kyouhaAElementsuru", "きょうはAElementする"), ("imaAElementsu", "いまAElementsu"), ("AElementsu", "AElementsu")); // 要件 183 で A が あ に崩れなくなった (前は きょうはあElementする など)
         // 1 文字の並び A〜Z の 26 字すべての後ろの、語の形 18 (頭が大文字の語 Ament・Cement・Element と、頭が小文字の語 ament・emolument・pantsu × 位置 3)
         // (21 回目に足した。21 回目の査読 SE1-01。上の X・A の例と Element の 4 つ目の組と同じ 18 入力も、ここにもう一度置いている)。20 回目の 1 文字の並びの例は X・A だけで、
         // 並びが X・A 以外の 1 文字のときだけに当てる写し方 (21 回目の査読員の se1_Uv1o・se1_UA1o・se1_UC1o) は、全テストを緑のまま通り、開発機の NSSpellChecker の答えを変えた
@@ -793,25 +796,34 @@ internal static class UpstreamP46Tests
         foreach (var c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
         {
             var a = c.ToString();
-            var ament = "CDFGNST".Contains(c) ? "Ameんt" : "Ament";
+            // 要件 183 の文全体の判定で、kyouha…suru の形は、N・T の後ろの Cement のほかは きょうは + 並びと語 + する になった (前は …Ameんtする・…Cえmentする・きょうはあElementする・
+            // きょうはCameんつる・きょうはBamentsuru・きょうはBemolumentsuru・きょうはBpantsuwokau など)。ima と入力の頭の形 (…su までの、語として通らない入力) は、〜めんつ・〜ぱんつ と読むものが増えた
+            var amentsu = "CDFGNRST".Contains(c) ? "Aめんつ" : "Amentす";
             var cement = c == 'I' ? "ICement" : $"{a}Cえment";
-            var elem = c switch { 'A' => "あ", 'E' => "え", 'I' => "い", 'O' => "お", 'U' => "う", 'N' => "ん", _ => a };
-            ExpectCommitted(new NsLikeChecker(), ($"kyouha{a}Amentsuru", $"きょうは{a}{ament}する"), ($"ima{a}Amentsu", $"いま{a}{ament}す"), ($"{a}Amentsu", $"{a}{ament}す"),
-                ($"kyouha{a}Cementsuru", $"きょうは{cement}する"), ($"ima{a}Cementsu", $"いま{cement}す"), ($"{a}Cementsu", $"{cement}す"),
-                ($"kyouha{a}Elementsuru", $"きょうは{elem}Elementする"), ($"ima{a}Elementsu", $"いま{elem}Elementsu"), ($"{a}Elementsu", $"{elem}Elementsu"));
-            var (ak, ai, ah) = c switch
+            var imaElement = c switch
             {
-                'L' => ("きょうはLamentする", "いまLameんtす", "Lameんtす"),
-                'R' => ("きょうはRamenつる", "いまRamenつ", "Ramenつ"),
-                _ when "CDFGNST".Contains(c) => ($"きょうは{a}ameんつる", $"いま{a}ameんつ", $"{a}ameんつ"),
-                _ => ($"きょうは{a}amentsuru", $"いま{a}amentsu", $"{a}amentsu"),
+                'G' => "imaGEぇめんつ",
+                'I' or 'K' or 'N' or 'T' or 'Y' or 'Z' => $"ima{a}Elementsu",
+                _ => $"いま{a}Elementsu",
+            };
+            ExpectCommitted(new NsLikeChecker(), ($"kyouha{a}Amentsuru", $"きょうは{a}Amentする"), ($"ima{a}Amentsu", $"いま{a}{amentsu}"), ($"{a}Amentsu", $"{a}{amentsu}"),
+                ($"kyouha{a}Cementsuru", "NT".Contains(c) ? $"きょうは{a}Cえmentする" : $"きょうは{a}Cementする"), ($"ima{a}Cementsu", $"いま{cement}す"), ($"{a}Cementsu", $"{cement}す"),
+                ($"kyouha{a}Elementsuru", $"きょうは{a}Elementする"), ($"ima{a}Elementsu", imaElement), ($"{a}Elementsu", c == 'Q' ? "QEぇめんつ" : $"{a}Elementsu"));
+            var (ai, ah) = c switch
+            {
+                'L' => ("いまLamentす", "Lamentす"),
+                'R' => ("いまRamenつ", "Ramenつ"),
+                'C' or 'G' or 'N' or 'T' => ($"いま{a}ameんつ", $"{a}ameんつ"),
+                'I' or 'J' or 'Q' or 'W' or 'Y' or 'Z' => ($"いま{a}aめんつ", $"{a}amentsu"),
+                'U' => ("いまUあめんつ", "Uamentsu"),
+                _ => ($"いま{a}amentsu", $"{a}amentsu"),
             };
             if (c != 'H')
-                ExpectCommitted(new NsLikeChecker(), ($"kyouha{a}amentsuru", ak), ($"ima{a}amentsu", ai), ($"{a}amentsu", ah));
+                ExpectCommitted(new NsLikeChecker(), ($"kyouha{a}amentsuru", $"きょうは{a}amentする"), ($"ima{a}amentsu", ai), ($"{a}amentsu", ah));
             if (c is not ('D' or 'M'))
-                ExpectCommitted(new NsLikeChecker(), ($"kyouha{a}emolumentsuru", $"きょうは{a}emolumentsuru"), ($"ima{a}emolumentsu", $"いま{a}emolumentsu"),
+                ExpectCommitted(new NsLikeChecker(), ($"kyouha{a}emolumentsuru", $"きょうは{a}emolumentする"), ($"ima{a}emolumentsu", $"いま{a}emolumentsu"),
                     ($"{a}emolumentsu", $"{a}emolumentsu"));
-            var (pk, pi, ph) = c == 'S' ? ("きょうはSpanつをかう", "いまSpanつ", "Spanつ") : ($"きょうは{a}pantsuwokau", $"いま{a}pantsu", $"{a}pantsu");
+            var (pk, pi, ph) = c == 'S' ? ("きょうはSpanつをかう", "いまSpanつ", "Sぱんつ") : ($"きょうは{a}ぱんつをかう", c is 'C' or 'P' ? $"いま{a}pantsu" : $"いま{a}ぱんつ", $"{a}pantsu");
             foreach (var checker in new Detection.IWordChecker[] { Detection.BuiltInWordChecker.Shared, new NsLikeChecker() })
                 ExpectCommitted(checker, ($"kyouha{a}pantsuwokau", pk), ($"ima{a}pantsu", pi), ($"{a}pantsu", ph));
         }
@@ -1057,8 +1069,10 @@ internal static class UpstreamP46Tests
         {
             ExpectCommitted(checker,
                 ("mydata", "mydata"), ("bigdata", "bigdata"), ("database", "database"), ("dataset", "dataset"), ("datacenter", "datacenter"),
-                ("kyouhadatagaooi", "きょうはだたがおおい"), ("madatabun", "まだたぶん"), ("hidatabi", "ひだたび"), ("kodatawarinoaru", "こだたわりのある"),
-                ("yamadatarouwoyobu", "やまだたろうをよぶ"), ("sorehadatadato", "それはだただと"), ("watashihadatawomiru", "わたしはだたをみる"),
+                // 要件 183 で、日本語のすぐ後ろの data も英字になった (前は きょうはだたがおおい・それはだただと・わたしはだたをみる)
+                ("kyouhadatagaooi", "きょうはdataがおおい"), ("sorehadatadato", "それはdataだと"), ("watashihadatawomiru", "わたしはdataをみる"),
+                ("madatabun", "まだたぶん"), ("hidatabi", "ひだたび"), ("kodatawarinoaru", "こだたわりのある"),
+                ("yamadatarouwoyobu", "やまだたろうをよぶ"),
                 ("hedatari", "へだたり"), ("hedataru", "へだたる"));
         }
     }
