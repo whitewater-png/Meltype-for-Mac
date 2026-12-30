@@ -41,15 +41,6 @@ public interface IContextOptionalConverter
     bool UsesContext { get; }
 }
 
-/// <summary>
-/// ある読みを、ある表記で書くのがどれくらい自然かを答えられる変換エンジン (Mac の Zenzai。要件 194)。覚えた変換が、今の文に合うかを確かめるのに使う。
-/// </summary>
-public interface IConversionScorer
-{
-    /// <summary>左文脈 context の後ろで、読み reading を text と書く確率の対数 (0 以下。大きいほど自然)。測れないとき (Zenzai の準備中・休止中) は null。</summary>
-    double? Score(string? context, string reading, string text);
-}
-
 /// <summary>確定した変換を覚えられる変換エンジン (Mozc)。次から同じ読みで同じ文字列を先に出す。</summary>
 public interface ILearningConverter
 {

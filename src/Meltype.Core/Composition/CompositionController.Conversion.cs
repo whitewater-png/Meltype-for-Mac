@@ -130,7 +130,7 @@ public sealed partial class CompositionController
     /// <summary>
     /// 日本語のかなを変換エンジンで文節に区切って変換する。各文節の最初の候補は次の順で決める:
     ///   1. 文脈の手がかり辞書 (前後に 気温 があれば あつい → 暑い)
-    ///   2. ユーザーが前に選び直した変換 (学習)。単位・英単語・登録した語のすぐ後ろの助詞と決めた文節では、別の語 (しか → 鹿) は使わない (要件 144)。数字のすぐ後ろの数えることばでも、別の字 (まい → 舞) は使わない (要件 155)。Zenzai が前後の文から別の語をはっきり推すときも使わない (要件 194)
+    ///   2. ユーザーが前に選び直した変換 (学習)。単位・英単語・登録した語のすぐ後ろの助詞と決めた文節では、別の語 (しか → 鹿) は使わない (要件 144)。数字のすぐ後ろの数えることばでも、別の字 (まい → 舞) は使わない (要件 155)
     ///   3. 変換エンジンの結果 (入力欄のキャレットの前の文字を文脈として渡している)
     /// </summary>
     private List<Clause> ConvertWithEngine(string kana, bool fullCandidates = true) => ConvertWithEngine(kana, out _, fullCandidates);
@@ -369,23 +369,19 @@ public sealed partial class CompositionController
             // 数字のすぐ後ろの数えることば (10|枚) には、同じ読みで覚えた別の字 (まい → 舞) を使わない。候補の 2 番目に残す (要件 155)
             var yielded = learned is not null && WordAfterNumber.Yields(clauses[i].Reading, clauses[i].Text, learned) && !WordAfterNumber.StartsWithPersonName(clauses[i].Reading) && !WordAfterNumber.StartsWithPersonName(kana[start..]) && LearnedYieldsAfter(_typedBefore + kana[..start]) ? learned : null;
             if (yielded is not null) learned = null;
-            var preferred = math ?? _options.ContextRules?.Choose(clauses[i].Reading, surrounding);
-            // エンジンの答えの直し。覚えた変換があれば、そちらを使う
+            var preferred = math ?? _options.ContextRules?.Choose(clauses[i].Reading, surrounding) ?? learned;
             // 変換エンジンは、文節が「から」だけだと記号 (～) にしてしまう。記号だけの変換結果は、ひらがなの後ろに回す。
-            var repaired = IsSymbolOnly(clauses[i].Text) && clauses[i].Reading.All(c => c is >= 'ぁ' and <= 'ゖ') ? clauses[i].Reading : null;
+            preferred ??= IsSymbolOnly(clauses[i].Text) && clauses[i].Reading.All(c => c is >= 'ぁ' and <= 'ゖ') ? clauses[i].Reading : null;
             // 英単語に挟まれて助詞だけの文節になると、変換エンジンは漢字にしてしまう (github + に + push → 二)。助詞はかなのまま。
-            repaired ??= Particles.Contains(clauses[i].Reading) && clauses[i].Text != clauses[i].Reading ? clauses[i].Reading : null;
+            preferred ??= Particles.Contains(clauses[i].Reading) && clauses[i].Text != clauses[i].Reading ? clauses[i].Reading : null;
             // カタカナの語の後ろの「っ」で始まる文節 (スパイダーマ + っ！) は、カタカナの「ッ」にする (スパイダーマッ！)。
-            repaired ??= i > 0 && clauses[i].Text.StartsWith('っ') && clauses[i - 1].Text is [.., var last] && last is >= 'ァ' and <= 'ヺ' or 'ー'
+            preferred ??= i > 0 && clauses[i].Text.StartsWith('っ') && clauses[i - 1].Text is [.., var last] && last is >= 'ァ' and <= 'ヺ' or 'ー'
                 ? "ッ" + clauses[i].Text[1..] : null;
             // 文頭・記号の後ろの「え、」「え？」(聞き返し) を、変換エンジンは 得 にしてしまう (得、知らん)。かなのまま
-            repaired ??= IsInterjection(clauses, i) ? clauses[i].Reading : null;
+            preferred ??= IsInterjection(clauses, i) ? clauses[i].Reading : null;
             // がち (ガチで) を、変換エンジンは 勝ち にしてしまう (勝ちでやばい)。勝ち の読みは かち なので、がち は ガチ にする
-            repaired ??= clauses[i].Reading.StartsWith("がち", StringComparison.Ordinal) && clauses[i].Text.StartsWith("勝ち", StringComparison.Ordinal)
+            preferred ??= clauses[i].Reading.StartsWith("がち", StringComparison.Ordinal) && clauses[i].Text.StartsWith("勝ち", StringComparison.Ordinal)
                 ? "ガチ" + clauses[i].Text["勝ち".Length..] : null;
-            // Zenzai が前後の文から別の語をはっきり推すときは、覚えた変換を 1 番目にしない。候補の 2 番目に残す (要件 194)
-            if (preferred is null && repaired is null && learned is not null && !LearnedFits(kana, context, clauses, i, learned)) (yielded, learned) = (learned, null);
-            preferred ??= learned ?? repaired;
             if (preferred is not null) Prefer(clauses[i], preferred);
             if (yielded is not null && fullCandidates) OfferSecond(clauses[i], yielded);
         }

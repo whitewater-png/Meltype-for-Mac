@@ -56,13 +56,6 @@ public static unsafe class Exports
     [UnmanagedCallersOnly(EntryPoint = "meltype_set_forget_conversion")]
     public static void SetForgetConversion(delegate* unmanaged<byte*, byte*, void> forgetConversion) => s_forgetConversion = forgetConversion;
 
-    /// <summary>(左文脈 or NULL, 読み, 表記) → その読みをその表記で書く確率の対数。測れなければ NaN (要件 194)。meltype_set_scorer で登録する。</summary>
-    private static delegate* unmanaged<byte*, byte*, byte*, double> s_score;
-
-    /// <summary>覚えた変換が今の文に合うかを確かめる Swift 側の関数を登録する (meltype_init の後、最初に 1 回)。meltype_init の引数を増やさず、FFI の版数も変えないよう別にした。</summary>
-    [UnmanagedCallersOnly(EntryPoint = "meltype_set_scorer")]
-    public static void SetScorer(delegate* unmanaged<byte*, byte*, byte*, double> score) => s_score = score;
-
     /// <summary>漢字混じりの文字列 → 読み (ひらがな)。読めなければ NULL。確定後の再変換用 (macOS の CFStringTokenizer)。</summary>
     private static delegate* unmanaged<byte*, byte*> s_reading;
 
@@ -1391,7 +1384,7 @@ public static unsafe class Exports
         return text is null ? [] : text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
     }
 
-    private sealed class CallbackConverter : IKanjiConverter, ILearningConverter, IRightContextConverter, IContextOptionalConverter, IConversionScorer
+    private sealed class CallbackConverter : IKanjiConverter, ILearningConverter, IRightContextConverter, IContextOptionalConverter
     {
         /// <summary>Swift 側 (MeltypeConverter) が文脈を使うのは Zenzai のときだけ。設定が OFF なら必ず使わない (ON でも準備中なら使わないが、そのときは今までどおり頼む)。</summary>
         public bool UsesContext => Config.SharedSettings.Shared.Current.Zenzai;
@@ -1410,25 +1403,6 @@ public static unsafe class Exports
             {
                 NativeMemory.Free(clausesBuffer);
                 if (contextPointer != null) NativeMemory.Free(contextPointer);
-            }
-        }
-
-        /// <summary>Zenzai の点 (要件 194)。Swift 側に関数が無い (古い IME)・Zenzai が使えないときは null。</summary>
-        public double? Score(string? context, string reading, string text)
-        {
-            if (s_score == null) return null;
-            var contextPointer = context is null ? null : ToUtf8(context);
-            var readingPointer = ToUtf8(reading);
-            var textPointer = ToUtf8(text);
-            try
-            {
-                return s_score(contextPointer, readingPointer, textPointer) is var score && double.IsFinite(score) ? score : null;
-            }
-            finally
-            {
-                if (contextPointer != null) NativeMemory.Free(contextPointer);
-                NativeMemory.Free(readingPointer);
-                NativeMemory.Free(textPointer);
             }
         }
 

@@ -22,9 +22,6 @@ private typealias SetForgetConversionFunction = @convention(c) (ForgetConversion
 /// (ひらがな, 左文脈, 右文脈) → 文節 (要件 051)。右文脈はキャレットの後ろの文字で、本体が広い文脈 ON のときだけ渡す。
 typealias RightClausesCallback = @convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?, UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?
 private typealias SetRightClausesFunction = @convention(c) (RightClausesCallback) -> Void
-/// (左文脈 or NULL, 読み, 表記) → 確率の対数。測れなければ NaN (要件 194)。
-typealias ScoreCallback = @convention(c) (UnsafePointer<CChar>?, UnsafePointer<CChar>?, UnsafePointer<CChar>?) -> Double
-private typealias SetScorerFunction = @convention(c) (ScoreCallback) -> Void
 private typealias CreateFunction = @convention(c) () -> UnsafeMutableRawPointer?
 private typealias DestroyFunction = @convention(c) (UnsafeMutableRawPointer?) -> Void
 private typealias HandleKeyFunction = @convention(c) (UnsafeMutableRawPointer?, Int32, Int32, Int32, UnsafePointer<CChar>?, UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>?
@@ -109,12 +106,6 @@ private let forgetCallback: ForgetCallback = { text in
 private let forgetConversionCallback: ForgetConversionCallback = { reading, text in
     guard let reading, let text else { return }
     MeltypeConverter.shared.forgetConversionMemory(reading: String(cString: reading), text: String(cString: text))
-}
-
-/// (左文脈, 読み, 表記) → その読みをその表記で書く確率の対数 (要件 194)。Zenzai を使えないときは NaN (本体は、覚えた変換を今までどおり使う)。
-private let scoreCallback: ScoreCallback = { context, reading, text in
-    guard let reading, let text else { return .nan }
-    return MeltypeConverter.shared.score(context: context.map { String(cString: $0) }, reading: String(cString: reading), text: String(cString: text)) ?? .nan
 }
 
 /// 漢字混じりの文字列 → 読み (ひらがな)。確定後の再変換用 (他の読みが分からなかったときの最後の手段)。
@@ -244,7 +235,6 @@ final class NativeCore {
     private let setForgetConversionFunction: SetForgetConversionFunction?
     /// 無い (古い dylib) ときは右文脈を渡さない (要件 051)。ABI 版数は上げない (meltype_init の引数を変えず、別の入口にした)。
     private let setRightClausesFunction: SetRightClausesFunction?
-    private let setScorerFunction: SetScorerFunction?
     private let createFunction: CreateFunction?
     private let destroyFunction: DestroyFunction?
     private let handleKeyFunction: HandleKeyFunction?
@@ -336,8 +326,6 @@ final class NativeCore {
         setReaderFunction = symbol("meltype_set_reader", as: SetReaderFunction.self)
         setForgetConversionFunction = symbol("meltype_set_forget_conversion", as: SetForgetConversionFunction.self)
         setRightClausesFunction = symbol("meltype_set_right_clauses", as: SetRightClausesFunction.self)
-        // ABI 版数は上げていない (古い本体には無い)。無ければ、覚えた変換を今までどおり使う
-        setScorerFunction = symbol("meltype_set_scorer", as: SetScorerFunction.self)
         createFunction = symbol("meltype_create", as: CreateFunction.self)
         destroyFunction = symbol("meltype_destroy", as: DestroyFunction.self)
         handleKeyFunction = symbol("meltype_handle_key", as: HandleKeyFunction.self)
@@ -406,7 +394,6 @@ final class NativeCore {
         setReaderFunction?(readingCallback)
         setForgetConversionFunction?(forgetConversionCallback)
         setRightClausesFunction?(rightClausesCallback)
-        setScorerFunction?(scoreCallback)
     }
 
     func createSession() -> UnsafeMutableRawPointer? { isCompatible ? createFunction?() : nil }

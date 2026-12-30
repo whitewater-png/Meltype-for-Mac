@@ -242,38 +242,6 @@ public sealed class ConversionHistory
         lock (_gate) return _entries.TryGetValue(reading, out var entry) && !entry.Prediction ? entry.Text : null;
     }
 
-    // ---- 選び直したときの文 (要件 194) ----
-
-    /// <summary>
-    /// 変換を選び直したときの文: 左文脈・文全体の読みと、選び直した文節の前後の表記。同じ文をもう一度打ったときに、覚えた変換を必ず出すために使う。
-    /// 打った文なので、ファイルには書かない (プロセスが動いている間だけ覚える)。
-    /// </summary>
-    internal sealed record Lesson(string Text, string? Context, string Kana, string Before, string After);
-
-    private const int MaxLessonReadings = 500;
-    private const int MaxLessons = 4;
-    private readonly Dictionary<string, List<Lesson>> _lessons = new(StringComparer.Ordinal);
-
-    internal void Teach(string reading, Lesson lesson)
-    {
-        lock (_gate)
-        {
-            if (!_lessons.TryGetValue(reading, out var list))
-            {
-                if (_lessons.Count >= MaxLessonReadings) _lessons.Clear();
-                _lessons[reading] = list = [];
-            }
-            list.RemoveAll(l => l.Text != lesson.Text || l == lesson);
-            if (list.Count >= MaxLessons) list.RemoveAt(0);
-            list.Add(lesson);
-        }
-    }
-
-    internal IReadOnlyList<Lesson> LessonsFor(string reading, string text)
-    {
-        lock (_gate) return _lessons.TryGetValue(reading, out var list) ? [.. list.Where(l => l.Text == text)] : [];
-    }
-
     /// <summary>学習した変換の中から、text を選んだときの読み (一番新しいもの)。確定後の再変換で読みに戻すのに使う。無ければ null。</summary>
     public string? ReadingOf(string text)
     {
@@ -377,7 +345,6 @@ public sealed class ConversionHistory
             if (!_entries.TryGetValue(undo.Reading, out var current) || !ReferenceEquals(current, undo.Written)) return;
             if (undo.Previous is null) _entries.Remove(undo.Reading);
             else _entries[undo.Reading] = undo.Previous;
-            _lessons.Remove(undo.Reading);
             _usageCache = null;
             Version++;
             _save.Mark();
@@ -410,7 +377,6 @@ public sealed class ConversionHistory
     {
         lock (_gate)
         {
-            _lessons.Remove(reading);
             if (!_entries.Remove(reading)) return;
             Version++;
             _save.Mark();
@@ -429,11 +395,7 @@ public sealed class ConversionHistory
         {
             var keys = _entries.Where(e => e.Value.Text == text).Select(e => e.Key).ToList();
             if (keys.Count == 0) return;
-            foreach (var key in keys)
-            {
-                _entries.Remove(key);
-                _lessons.Remove(key);
-            }
+            foreach (var key in keys) _entries.Remove(key);
             _usageCache = null;
             Version++;
             _save.Mark();
@@ -453,7 +415,6 @@ public sealed class ConversionHistory
         {
             if (!_entries.TryGetValue(reading, out var entry) || entry.Text != text) return false;
             _entries.Remove(reading);
-            _lessons.Remove(reading);
             _usageCache = null;
             Version++;
             _save.Mark();
@@ -479,7 +440,6 @@ public sealed class ConversionHistory
         lock (_gate)
         {
             _entries.Clear();
-            _lessons.Clear();
             Version++;
             _save.Mark();
         }

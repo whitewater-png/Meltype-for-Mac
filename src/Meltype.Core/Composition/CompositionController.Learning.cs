@@ -86,7 +86,6 @@ public sealed partial class CompositionController
             if (IsMathSymbolChoice(clause) || IsDateTimeChoice(clause) || IsNumberChoice(clause) || IsUnitChoice(clause) || IsSeasonalChoice(clause) || IsEmojiChoice(clause)) continue;
             if (hold && history.RememberUndoable(clause.Reading, clause.Text) is { } undo) _undoLearning.Add(() => history.Undo(undo));
             else history.Remember(clause.Reading, clause.Text);
-            if (_options.WideConversionContext()) history.Teach(clause.Reading, LessonOf(clause));
         }
     }
 
