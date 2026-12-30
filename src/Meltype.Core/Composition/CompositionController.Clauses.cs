@@ -594,6 +594,7 @@ public sealed partial class CompositionController
         _conversionCache.Clear();
         _liveCache.Clear();
         _clauseCache.Clear();
+        _reordered.Clear();
         Reconvert(clause);
         if (!hadLearned && clause.Text == text && CanHide(reading, clause.Candidates, text))
         {
@@ -601,6 +602,7 @@ public sealed partial class CompositionController
             _conversionCache.Clear();
             _liveCache.Clear();
             _clauseCache.Clear();
+            _reordered.Clear();
             Reconvert(clause);
         }
         // Reconvert は、変換を始めたときに足した候補 (英訳・旧かな・打ったままの英字) を作り直さないので、足し直す。

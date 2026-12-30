@@ -339,8 +339,8 @@ public sealed partial class CompositionController
         if (!failed) parts = ConvertAfterTypedWord(kana, parts, _typedBefore, out follower) ?? parts;
         // 数字のすぐ後ろの 円・人・個 も、同じように頼み直す (1,980塩 → 1,980円。要件 149)
         if (!failed && follower is null) parts = ConvertAfterNumber(kana, parts, context) ?? parts;
-        // 頼み直した答えは、前の語を見て決めたものなので、選び直さない
-        if (!failed && ReferenceEquals(parts, engine)) parts = Reordered(kana, parts, _typedBefore);
+        // 頼み直した答えと、助詞で始まると決めた答え (間で直す = まで直す) は、前の語を見て決めたものなので、選び直さない
+        if (!failed && follower is null && ReferenceEquals(parts, engine)) parts = Reordered(kana, parts, _typedBefore);
         // 数字のすぐ後ろの 万・億・兆 + 助詞 (3マンの → 3万の。要件 155)
         if (!failed) parts = ScalesAfterNumber(kana, parts);
         // 読み全体が補助辞書・絵文字の辞書の語 (かんがえるかお → 🤔) なら、文節に分けずに 1 つの文節にして候補を出す。
