@@ -48,7 +48,8 @@ internal static class SentenceLattice184Tests
     /// <summary>大文字の名前の途中を日本語にしない。</summary>
     [Test]
     public static void CapitalNames_AreNotCut() =>
-        Expect(("Nintendonodata", "Nintendoのdata"), ("Tanakanoserverwomiru", "Tanakanoserverwomiru"), ("Toyotanogame", "Toyotaのgame"), ("Kyotonodata", "Kyotoのdata"));
+        Expect(("Nintendonodata", "Nintendoのdata"), ("Tanakanoserverwomiru", "Tanakanoserverwomiru"), ("Yamadanodatawomiru", "Yamadanodatawomiru"),
+            ("Nintendoatsukaiwomiru", "Nintendoあつかいをみる"), ("Notionigaiwomiru", "Notionいがいをみる"), ("Loginikouwomiru", "Loginいこうをみる"), ("Toyotanogame", "Toyotaのgame"), ("Kyotonodata", "Kyotoのdata"));
 
     private static void Expect(params (string Typed, string Expected)[] cases)
     {

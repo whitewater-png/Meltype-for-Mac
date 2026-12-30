@@ -227,8 +227,8 @@ public sealed partial class CompositionText
         if (end == raw.Length && _pending.Length == 0 && _units is [.., { Kana: "っ", Raw.Length: 1 }]) return null;
         // 設定「子音の略入力を候補に出す」が ON のときの略入力 (ast → 明日)
         if (end - start == raw.Length && now is [{ IsEnglish: false }] && best.Pieces is [{ IsEnglish: true }] && IsAbbreviation(run)) return null;
-        // 語ごとの判定が助詞の前までを名前にしているとき (Nintendo|no)、名前の途中 (Nint|endono) で切らず、名前の終わりへ境目を移す
-        if (now is [{ IsEnglish: true } full, { IsEnglish: false } joined, ..] && char.IsAsciiLetterUpper(run[0]) && char.IsAsciiLetterLower(run[full.End - 1]) && StartsWithParticle(run.AsSpan(joined.Start)) &&
+        // 語ごとの判定が助詞の前までか、知っている語を名前にしているとき (Nintendo|no・Nintendo|atukai)、名前の途中 (Nint|endono) で切らず、名前の終わりへ境目を移す
+        if (now is [{ IsEnglish: true } full, { IsEnglish: false } joined, ..] && char.IsAsciiLetterUpper(run[0]) && char.IsAsciiLetterLower(run[full.End - 1]) && (StartsWithParticle(run.AsSpan(joined.Start)) || full.End >= 5 && char.IsAsciiLetterLower(run[1]) && _detector.IsKnownEnglishWord(run[..full.End])) &&
             best.Pieces is [{ IsEnglish: true } cutHead, { IsEnglish: false } cutName, ..] && cutHead.End < full.End && cutName.End > full.End && !StartsWithJoint(run.AsSpan(cutHead.End)))
             (best.Pieces[0], best.Pieces[1]) = (full, new Piece(full.End, cutName.End, false));
         var mixed = best.Pieces.Any(p => p.IsEnglish);
@@ -298,7 +298,7 @@ public sealed partial class CompositionText
         // きたww
         if (run.EndsWith("ww", StringComparison.Ordinal) && best is [{ IsEnglish: true }]) return true;
         // 英字と読んでいた 1 語 (ramen) を、かなの途中 (ram|en) で切らない
-        if (now is [{ IsEnglish: true }] && best.Count > 1 && best[0].IsEnglish && run[best[0].End] is ('a' or 'i' or 'u' or 'e' or 'o') && IsAllKana(run.ToLowerInvariant())) return true;
+        if (now is [{ IsEnglish: true }] && char.IsAsciiLetterLower(run[0]) && best.Count > 1 && best[0].IsEnglish && run[best[0].End] is ('a' or 'i' or 'u' or 'e' or 'o') && IsAllKana(run.ToLowerInvariant())) return true;
         // 英単語 + なの + 英単語 を、1 つの名前にしない (github|nano|iphone)
         if (best is [{ IsEnglish: true }] && now is [{ IsEnglish: true }, { IsEnglish: false } nano, { IsEnglish: true }] && run.AsSpan(nano.Start, nano.End - nano.Start) is "nano") return true;
         // 英単語の - (e-mail・bio-break)、数字が続く略語 (i18n)
@@ -400,11 +400,11 @@ public sealed partial class CompositionText
     /// <summary>日本語の終わりの 1、2 文字か助詞に、大文字の名前がつながった形か (ha|PC)。</summary>
     private static bool StartsBeforeName(ReadOnlySpan<char> text) => text.IndexOfAnyInRange('A', 'Z') is var upper and > 0 && (upper <= 2 || IsParticle(text[..upper]));
 
-    /// <summary>小文字も含む大文字の名前のすぐ後ろが、助詞で始まらない日本語か (Nint|endono・Tan|akano)。名前の途中で切っている。一覧にある 4 文字からの語 (Node|izen) は除く。</summary>
+    /// <summary>小文字も含む大文字の名前のすぐ後ろが、助詞で始まらない日本語か (Nint|endono・Tan|akano・Y|amadano)。名前の途中で切っている。一覧にある 4 文字からの語 (Node|izen) は除く。</summary>
     private static bool CutsName(string run, List<Piece> best)
     {
         for (var i = 0; i + 1 < best.Count; i++)
-            if (best[i].IsEnglish && !best[i + 1].IsEnglish && char.IsAsciiLetterUpper(run[best[i].Start]) && char.IsAsciiLetterLower(run[best[i].End - 1]) && !(best[i].End - best[i].Start >= 4 && SentenceLattice.Shared!.IsListed(run[best[i].Start..best[i].End])) && !StartsWithJoint(run.AsSpan(best[i + 1].Start))) return true;
+            if (best[i].IsEnglish && !best[i + 1].IsEnglish && char.IsAsciiLetterUpper(run[best[i].Start]) && (char.IsAsciiLetterLower(run[best[i].End - 1]) || best[i].End - best[i].Start == 1 && char.IsAsciiLetterLower(run[best[i].End])) && !(best[i].End - best[i].Start >= 4 && SentenceLattice.Shared!.IsListed(run[best[i].Start..best[i].End])) && !StartsWithJoint(run.AsSpan(best[i + 1].Start))) return true;
         return false;
     }
 
@@ -478,9 +478,9 @@ public sealed partial class CompositionText
         return false;
     }
 
-    /// <summary>名前のすぐ後ろに助詞なしで続く、母音で始まる言葉 (内・間・以外・以上・上)。</summary>
+    /// <summary>名前のすぐ後ろに助詞なしで続く、母音で始まる言葉 (内・間・以外・以上・以前・以下・以降・上)。</summary>
     private static bool StartsWithPlace(ReadOnlySpan<char> text) =>
-        text.StartsWith("uti") || text.StartsWith("uchi") || text.StartsWith("aida") || text.StartsWith("igai") || text.StartsWith("ijou") || text.StartsWith("izyou") || text.StartsWith("ue");
+        text.StartsWith("uti") || text.StartsWith("uchi") || text.StartsWith("aida") || text.StartsWith("igai") || text.StartsWith("ijou") || text.StartsWith("izyou") || text.StartsWith("izen") || text.StartsWith("ika") || text.StartsWith("ikou") || text.StartsWith("ue");
 
     private static bool IsAllKana(string word)
     {
