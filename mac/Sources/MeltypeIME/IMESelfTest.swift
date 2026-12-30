@@ -448,9 +448,15 @@ enum IMESelfTest {
 
         // 同じ窓を ON → OFF → ON と使い回しても、前の見た目が残らない。切り替えるたびに描き、最後の絵で比べる (窓は画面に出さない)
         _ = NSApplication.shared   // 格子の読み上げの知らせの宛先
+        func drawLayers(_ view: NSView) {   // 層にも描かせる (次の見た目に替えたとき、層に残った絵が出ないことを見るため)
+            view.layer?.displayIfNeeded()
+            view.subviews.forEach(drawLayers)
+        }
         func draw(_ view: NSView, _ size: NSSize) -> NSBitmapImageRep? {
+            view.window?.setContentSize(size)
             view.setFrameSize(size)
             view.layoutSubtreeIfNeeded()
+            drawLayers(view)
             guard let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return nil }
             view.cacheDisplay(in: view.bounds, to: image)
             return image
@@ -506,7 +512,7 @@ enum IMESelfTest {
                 tip.content.appearance = appearance
                 return png(looks.map { look in draw(tip.content, tip.prepare(long, look: look)) }.last ?? nil)
             }
-            check(tip([.classic]) != nil && tip([.classic]) != tip([.ice]), "全文のパネルの絵が、今までと氷で違う (\(name))")
+            check(tip([.classic]) != nil && tip([.classic]) != tip([.ice]), "全文のパネルを、今までと氷で描き分ける (字の大きさが違うので、窓の大きさも違う) (\(name))")
             check(tip([.ice, .classic]) == tip([.classic]) && tip([.ice, .classic, .ice]) == tip([.ice]), "全文のパネルを使い回しても、前の見た目が残らない (\(name))")
             let annotation = AnnotationPanel.shared
             annotation.content.appearance = appearance
