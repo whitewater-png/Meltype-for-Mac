@@ -13,7 +13,7 @@ import numpy as np
 
 
 # 文のつなぎに使う動詞。活用の形ごとに 1 組にする。辞書には 1 語ずつしか無くて軽く数えられ、
-# まとめると、かなと漢字の重みが逆になる (時間があれば → 時間が有れば)。助詞と助動詞も同じ
+# まとめると、かなと漢字の重みが逆になる (時間があれば → 時間が有れば)。助詞・助動詞と、やすい・にくい なども同じ
 HELPERS = set("""ある いる おる なる みる おく くる しまう よる いく ゆく できる くれる もらう いただく くださる やる する いう ちゃう とく
 有る 居る 成る 見る 置く 来る 行く 出来る 言う""".split())
 
@@ -64,7 +64,7 @@ def main():
     massL, massR = np.zeros(n), np.zeros(n)
     for d in entries.values():
         for (s, l, rr), c in d.items(): w = np.exp(-c / 1000); massL[l] += w; massR[rr] += w
-    helper = lambda x: x.startswith(('助動詞', '助詞')) or x.startswith('動詞') and x.split(',')[-1] in HELPERS
+    helper = lambda x: x.startswith(('助動詞', '助詞', '形容詞,非自立')) or x.startswith('動詞') and x.split(',')[-1] in HELPERS
     alone = lambda mass: [0, noun, number] + [i for i, x in enumerate(names) if i not in (0, noun, number) and mass[i] > 0 and helper(x)]
     left, nl = cluster(conn.T, massL, massR, alone(massL), a.classes)
     right, nr = cluster(conn, massR, massL, alone(massR), a.classes)
