@@ -330,8 +330,11 @@ public sealed partial class CompositionText
             if (wasJapanese && word.Length == 1 && (piece.Start > 0 || run.AsSpan(1).StartsWith("ch"))) return true;
             // つまる音 (i|tta・a|tta・i|ssho) から、it・at・is を取り出さない
             if (wasJapanese && word.Length == 2 && word[0] is ('a' or 'i' or 'u' or 'e' or 'o') && piece.End < run.Length && word[1] == run[piece.End] && now.All(p => !p.IsEnglish || p.Start >= piece.End || p.End <= piece.Start)) return true;
-            // 自分ので|できる・スマホので|よければ。node なら nodeで|できる と で が付くので、すぐ後ろに動詞が続けば ので
-            if (wasJapanese && piece.Start > 0 && word == "node" && StartsWithVerbAfterDe(run.AsSpan(piece.End)) && now.Any(p => !p.IsEnglish && p.Start <= piece.Start && p.End > piece.End)) return true;
+            // 自分ので|できる・スマホので|します。node なら nodeで|できる・nodeを と助詞が付くので、すぐ後ろが助詞でなければ ので。のの・このので・にはので とは続かないので、cluster|の|node|移行 と この|node|移行 は守らない
+            if (wasJapanese && piece.Start > 0 && word == "node" && !StartsLikeAfterNode(run.AsSpan(piece.End)) && now.Any(p => !p.IsEnglish && p.Start <= piece.Start && p.End > piece.End) &&
+                !now.Any(p => p.IsEnglish && p.End == piece.Start - 2 && run.AsSpan(p.End, 2) is "no") && !EndsBeforeNoun(run.AsSpan(0, piece.Start))) return true;
+            // 〜ので|すむ・〜ので|しぬ の途中 (nodes|umu) で切らない
+            if (wasJapanese && word == "nodes" && piece.End < run.Length && run[piece.End] is ('i' or 'u')) return true;
             // もう背 の前に日本語があるとき、mouse にするかは、語ごとの判定 (要件 182) に任せる
             if (wasJapanese && word == "mouse") return true;
             // いんふぉ〜 (infothin|mento)、Tシャツの打ちかけ (t|sha)
@@ -420,13 +423,17 @@ public sealed partial class CompositionText
     private static bool StartsWithSuru(ReadOnlySpan<char> text) =>
         text.StartsWith("suru") || text.StartsWith("shit") || text.StartsWith("shima") || text.StartsWith("sita") || text.StartsWith("site") || text.StartsWith("sima") || text.StartsWith("sare");
 
-    /// <summary>「〜ので」のすぐ後ろに続く動詞・形容詞で始まるか (できる・よければ・いい・する・直す・済む)。</summary>
-    private static bool StartsWithVerbAfterDe(ReadOnlySpan<char> text)
+    /// <summary>node のすぐ後ろに来る形か (終わり・助詞)。できる・なる・やる のように、助詞と同じ綴りで始まる動詞は除く (〜ので できる)。</summary>
+    private static bool StartsLikeAfterNode(ReadOnlySpan<char> text)
     {
-        foreach (var verb in (string[])["dek", "yoi", "yok", "yor", "ii", "ika", "iki", "iko", "iku", "itt", "naos", "naor", "naot", "kaer", "kaet", "kake", "sum", "sun", "tame", "tuka", "tsuka", "suru", "nar", "nat"])
-            if (text.StartsWith(verb)) return true;
-        return false;
+        if (text.Length == 0) return true;
+        foreach (var verb in (string[])["dek", "nar", "nat", "nao", "naka", "nai", "yar", "yat", "yam", "yas", "tom", "tor", "tot", "tob", "nom", "non", "nok", "nob", "nor", "hay", "haz", "haj", "hana", "hai", "mou", "mot", "mor", "nig", "nih"])
+            if (text.StartsWith(verb)) return false;
+        return StartsWithParticle(text);
     }
+
+    /// <summary>後ろに名詞が来て、ので は来ない終わり方か (この・すべての・には)。くだもの・着物 は除く。</summary>
+    private static bool EndsBeforeNoun(ReadOnlySpan<char> text) => text.EndsWith("no") && !text.EndsWith("mono") || text.EndsWith("niha");
 
     private static bool IsParticle(ReadOnlySpan<char> text) => text is "no" or "wo" or "ga" or "ha" or "ni" or "de" or "to" or "mo" or "he" or "ya";
 
