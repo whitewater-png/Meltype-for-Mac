@@ -1278,7 +1278,7 @@ enum IMESelfTest {
               "実効モード名の分類")
 
         // 要件 159 (P4・P6): 導入元の判別 (Homebrew / 通常 / 外部) と更新ダイアログ文面・パーサー
-        let home = "/Users/tester"
+        let home = "/home/tester"  // 架空の場所。/Users/ で始めると、公開前の検査 (check-release.py) がビルド時のパスと間違える
         let inMethods = "\(home)/Library/Input Methods/Meltype.app"
         check(InstallOrigin.detect(bundlePath: inMethods, resolvedBundlePath: inMethods, resolvedExpectedPath: inMethods, hasCaskEntries: { _ in false }) == .inPlace,
               "Caskroom が無ければ通常導入 (.inPlace)")
