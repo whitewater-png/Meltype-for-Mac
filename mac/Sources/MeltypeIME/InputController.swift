@@ -442,14 +442,15 @@ final class MeltypeInputController: IMKInputController {
         let menu = NSMenu()
         // 今の状態 (要件 164)。知らせるだけの行は action を付けないので押せない
         let zenzai = InputMenuStatus.zenzai(enabled: NativeCore.shared.zenzaiEnabled, suspension: ZenzaiModel.shared.suspension,
-                                            ready: ZenzaiModel.shared.isReady, busy: ZenzaiModel.shared.isBusy)
-        let status = InputMenuStatus.lines(zenzai: zenzai, learningPaused: NativeCore.shared.learningPaused)
+                                            ready: ZenzaiModel.shared.isReady, busy: ZenzaiModel.shared.isBusy, missing: ZenzaiModel.shared.isMissing)
+        let status = InputMenuStatus.lines(zenzai: zenzai, learningPaused: NativeCore.shared.learningPaused, megabytes: ZenzaiModel.shared.megabytes)
         for line in status {
             let action: Selector?
             switch line.action {
             case .none: action = nil
             case .resumeZenzai: action = #selector(resumeZenzai(_:))
             case .resumeLearning: action = #selector(toggleLearningPause(_:))
+            case .fetchModel: action = #selector(fetchZenzaiModel(_:))
             }
             menu.addItem(withTitle: line.title, action: action, keyEquivalent: "")
         }
@@ -502,6 +503,11 @@ final class MeltypeInputController: IMKInputController {
     /// 遅さで休んでいる Zenzai を、待たずに戻す。
     @objc private func resumeZenzai(_ sender: Any?) {
         MeltypeConverter.shared.resumeZenzaiNow()
+    }
+
+    /// Zenzai の今の版のモデルを取得する (選んだときだけ通信する。要件 195)。
+    @objc private func fetchZenzaiModel(_ sender: Any?) {
+        ZenzaiModel.shared.fetch()
     }
 
     /// 「学習を一時停止」の ON/OFF。すべての入力欄に効く。保存しないので、Meltype を起動し直すと OFF に戻る。

@@ -124,6 +124,261 @@ enum ZenzaiSelfTest {
         check(!switchRows.isEmpty && answered == switchRows.count, "(変換) Zenzai を使えなくした直後に同じ読みを変換しても落ちず、結果が出る (\(answered)/\(switchRows.count) 文。要件 061)")
     }
 
+    // ---- 新しく入れた人だけ、最初から ON にする (ZenzaiSetup。要件 195) ----
+
+    /// 1 回の IME の起動のつもり。設定 (config.json の代わり) と測る速さは、起動をまたいで残す (Shared)。
+    private final class Launch {
+        final class Shared {
+            var setting = false
+            var milliseconds: Double? = 10   // nil は、打っている途中
+            var writes: [Bool] = []
+            var measured = 0
+        }
+        let setup: ZenzaiSetup
+        let model: ZenzaiModel
+        let shared: Shared
+        let offCalls = Counter()
+
+        init(_ directory: URL, source: ZenzaiModel.Source, bundled: URL?, shared: Shared) {
+            self.shared = shared
+            let setup = ZenzaiSetup(dataDirectory: { directory }, oldDirectory: directory.deletingLastPathComponent().appendingPathComponent(directory.lastPathComponent + "-old"),
+                                    bundledModel: bundled,
+                                    writeSetting: { shared.setting = $0; shared.writes.append($0); return true },
+                                    measure: { _ in
+                                        guard let value = shared.milliseconds else { return nil }
+                                        shared.measured += 1
+                                        return value
+                                    },
+                                    timing: ZenzaiSetup.Timing(first: 0.05, retry: 0.3, step: 0.01))
+            self.setup = setup
+            let calls = offCalls
+            model = ZenzaiModel(source: source, dataDirectory: { directory }, turnOffSetting: { calls.count += 1; shared.setting = false; return true },
+                                bundled: bundled, mayDownload: { setup.mayDownload })
+            setup.prepare()
+            setup.attach(to: model)
+        }
+
+        /// 設定の見張りの 1 回分 (ZenzaiModel.tick と同じ順)。
+        func tick() { model.poll(enabled: setup.observe(shared.setting)) }
+
+        /// condition になるまで、見張りを回しながら待つ。
+        func run(seconds: TimeInterval = 15, until condition: () -> Bool) -> Bool {
+            let limit = Date().addingTimeInterval(seconds)
+            while Date() < limit {
+                tick()
+                if condition() { return true }
+                RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.02))
+            }
+            return false
+        }
+
+        func settle(_ seconds: TimeInterval) { _ = run(seconds: seconds) { false } }
+        var state: ZenzaiSetup.State? { setup.record?.state }
+    }
+
+    private static func setupChecks(root: URL, payload: Data, source: ZenzaiModel.Source) {
+        let manager = FileManager.default
+        let bundled = root.appendingPathComponent("bundled.gguf")
+        try? payload.write(to: bundled)
+        let broken = root.appendingPathComponent("bundled-broken.gguf")
+        try? Data(payload.reversed()).write(to: broken)
+        func directory(_ name: String) -> URL { root.appendingPathComponent("setup-" + name, isDirectory: true) }
+        func recordFile(_ dir: URL) -> URL { dir.appendingPathComponent(ZenzaiSetup.fileName) }
+
+        // 新しい人かの見分け
+        do {
+            let dir = directory("eligible")
+            let old = directory("eligible-old")
+            func isNew(_ model: URL? = bundled) -> Bool { ZenzaiSetup.isNewUser(dataDirectory: dir, oldDirectory: old, bundledModel: model) }
+            check(isNew(), "(新しい人) データフォルダーが無い")
+            check(!isNew(nil) && !isNew(root.appendingPathComponent("none.gguf")), "(新しい人) モデルが同梱されていなければ、対象にしない")
+            try? manager.createDirectory(at: dir, withIntermediateDirectories: true)
+            check(isNew(), "(新しい人) データフォルダーが空")
+            try? Data().write(to: dir.appendingPathComponent(".DS_Store"))
+            check(isNew(), "(新しい人) Finder の .DS_Store だけなら空とみなす")
+            try? Data("{}".utf8).write(to: dir.appendingPathComponent("config.json"))
+            check(!isNew(), "(今の利用者) 何か 1 つでもあれば、対象にしない")
+            try? manager.removeItem(at: dir)
+            try? manager.createDirectory(at: old, withIntermediateDirectories: true)
+            check(!isNew(), "(今の利用者) 旧名のフォルダーがあれば、対象にしない")
+        }
+
+        // 速い Mac: 自動で ON。通信しない
+        do {
+            let dir = directory("fast")
+            let shared = Launch.Shared()
+            let launch = Launch(dir, source: source, bundled: bundled, shared: shared)
+            check(launch.state == .checking && manager.fileExists(atPath: recordFile(dir).path) && permissions(recordFile(dir)) == 0o600 && permissions(dir) == 0o700, "(自動) 確認中の記録を残す (0600、フォルダーは 0700)")
+            check(launch.run { launch.model.isReady }, "(自動) 同梱のモデルを用意できる")
+            check(status(launch.model)?.state == .trial && !shared.setting, "(自動) 確かめ終わるまで、設定は OFF で『速さを確認中』")
+            check((try? Data(contentsOf: launch.model.weightURL)) == payload && permissions(launch.model.weightURL) == 0o600 && permissions(launch.model.modelsDirectory) == 0o700, "(自動) 同梱のモデルを models へ写す (0600、フォルダーは 0700)")
+            check(launch.run { launch.state == .on }, "(自動) 速ければ ON にする")
+            launch.settle(0.1)
+            check(shared.setting && shared.writes == [true] && status(launch.model)?.state == .ready && launch.model.isUsable, "(自動) 設定を 1 回だけ ON にし、『準備できました』")
+            check(shared.measured == ZenzaiTrial.readings.count + 1, "(自動) 読み込みの 1 回と、決めた文の数だけ試す (\(shared.measured))")
+            check(launch.model.downloadCount == 0 && launch.offCalls.count == 0, "(自動) 通信しない")
+            // 起動し直しても、試し直さない・設定を書かない。同梱が消えても (更新) 使い続ける
+            let again = Launch(dir, source: source, bundled: nil, shared: shared)
+            check(again.run { again.model.isUsable } && again.state == .on && shared.writes == [true] && again.model.downloadCount == 0, "(自動) 起動し直しても ON のまま、写したモデルを使う")
+            // 本人が OFF にした → 起動し直しても OFF のまま
+            shared.setting = false
+            again.tick()
+            check(again.state == .user && status(again.model)?.state == .off, "(本人) 自動で ON のあと OFF にしたら、手を引く")
+            let third = Launch(dir, source: source, bundled: bundled, shared: shared)
+            third.settle(0.3)
+            check(third.state == .user && !shared.setting && shared.writes == [true] && !third.model.isReady, "(本人) 起動し直しても OFF のまま")
+        }
+
+        // 設定の読み直しが遅れても、本人の変更と取り違えない
+        do {
+            let dir = directory("lag")
+            let shared = Launch.Shared()
+            let launch = Launch(dir, source: source, bundled: bundled, shared: shared)
+            check(launch.run { launch.state == .on }, "(遅れ) ON になる")
+            check(launch.setup.observe(false) && launch.state == .on, "(遅れ) 書いた直後に古い値 (OFF) が見えても、ON とみなす")
+            check(launch.setup.observe(true) && !launch.setup.observe(false) && launch.state == .user, "(遅れ) 書いた値が見えたあとの OFF は、本人の変更")
+        }
+
+        // 遅い Mac: 2 回とも遅ければ OFF のまま
+        do {
+            let dir = directory("slow")
+            let shared = Launch.Shared()
+            shared.milliseconds = ZenzaiTrial.limit * 3
+            let launch = Launch(dir, source: source, bundled: bundled, shared: shared)
+            check(launch.run { launch.setup.record?.slowRuns == 1 } && launch.state == .checking, "(遅い) 1 回目は決めない")
+            check(launch.run { launch.state == .slow }, "(遅い) 2 回目も遅ければやめる")
+            launch.settle(0.1)
+            check(!shared.setting && shared.writes.isEmpty && status(launch.model)?.state == .tooSlow, "(遅い) 設定は OFF のまま、理由が残る")
+            let again = Launch(dir, source: source, bundled: bundled, shared: shared)
+            let before = shared.measured
+            again.settle(0.3)
+            check(shared.measured == before && status(again.model)?.state == .tooSlow, "(遅い) 起動し直しても試さず、理由は残る")
+            shared.setting = true
+            check(again.run { again.model.isUsable && status(again.model)?.state == .ready } && again.state == .user, "(遅い) 自分で ON にすれば使える")
+        }
+        do {
+            let shared = Launch.Shared()
+            shared.milliseconds = ZenzaiTrial.limit * 3
+            let launch = Launch(directory("slow-once"), source: source, bundled: bundled, shared: shared)
+            _ = launch.run { launch.setup.record?.slowRuns == 1 }
+            shared.milliseconds = 10
+            check(launch.run { launch.state == .on } && shared.setting, "(遅い) 1 回目だけ遅ければ、2 回目で ON になる")
+        }
+
+        // 確認中に打つ・終わる・ほかの設定を変える
+        do {
+            let dir = directory("resume")
+            let shared = Launch.Shared()
+            shared.milliseconds = nil
+            var launch: Launch? = Launch(dir, source: source, bundled: bundled, shared: shared)
+            launch?.settle(0.4)
+            check(launch?.state == .checking && shared.measured == 0, "(途中) 打っているあいだは試さない")
+            launch = nil
+            try? Data("{}".utf8).write(to: dir.appendingPathComponent("conversions.json"))   // 確定した語の学習が残った
+            try? Data("{}".utf8).write(to: dir.appendingPathComponent("config.json"))        // ほかの設定を変えた (Zenzai は OFF のまま)
+            shared.milliseconds = 10
+            let again = Launch(dir, source: source, bundled: bundled, shared: shared)
+            check(again.state == .checking && again.run { again.state == .on } && shared.setting, "(途中) 終わっても、次の起動で続きから確かめて ON にする")
+        }
+        do {
+            let shared = Launch.Shared()
+            shared.milliseconds = nil
+            let launch = Launch(directory("user-on"), source: source, bundled: bundled, shared: shared)
+            _ = launch.run { launch.model.isReady }
+            shared.setting = true
+            launch.tick()
+            shared.milliseconds = ZenzaiTrial.limit * 3
+            launch.settle(0.3)
+            check(launch.state == .user && shared.setting && shared.writes.isEmpty && status(launch.model)?.state == .ready && shared.measured == 0, "(本人) 確認中に自分で ON にしたら、確認をやめて ON のまま")
+        }
+
+        // 今の利用者・同梱なし・壊れた同梱
+        do {
+            let dir = directory("existing")
+            try? manager.createDirectory(at: dir, withIntermediateDirectories: true)
+            try? Data("{}".utf8).write(to: dir.appendingPathComponent("config.json"))
+            let shared = Launch.Shared()
+            let launch = Launch(dir, source: source, bundled: bundled, shared: shared)
+            launch.settle(0.3)
+            check(launch.state == nil && !manager.fileExists(atPath: recordFile(dir).path) && !shared.setting && shared.writes.isEmpty && !launch.model.isReady && !manager.fileExists(atPath: launch.model.modelsDirectory.path), "(今の利用者) 何も書かず、何も用意しない")
+            let none = directory("no-bundle")
+            let other = Launch(none, source: source, bundled: nil, shared: Launch.Shared())
+            other.settle(0.3)
+            check(other.state == nil && !other.shared.setting && !manager.fileExists(atPath: none.path), "(同梱なし) OFF のまま、フォルダーも作らない")
+            let damaged = Launch(directory("broken"), source: source, bundled: broken, shared: Launch.Shared())
+            check(damaged.run { damaged.state == .unavailable }, "(壊れた同梱) 使わない")
+            damaged.settle(0.1)
+            check(!damaged.shared.setting && damaged.model.downloadCount == 0 && !manager.fileExists(atPath: damaged.model.weightURL.path) && status(damaged.model)?.state == .off
+                  && ((try? manager.contentsOfDirectory(atPath: damaged.model.modelsDirectory.path)) ?? []).isEmpty, "(壊れた同梱) OFF のまま、通信せず、何も残さない")
+        }
+
+        // 自動で ON の人で、合うモデルが無くなった (更新でモデルが替わった・models が消えた)
+        do {
+            let dir = directory("missing")
+            let shared = Launch.Shared()
+            let first = Launch(dir, source: source, bundled: bundled, shared: shared)
+            check(first.run { first.state == .on }, "(モデル無し) 前提: 自動で ON")
+            // 新しい版: モデルの中身が替わった。前のモデルは retired で知っている
+            let nextPayload = Data(payload.reversed())
+            let nextFile = root.appendingPathComponent("next.gguf")
+            try? nextPayload.write(to: nextFile)
+            var next = ZenzaiModel.Source(url: nextFile, size: Int64(nextPayload.count), sha256: hex(nextPayload), allowedHost: { _ in false }, allowedSchemes: ["file"], fileName: "zenz-next.gguf")
+            next.retired = [.init(fileName: source.fileName, size: source.size, sha256: source.sha256)]
+            let updated = Launch(dir, source: next, bundled: nil, shared: shared)
+            check(updated.run { updated.model.isMissing }, "(モデル無し) 取りに行かずに待つ")
+            updated.settle(0.2)
+            check(updated.model.downloadCount == 0 && shared.setting && updated.state == .on, "(モデル無し) 通信せず、設定も変えない")
+            check(updated.model.isUsable && updated.model.activeWeightURL.lastPathComponent == source.fileName && status(updated.model)?.state == .previousModel && status(updated.model)?.offersFetch == true, "(モデル無し) 知っている前のモデルを使い続け、取得できることを出す")
+            // 選んだら取得し、今の版に替わる
+            updated.model.fetch()
+            check(updated.model.downloadCount == 1 && updated.model.isUsable, "(モデル無し) 選んだら 1 回だけ取得する。そのあいだも前のモデルを使う")
+            check(updated.run { !updated.model.isBusy } && !updated.model.isMissing && updated.model.activeWeightURL.lastPathComponent == "zenz-next.gguf" && status(updated.model)?.state == .ready, "(モデル無し) 取得したら、今の版のモデルを使う")
+
+            // 前のモデルも無い: 使えないと知らせる (本体は OFF と同じに変換する)。取得に失敗しても、設定は変えない
+            pump(0.5)   // 前のモデルの片付けが終わるのを待つ
+            try? manager.removeItem(at: updated.model.modelsDirectory)
+            var unreachable = next
+            unreachable.url = root.appendingPathComponent("no-such-file.gguf")
+            let empty = Launch(dir, source: unreachable, bundled: nil, shared: shared)
+            var usable: [Bool] = []
+            empty.model.onUsableChange = { usable.append($0) }
+            check(empty.run { empty.model.isMissing } && !empty.model.isUsable && usable.isEmpty && empty.model.downloadCount == 0 && status(empty.model)?.state == .needsModel && shared.setting, "(モデル無し) 使えないまま、設定は ON で、取得できることを出す")
+            empty.model.fetch()
+            check(empty.run { !empty.model.isBusy } && status(empty.model)?.state == .failed && status(empty.model)?.offersFetch == true && shared.setting && empty.offCalls.count == 0 && empty.model.isMissing, "(モデル無し) 取得に失敗しても、設定は変えず、また選べる")
+            // 本人が OFF → ON にし直したら、今までどおり取得する
+            shared.setting = false
+            empty.tick()
+            check(empty.state == .user && status(empty.model)?.state == .off, "(モデル無し) OFF にしたら、失敗の表示を片付ける")
+            shared.setting = true
+            empty.tick()
+            check(empty.run { empty.model.downloadCount == 2 }, "(モデル無し) 自分で ON にし直したら、今までどおり取得する")
+        }
+
+        // 自動で ON のあと、長い休みが続いた → OFF。自分で ON にした人では何もしない
+        do {
+            let dir = directory("demote")
+            let shared = Launch.Shared()
+            let launch = Launch(dir, source: source, bundled: bundled, shared: shared)
+            check(launch.run { launch.state == .on }, "(長い休み) 前提: 自動で ON")
+            launch.tick()
+            launch.model.suspend(reason: "変換が遅いため一時的に OFF", resumeAfter: 0.2)
+            check(!launch.model.isUsable && shared.setting, "(長い休み) 休むだけなら、設定は ON のまま")
+            launch.model.whenTooSlow?()
+            check(launch.state == .slow && !shared.setting && status(launch.model)?.state == .tooSlow, "(長い休み) 続いたら OFF にして、理由を出す")
+            launch.settle(0.5)
+            check(status(launch.model)?.state == .tooSlow && !shared.setting, "(長い休み) 休みが明けても、理由と OFF のまま")
+            let own = Launch.Shared()
+            own.setting = true
+            let userDir = directory("demote-user")
+            try? manager.createDirectory(at: userDir, withIntermediateDirectories: true)
+            try? Data("{}".utf8).write(to: userDir.appendingPathComponent("config.json"))
+            let user = Launch(userDir, source: source, bundled: nil, shared: own)
+            check(user.run { user.model.isUsable } && user.model.downloadCount == 1, "(今の利用者) 自分で ON にした人は、今までどおり取得する")
+            user.model.whenTooSlow?()
+            check(own.setting && user.state == nil, "(今の利用者) 長い休みが続いても、設定は変えない")
+        }
+    }
+
     static func run(network: Bool) -> Bool {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("meltype-zenzai-test-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -387,6 +642,9 @@ enum ZenzaiSelfTest {
             // 本番の固定値: 今のモデルの名前は消す対象に入っていない
             check(ZenzaiModel.Source.production.retired.allSatisfy { $0.fileName != ZenzaiModel.Source.production.fileName }, "(前のモデル) 本番で、今のモデルの名前を消す対象に入れていない")
         }
+
+        // 9. 新しく入れた人だけ、最初から ON にする (要件 195)
+        setupChecks(root: root, payload: payload, source: local(size: Int64(payload.count), sha256: hex(payload)))
 
         // 8d. 転送先の許可 (本番): huggingface.co と *.hf.co だけ
         do {

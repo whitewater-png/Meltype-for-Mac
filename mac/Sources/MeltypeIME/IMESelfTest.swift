@@ -25,6 +25,7 @@ import Carbon.HIToolbox
 ///  13. 縦の候補一覧の見えている先頭 (CandidateListTop): 範囲の中の移動・下へ出る・上へ出る・1 つずつ動かしたときと同じ (要件 119)
 ///  14. 格子の置き場所 (GridPlacement): 縦の一覧と同じ側の、入力の行のすぐ隣・行を覆わない・画面からはみ出さない・行の位置が分からないとき (要件 131)
 ///  15. Zenzai の遅さの休み (ZenzaiOverloadGuard): 休むまでの回数・休む長さの段と上限・落ち着いたら最初に戻る (要件 164)
+///  17. Zenzai の速さの確認 (ZenzaiTrial): 遅い文をいくつまで許すか・最初の読み込みを数えない (要件 195)
 ///  16. 入力メニューの状態の行 (InputMenuStatus)・登録できたときの知らせ (QuickAddWord) (要件 164)
 ///  17. 自前の候補一覧 (OwnCandidateList・OwnCandidatePanel): 切り替え・どの窓を出すか・見える 1 行目と番号・置き直し・置き場所・キーを取らない (要件 173)
 enum IMESelfTest {
@@ -53,6 +54,7 @@ enum IMESelfTest {
             ("格子の置き場所", checkGridPlacement),
             ("補助アプリとの連携", checkCompanionBridge),
             ("Zenzai の遅さの休み", checkZenzaiOverload),
+            ("Zenzai の速さの確認", checkZenzaiTrial),
             ("入力メニューの状態の行", checkInputMenuStatus),
             ("自前の候補一覧", checkOwnCandidateList),
         ]
@@ -371,6 +373,22 @@ enum IMESelfTest {
         }
         check(lengths == [5, 30, 120, 120, 120, 120], "休む長さは 5 → 30 → 120 秒で、上限のまま続く: \(lengths)")
 
+        // 要件 195: 上限の長さの休みが続けて 2 回で「間に合わない」。遅くないキーが続けば数え直す
+        var hopeless = G()
+        _ = pauses(&hopeless, [0.4, 0.4, 0.4])
+        var marks: [Bool] = []
+        for round in 1...3 {
+            _ = pauses(&hopeless, from: 1000 * round, [0.4, 0.4])
+            marks.append(hopeless.isHopeless)
+        }
+        check(marks == [false, false, true], "5 → 30 → 120 → 120 秒の、2 回目の 120 秒で間に合わないとみなす: \(marks)")
+        var recovered = G()
+        _ = pauses(&recovered, [0.4, 0.4, 0.4])
+        for round in 1...2 { _ = pauses(&recovered, from: 1000 * round, [0.4, 0.4]) }
+        check(recovered.longPauses == 1, "120 秒の休みが 1 回")
+        _ = pauses(&recovered, from: 5000, Array(repeating: 0.05, count: G.healthyKeysToForget + 1))
+        check(recovered.longPauses == 0 && !recovered.isHopeless, "遅くないキーが \(G.healthyKeysToForget) 回続いたら、数え直す")
+
         // 落ち着いたら最初の段に戻る。それより少なければ戻らない
         var healed = G()
         _ = pauses(&healed, [0.4, 0.4, 0.4])
@@ -380,6 +398,31 @@ enum IMESelfTest {
         _ = pauses(&notYet, [0.4, 0.4, 0.4])
         _ = pauses(&notYet, from: 1000, Array(repeating: 0.05, count: G.healthyKeysToForget - 1) + [0.4, 0.05, 0.05])
         check(notYet.level == 1, "続く前に遅いキーが入れば、段はそのまま")
+    }
+
+    // ---- 17. Zenzai の速さの確認 (要件 195) ----
+
+    private static func checkZenzaiTrial(_ check: (Bool, String) -> Void) {
+        typealias T = ZenzaiTrial
+        /// 最初の 1 回 (読み込み) のあとに durations を渡し、決まった結果と、決まるまでの回数を返す。
+        func run(_ durations: [Double]) -> (T.Result?, Int) {
+            var trial = T()
+            _ = trial.note(5000)
+            for (index, value) in durations.enumerated() {
+                if let result = trial.note(value) { return (result, index + 1) }
+            }
+            return (nil, durations.count)
+        }
+        let count = T.readings.count
+        check(count == 20 && Set(T.readings).count == count && T.allowedSlow == 1, "20 文のうち、遅くてもよいのは 1 文 (95%)")
+        check(run(Array(repeating: T.limit, count: count)) == (.fast, count), "全部が線引きちょうどなら速い (最初の読み込みは数えない)")
+        check(run([T.limit + 1] + Array(repeating: 10, count: count - 1)) == (.fast, count), "1 文だけ遅いのは許す")
+        check(run([10, T.limit + 1, 10, T.limit + 1]) == (.slow, 4), "2 文目が遅いと分かった時点でやめる")
+        check(run(Array(repeating: 10, count: count - 1)).0 == nil, "全部の文を試すまで決めない")
+        var order = T()
+        var asked: [String] = []
+        for _ in 0...count { asked.append(order.nextReading); _ = order.note(1) }
+        check(asked.first == T.readings[0] && Array(asked.dropFirst()) == T.readings, "読み込みのあと、全部の文を 1 回ずつ試す")
     }
 
     // ---- 16. 入力メニューの状態の行・登録の知らせ (要件 164) ----
@@ -397,7 +440,16 @@ enum IMESelfTest {
         check(S.lines(zenzai: .slow, learningPaused: false).map(\.action) == [.resumeZenzai], "遅さで休んでいる行は、選ぶとすぐ戻す")
         check(S.lines(zenzai: .loadFailed, learningPaused: false).map(\.action) == [.none], "読み込めないときは、戻す操作を出さない (待っても直らない)")
         check(S.lines(zenzai: .ready, learningPaused: true).map(\.action) == [.resumeLearning, .none], "学習の一時停止は、いちばん上に出し、選ぶと再開する")
-        let all: [S.Zenzai] = [.off, .preparing, .ready, .slow, .loadFailed]
+        // 要件 195: 今の版のモデルが無く、頼まれるまで取得しない
+        check(S.zenzai(enabled: true, suspension: nil, ready: false, busy: false, missing: true) == .needsModel, "モデルが無い")
+        check(S.zenzai(enabled: true, suspension: nil, ready: true, busy: false, missing: true) == .previousModel, "前の版のモデルを使用中")
+        check(S.zenzai(enabled: true, suspension: nil, ready: false, busy: true, missing: true) == .preparing, "選んで取得している途中")
+        check(S.zenzai(enabled: false, suspension: nil, ready: false, busy: false, missing: true) == .off, "設定が OFF なら、取得を勧めない")
+        for state in [S.Zenzai.needsModel, .previousModel] {
+            let lines = S.lines(zenzai: state, learningPaused: false, megabytes: 74)
+            check(lines.map(\.action) == [.fetchModel] && lines[0].title.contains("約 74 MB"), "選ぶと取得する行に、大きさを出す")
+        }
+        let all: [S.Zenzai] = [.off, .preparing, .ready, .slow, .loadFailed, .needsModel, .previousModel]
         let titles = all.flatMap { S.lines(zenzai: $0, learningPaused: false) }.map(\.title)
         check(Set(titles).count == all.count - 1 && titles.allSatisfy { !$0.isEmpty }, "状態ごとに違う文を出す")
 
