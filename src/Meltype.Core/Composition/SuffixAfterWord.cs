@@ -35,6 +35,9 @@ internal sealed partial record SuffixAfterWord(string Reading, string Answer, Re
     /// <summary>Zenzai が ON のときの <see cref="Wrong"/>。null なら <see cref="Wrong"/> と同じ。</summary>
     private Regex? WrongWithZenzai { get; init; }
 
+    /// <summary>Zenzai が ON のとき、登録した語の後ろでだけ、<see cref="WrongWithZenzai"/> に足して見る答え。英単語の後ろでは正しいことがあるもの (downloadしも、・AKB志田)。</summary>
+    private Regex? WrongAfterNameWithZenzai { get; init; }
+
     /// <summary>頼み直すときに、読みの頭に付ける語の読みと字。</summary>
     public (string Reading, string Text) HeadFor(bool zenzai) => zenzai && HeadWithZenzai is { } head ? head : Head;
 
@@ -55,7 +58,7 @@ internal sealed partial record SuffixAfterWord(string Reading, string Answer, Re
         new("さん", "さん", InsteadOfSan()) { MayBePlaceName = true, KeptAfter = Mountain() },
         new("さま", "様", InsteadOfSama()),
         // A を付けて頼むと 誌について になる。人の名字なら 氏
-        new("し", "氏", InsteadOfShi()) { Head = ("たなか", "田中"), HeadWithZenzai = ("たなか", "田中"), WrongWithZenzai = InsteadOfShiWithZenzai() },
+        new("し", "氏", InsteadOfShi()) { Head = ("たなか", "田中"), HeadWithZenzai = ("たなか", "田中"), WrongWithZenzai = InsteadOfShiWithZenzai(), WrongAfterNameWithZenzai = InsteadOfShiAfterName() },
         new("ばん", "版", InsteadOfBan()) { KeptAfter = Duty(), OnlyAfterLetters = true, HeadWithZenzai = ("にほんご", "日本語") },
         new("よう", "用", InsteadOfYou()) { HeadWithZenzai = ("かいぎ", "会議"), WrongWithZenzai = InsteadOfYouWithZenzai() },
         new("ちゅう", "中", InsteadOfChuu()),
@@ -71,14 +74,17 @@ internal sealed partial record SuffixAfterWord(string Reading, string Answer, Re
     {
         foreach (var suffix in All)
         {
-            if (!reading.StartsWith(suffix.Reading, StringComparison.Ordinal) || !suffix.IsWrong(shown, zenzai)) continue;
+            if (!reading.StartsWith(suffix.Reading, StringComparison.Ordinal) || !suffix.IsWrong(shown, zenzai, registered is not null)) continue;
             return (registered is null ? suffix.AppliesAfterTyped(TypedWordFollower.LastWord(before), shown) : suffix.KeptAfter?.IsMatch(registered.Text) != true) ? suffix : null;
         }
         return null;
     }
 
-    private bool IsWrong(string shown, bool zenzai) =>
-        (zenzai ? HeadWithZenzai is null ? null : WrongWithZenzai ?? Wrong : Wrong)?.IsMatch(shown) == true;
+    private bool IsWrong(string shown, bool zenzai, bool afterRegistered)
+    {
+        if (!zenzai) return Wrong?.IsMatch(shown) == true;
+        return HeadWithZenzai is not null && ((WrongWithZenzai ?? Wrong)?.IsMatch(shown) == true || (afterRegistered && WrongAfterNameWithZenzai?.IsMatch(shown) == true));
+    }
 
     /// <summary>英数字の語 (word) の後ろで直すか。英字の無い数字 (3.5・12/25) の後ろでは何もしない (要件 149)。</summary>
     private bool AppliesAfterTyped(string word, string shown) =>
@@ -138,9 +144,19 @@ internal sealed partial record SuffixAfterWord(string Reading, string Answer, Re
 
     // ---- Zenzai が ON のときの、今の答えの条件 (WrongWithZenzai) ----
 
-    /// <summary>香坂子だった・香坂しです は、香坂氏だった・香坂氏です。「し、」「し。」は、動詞の し (確認し、・食事し、) と見分けられないので入れない。</summary>
-    [GeneratedRegex("^(子(?=$|[はがをにのともでへやだ]|から|まで|って|です|なら|より|という|じゃ)|死[をは]|島で|視野$|し(です|でした|だった|から|まで|より|という|について|との|だけ))", RegexOptions.CultureInvariant)]
+    /// <summary>
+    /// 香坂子だった・香坂しです・smith死に・香坂死について は、香坂氏だった・香坂氏です・smith氏に・香坂氏について。「し、」「し。」「しに」は、動詞の し (確認し、・食事し、・確認しに行く) と見分けられないので入れない。
+    /// 死 だけの答えは しに (azooKey は に を落として答えることがある)。死にそう・死にました は 動詞の 死に。
+    /// </summary>
+    [GeneratedRegex("^(子(?=$|[はがをにのともでへやだ]|から|まで|って|です|なら|より|という|じゃ)|死(?=$|[をは]|に(?=[はも]?$|つい|対[しすせ]|関|よ[りるれ]))|島で|視野$|し(です|でした|だった|から|まで|より|という|について|との|だけ))", RegexOptions.CultureInvariant)]
     private static partial Regex InsteadOfShiWithZenzai();
+
+    /// <summary>
+    /// 香坂使徒は・香坂志田・香坂しも・香坂死には は、香坂氏とは・香坂氏だ・香坂氏も・香坂氏には。死にはしない・死にはぐれる・死にもしない・死に物狂い は、そのまま。
+    /// 市から・市で は、市の名前の後ろ (筑波市から) と見分けられないので入れない。
+    /// </summary>
+    [GeneratedRegex("^(死(も|に([、。]|は(?!し|せ|ぐれ)|も(?!の|狂|し|せ)))|使徒[のは]|(シダ|志田)(?=$|[、。])|し(で(?=$|[は、。])|も(?=$|[、。])|なら(?=$|[、。])|じゃ))", RegexOptions.CultureInvariant)]
+    private static partial Regex InsteadOfShiAfterName();
 
     /// <summary>
     /// ようだけ・洋からの・ようサムネイル は、用だけ・用からの・用サムネイル。ように・ような・ようだ (ようだけど も)・ようです は、用 と見分けられないので入れない。ようやっと も そのまま。洋画 は正しいことが多い。
