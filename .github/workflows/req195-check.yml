@@ -19,10 +19,11 @@ jobs:
           cd mac; ./build.sh --no-install > "$RUNNER_TEMP/b.txt" 2>&1 && tail -5 "$RUNNER_TEMP/b.txt" || { grep -n "error" "$RUNNER_TEMP/b.txt" | cut -c1-400 | head -40; tail -5 "$RUNNER_TEMP/b.txt"; exit 1; }
           grep -n "warning:.*\(Zenzai\|Converter\)" "$RUNNER_TEMP/b.txt" | head || true; wait
       - run: |
-          B=mac/build/Meltype.app/Contents/MacOS/Meltype; bad=0
+          set +e; B=mac/build/Meltype.app/Contents/MacOS/Meltype; bad=0
           t() { n=$1; shift; "$@" > "$RUNNER_TEMP/$n.txt" 2>&1; c=$?; echo "== $n exit $c PASS $(grep -c '^\[PASS\]' "$RUNNER_TEMP/$n.txt") FAIL $(grep -c '^\[FAIL\]' "$RUNNER_TEMP/$n.txt")"; grep '^\[FAIL\]' "$RUNNER_TEMP/$n.txt"; [ $c = 0 ] || { tail -5 "$RUNNER_TEMP/$n.txt"; bad=1; }; }
           t ime $B --self-test
-          t zenzai $B --zenzai-self-test
+          t zenzai $B --zenzai-self-test --weights "$RUNNER_TEMP/m.gguf" --cases eval/kanji/kanji-cases.tsv; grep '速さの確認の\|  変換' "$RUNNER_TEMP/zenzai.txt"
+          echo "paths: $(strings -a $B | grep '/Users/' | sort | uniq -c | cut -c1-200)"
           grep '^\[PASS\] (\(自動\|本人\|遅\|途中\|モデル\|長い\|壊\|同梱\|今の\|新し\)' "$RUNNER_TEMP/zenzai.txt" | wc -l
           D=$(find mac/build -path '*Meltype*' -name 'MeltypeDictionary' -type f | head -1); echo "dict $D"; [ -n "$D" ] && t dict "$D" --self-test
           t aot python3 tools/check-mac-aot-settings.py
@@ -51,3 +52,21 @@ jobs:
           build/with-model/Meltype.app/Contents/MacOS/Meltype > "$RUNNER_TEMP/run.txt" 2>&1 & P=$!
           for i in 1 2 3 4 5 6; do sleep 8; echo "new-user $i $(tr -d ' \n' < "$MELTYPE_DATA_DIR/zenzai-setup.json") $(tr -d ' \n' < "$MELTYPE_DATA_DIR/zenzai.json") zenzai=$(grep -o '"Zenzai": *[a-z]*' "$MELTYPE_DATA_DIR/config.json")"; done
           kill $P; ls -la "$MELTYPE_DATA_DIR" "$MELTYPE_DATA_DIR/models"; tail -3 "$RUNNER_TEMP/run.txt"; true
+      - if: always()
+        run: |
+          # 1.6.0 → モデル入り → 更新用の zip の順に install.sh で入れても、今の利用者の設定が変わらず、写したモデルが残る (使い捨ての Mac なので、本物の HOME に入れる)
+          set +e; W="$RUNNER_TEMP/ins"; mkdir -p "$W/a" "$W/b" "$W/c"; D="$HOME/Library/Application Support/Meltype"; I="$HOME/Library/Input Methods/Meltype.app/Contents"
+          ls "$D" 2>&1 | head -3
+          curl -sL --fail -o "$W/a.zip" https://github.com/whitewater-png/Meltype-for-Mac/releases/download/v1.6.0-mac/Meltype-mac-1.6.0.zip || gh release download v1.6.0-mac -R whitewater-png/Meltype-for-Mac -p 'Meltype-mac-1.6.0.zip' -O "$W/a.zip"
+          ditto -xk "$W/a.zip" "$W/a"; ditto -xk mac/dist/Meltype-mac-with-model-1.6.0.zip "$W/b"; ditto -xk mac/dist/Meltype-mac-1.6.0.zip "$W/c"
+          (cd "$W/a/Meltype-mac" && timeout 100 bash install.sh --yes > "$W/a.txt" 2>&1; echo "exit install-1.6.0 $?")
+          mkdir -p "$D/models"; echo '{"Zenzai": false, "LiveConversion": true}' > "$D/config.json"; cp "$RUNNER_TEMP/m.gguf" "$D/models/zenz-v3.2-small-Q5_K_M.gguf"
+          run() { "$I/MacOS/Meltype" > /dev/null 2>&1 & P=$!; sleep 14; kill $P; wait $P 2>/dev/null; echo "new-user $1: $(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print("Zenzai",d.get("Zenzai"))' "$D/config.json") setup=$(ls "$D" | grep -c zenzai-setup) model=$(shasum -a 256 "$D/models/"*.gguf | cut -c1-8) bundled=$(ls "$I/Resources/zenzai" 2>/dev/null | wc -l)"; }
+          run 1.6.0
+          for x in b c; do (cd "$W/$x/Meltype-mac" && timeout 100 bash install.sh --yes > "$W/$x.txt" 2>&1; echo "exit install-$x $?"; tail -2 "$W/$x.txt"); run "$x-off"; done
+          python3 - "$D/config.json" <<'P'
+          import json,sys
+          d=json.load(open(sys.argv[1])); d["Zenzai"]=True; json.dump(d,open(sys.argv[1],"w"))
+          P
+          (cd "$W/b/Meltype-mac" && timeout 100 bash install.sh --yes > "$W/b.txt" 2>&1); run "b-on"; (cd "$W/c/Meltype-mac" && timeout 100 bash install.sh --yes > "$W/c.txt" 2>&1); run "c-on"
+        env: { GH_TOKEN: "${{ github.token }}" }
