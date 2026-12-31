@@ -462,6 +462,20 @@ enum IMESelfTest {
             return image
         }
         func png(_ image: NSBitmapImageRep?) -> Data? { image?.representation(using: .png, properties: [:]) }
+        /// 絵の 1 点の色 (sRGB。左上が 0, 0)。`colorAt` は、画面の色空間のままの値を別の色空間の色として返すので使わない
+        /// (実機の P3 の画面で、アクセントカラーの赤が 0 でなく 0.23〜0.26 と読めた)。色の変換は Core Graphics にさせる。
+        func pixel(_ image: NSBitmapImageRep, x: Int, y: Int) -> PanelColor? {
+            guard let dot = image.cgImage?.cropping(to: CGRect(x: x, y: y, width: 1, height: 1)), let sRGB = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+            var bytes = [UInt8](repeating: 0, count: 4)
+            let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
+                guard let context = CGContext(data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: sRGB,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+                context.draw(dot, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+                return true
+            }
+            guard drawn else { return nil }
+            return PanelColor(red: Double(bytes[0]) / 255, green: Double(bytes[1]) / 255, blue: Double(bytes[2]) / 255, alpha: Double(bytes[3]) / 255)
+        }
         let words = (1...24).map { "候補\($0)" }
         let selected = 6
         for dark in [false, true] {
@@ -489,8 +503,7 @@ enum IMESelfTest {
                 let cellWidth = P.cellWidth(for: words, look: look)
                 let cell = GridCandidateView.cellRect(index: selected, columns: P.columns, cellWidth: cellWidth, cellHeight: look.gridCellHeight)
                 let scale = CGFloat(image.pixelsWide) / P.layout(count: words.count, cellWidth: cellWidth, look: look).contentSize.width
-                return image.colorAt(x: Int((P.inset + cell.maxX - 5) * scale), y: Int((P.inset + cell.midY) * scale))
-                    .flatMap { PanelColor($0, appearance: appearance) }
+                return pixel(image, x: Int((P.inset + cell.maxX - 5) * scale), y: Int((P.inset + cell.midY) * scale))
             }
             func near(_ color: PanelColor?, from a: PanelColor, to b: PanelColor) -> Bool {
                 guard let color else { return false }
