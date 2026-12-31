@@ -16,22 +16,22 @@ final class GridCandidatePanel: NSPanel {
     var onTrace: ((String) -> Void)?
 
     static let columns = 5
-    static let cellHeight: CGFloat = 22
+    /// 今までの見た目のマスの高さ (「氷」は PanelLook.gridCellHeight)。
+    static let cellHeight = PanelLook.classic.gridCellHeight
     /// 格子の下の端の帯 (「7 / 24」を出す。要件 095) の高さ。
-    static let footerHeight: CGFloat = 14
+    static let footerHeight = PanelLook.classic.gridFooterHeight
+    /// 今の見た目 (要件 190)。隠し設定 (自前の候補一覧) が ON の変換では「氷」、OFF なら今まで。update で渡されたものに合わせる。
+    private(set) var look = PanelLook.classic
     private static let minCellWidth: CGFloat = 64
     private static let maxCellWidth: CGFloat = 120
     static let inset: CGFloat = 4
-    private static let cornerRadius: CGFloat = 6
-    private static let positionFont = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular)
 
     private let effect = NSVisualEffectView()
-    /// 「透明度を下げる」が ON のときだけ見せる不透明な背景 (すりガラスの上に重ねて覆う。要件 095)。
+    /// すりガラスの上に重ねる背景 (要件 095・190)。今までの見た目では「透明度を下げる」が ON のときだけ見せる。
     private let backdrop = GridBackdropView()
     private let gridView = GridCandidateView()
     /// 下の端の「7 / 24」(選んでいる位置 / 全体の数。要件 095)。
     private let positionLabel = NSTextField(labelWithString: "")
-    private let maskImage = GridCandidatePanel.roundedMask(radius: GridCandidatePanel.cornerRadius)
     /// 出したときの場所 (要件 131)。中身が変わったときの置き直しに使う。
     private var placement: GridPlacement?
     private var contentSize = NSSize(width: 100, height: 30)
@@ -63,15 +63,10 @@ final class GridCandidatePanel: NSPanel {
         effect.material = .popover
         effect.blendingMode = .behindWindow
         effect.state = .active
-        effect.maskImage = maskImage
-        backdrop.cornerRadius = Self.cornerRadius
-        backdrop.isHidden = true
         gridView.onSelect = { [weak self] index in self?.onSelect?(index) }
         gridView.onTrace = { [weak self] message in self?.onTrace?(message) }
         gridView.onFullText = { [weak self] text, cell in self?.showFullText(text, cell: cell) ?? false }
         gridView.onFullTextHide = { [weak self] in self?.fullTextTip.hide() }
-        positionLabel.font = Self.positionFont
-        positionLabel.textColor = PanelDisplayOptions.numberColor(increaseContrast: PanelDisplayOptions.increaseContrast)
         positionLabel.alignment = .right
         positionLabel.lineBreakMode = .byClipping
         // 読み上げでは格子 (GridCandidateView) の値として同じ「7 / 24」を返すので、文字欄そのものは読ませない (二重に読まない)。
@@ -81,6 +76,7 @@ final class GridCandidatePanel: NSPanel {
         effect.addSubview(gridView)
         effect.addSubview(positionLabel)
         contentView = effect
+        applyLook()
         // 「コントラストを上げる」「透明度を下げる」を切り替えたら描き直す (NSWorkspace の通知センターに届く)。
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(accessibilityDisplayOptionsChanged(_:)),
@@ -94,35 +90,54 @@ final class GridCandidatePanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
+    /// look に合わせて、角・背景・字を差し替える。同じ窓を使い回すので、前の見た目を 1 つも残さない (要件 190)。
+    private func applyLook() {
+        effect.maskImage = Self.roundedMask(radius: look.windowRadius)
+        backdrop.apply(look, radius: look.windowRadius)
+        gridView.look = look
+        positionLabel.font = look.numberFont
+        positionLabel.textColor = positionColor
+        measuredCandidates = []
+        measuredCellWidth = 0
+    }
+
+    private var positionColor: NSColor {
+        look == .ice ? PanelPalette.labelColor(\.number) : PanelDisplayOptions.numberColor(increaseContrast: PanelDisplayOptions.increaseContrast)
+    }
+
     /// 候補と選択を差し替えて、大きさを合わせる。出し直しでも場所は変えない (place で決めた場所に置き直す)。
-    func update(candidates: [String], selected: Int) {
+    func update(candidates: [String], selected: Int, look: PanelLook) {
+        if look != self.look {
+            self.look = look
+            applyLook()
+        }
         let cellWidth: CGFloat
         if candidates == measuredCandidates, measuredCellWidth > 0 {
             cellWidth = measuredCellWidth
         } else {
-            cellWidth = Self.cellWidth(for: candidates)
+            cellWidth = Self.cellWidth(for: candidates, look: look)
             measuredCandidates = candidates
             measuredCellWidth = cellWidth
         }
-        let layout = Self.layout(count: candidates.count, cellWidth: cellWidth)
+        let layout = Self.layout(count: candidates.count, cellWidth: cellWidth, look: look)
         contentSize = layout.contentSize
         // 枠は毎回ここで決める (自動の伸び縮み autoresizingMask は付けない。付けると窓の大きさの変化と二重に効く)。
         backdrop.frame = NSRect(origin: .zero, size: layout.contentSize)
-        backdrop.isHidden = !PanelDisplayOptions.reduceTransparency
+        backdrop.displayOptionsChanged()
         gridView.frame = layout.gridFrame
         positionLabel.frame = layout.footerFrame
         let position = Self.positionText(selected: selected, count: candidates.count)
         if positionLabel.stringValue != position { positionLabel.stringValue = position }
         gridView.update(candidates: candidates, selected: selected,
-                        cellWidth: cellWidth, cellHeight: Self.cellHeight, columns: Self.columns,
+                        cellWidth: cellWidth, cellHeight: look.gridCellHeight, columns: Self.columns,
                         animated: isVisible)
         if let placement { place(placement) }
     }
 
     /// マスの幅: いちばん広い候補 + 左右の余白 (番号の欄の幅 × 2) を、64〜120pt に収める。
     /// 番号の付いたマス (先頭の 9 個) でも、文字を真ん中にそろえたまま省略せずに収まるように、左右に同じ幅を空ける。
-    static func cellWidth(for candidates: [String]) -> CGFloat {
-        let font = GridCandidateView.font
+    static func cellWidth(for candidates: [String], look: PanelLook = .classic) -> CGFloat {
+        let font = look.candidateFont
         let widest = candidates.reduce(CGFloat(0)) { widest, text in
             max(widest, (text as NSString).size(withAttributes: [.font: font]).width)
         }
@@ -141,9 +156,10 @@ final class GridCandidatePanel: NSPanel {
     }
 
     /// 候補の数とマスの幅から、大きさを決める。行の数は 5 列で割り上げ (候補が 0 でも 1 行)。
-    static func layout(count: Int, cellWidth: CGFloat) -> Layout {
+    static func layout(count: Int, cellWidth: CGFloat, look: PanelLook = .classic) -> Layout {
         let rows = max(1, (max(count, 0) + columns - 1) / columns)
-        let gridSize = NSSize(width: cellWidth * CGFloat(columns), height: cellHeight * CGFloat(rows))
+        let gridSize = NSSize(width: cellWidth * CGFloat(columns), height: look.gridCellHeight * CGFloat(rows))
+        let footerHeight = look.gridFooterHeight
         let contentSize = NSSize(width: gridSize.width + inset * 2,
                                  height: gridSize.height + footerHeight + inset * 2)
         return Layout(contentSize: contentSize,
@@ -183,14 +199,14 @@ final class GridCandidatePanel: NSPanel {
     /// マウスを乗せたマスの全文を出す (要件 102)。格子を出していないとき (隠した直後など) は出さずに false を返す。
     private func showFullText(_ text: String, cell: NSRect) -> Bool {
         guard fader.isShown(self) else { return false }
-        fullTextTip.show(text: text, cell: cell, above: level)
+        fullTextTip.show(text: text, cell: cell, above: level, look: look)
         return true
     }
 
     /// 「コントラストを上げる」「透明度を下げる」が変わった。背景を差し替え、塗りと縁を描き直す (要件 095)。
     @objc private func accessibilityDisplayOptionsChanged(_ notification: Notification) {
-        backdrop.isHidden = !PanelDisplayOptions.reduceTransparency
-        positionLabel.textColor = PanelDisplayOptions.numberColor(increaseContrast: PanelDisplayOptions.increaseContrast)
+        backdrop.displayOptionsChanged()
+        positionLabel.textColor = positionColor
         gridView.displayOptionsChanged()
         invalidateShadow()
     }
@@ -211,6 +227,7 @@ final class GridCandidatePanel: NSPanel {
 
 /// 格子の中身。座標は左上が原点 (isFlipped) なので、行は上から数える。
 /// 選択中のマスは青系の角丸 (highlight。層で描き、選択が移ると隣のマスへすっと動く) + 白文字。フォントは本文と同じ 13pt。
+/// 色・丸み・字の大きさは look で変わる (要件 190)。
 /// マウスを乗せたマスは薄く塗る (クリックで確定する前に、どれを押すかが分かるように)。
 /// 文字と薄い塗りは手前の textView が描く。クリックとマウスの動きはこのビューが受ける (hitTest で子のビューに渡さない)。
 /// 先頭の 9 マスには、数字キーで選べる番号 1〜9 を左に小さく出す (要件 095)。
@@ -218,9 +235,7 @@ final class GridCandidatePanel: NSPanel {
 /// 「…」で切れたマスにマウスを乗せて少し待つと、全文を出す (要件 102。出すのは GridCandidatePanel の GridFullTextTip)。
 /// パネルはキーもフォーカスも取らないので、読み上げのための知らせ (通知) を出すだけで、キーの流れは変えない。
 final class GridCandidateView: NSView {
-    static let font = NSFont.systemFont(ofSize: 13)
-    /// マスの番号の字 (要件 095)。数字の幅がそろう字にする。
-    static let numberFont = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .regular)
+    static let font = PanelLook.classic.candidateFont
     /// 番号の付いたマスで、文字の左右に空ける幅 (左に番号を置く。右も同じだけ空けて、文字を真ん中にそろえる)。
     static let numberGutter: CGFloat = 12
     /// 番号を出すマスの数 (数字キー 1〜9)。
@@ -233,6 +248,15 @@ final class GridCandidateView: NSView {
     var onFullText: ((String, NSRect) -> Bool)?
     /// 出した全文を消す。
     var onFullTextHide: (() -> Void)?
+
+    /// 今の見た目 (要件 190)。
+    var look = PanelLook.classic {
+        didSet {
+            highlight.look = look
+            textView.look = look
+            displayOptionsChanged()
+        }
+    }
 
     private let highlight = GridHighlightView()
     private let textView = GridCandidateTextView()
@@ -332,9 +356,9 @@ final class GridCandidateView: NSView {
 
     /// index 番目のマスで全文を出すなら、その文字 (候補そのもの)。切れていない・空白だけなら nil。
     /// 番号の有無は描くとき (GridCandidateTextView.draw) と同じく numberLabel で決め、幅は描くときと同じ字 (font) で測る。
-    static func fullText(text: String, index: Int, cellWidth: CGFloat) -> String? {
+    static func fullText(text: String, index: Int, cellWidth: CGFloat, look: PanelLook = .classic) -> String? {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        let width = (text as NSString).size(withAttributes: [.font: font]).width
+        let width = (text as NSString).size(withAttributes: [.font: look.candidateFont]).width
         return isTruncated(textWidth: width, cellWidth: cellWidth, numbered: numberLabel(index: index) != nil) ? text : nil
     }
 
@@ -471,7 +495,7 @@ final class GridCandidateView: NSView {
         fullTextWork = nil
         var truncated = false
         if let index = hovered, candidates.indices.contains(index) {
-            truncated = Self.fullText(text: candidates[index], index: index, cellWidth: cellWidth) != nil
+            truncated = Self.fullText(text: candidates[index], index: index, cellWidth: cellWidth, look: look) != nil
         }
         switch GridFullTextTip.hoverStep(wasShowing: wasShowing, nextTruncated: truncated) {
         case .hide:
@@ -508,7 +532,7 @@ final class GridCandidateView: NSView {
     @discardableResult
     private func showFullText(_ index: Int) -> Bool {
         guard hovered == index, candidates.indices.contains(index), let window,
-              let text = Self.fullText(text: candidates[index], index: index, cellWidth: cellWidth) else { return false }
+              let text = Self.fullText(text: candidates[index], index: index, cellWidth: cellWidth, look: look) else { return false }
         let cellOnScreen = window.convertToScreen(convert(cellRect(index), to: nil))
         guard onFullText?(text, cellOnScreen) == true else { return false }
         fullTextIndex = index
@@ -599,10 +623,22 @@ final class GridCellAccessibilityElement: NSAccessibilityElement {
     }
 }
 
-/// 「透明度を下げる」が ON のときの不透明な背景 (すりガラスの上に重ねて覆う)。角はすりガラスの角丸にそろえる。自前の候補一覧 (要件 173) でも使う。
+/// すりガラスの上に重ねる背景。角はすりガラスの角丸にそろえる。自前の候補一覧 (要件 173) と意味のパネルでも使う。
+/// 今までの見た目では、「透明度を下げる」が ON のときだけ、不透明な窓の背景色で覆う。「氷」(要件 190) では、いつも幕と窓のふちを塗る。
 final class GridBackdropView: NSView {
-    var cornerRadius: CGFloat = 6 {
-        didSet { needsDisplay = true }
+    private var look = PanelLook.classic
+    private var cornerRadius: CGFloat = PanelLook.classic.windowRadius
+
+    func apply(_ look: PanelLook, radius: CGFloat) {
+        self.look = look
+        cornerRadius = radius
+        displayOptionsChanged()
+    }
+
+    /// 「透明度を下げる」「コントラストを上げる」を読み直す。
+    func displayOptionsChanged() {
+        isHidden = look == .classic && !PanelDisplayOptions.reduceTransparency
+        needsDisplay = true
     }
 
     override init(frame frameRect: NSRect) {
@@ -616,8 +652,13 @@ final class GridBackdropView: NSView {
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
+        if look == .ice {
+            PanelPalette.current(effectiveAppearance).paintWindow(layer, radius: cornerRadius)
+            return
+        }
         // ライト・ダークで変わる窓の背景色 (不透明)。
         layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+        layer?.borderWidth = 0
         layer?.cornerRadius = cornerRadius
         layer?.masksToBounds = true
     }
@@ -632,7 +673,12 @@ final class GridBackdropView: NSView {
 
 /// 選択中のマスの青系の角丸。層で描くので、frame を動かすと隣のマスへすっと移る。
 /// 色はアクセントカラー (システム設定で変えられる) を、見た目 (ライト・ダーク) が変わるたびに塗り直す。
+/// 「氷」(要件 190) では、面が上下でぼけて内側にふちが付くので、層の色ではなく draw で描く。
 private final class GridHighlightView: NSView {
+    var look = PanelLook.classic {
+        didSet { needsDisplay = true }
+    }
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         wantsLayer = true
@@ -641,12 +687,21 @@ private final class GridHighlightView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) は使わない") }
 
-    override var wantsUpdateLayer: Bool { true }
+    override var wantsUpdateLayer: Bool { look == .classic }
     override var isFlipped: Bool { true }
 
+    override func draw(_ dirtyRect: NSRect) {
+        // 前に層へ塗った色・角・縁を消してから描く (同じ窓を「今まで」から「氷」へ使い回したとき)
+        layer?.backgroundColor = nil
+        layer?.cornerRadius = 0
+        layer?.borderWidth = 0
+        PanelPalette.current(effectiveAppearance).drawSelection(in: bounds, radius: look.rowRadius)
+    }
+
     override func updateLayer() {
+        layer?.contents = nil   // 「氷」で描いた絵を残さない
         layer?.backgroundColor = NSColor.controlAccentColor.cgColor
-        layer?.cornerRadius = 4
+        layer?.cornerRadius = look.rowRadius
         // 「コントラストを上げる」なら、選んだマスに文字の色 (ライトは黒・ダークは白) の縁を付ける (要件 095)。
         let border = PanelDisplayOptions.selectionBorderWidth(increaseContrast: PanelDisplayOptions.increaseContrast)
         layer?.borderWidth = border
@@ -673,6 +728,9 @@ private final class GridCandidateTextView: NSView {
     }
 
     var state = State()
+    var look = PanelLook.classic {
+        didSet { needsDisplay = true }
+    }
 
     override var isFlipped: Bool { true }
     override var isOpaque: Bool { false }
@@ -682,13 +740,11 @@ private final class GridCandidateTextView: NSView {
         super.draw(dirtyRect)
         let state = self.state
         guard !state.candidates.isEmpty, state.cellWidth > 0 else { return }
-        let font = GridCandidateView.font
+        let font = look.candidateFont
         let lineHeight = ceil(font.ascender - font.descender + font.leading)
-        let numberFont = GridCandidateView.numberFont
+        let numberFont = look.numberFont
         let numberLineHeight = ceil(numberFont.ascender - numberFont.descender + numberFont.leading)
-        let contrast = PanelDisplayOptions.increaseContrast
-        let hoverAlpha = PanelDisplayOptions.hoverAlpha(increaseContrast: contrast)
-        let numberColor = PanelDisplayOptions.numberColor(increaseContrast: contrast)
+        let paint = PanelPaint.current(look, effectiveAppearance)
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         paragraph.lineBreakMode = .byTruncatingTail
@@ -697,23 +753,25 @@ private final class GridCandidateTextView: NSView {
                                                   cellWidth: state.cellWidth, cellHeight: state.cellHeight)
             guard cell.intersects(dirtyRect) else { continue }
             let isSelected = index == state.selected
-            if index == state.hovered, !isSelected {
-                NSColor.labelColor.withAlphaComponent(hoverAlpha).setFill()
-                NSBezierPath(roundedRect: cell.insetBy(dx: 1, dy: 1), xRadius: 4, yRadius: 4).fill()
+            let isHovered = index == state.hovered && !isSelected
+            if isHovered {
+                paint.hover.setFill()
+                NSBezierPath(roundedRect: cell.insetBy(dx: PanelLook.rowMargin, dy: PanelLook.rowMargin),
+                             xRadius: look.rowRadius, yRadius: look.rowRadius).fill()
             }
             // 番号 (先頭の 9 マス。数字キーで選べる。要件 095)。選んだマスでは白をすこし透かし、ほかは控えめな文字の色。
             let number = GridCandidateView.numberLabel(index: index)
             if let number {
                 let numberAttributes: [NSAttributedString.Key: Any] = [
                     .font: numberFont,
-                    .foregroundColor: isSelected ? NSColor.white.withAlphaComponent(0.8) : numberColor,
+                    .foregroundColor: isSelected ? paint.selectedNumber : isHovered ? paint.hoveredNumber : paint.number,
                 ]
                 (number as NSString).draw(with: GridCandidateView.numberRect(cell: cell, lineHeight: numberLineHeight),
                                           options: [.usesLineFragmentOrigin], attributes: numberAttributes)
             }
             let attributes: [NSAttributedString.Key: Any] = [
                 .font: font,
-                .foregroundColor: isSelected ? NSColor.white : NSColor.labelColor,
+                .foregroundColor: isSelected ? paint.selectedText : paint.text,
                 .paragraphStyle: paragraph,
             ]
             let textRect = GridCandidateView.textRect(cell: cell, lineHeight: lineHeight, numbered: number != nil)

@@ -1034,7 +1034,8 @@ final class MeltypeInputController: IMKInputController {
             gridPanel = created
             panel = created
         }
-        panel.update(candidates: view.candidates, selected: selected)
+        // 自前の一覧から広げたときは、一覧と同じ見た目にする (要件 190)
+        panel.update(candidates: view.candidates, selected: selected, look: useOwnList ? .ice : .classic)
         let placement: GridPlacement
         if panel.isVisible, let existing = gridPlacement {
             placement = existing
