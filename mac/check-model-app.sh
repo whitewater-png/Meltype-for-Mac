@@ -16,7 +16,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 strip_signature "$A" "$WORK/a"
 strip_signature "$B" "$WORK/b"
-different="$(diff -rq "$A" "$B" | grep -v -e "^Only in $B/Contents/Resources: zenzai$" -e "^Files $A/Contents/_CodeSignature/" -e "^Files $A/Contents/MacOS/Meltype and " || true)"
+different="$(diff -rq --no-dereference "$A" "$B" | grep -v -e "^Only in $B/Contents/Resources: zenzai$" -e "^Files $A/Contents/_CodeSignature/" -e "^Files $A/Contents/MacOS/Meltype and " || true)"
 if [[ -n "$different" ]] || ! cmp -s "$WORK/a" "$WORK/b"; then
     echo "$B が、今の $A と違うビルドです。./bundle-model.sh <モデル> をやり直してください。" >&2
     [[ -z "$different" ]] || echo "$different" >&2

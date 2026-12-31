@@ -186,6 +186,14 @@ enum ZenzaiSelfTest {
             return false
         }
 
+        /// 自動で ON になる (設定を書く) まで進め、書いた値を見張りが見る前に止める。
+        func runUntilWritten() -> Bool {
+            guard run(until: { model.isReady }) else { return false }
+            let limit = Date().addingTimeInterval(15)
+            while shared.writes.isEmpty && Date() < limit { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01)) }
+            return state == .on
+        }
+
         func settle(_ seconds: TimeInterval) { _ = run(seconds: seconds) { false } }
         var state: ZenzaiSetup.State? { setup.record?.state }
     }
@@ -248,11 +256,11 @@ enum ZenzaiSelfTest {
             let dir = directory("lag")
             let shared = Launch.Shared()
             let launch = Launch(dir, source: source, bundled: bundled, shared: shared)
-            check(launch.run { launch.state == .on }, "(遅れ) ON になる")
+            check(launch.runUntilWritten(), "(遅れ) ON になる")
             check(launch.setup.observe(false) && launch.state == .on, "(遅れ) 書いた直後に古い値 (OFF) が見えても、ON とみなす")
             check(launch.setup.observe(true) && !launch.setup.observe(false) && launch.state == .user, "(遅れ) 書いた値が見えたあとの OFF は、本人の変更")
             let other = Launch(directory("lag-limit"), source: source, bundled: bundled, shared: Launch.Shared())
-            check(other.run { other.state == .on }, "(遅れ) ON になる (2)")
+            check(other.runUntilWritten(), "(遅れ) ON になる (2)")
             pump(0.6)
             check(!other.setup.observe(false) && other.state == .user, "(遅れ) 書いた値が見えないまま時間がたったら、本人の変更とみなす")
         }
