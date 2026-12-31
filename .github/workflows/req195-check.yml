@@ -1,0 +1,36 @@
+# 一時的な確認 (要件 195 の Swift を GitHub の Mac でビルドして自己テストを流す)。マージの前に消す
+name: req195-check
+on:
+  push:
+    branches: [claude/project-thread-37bdmt]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: |
+          curl -sL --fail -o "$RUNNER_TEMP/m.gguf" https://huggingface.co/Miwa-Keita/zenz-v3.2-small-gguf/resolve/c67e03e07d215c869f591b274c1631170d3e11fe/ggml-model-Q5_K_M.gguf &
+          sed -i '' 's/let summary = define(word).flatMap { summary(of: $0, word: word) }/let found: String? = define(word); let summary: String? = found == nil ? nil : Self.summary(of: found!, word: word)/' mac/Sources/MeltypeIME/CandidateDictionary.swift; git diff --stat
+          cd mac; ./build.sh --no-install > "$RUNNER_TEMP/b.txt" 2>&1 && tail -5 "$RUNNER_TEMP/b.txt" || { grep -n "error" "$RUNNER_TEMP/b.txt" | cut -c1-400 | head -40; tail -5 "$RUNNER_TEMP/b.txt"; exit 1; }
+          grep -n "warning:.*\(Zenzai\|Converter\)" "$RUNNER_TEMP/b.txt" | head || true; wait
+      - run: |
+          B=mac/build/Meltype.app/Contents/MacOS/Meltype; bad=0
+          t() { n=$1; shift; "$@" > "$RUNNER_TEMP/$n.txt" 2>&1; c=$?; echo "== $n exit $c PASS $(grep -c '^\[PASS\]' "$RUNNER_TEMP/$n.txt") FAIL $(grep -c '^\[FAIL\]' "$RUNNER_TEMP/$n.txt")"; grep '^\[FAIL\]' "$RUNNER_TEMP/$n.txt"; [ $c = 0 ] || { tail -5 "$RUNNER_TEMP/$n.txt"; bad=1; }; }
+          t ime $B --self-test
+          t zenzai $B --zenzai-self-test
+          grep '^\[PASS\] (\(自動\|本人\|遅\|途中\|モデル\|長い\|壊\|同梱\|今の\|新し\)' "$RUNNER_TEMP/zenzai.txt" | wc -l
+          D=$(find mac/build -path '*Meltype*' -name 'MeltypeDictionary' -type f | head -1); echo "dict $D"; [ -n "$D" ] && t dict "$D" --self-test
+          t aot python3 tools/check-mac-aot-settings.py
+          tail -3 "$RUNNER_TEMP/aot.txt"
+          awk -F'\t' 'NR>1 {print NR"\t"$2"\t"$3"\t"$4}' eval/kanji/kanji-cases.tsv > "$RUNNER_TEMP/k.tsv"
+          for m in off no-model suspended on; do
+            $B --product-eval "$RUNNER_TEMP/k.tsv" --zenzai $m --weights "$RUNNER_TEMP/m.gguf" > "$RUNNER_TEMP/p-$m.txt" 2>/dev/null || { echo "exit $?"; bad=1; }
+            echo "== product $m"; grep summary "$RUNNER_TEMP/p-$m.txt" | tail -3; grep -v '^#' "$RUNNER_TEMP/p-$m.txt" > "$RUNNER_TEMP/q-$m.txt"; wc -l < "$RUNNER_TEMP/q-$m.txt"
+          done
+          for m in no-model suspended on; do echo "== diff off $m: $(diff "$RUNNER_TEMP/q-off.txt" "$RUNNER_TEMP/q-$m.txt" | grep -c '^>')"; diff "$RUNNER_TEMP/q-off.txt" "$RUNNER_TEMP/q-$m.txt" | head -4; done
+          exit $bad
