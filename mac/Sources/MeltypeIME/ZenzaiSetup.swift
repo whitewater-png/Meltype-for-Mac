@@ -56,6 +56,8 @@ final class ZenzaiSetup {
         var retry: TimeInterval = 600
         /// 1 文ごとの間。
         var step: TimeInterval = 0.5
+        /// 自分で書いた設定が、読み直しで見えるまで待つ上限。見張りの間隔 (2 秒) より長くする。
+        var settleLimit: TimeInterval = 5
     }
 
     static let fileName = "zenzai-setup.json"
@@ -66,7 +68,8 @@ final class ZenzaiSetup {
         oldDirectory: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/AutoIME", isDirectory: true),
         bundledModel: ZenzaiModel.bundledURL(.production),
         writeSetting: { NativeCore.shared.setZenzaiEnabled($0) },
-        measure: { MeltypeConverter.shared.measureZenzaiIfIdle($0) })
+        // 未確定の文字が出ているあいだ (考えているとき) も試さない
+        measure: { CompanionBridge.shared.activeController?.hasMarkedText == true ? nil : MeltypeConverter.shared.measureZenzaiIfIdle($0) })
 
     private let dataDirectory: () -> URL?
     private let oldDirectory: URL
@@ -79,7 +82,11 @@ final class ZenzaiSetup {
     private(set) var record: Record?
     private weak var model: ZenzaiModel?
     /// 自分で設定を書いたあと、読み直しが追いついたか。追いつく前の古い値を、本人の変更と取り違えないため。
+    /// 追いつくのは 0.5 秒ほどなので、settleLimit を過ぎたら待たない (そのあいだに本人が切り替えたとき、古い値とみなし続けないため)。
     private var settled = true
+    private var wroteAt = Date.distantPast
+    /// 記録のファイルはあるが読めない。設定には触らず、頼まれずに取りに行くこともしない。
+    private(set) var isDamaged = false
     private var timer: Timer?
     private var trial = ZenzaiTrial()
 
@@ -101,12 +108,14 @@ final class ZenzaiSetup {
         guard record == nil, let directory = dataDirectory() else { return }
         let file = directory.appendingPathComponent(Self.fileName)
         if FileManager.default.fileExists(atPath: file.path) {
-            // 読めないときは nil のまま (今の利用者と同じ扱い。何もしない)
             record = (try? Data(contentsOf: file)).flatMap { Record(data: $0) }
+            isDamaged = record == nil
+            if isDamaged { Self.logger.error("Zenzai の自動の ON / OFF の記録を読めません。設定には触らず、モデルも自動では取得しません") }
             return
         }
         guard Self.isNewUser(dataDirectory: directory, oldDirectory: oldDirectory, bundledModel: bundledModel) else { return }
-        save(Record(state: .checking))
+        // 残せなければ、次の起動で続きができないので始めない (今の利用者と同じ扱い)
+        if !save(Record(state: .checking)) { record = nil }
     }
 
     /// データフォルダーが無いか空で、旧名のフォルダーも無く、モデルが同梱されている。中を見られないときは、新しい人としない。
@@ -125,7 +134,8 @@ final class ZenzaiSetup {
     var mayDownload: Bool {
         switch record?.state {
         case .checking, .on, .slow: return false
-        case .unavailable, .user, nil: return true
+        case .unavailable, .user: return true
+        case nil: return !isDamaged
         }
     }
 
@@ -146,7 +156,7 @@ final class ZenzaiSetup {
             settled = true
             return setting || checking
         }
-        guard settled else { return record.wrote || checking }
+        guard settled || Date().timeIntervalSince(wroteAt) >= timing.settleLimit else { return record.wrote || checking }
         Self.logger.info("Zenzai の設定を本人が変えたので、自動の ON / OFF をやめます")
         end(.user, wrote: setting)
         model?.allowPreparation()
@@ -183,14 +193,13 @@ final class ZenzaiSetup {
 
     private func turnOn() {
         guard let before = record else { return }
-        // 記録を先に書く (設定だけが ON になると、次の起動で「本人が ON にした」と取り違える)
-        end(.on, wrote: true)
-        settled = false
-        guard writeSetting(true) else {
-            Self.logger.error("Zenzai の設定を ON にできませんでした。次の起動でやり直します")
-            settled = true
+        // 記録を先に書く (設定だけが ON になると、次の起動で「本人が ON にした」と取り違え、頼まれずに取得するようになる)
+        guard end(.on, wrote: true), write(true) else {
+            Self.logger.error("Zenzai の設定を ON にできませんでした。時間を置いてやり直します")
             save(before)
-            model?.showStatus(.off)
+            model?.isTrying = true
+            model?.showStatus(.trial)
+            schedule(after: timing.retry)
             return
         }
         Self.logger.info("この Mac では速さが足りるので、Zenzai を ON にしました")
@@ -214,11 +223,8 @@ final class ZenzaiSetup {
     /// 自動で ON にしたあとに、長い休みが続いた (要件 164 の安全弁)。OFF に戻す。本人が ON にした人では何もしない。
     private func turnOffForSlowness() {
         guard let before = record, before.state == .on else { return }
-        end(.slow, wrote: false, slowRuns: before.slowRuns)
-        settled = false
-        guard writeSetting(false) else {
+        guard end(.slow, wrote: false, slowRuns: before.slowRuns), write(false) else {
             Self.logger.error("Zenzai の設定を OFF に戻せませんでした")
-            settled = true
             save(before)
             return
         }
@@ -226,24 +232,33 @@ final class ZenzaiSetup {
         model?.showStatus(.tooSlow)
     }
 
-    /// 確認を終えて、結果を残す。
-    private func end(_ state: State, wrote: Bool, slowRuns: Int? = nil) {
+    private func write(_ setting: Bool) -> Bool {
+        guard writeSetting(setting) else { return false }
+        settled = false
+        wroteAt = Date()
+        return true
+    }
+
+    /// 確認を終えて、結果を残す。残せたら true。
+    @discardableResult
+    private func end(_ state: State, wrote: Bool, slowRuns: Int? = nil) -> Bool {
         timer?.invalidate()
         timer = nil
         model?.isTrying = false
-        save(Record(state: state, wrote: wrote, slowRuns: slowRuns ?? record?.slowRuns ?? 0))
+        return save(Record(state: state, wrote: wrote, slowRuns: slowRuns ?? record?.slowRuns ?? 0))
     }
 
-    /// 一時ファイルに書いてから置き換える。フォルダーは 0700、ファイルは 0600。
-    private func save(_ next: Record) {
+    /// 一時ファイルに書いてから置き換える。フォルダーは 0700、ファイルは 0600。書けたら true。
+    @discardableResult
+    private func save(_ next: Record) -> Bool {
         record = next
-        guard let data = next.encoded(), let directory = dataDirectory() else { return }
+        guard let data = next.encoded(), let directory = dataDirectory() else { return false }
         let manager = FileManager.default
         do {
             try manager.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         } catch {
             Self.logger.error("Zenzai の自動の ON / OFF の記録を置くフォルダーを作れませんでした")
-            return
+            return false
         }
         // 名前は zenzai.*.tmp にする (途中で終わって残っても、ZenzaiModel が片付ける)
         let temp = directory.appendingPathComponent("zenzai.\(UUID().uuidString).tmp")
@@ -251,8 +266,9 @@ final class ZenzaiSetup {
               rename(temp.path, directory.appendingPathComponent(Self.fileName).path) == 0 else {
             try? manager.removeItem(at: temp)
             Self.logger.error("Zenzai の自動の ON / OFF の記録を保存できませんでした")
-            return
+            return false
         }
+        return true
     }
 }
 
@@ -279,7 +295,9 @@ struct ZenzaiTrial {
     private var loaded = false
     private(set) var samples: [Double] = []
 
-    var nextReading: String { loaded ? Self.readings[samples.count % Self.readings.count] : Self.readings[0] }
+    var nextReading: String { loaded ? Self.readings[samples.count % Self.readings.count] : Self.loadingReading }
+    /// モデルを読み込むための 1 回に使う読み (試す文とは別にする)。
+    static let loadingReading = "あ"
 
     /// 遅い文がこの数までなら速いとする。
     static var allowedSlow: Int { readings.count - Int((Double(readings.count) * quantile).rounded(.up)) }

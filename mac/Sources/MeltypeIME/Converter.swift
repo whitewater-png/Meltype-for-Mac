@@ -81,7 +81,13 @@ final class MeltypeConverter {
     /// 利用者の操作 (キー・候補のクリックなど) の番号。操作ごとに NativeCore が進める。1 回の操作の中の変換の時間を合わせて数えるために使う (要件 164)。
     /// 番号だけを static に置くのは、ここを触っても変換エンジン (shared) を作らないようにするため。メインスレッドだけ。
     private(set) static var keySerial = 0
-    static func noteKeyStart() { keySerial &+= 1 }
+    static func noteKeyStart() {
+        keySerial &+= 1
+        noteInput()
+    }
+    /// 最後にキーを押した・操作した時刻 (要件 195)。英数モードのキーや候補の移動のように、変換を頼まない操作も含む。文字は残さない。
+    private static var lastInputAt = Date.distantPast
+    static func noteInput() { lastInputAt = Date() }
     /// 遅い変換が続いたら、しばらく休ませる (要件 164)。
     private var zenzaiOverload = ZenzaiOverloadGuard()
 
@@ -280,9 +286,12 @@ final class MeltypeConverter {
     }
 
     /// 新しく入れた人の、速さの確認 (要件 195)。設定が OFF でも、決めた文を 1 つ、Zenzai ありで変換して、かかった時間 (ミリ秒) を返す。
-    /// 打っている途中 (最後の変換から間が無い)・モデルが使えないときは、何もせず nil。遅さの安全弁には数えない。
+    /// 打っている途中 (最後の変換・操作から間が無い)・モデルが使えないときは、何もせず nil。遅さの安全弁には数えない。
     func measureZenzaiIfIdle(_ reading: String) -> Double? {
-        guard let zenzai, zenzai.isUsable, Date().timeIntervalSince(lastRequestAt) >= Self.zenzaiIdleSeconds else { return nil }
+        guard let zenzai, zenzai.isUsable,
+              Date().timeIntervalSince(max(lastRequestAt, Self.lastInputAt)) >= Self.zenzaiIdleSeconds else { return nil }
+        // azooKey は、同じ文の推論の結果を覚えていて、2 回目は推論せずに答える。覚えたままだと、試し直しで遅い Mac が速く見える
+        converter.purgeZenzaiMemoizationCache()
         let weight = zenzai.activeWeightURL
         let start = Date()
         requestOutsideSessions(reading, weight: weight)

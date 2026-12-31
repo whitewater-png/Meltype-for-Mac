@@ -86,6 +86,19 @@ enum ZenzaiSelfTest {
         print("  変換 (\(rows.count) 文、第一候補の完全一致。1 回の変換の時間): Zenzai なし \(off.hits) 件 (p95 \(String(format: "%.1f", off.p95)) ms) → あり \(on.hits) 件 (p95 \(String(format: "%.1f", on.p95)) ms)")
         check(!rows.isEmpty && on.hits > off.hits, "(変換) Zenzai を ON にすると、第一候補の一致が増える (製品の経路で効いている)")
         check(model.isUsable, "(変換) 計測のあいだ、安全弁で止められていない")
+        // 要件 195: 速さの確認は、同じ文をもう一度試しても、覚えた結果で速く見えない (毎回推論する)
+        do {
+            let trial = MeltypeConverter(dictionaryURL: MeltypeConverter.resource("Dictionary"), emojiDictionaryURL: MeltypeConverter.emojiDictionary(),
+                                         memoryDirectory: root.appendingPathComponent("memory-trial", isDirectory: true), incremental: true,
+                                         zenzai: model, zenzaiEnabled: { false })
+            _ = trial.measureZenzaiIfIdle(ZenzaiTrial.loadingReading)
+            func total() -> Double { ZenzaiTrial.readings.compactMap { trial.measureZenzaiIfIdle($0) }.reduce(0, +) }
+            _ = total()   // 温まるまで
+            let first = total()
+            let second = total()
+            print("  速さの確認の 20 文: 1 回目 \(Int(first)) ms、2 回目 \(Int(second)) ms")
+            check(first > 0 && second > first * 0.4, "(変換) 速さの確認は、同じ文を試し直しても、覚えた結果で速く見えない (要件 195)")
+        }
         // 要件 061: Zenzai を使えなくした直後に、同じ読みをもう一度変換しても落ちない (落ちるとこの自己テストごと止まる)。
         // 上の「安全弁で止められていない」の確認の後に置き、止めるのは設定の側 (zenzaiEnabled) だけにする (model は止めない)。
         var enabled = true
@@ -133,6 +146,7 @@ enum ZenzaiSelfTest {
             var milliseconds: Double? = 10   // nil は、打っている途中
             var writes: [Bool] = []
             var measured = 0
+            var canWrite = true   // config.json を書けるか
         }
         let setup: ZenzaiSetup
         let model: ZenzaiModel
@@ -143,13 +157,13 @@ enum ZenzaiSelfTest {
             self.shared = shared
             let setup = ZenzaiSetup(dataDirectory: { directory }, oldDirectory: directory.deletingLastPathComponent().appendingPathComponent(directory.lastPathComponent + "-old"),
                                     bundledModel: bundled,
-                                    writeSetting: { shared.setting = $0; shared.writes.append($0); return true },
+                                    writeSetting: { if shared.canWrite { shared.setting = $0; shared.writes.append($0) }; return shared.canWrite },
                                     measure: { _ in
                                         guard let value = shared.milliseconds else { return nil }
                                         shared.measured += 1
                                         return value
                                     },
-                                    timing: ZenzaiSetup.Timing(first: 0.05, retry: 0.3, step: 0.01))
+                                    timing: ZenzaiSetup.Timing(first: 0.05, retry: 0.3, step: 0.01, settleLimit: 0.5))
             self.setup = setup
             let calls = offCalls
             model = ZenzaiModel(source: source, dataDirectory: { directory }, turnOffSetting: { calls.count += 1; shared.setting = false; return true },
@@ -237,6 +251,29 @@ enum ZenzaiSelfTest {
             check(launch.run { launch.state == .on }, "(遅れ) ON になる")
             check(launch.setup.observe(false) && launch.state == .on, "(遅れ) 書いた直後に古い値 (OFF) が見えても、ON とみなす")
             check(launch.setup.observe(true) && !launch.setup.observe(false) && launch.state == .user, "(遅れ) 書いた値が見えたあとの OFF は、本人の変更")
+            let other = Launch(directory("lag-limit"), source: source, bundled: bundled, shared: Launch.Shared())
+            check(other.run { other.state == .on }, "(遅れ) ON になる (2)")
+            pump(0.6)
+            check(!other.setup.observe(false) && other.state == .user, "(遅れ) 書いた値が見えないまま時間がたったら、本人の変更とみなす")
+        }
+
+        // 設定・記録を書けない
+        do {
+            let shared = Launch.Shared()
+            shared.canWrite = false
+            let launch = Launch(directory("unwritable"), source: source, bundled: bundled, shared: shared)
+            check(launch.run { shared.measured > ZenzaiTrial.readings.count }, "(書けない) 前提: 速さは足りる")
+            launch.settle(0.1)
+            check(launch.state == .checking && !shared.setting && status(launch.model)?.state == .trial, "(書けない) 設定を書けなければ、確認中のまま (『準備できました』と出さない)")
+            shared.canWrite = true
+            check(launch.run { launch.state == .on } && shared.setting && launch.model.downloadCount == 0, "(書けない) 書けるようになったら、やり直して ON にする")
+            let dir = directory("damaged-record")
+            try? manager.createDirectory(at: dir, withIntermediateDirectories: true)
+            try? Data("{".utf8).write(to: recordFile(dir))
+            let on = Launch.Shared()
+            on.setting = true
+            let damaged = Launch(dir, source: source, bundled: nil, shared: on)
+            check(damaged.run { damaged.model.isMissing } && damaged.model.downloadCount == 0 && on.setting && on.writes.isEmpty, "(記録が壊れた) 設定に触らず、頼まれずに取得しない")
         }
 
         // 遅い Mac: 2 回とも遅ければ OFF のまま

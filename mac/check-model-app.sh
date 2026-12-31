@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 A=build/Meltype.app
 B=build/with-model/Meltype.app
 [[ -d "$A" && -d "$B" ]] || { echo "$A か $B がありません。./build.sh と ./bundle-model.sh <モデル> を実行してください。" >&2; exit 1; }
-[[ -f "$B/Contents/Resources/zenzai/NOTICE.txt" ]] || { echo "$B にモデルがありません。./bundle-model.sh <モデル> を実行してください。" >&2; exit 1; }
+[[ -f "$B/Contents/Resources/zenzai/NOTICE.txt" ]] && ls "$B"/Contents/Resources/zenzai/*.gguf >/dev/null 2>&1 || { echo "$B にモデルがありません。./bundle-model.sh <モデル> を実行してください。" >&2; exit 1; }
 # 違ってよいのは、足したモデルと、外側の署名 (_CodeSignature と、実行ファイルの中の署名) だけ
 strip_signature() { cp "$1/Contents/MacOS/Meltype" "$2"; codesign --remove-signature "$2"; }
 WORK="$(mktemp -d)"

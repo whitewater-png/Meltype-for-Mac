@@ -585,13 +585,13 @@ UPDATE_ZIP_LIMIT = 100 * 1024 * 1024  # 更新を受ける側の上限 (Updater.
 
 
 def pinned_model(ref):
-    """ref の時点でアプリに固定したモデルの (名前, サイズ, SHA-256)。モデルを同梱しない版 (要件 195 より前) か、読めなければ None。"""
+    """ref の時点でアプリに固定したモデルの (名前, サイズ, SHA-256)。モデルを同梱しない版 (要件 195 より前) なら None、同梱する版なのに読めなければ ()。"""
     if git_show(ref, "mac/bundle-model.sh") is None:
         return None
     src = git_show(ref, MODEL_SOURCE)
     body = text(src).split("static let production = Source(", 1)[-1] if src is not None else ""
     found = [re.search(p, body) for p in (r'(?m)^\s*fileName: "([^"/]+)"', r"(?m)^\s*size: ([0-9_]+)", r'(?m)^\s*sha256: "([0-9a-f]{64})"')]
-    return (found[0].group(1), int(found[1].group(1).replace("_", "")), found[2].group(1)) if all(found) else None
+    return (found[0].group(1), int(found[1].group(1).replace("_", "")), found[2].group(1)) if all(found) else ()
 
 
 def check_model(app, bundled, model):
@@ -599,6 +599,9 @@ def check_model(app, bundled, model):
     folder = os.path.join(app, MODEL_DIR)
     if not bundled:
         check(not os.path.exists(folder), "更新用のファイルに Zenzai のモデルが入っていない (要件 195)", "無い", "入っている (今使われている版で更新の案内が出なくなる)")
+        return
+    if not model:
+        fail("アプリに固定したモデルの値を %s から読める" % MODEL_SOURCE, "読めない (書き方が変わったなら、pinned_model を直す)")
         return
     name, size, digest = model
     names = sorted(os.listdir(folder)) if os.path.isdir(folder) else []
@@ -675,7 +678,7 @@ def check_zip(path, digest, signed, model=None):
             check("このまま開く" in f.read(), "INSTALL.txt に「このまま開く」がある (§7-9)", "ある", "無い")
     except OSError:
         skip("INSTALL.txt の案内 (§7-9)", "読めない")
-    if model:
+    if model is not None:
         with_model = name.startswith("Meltype-mac-with-model-")
         check_model(os.path.join(top, "Meltype.app"), with_model, model)
         if not with_model:
@@ -867,7 +870,7 @@ def check_pkg(path, digest, signed, ref, app_min):
     if app_min is None and payload_plist.get("LSMinimumSystemVersion") and dist_min:
         check(vtuple(dist_min) == vtuple(payload_plist["LSMinimumSystemVersion"]), "Distribution の os-version min がペイロードの LSMinimumSystemVersion と同じ (§7-4)", str(dist_min), "pkg は %s、ペイロードは %s" % (dist_min, payload_plist["LSMinimumSystemVersion"]))
     model = pinned_model(ref)
-    if model:
+    if model is not None:
         check_model(os.path.join(comp, "Payload", "Meltype.app"), True, model)
     out_info["app_result"] = check_app(os.path.join(comp, "Payload", "Meltype.app"), "pkg のペイロード (%s)" % name, signed)
     return out_info

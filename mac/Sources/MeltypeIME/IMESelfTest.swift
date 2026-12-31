@@ -25,9 +25,9 @@ import Carbon.HIToolbox
 ///  13. 縦の候補一覧の見えている先頭 (CandidateListTop): 範囲の中の移動・下へ出る・上へ出る・1 つずつ動かしたときと同じ (要件 119)
 ///  14. 格子の置き場所 (GridPlacement): 縦の一覧と同じ側の、入力の行のすぐ隣・行を覆わない・画面からはみ出さない・行の位置が分からないとき (要件 131)
 ///  15. Zenzai の遅さの休み (ZenzaiOverloadGuard): 休むまでの回数・休む長さの段と上限・落ち着いたら最初に戻る (要件 164)
-///  17. Zenzai の速さの確認 (ZenzaiTrial): 遅い文をいくつまで許すか・最初の読み込みを数えない (要件 195)
 ///  16. 入力メニューの状態の行 (InputMenuStatus)・登録できたときの知らせ (QuickAddWord) (要件 164)
 ///  17. 自前の候補一覧 (OwnCandidateList・OwnCandidatePanel): 切り替え・どの窓を出すか・見える 1 行目と番号・置き直し・置き場所・キーを取らない (要件 173)
+///  18. Zenzai の速さの確認 (ZenzaiTrial): 遅い文をいくつまで許すか・最初の読み込みを数えない (要件 195)
 enum IMESelfTest {
     /// すべて通れば true。出力は辞書の管理画面の self-test と同じ (群ごとの件数・FAIL の行・最後に合計)。
     static func run(log: (String) -> Void) -> Bool {
@@ -400,7 +400,7 @@ enum IMESelfTest {
         check(notYet.level == 1, "続く前に遅いキーが入れば、段はそのまま")
     }
 
-    // ---- 17. Zenzai の速さの確認 (要件 195) ----
+    // ---- 18. Zenzai の速さの確認 (要件 195) ----
 
     private static func checkZenzaiTrial(_ check: (Bool, String) -> Void) {
         typealias T = ZenzaiTrial
@@ -422,7 +422,7 @@ enum IMESelfTest {
         var order = T()
         var asked: [String] = []
         for _ in 0...count { asked.append(order.nextReading); _ = order.note(1) }
-        check(asked.first == T.readings[0] && Array(asked.dropFirst()) == T.readings, "読み込みのあと、全部の文を 1 回ずつ試す")
+        check(asked.first == T.loadingReading && !T.readings.contains(T.loadingReading) && Array(asked.dropFirst()) == T.readings, "読み込みのあと、全部の文を 1 回ずつ試す")
     }
 
     // ---- 16. 入力メニューの状態の行・登録の知らせ (要件 164) ----

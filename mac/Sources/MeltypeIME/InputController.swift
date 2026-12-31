@@ -18,7 +18,7 @@ final class MeltypeInputController: IMKInputController {
     private var gridPlacement: GridPlacement?
     /// 変換と予測の一覧を自前のパネル (OwnCandidatePanel) で出すか (要件 173 の隠し設定。既定は OFF)。変換ボックスを開いた最初の表示で読む。
     private var useOwnList = false
-    private var hasMarkedText = false
+    private(set) var hasMarkedText = false
     /// 直前に本体から受け取った表示。候補ウィンドウのクリックが変換の候補か予測かを見分けるのに使う。
     private var lastView: CompositionView?
     /// 登録ダイアログを開いている間 true (Ctrl+Shift+A・メニューの二重起動を防ぐ)。
@@ -148,6 +148,7 @@ final class MeltypeInputController: IMKInputController {
             return false
         }
         guard event.type == .keyDown, let client = sender as? IMKTextInput else { return false }
+        MeltypeConverter.noteInput()   // 英数モード・素通しのキーも「打っている」に数える (要件 195)
 
         // パスワード欄など、macOS が「秘匿入力」にしているとき (IsSecureEventInputEnabled) は、キーを一切扱わずアプリに素通しする。
         // 本体 (学習・提案・ログ) にも何も渡さず、周りの文字 (surroundingText) も読まない。未確定の文字が残っていれば先に確定する。
