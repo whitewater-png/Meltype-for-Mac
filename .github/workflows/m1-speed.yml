@@ -16,7 +16,8 @@ jobs:
       - run: |
           sysctl -n machdep.cpu.brand_string hw.memsize hw.ncpu; sw_vers; swift --version; system_profiler SPDisplaysDataType | head -20
       - run: |
-          ls -d /Applications/Xcode*.app; cd mac; ./build.sh --no-install > "$RUNNER_TEMP/b.txt" 2>&1 && tail -5 "$RUNNER_TEMP/b.txt" || { grep -n "error" "$RUNNER_TEMP/b.txt" | cut -c1-400 | head -40; tail -5 "$RUNNER_TEMP/b.txt"; exit 1; }
+          sed -i '' 's/let summary = define(word).flatMap { summary(of: $0, word: word) }/let found: String? = define(word); let summary: String? = found == nil ? nil : Self.summary(of: found!, word: word)/' mac/Sources/MeltypeIME/CandidateDictionary.swift; git diff --stat
+          cd mac; ./build.sh --no-install > "$RUNNER_TEMP/b.txt" 2>&1 && tail -5 "$RUNNER_TEMP/b.txt" || { grep -n "error" "$RUNNER_TEMP/b.txt" | cut -c1-400 | head -40; tail -5 "$RUNNER_TEMP/b.txt"; exit 1; }
       - run: |
           curl -sL --fail -o "$RUNNER_TEMP/m.gguf" https://huggingface.co/Miwa-Keita/zenz-v3.2-small-gguf/resolve/c67e03e07d215c869f591b274c1631170d3e11fe/ggml-model-Q5_K_M.gguf
           shasum -a 256 "$RUNNER_TEMP/m.gguf"
