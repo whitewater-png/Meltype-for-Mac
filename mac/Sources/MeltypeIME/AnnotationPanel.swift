@@ -74,7 +74,6 @@ final class AnnotationPanel {
     private static let maxWidth: CGFloat = 300
     private static let padding: CGFloat = 8
     private static let gap: CGFloat = 4
-    private static let cornerRadius: CGFloat = 6
 
     private let panel: NSPanel
     private let label: NSTextField
@@ -84,7 +83,10 @@ final class AnnotationPanel {
     private var watchTimer: Timer?
     /// 3 行ぶんの高さ (同じラベル・同じ幅で "あ\nあ\nあ" を 1 回だけ測る)。これを超える分は切る。
     private let maxTextHeight: CGFloat
-    private let maskImage = AnnotationPanel.roundedMask()
+    /// 「氷」(要件 190) の幕と窓のふち。今までの見た目では使わない (隠しておく)。
+    private let veil = GridBackdropView()
+    /// 今の見た目。自前の候補一覧の横に出すときは「氷」、macOS の候補ウィンドウの横に出すときは今まで。
+    private(set) var look = PanelLook.classic
     /// 出し入れの短いフェード (要件 091。視差効果を減らすなら動かさない)。
     private let fader = PanelFader()
 
@@ -107,6 +109,9 @@ final class AnnotationPanel {
         effect.material = .popover
         effect.blendingMode = .behindWindow
         effect.state = .active
+        // 並びの順で、幕が奥・文字が手前になる。
+        veil.isHidden = true
+        effect.addSubview(veil)
         effect.addSubview(label)
 
         label.stringValue = "あ\nあ\nあ"
@@ -124,7 +129,25 @@ final class AnnotationPanel {
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         panel.contentView = effect
-        effect.maskImage = maskImage
+        applyLook()
+    }
+
+    /// look に合わせて、角・背景・字の色を差し替える。同じ窓を使い回すので、前の見た目を 1 つも残さない。
+    private func applyLook() {
+        effect.maskImage = GridCandidatePanel.roundedMask(radius: look.annotationRadius)
+        if look == .ice {
+            veil.apply(look, radius: look.annotationRadius)
+            applyIceColors()
+        } else {
+            veil.isHidden = true
+            label.textColor = NSColor.labelColor
+        }
+    }
+
+    /// 氷の字と幕の色は「コントラストを上げる」などで変わるので、出すたびに読み直す。
+    private func applyIceColors() {
+        label.textColor = PanelPalette.labelColor(\.number)
+        veil.displayOptionsChanged()
     }
 
     /// 表示中の候補ウィンドウ (IMKUIPanel)。見つからなければ nil。
@@ -148,17 +171,36 @@ final class AnnotationPanel {
     /// 0.3 秒の見張りを始めるか。自前の候補一覧 (要件 173) は、隠すときに自分でこのパネルも消すので要らない。
     static func shouldWatch(ownList: Bool) -> Bool { !ownList }
 
+    /// 見た目 (要件 190)。自前の候補一覧はいつも「氷」なので、その横に出すなら合わせる。
+    static func look(ownList: Bool) -> PanelLook { ownList ? .ice : .classic }
+
+    /// 見た目と文字を合わせて、窓の大きさを返す (窓は出さない。`--self-test` でも使う)。
+    func prepare(_ text: String, look: PanelLook) -> NSSize {
+        if look != self.look {
+            self.look = look
+            applyLook()
+        } else if look == .ice {
+            applyIceColors()
+        }
+        label.stringValue = text
+        let textSize = label.sizeThatFits(NSSize(width: Self.maxWidth - Self.padding * 2, height: .greatestFiniteMagnitude))
+        let textHeight = min(ceil(textSize.height), maxTextHeight)
+        let size = NSSize(width: ceil(textSize.width) + Self.padding * 2, height: textHeight + Self.padding)
+        label.frame = NSRect(x: Self.padding, y: Self.padding / 2, width: ceil(textSize.width), height: textHeight)
+        veil.frame = NSRect(origin: .zero, size: size)
+        return size
+    }
+
+    /// 窓の中身 (`--self-test` で描いて比べる)。
+    var content: NSView { effect }
+
     /// 出せなかったときは隠して、理由を返す。
     /// ownList: 自前の候補一覧の枠とレベル。nil なら macOS の候補ウィンドウを探す (今の窓)。
     @discardableResult
     func show(_ text: String, ownList: (frame: NSRect, level: NSWindow.Level)? = nil) -> ShowResult {
         guard !text.isEmpty else { hide(); return .empty }
         guard let host = ownList ?? Self.candidateWindow().map({ (frame: $0.frame, level: $0.level) }) else { hide(); return .noCandidateWindow }
-        label.stringValue = text
-        let textSize = label.sizeThatFits(NSSize(width: Self.maxWidth - Self.padding * 2, height: .greatestFiniteMagnitude))
-        let textHeight = min(ceil(textSize.height), maxTextHeight)
-        let size = NSSize(width: ceil(textSize.width) + Self.padding * 2, height: textHeight + Self.padding)
-        label.frame = NSRect(x: Self.padding, y: Self.padding / 2, width: ceil(textSize.width), height: textHeight)
+        let size = prepare(text, look: Self.look(ownList: ownList != nil))
 
         let frame = host.frame
         let center = NSPoint(x: frame.midX, y: frame.midY)
@@ -216,19 +258,6 @@ final class AnnotationPanel {
         timer.tolerance = 0.1
         RunLoop.main.add(timer, forMode: .common)
         watchTimer = timer
-    }
-
-    /// 角丸の画像 (NSVisualEffectView.maskImage 用。角だけ固定して中は引き伸ばす)。
-    private static func roundedMask() -> NSImage {
-        let edge = cornerRadius * 2 + 1
-        let image = NSImage(size: NSSize(width: edge, height: edge), flipped: false) { rect in
-            NSColor.black.setFill()
-            NSBezierPath(roundedRect: rect, xRadius: cornerRadius, yRadius: cornerRadius).fill()
-            return true
-        }
-        image.capInsets = NSEdgeInsets(top: cornerRadius, left: cornerRadius, bottom: cornerRadius, right: cornerRadius)
-        image.resizingMode = .stretch
-        return image
     }
 }
 
