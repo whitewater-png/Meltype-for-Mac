@@ -16,7 +16,11 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 strip_signature "$A" "$WORK/a"
 strip_signature "$B" "$WORK/b"
-different="$(diff -rq --no-dereference "$A" "$B" | grep -v -e "^Only in $B/Contents/Resources: zenzai$" -e "^Files $A/Contents/_CodeSignature/" -e "^Files $A/Contents/MacOS/Meltype and " || true)"
+# diff の終了コードは 0 = 同じ、1 = 違う、2 以上 = 比べられなかった (そのまま「違いなし」とみなさない)
+rc=0
+raw="$(diff -rq --no-dereference "$A" "$B")" || rc=$?
+[[ $rc -le 1 ]] || { echo "diff で $A と $B を比べられませんでした。" >&2; exit 1; }
+different="$(grep -v -e "^Only in $B/Contents/Resources: zenzai$" -e "^Files $A/Contents/_CodeSignature/" -e "^Files $A/Contents/MacOS/Meltype and " <<<"$raw" || true)"
 if [[ -n "$different" ]] || ! cmp -s "$WORK/a" "$WORK/b"; then
     echo "$B が、今の $A と違うビルドです。./bundle-model.sh <モデル> をやり直してください。" >&2
     [[ -z "$different" ]] || echo "$different" >&2
