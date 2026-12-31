@@ -29,7 +29,7 @@ Mac の標準的な IME の仕組み (Input Method Kit) で動く Meltype です
 - 英文 (`I want to go to the park`) もそのまま打てます
 - **パス・オプション・変数は崩さない**: 行の頭・空白のあとで打った `./src/main.ts`・`~/Downloads`・`-la`・`--no-install`・`$HOME` のようなパス・コマンドのオプション・変数は、変換ボックスの中で `。`・`ー`・全角の記号に変えず、英字のまま確定します。拡張子のあとに続けた日本語は日本語になります (`./build.shde` → `./build.shで`)。判定の強さ「手動」とかな入力では働きません
 - 絵文字・顔文字の変換 (えがお → 😊)、よくある書き間違いの指摘
-- Zenzai (ニューラル変換) を設定で ON にできます。前後の文脈を見るので、同音異義語など、文脈で決まる語が合いやすくなります。引き換えに、モデル (約 74 MB) を 1 回ダウンロードし、変換が少し遅くなります。速さは M4 Max でしか測っていません (実験的、既定 OFF)
+- Zenzai (ニューラル変換) を設定で ON にできます。前後の文脈を見るので、同音異義語など、文脈で決まる語が合いやすくなります。引き換えに、モデル (約 72 MB) を 1 回ダウンロードし、変換が少し遅くなります。速さは M4 Max でしか測っていません (実験的、既定 OFF)
 - 打った内容をネットワークに送りません。判定・変換はすべて Mac の中で行います (通信するのは新しい版の確認と、Zenzai を ON にしたときのモデルの取得だけ。下の「プライバシー」を参照)
 
 ### Mac 版で実装した機能
@@ -73,7 +73,7 @@ brew install --cask whitewater-png/meltype-for-mac/meltype-for-mac
 - これは本家 Meltype (Windows 版・本家の Mac 版) とは別の、この Mac 版リポジトリの配布です。tap は [whitewater-png/homebrew-meltype-for-mac](https://github.com/whitewater-png/homebrew-meltype-for-mac) です
 
 ### 配布版 (dmg・ダブルクリックのインストーラー)
-1. [Releases](https://github.com/whitewater-png/Meltype-for-Mac/releases) から `Meltype-mac-<version>.dmg` をダウンロードして、ダブルクリックで開く (開いたウインドウの背景に、開き方の図が出ます)
+1. [Releases](https://github.com/whitewater-png/Meltype-for-Mac/releases/latest) から `Meltype-mac-<version>.dmg` をダウンロードして、ダブルクリックで開く (開いたウインドウの背景に、開き方の図が出ます)
 2. 中の `Meltype-mac-<version>.pkg` をダブルクリックする
    - 「開発元が未確認のため開けません」「開いていません」などと出たら、表示を閉じてから (「ゴミ箱に入れる」は押さない) 次のようにします
    - macOS 15 以降: システム設定 → プライバシーとセキュリティ → 下のほうの「このまま開く」を押す (ログインパスワードを聞かれることがあります。「このまま開く」は、開こうとしてから約 1 時間だけ押せます。確認の表示が出たら、開くほうを選びます)
@@ -87,7 +87,7 @@ brew install --cask whitewater-png/meltype-for-mac/meltype-for-mac
 同じ案内は、dmg の中の「開けないときは.txt」にも書いてあります。**dmg は動作確認中です** (うまくいかないときは zip を使うか、Issue で教えてください)。
 
 ### 配布版 (zip)
-1. [Releases](https://github.com/whitewater-png/Meltype-for-Mac/releases) から `Meltype-mac-<version>.zip` をダウンロードして展開する
+1. [Releases](https://github.com/whitewater-png/Meltype-for-Mac/releases/latest) から `Meltype-mac-<version>.zip` をダウンロードして展開する
 2. 「Install Meltype.command」をダブルクリックする
    - 「開発元が未確認のため開けません」と出たら、右クリック (control + クリック) →「開く」→「開く」
    - macOS 15 以降は、一度ダブルクリックしてから システム設定 → プライバシーとセキュリティ → 下のほうの「このまま開く」
@@ -97,7 +97,7 @@ brew install --cask whitewater-png/meltype-for-mac/meltype-for-mac
 
 新しい版に入れ替えるときも、同じ手順です。`~/Library/Input Methods/Meltype.app` を自分で消して入れ直さないでください (ログアウトするまで入力メニューに出なくなります)。
 
-**1.0.4〜1.0.9 をお使いの場合**は、入力メニューの更新が失敗するので、[Releases](https://github.com/whitewater-png/Meltype-for-Mac/releases) から zip をダウンロードして展開し、「Install Meltype.command」で手で入れ替えてください (設定と辞書はそのまま残ります)。1.0.10 以降は、入力メニューの更新が使えます。
+**1.0.4〜1.0.9 をお使いの場合**は、入力メニューの更新が失敗するので、[Releases](https://github.com/whitewater-png/Meltype-for-Mac/releases/latest) から zip をダウンロードして展開し、「Install Meltype.command」で手で入れ替えてください (設定と辞書はそのまま残ります)。1.0.10 以降は、入力メニューの更新が使えます。
 
 ### アンインストール
 **いちばん簡単な方法**: 配布の zip を展開したフォルダーにある **`Uninstall Meltype.command`** をダブルクリックします
@@ -208,7 +208,7 @@ Meltype は打った内容をネットワークに送りません。変換・学
 更新は、利用者が「新しい版があります…」→「更新する」を押したときだけ行います。Release の zip をダウンロードして SHA-256 と zip の中身を確かめ、署名の検査をしてから入れ替えます (自動では入れません)。入れ替えに失敗したら元の Meltype に戻します。`~/Library/Input Methods/Meltype.app` 以外から動いている Meltype には「更新する」は出ません。
 電子署名 (作者の署名) は付いていないので、GitHub のアカウントが乗っ取られた場合は防げません (詳しくは [SECURITY.md](SECURITY.md))。
 
-**(2) Zenzai のモデルの取得。** 設定の「Zenzai (ニューラル変換、実験的)」を ON にしたときだけ (既定は OFF)、変換モデル (約 74 MB) を Hugging Face (`huggingface.co` と、その転送先の CDN `*.hf.co`) から 1 回だけ取得します。送るのはダウンロードの要求だけで、打った内容は送りません。ファイルのサイズと SHA-256 はアプリに固定してあり、一致しなければ使わず、設定を OFF に戻します。取得したあと変換に使うときも、通信しません。取得の途中で設定を OFF にすると、ダウンロードを中止して一時ファイルを消します。
+**(2) Zenzai のモデルの取得。** 設定の「Zenzai (ニューラル変換、実験的)」を ON にしたときだけ (既定は OFF)、変換モデル (約 72 MB) を GitHub の Release (`github.com` と、その転送先の `*.githubusercontent.com`) から 1 回だけ取得します。送るのはダウンロードの要求だけで、打った内容は送りません。ファイルのサイズと SHA-256 はアプリに固定してあり、一致しなければ使わず、設定を OFF に戻します。取得したあと変換に使うときも、通信しません。取得の途中で設定を OFF にすると、ダウンロードを中止して一時ファイルを消します。
 
 **変換のために読む周りの文字。** 変換のとき、他のアプリのカーソル前の文字 (UTF-16 で 20 単位。実装はカーソルの後ろの 20 単位も読みます) を読み、日英判定と、Zenzai が ON のときは Mac 内のモデルへの入力に使います。保存も送信もしません。
 

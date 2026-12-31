@@ -9,7 +9,8 @@ genmai-90M は zenz-v3.2-small を元に学習し直したモデルなので、�
   https://huggingface.co/Miwa-Keita/zenz-v3.2-small-gguf/resolve/c67e03e07d215c869f591b274c1631170d3e11fe/ggml-model-Q5_K_M.gguf
   https://huggingface.co/subdiox/genmai-90M/resolve/v1.0.0/model.safetensors
 できたモデルのライセンスは CC BY-SA 4.0。genmai-90M が CC BY-SA 4.0 で、zenz-v3.2-small は配布元の表示が食い違うので CC BY-SA 4.0 として扱う (要件 047)。
-著作者と、平均した改変版であることは GGUF の中にも書く。numpy・gguf・safetensors と、llama.cpp の llama-quantize が要る。
+著作者と、平均した改変版であることは GGUF の中にも書く。numpy・gguf・safetensors (numpy 2.5.3 は Python 3.12 以上) と、llama.cpp の llama-quantize が要る。
+同じ版の道具でも、Mac (arm64) と Linux (x86-64) では量子化の丸めが少し違い、SHA-256 が変わる。配るのは Mac で作って Mac で測ったファイル (要件 193)。
 """
 import argparse, hashlib, os, subprocess, sys
 
