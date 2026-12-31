@@ -429,7 +429,12 @@ enum IMESelfTest {
         }
 
         // 続きの印
-        var stray = 0, still = 0
+        var stray = 0, still = 0, touching = 0
+        /// 印の丸い端 (窓の端から inset だけ離れている) から、窓の外側の線までの、いちばん狭い間。角の丸みの所では横より狭くなる。
+        func cornerGap(_ inset: CGFloat) -> CGFloat {
+            let cap = L.markWidth / 2, side = L.markGap + cap, radius = ice.windowRadius
+            return (inset + cap >= radius ? side : radius - hypot(radius - side, radius - inset - cap)) - cap
+        }
         for count in 0...60 {
             let window = L.size(count: count, widestText: 100, predicting: false, metrics: .ice)
             let marks = (0...max(count - 9, 0)).map { L.positionMark(count: count, top: $0, window: window) }
@@ -442,8 +447,10 @@ enum IMESelfTest {
             if rects.count != marks.count || !rects.allSatisfy({ room.insetBy(dx: -0.001, dy: -0.001).contains($0) }) { stray += 1 }
             if abs((rects.first?.minY ?? 0) - room.minY) > 0.001 || abs((rects.last?.maxY ?? 0) - room.maxY) > 0.001 { still += 1 }
             if zip(rects, rects.dropFirst()).contains(where: { $0.minY >= $1.minY }) { still += 1 }
+            if rects.contains(where: { min(cornerGap($0.minY), cornerGap(window.height - $0.maxY)) < L.markGap - 0.001 }) { touching += 1 }
         }
         check(stray == 0, "続きの印は 10 件からで、選択行と窓の端のあいだに収まる (違い \(stray))")
+        check(touching == 0, "続きの印と窓のふちの間は、角の丸みの所でも狭くならない (違い \(touching))")
         check(still == 0, "続きの印は、先頭でいちばん上、最後でいちばん下。下へ進むほど下がる (違い \(still))")
 
         // 同じ窓を ON → OFF → ON と使い回しても、前の見た目が残らない。切り替えるたびに描き、最後の絵で比べる (窓は画面に出さない)

@@ -214,8 +214,9 @@ enum OwnCandidateList {
     /// 印の幅と、窓の右の端からの間。窓のふちと選択行のあいだ (余白 4 + PanelLook.rowMargin 1) に、どちらにも触れないように置く。
     static let markWidth: CGFloat = 2.5
     static let markGap: CGFloat = 1.5
-    /// 印が動く範囲を、窓の上下の端から空ける幅 (角の丸みに掛からない幅)。
-    static let markInset: CGFloat = 8
+    /// 印が動く範囲を、窓の上下の端から空ける幅。印の丸い端の中心が、窓の角の丸み (12) に掛からない幅
+    /// (8 では、「コントラストを上げる」の 1pt のふちに、角の所で触れて見えた。要件 190 の実機の確認)。
+    static let markInset: CGFloat = 11
     static let markMinHeight: CGFloat = 20
 
     /// 一覧の右の端に出す、続きと今いる所の印 (窓の左上が原点)。全部見えていれば (9 件以下) nil。
