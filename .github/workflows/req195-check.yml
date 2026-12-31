@@ -34,3 +34,20 @@ jobs:
           done
           for m in no-model suspended on; do echo "== diff off $m: $(diff "$RUNNER_TEMP/q-off.txt" "$RUNNER_TEMP/q-$m.txt" | grep -c '^>')"; diff "$RUNNER_TEMP/q-off.txt" "$RUNNER_TEMP/q-$m.txt" | head -4; done
           exit $bad
+      - if: always()
+        run: |
+          set +e; cd mac
+          # 検査は コミットの内容 と比べるので、Swift の書き換え (一時的) は戻す
+          git checkout -- Sources/MeltypeIME/CandidateDictionary.swift
+          ./bundle-model.sh "$RUNNER_TEMP/m.gguf"; echo "exit bundle $?"
+          ./make-zip.sh; echo "exit zip $?"; ./make-zip.sh --with-model; echo "exit zip-model $?"; ./make-pkg.sh; echo "exit pkg $?"
+          ls -l dist | awk '{print "size " $5, $NF}'; du -sm build/Meltype.app build/with-model/Meltype.app
+          python3 ../tools/check-release.py dist/*.zip dist/*.pkg > "$RUNNER_TEMP/rel.txt" 2>&1; echo "exit release $?"; grep "FAIL\|SKIP\|要件 195\|同じ\|結果\|モデル" "$RUNNER_TEMP/rel.txt"
+          # 守り: モデルなしの build を別物にすると、モデル入りを作り直すまで止まる
+          echo x > build/Meltype.app/Contents/Resources/extra.txt; ./check-model-app.sh; echo "exit stale-guard $?  (1 が正しい)"; rm build/Meltype.app/Contents/Resources/extra.txt
+          head -c 1000 "$RUNNER_TEMP/m.gguf" > "$RUNNER_TEMP/bad.gguf"; ./bundle-model.sh "$RUNNER_TEMP/bad.gguf"; echo "exit bad-model $?  (1 が正しい)"
+          # 同梱した版を、一時のデータフォルダーで新しい人として起動 (入力ソースには登録しない)
+          export MELTYPE_DATA_DIR="$RUNNER_TEMP/new-user"
+          build/with-model/Meltype.app/Contents/MacOS/Meltype > "$RUNNER_TEMP/run.txt" 2>&1 & P=$!
+          for i in 1 2 3 4 5 6; do sleep 8; echo "new-user $i $(tr -d ' \n' < "$MELTYPE_DATA_DIR/zenzai-setup.json") $(tr -d ' \n' < "$MELTYPE_DATA_DIR/zenzai.json") zenzai=$(grep -o '"Zenzai": *[a-z]*' "$MELTYPE_DATA_DIR/config.json")"; done
+          kill $P; ls -la "$MELTYPE_DATA_DIR" "$MELTYPE_DATA_DIR/models"; tail -3 "$RUNNER_TEMP/run.txt"; true
