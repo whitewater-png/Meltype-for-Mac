@@ -93,7 +93,7 @@ enum ConvertEval {
             RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.2))
         }
         // モデルのファイルは、azooKey が変換のときに読むので、測り終わるまで残す (run() の末尾で消す)。
-        // 検査が通らなかったときは、コピーしたモデル (約 74 MB) を残さない
+        // 検査が通らなかったときは、コピーしたモデル (約 72 MB) を残さない
         if model.isUsable { return model }
         try? FileManager.default.removeItem(at: directory)
         return nil

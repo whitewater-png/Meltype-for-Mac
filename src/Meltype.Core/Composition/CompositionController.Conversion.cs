@@ -336,7 +336,7 @@ public sealed partial class CompositionController
         // 単位・英単語・登録した語のすぐ後ろの助詞は、前に語があると伝えて頼み直した答えを使う (5kg竹 → 5kgだけ。要件 144)
         TypedWordFollower? follower = null;
         var engine = parts;
-        if (!failed) parts = ConvertAfterTypedWord(kana, parts, _typedBefore, out follower) ?? parts;
+        if (!failed) parts = ConvertAfterTypedWord(kana, parts, _typedBefore, context, out follower) ?? parts;
         // 数字のすぐ後ろの 円・人・個 も、同じように頼み直す (1,980塩 → 1,980円。要件 149)
         if (!failed && follower is null) parts = ConvertAfterNumber(kana, parts, context) ?? parts;
         // 頼み直した答えと、助詞で始まると決めた答え (間で直す = まで直す) は、前の語を見て決めたものなので、選び直さない
@@ -505,7 +505,7 @@ public sealed partial class CompositionController
     {
         var converted = Convert(kana);
         var before = TextBeforeConverting;
-        var parts = ConvertAfterTypedWord(kana, [new ConversionClause(kana, converted)], before, out var follower);
+        var parts = ConvertAfterTypedWord(kana, [new ConversionClause(kana, converted)], before, null, out var follower);
         if (parts is not null || follower is not null) return Text(parts) ?? converted;
         // 記号つきの数字 (きょうは1/2こを) は読みの中に入っているので、最後の数字の後ろ (こを) だけを見る。表示も、そこで分けて変換している
         var end = kana.Length;

@@ -15,6 +15,8 @@
 リポジトリ側の検査 (postinstall・pkg の Resources・Distribution・版・案内文) は、作業ツリーではなく `--ref` (既定は HEAD) の**コミットの内容**と比べる。**コミットしてから実行する** (未コミットの変更は見ない)。公開済みの版と比べるときは `--ref v<版>-mac`。`--ref` に存在しない名前を渡すと、検査を始めずに終了コード 2 で止まる。
 pkg は、Scripts が postinstall の 1 つだけであること (root で走る)、Resources が `mac/pkg/resources` とバイト一致であること、Payload の生のモード (setuid など) も見る。Payload を読む `bsdtar` などが無い環境では、その 1 項目だけ SKIP になる。
 
+**Zenzai のモデル (要件 193)**: アプリは、このリポジトリの Release `zenzai-model-1` からモデルを取得する。この Release は消さない・名前を変えない・ファイルを差し替えない (古い版のアプリも使う。替えるときは `zenzai-model-2` を作る)。プレリリースのままにする (`releases/latest` はアプリの更新の確認が読む)。アプリを公開する前に、`Meltype --zenzai-self-test --network` で、本物の URL から取得できることを確かめる。モデルを替えた最初の版のリリースノートには、取得先が Hugging Face から GitHub に変わることと、Zenzai を ON にしている人は約 72 MB を 1 回取得し直すことを書く。
+
 ## Mac 版: cask の更新 (Homebrew)
 
 `make-zip.sh` で zip を作ったあと、リリースを公開する前後で行う (cask は zip の URL と SHA-256 を指すので、zip が決まってからでないと書けない)。
