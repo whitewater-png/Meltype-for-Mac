@@ -32,19 +32,20 @@ final class ZenzaiModel {
             var sha256: String
         }
 
-        /// zenz-v3.2-small (Miwa Keita) の Q5_K_M。ライセンスは配布元の表示が食い違う (cc-by-sa-4.0 / apache-2.0) ので CC BY-SA 4.0 として扱う (要件 047)。
-        /// URL はリビジョンを固定する。サイズと SHA-256 は 2026-11-26 に実物で確かめた値。
+        /// zenz-v3.2-small (Miwa Keita) 70% と genmai-90M v1.0.0 (subdiox) 30% の重みを平均した Q5_K_M (要件 193。作り方は tools/mix-zenz-model.py)。
+        /// ライセンスは CC BY-SA 4.0。このリポジトリの Release (zenzai-model-1) に置いてある。サイズと SHA-256 は、Mac で測ったファイルそのものの値。
         static let production = Source(
-            url: URL(string: "https://huggingface.co/Miwa-Keita/zenz-v3.2-small-gguf/resolve/c67e03e07d215c869f591b274c1631170d3e11fe/ggml-model-Q5_K_M.gguf")!,
-            size: 73_871_936,
-            sha256: "29c223d4c23327b80fd13ebb5ab2555057a46317997d5da391584ffbef0db673",
-            // huggingface.co は重みを CDN に転送する (実測は us.aws.cdn.hf.co。Xet ストレージの cas-bridge.xethub.hf.co へ移行中)。
-            // 転送先の名前は変わりやすいので、hf.co の下 (*.hf.co) まで許す。サイズと SHA-256 を固定して、合わないファイルは使わないので、
-            // 許すホストを広げても、変なファイルを読ませない安全さは変わらない (許可の役目は、関係ないホストへ要求を送らないこと)。
-            allowedHost: { $0 == "huggingface.co" || $0.hasSuffix(".hf.co") },
-            fileName: "zenz-v3.2-small-Q5_K_M.gguf",
-            // zenz-v3.1-small の Q5_K_M (2026-10-14 に確かめた値)。1.2.x までの版が取得したもの
-            retired: [Retired(fileName: "zenz-v3.1-small-Q5_K_M.gguf", size: 73_871_968,
+            url: URL(string: "https://github.com/whitewater-png/Meltype-for-Mac/releases/download/zenzai-model-1/zenz-v3.2-small-genmai-90M-mix30-Q5_K_M.gguf")!,
+            size: 72_465_344,
+            sha256: "ed758d25057704200f7eb00f6e45a2a02ab6b2ec6530b4abf096c81f274bab87",
+            // GitHub は Release のファイルを *.githubusercontent.com に転送する。更新の zip (Updater.swift) と同じ範囲を許す。
+            // サイズと SHA-256 を固定して、合わないファイルは使わないので、許すホストの役目は、関係ないホストへ要求を送らないこと。
+            allowedHost: { $0 == "github.com" || $0 == "githubusercontent.com" || $0.hasSuffix(".githubusercontent.com") },
+            fileName: "zenz-v3.2-small-genmai-90M-mix30-Q5_K_M.gguf",
+            // 前の版が Hugging Face から取得したもの。zenz-v3.2-small は 1.3.0 から、zenz-v3.1-small は 1.2.x まで
+            retired: [Retired(fileName: "zenz-v3.2-small-Q5_K_M.gguf", size: 73_871_936,
+                              sha256: "29c223d4c23327b80fd13ebb5ab2555057a46317997d5da391584ffbef0db673"),
+                      Retired(fileName: "zenz-v3.1-small-Q5_K_M.gguf", size: 73_871_968,
                               sha256: "4de930c06bef8c263aa1aa40684af206db4ce1b96375b3b8ed0ea508e0b14f6c")]
         )
     }
@@ -660,7 +661,7 @@ private final class ZenzaiDownloadDelegate: HostRestrictedDelegate, URLSessionDo
         // file: は応答コードが無い (テスト用)。https は 200 だけ
         if let http = downloadTask.response as? HTTPURLResponse, http.statusCode != 200 {
             if rejectedRedirect {
-                complete("ダウンロードの転送先が、許可したホスト (huggingface.co と *.hf.co) ではなかったので中止しました (通信の失敗ではありません)。")
+                complete("ダウンロードの転送先が、許可したホスト (github.com と *.githubusercontent.com) ではなかったので中止しました (通信の失敗ではありません)。")
                 return
             }
             complete("ダウンロードできませんでした (サーバーの応答: HTTP \(http.statusCode))。")
@@ -678,7 +679,7 @@ private final class ZenzaiDownloadDelegate: HostRestrictedDelegate, URLSessionDo
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         guard error != nil else { return }
         if rejectedRedirect {
-            complete("ダウンロードの転送先が、許可したホスト (huggingface.co と *.hf.co) ではなかったので中止しました (通信の失敗ではありません)。")
+            complete("ダウンロードの転送先が、許可したホスト (github.com と *.githubusercontent.com) ではなかったので中止しました (通信の失敗ではありません)。")
         } else {
             complete("ダウンロードできませんでした (ネットワークに接続できなかった可能性があります)。")
         }

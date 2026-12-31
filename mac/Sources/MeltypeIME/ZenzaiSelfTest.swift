@@ -7,7 +7,7 @@ import MeltypeDictionaryKit
 
 /// `MeltypeIME --zenzai-self-test`: Zenzai のモデルの取得 (ZenzaiModel) の 3 つの状態 (ダウンロード中・失敗・準備完了) を、
 /// 一時フォルダーとローカルの file: URL で確かめる (通信しない・設定や導入済みの Meltype に触らない)。
-/// `--network` を付けると、本物の URL から 1 回だけ取得し、サイズと SHA-256 が固定した値と合うことも確かめる (約 74 MB)。
+/// `--network` を付けると、本物の URL から 1 回だけ取得し、サイズと SHA-256 が固定した値と合うことも確かめる (約 72 MB)。
 enum ZenzaiSelfTest {
     private static var failures: [String] = []
 
@@ -691,11 +691,11 @@ enum ZenzaiSelfTest {
         // 9. 新しく入れた人だけ、最初から ON にする (要件 195)
         setupChecks(root: root, payload: payload, source: local(size: Int64(payload.count), sha256: hex(payload)))
 
-        // 8d. 転送先の許可 (本番): huggingface.co と *.hf.co だけ
+        // 8d. 転送先の許可 (本番): github.com と *.githubusercontent.com だけ
         do {
             let allowed = ZenzaiModel.Source.production.allowedHost
-            check(["huggingface.co", "us.aws.cdn.hf.co", "cas-bridge.xethub.hf.co"].allSatisfy(allowed), "転送先: huggingface.co と *.hf.co は許す")
-            check(["evilhf.co", "hf.co.evil.example", "huggingface.co.evil.example", "example.com", "hf.co"].allSatisfy { !allowed($0) }, "転送先: 似た名前・関係ないホストは許さない")
+            check(["github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"].allSatisfy(allowed), "転送先: github.com と *.githubusercontent.com は許す")
+            check(["evilgithubusercontent.com", "github.com.evil.example", "evilgithub.com", "example.com", "huggingface.co"].allSatisfy { !allowed($0) }, "転送先: 似た名前・関係ないホストは許さない")
         }
 
         // 8e. 更新の最低 OS: 新しい版の LSMinimumSystemVersion が今の OS より新しければ断る
