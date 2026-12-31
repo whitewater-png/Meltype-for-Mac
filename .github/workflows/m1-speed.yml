@@ -15,7 +15,8 @@ jobs:
         with: { dotnet-version: 10.0.x }
       - run: |
           sysctl -n machdep.cpu.brand_string hw.memsize hw.ncpu; sw_vers; swift --version; system_profiler SPDisplaysDataType | head -20
-      - run: cd mac && ./build.sh --no-install 2>&1 | tail -30
+      - run: |
+          ls -d /Applications/Xcode*.app; cd mac; ./build.sh --no-install > "$RUNNER_TEMP/b.txt" 2>&1 && tail -5 "$RUNNER_TEMP/b.txt" || { grep -n "error" "$RUNNER_TEMP/b.txt" | cut -c1-400 | head -40; tail -5 "$RUNNER_TEMP/b.txt"; exit 1; }
       - run: |
           curl -sL --fail -o "$RUNNER_TEMP/m.gguf" https://huggingface.co/Miwa-Keita/zenz-v3.2-small-gguf/resolve/c67e03e07d215c869f591b274c1631170d3e11fe/ggml-model-Q5_K_M.gguf
           shasum -a 256 "$RUNNER_TEMP/m.gguf"
@@ -25,6 +26,7 @@ jobs:
             w=""; [ $m = on ] && w="--weights $RUNNER_TEMP/m.gguf"
             echo "== $t $m $r"
             /usr/bin/time -l $B --convert-eval tmp-m1/$t.tsv $w > out-$t-$m-$r.txt 2> err-$t-$m-$r.txt || echo "exit $?"
+            python3 tmp-m1/stat.py out-$t-$m-$r.txt || true
             grep summary out-$t-$m-$r.txt || true
             grep -i "maximum resident\|peak memory\|real" err-$t-$m-$r.txt || true
             grep -i "metal\|gpu\|error" err-$t-$m-$r.txt | head -12 || true
