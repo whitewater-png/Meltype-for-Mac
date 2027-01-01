@@ -455,6 +455,10 @@ enum IMESelfTest {
         // macOS の候補ウィンドウの横の意味のパネル (隠し設定が OFF のとき) は、今までの大きさ: 中身に合わせ、幅 300・3 行まで
         let beside = AnnotationPanel.shared
         let (oneLine, threeLines, tooLong) = (beside.prepare("あ"), beside.prepare("あ\nあ\nあ"), beside.prepare(String(repeating: "長い意味の文。", count: 40)))
+        let besideLabel = MeaningLabel.make(width: 284)
+        besideLabel.stringValue = "あ\nあ\nあ"
+        let besideHeight = ceil(besideLabel.sizeThatFits(NSSize(width: 284, height: CGFloat.greatestFiniteMagnitude)).height)
+        check(besideHeight == MeaningLabel.maxHeight, "3 行の高さは、横のパネルの今までの幅 (284) で測っても同じ (\(besideHeight)・\(MeaningLabel.maxHeight))")
         check(threeLines.height == MeaningLabel.maxHeight + 8 && tooLong.height == threeLines.height && oneLine.height < threeLines.height, "横の意味のパネルの高さは、3 行まで (\(oneLine.height)・\(threeLines.height)・\(tooLong.height))")
         check(oneLine.width < 40 && tooLong.width > 280 && tooLong.width <= 300, "横の意味のパネルの幅は、中身に合わせて 300 まで (\(oneLine.width)・\(tooLong.width))")
 
