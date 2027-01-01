@@ -49,9 +49,9 @@ scope: core
 - [x] `node tools/check-dictionaries.mjs`・`node tools/check-terms.mjs` のエラー 0
 - [x] 実装者とは別の査読員の指摘が無い
 
-## Mac 実機チェックリスト (人が確かめる。今の版はすべて未確認。取り込む前の版をテキストエディットで打った結果は「記録」)
-- [ ] TextEdit: `nvimwotsukau` Enter → nvimを使う (かなでもよい)
-- [ ] TextEdit: `nihonmap` Enter → 日本map (`日本` の部分はかなでもよい。にほnmap にならない)
+## Mac 実機チェックリスト (人が確かめる。くわしい結果は「記録」。ターミナルと Safari は未確認)
+- [ ] TextEdit: `nvimwotsukau` Enter → nvimを使う (かなでもよい)。PR #211 の前の版では期待どおり (2026-12-30)。main に入った後の版では、この打鍵は未確認
+- [x] TextEdit: `nihonmap` Enter → 日本map (`日本` の部分はかなでもよい。にほnmap にならない)。にほんmap (2026-12-31、AI の画面操作)
 - [ ] ターミナル (zsh、日本語入力のまま): `nvm use` Enter → `nvm use`
 - [ ] Safari のフォーム: `nmap` Enter → `nmap`
 
@@ -69,3 +69,4 @@ scope: core
 - 正解表の 343 文の前・中・後ろに `nvim` をつないだ文の正解 (ん の境目の違いは数えない): main 298・321・327 → 316・323・330 で、`npm` につないだ同じ文と同じ数。〜ん + map・vm・vim の 4,176 入力は変化 0。
 - 測った数字 (main 495e40a8 と比較、Mac): Core 2210 / 2210、正解表 2702 → 2718 / 2799 (broken 0 / fixed 16。`nvim-181.tsv` は 61 / 61)、境界例 light 35,912 入力で損失 0・変化 1 (`nmap`)。
 - 実機 (2026-12-30、テキストエディット、AI の画面操作。main 6e95fbbb + この PR の前の版 638520a4 + PR #194 の版): `nvimwotsukau` → nvimを使う、`nihonmap` → にほんmap、`nmap` → nmap。`nvm use` は、テキストエディットをコード系アプリの扱いにして nvm use。**ターミナルと Safari そのもの、a1ca219c を取り込んだ後の版は未確認。**
+- 実機 (2026-12-31、macOS 27.2、テキストエディット、AI の画面操作、データの写し。版は PR #219 の 703e8ba9 (main 97d27024 に候補の一覧の見た目を足した版)): `nihonmap` → にほんmap、`korewonvimdehiraku` → これをnvimで開く、`nvimdeuriagenodatawomiru` → nvimで売り上げのdataをみる。英単語まじりの文 (要件 183) の `podwosakujosuru` → podを削除する。どれも期待どおり。**ターミナルと Safari は未確認。**

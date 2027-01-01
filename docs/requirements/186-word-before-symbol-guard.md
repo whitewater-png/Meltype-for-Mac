@@ -46,7 +46,7 @@ scope: core
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 - [ ] TextEdit: `mite,linuxdayo` + Enter → `見て、linuxだよ` (漢字は変換しだい。`mite` が英字で残らない)
-- [ ] TextEdit: `mite-linuxdayo` + Enter → `見てーlinuxだよ` (`mite-linux` が英字で残らない。かなでもよい)
+- [x] TextEdit: `mite-linuxdayo` + Enter → `見てーlinuxだよ` (`mite-linux` が英字で残らない。かなでもよい)。みてーlinuxだよ (2026-12-31、AI の画面操作)
 - [ ] TextEdit: `sore?linuxdayo` + Enter → `それ？linuxだよ`
 - [ ] Safari のフォーム: `are!linuxdayo` + Enter → `あれ！linuxだよ`
 - [ ] TextEdit: `hello,world` + Enter → `hello,world`
@@ -67,3 +67,4 @@ scope: core
 - 測った数字 (main a1ca219c と比較、Mac): Core 2196 / 2196、正解表 2655 → 2657 / 2738 (broken 0 / fixed 2)、境界例 light 35,907 入力で変化 0。
 - 実機 (2026-12-30、テキストエディット、AI の画面操作。main 6e95fbbb + この PR の前の版 fe94f654 + PR #211 の版): `mite,linuxdayo` → みて、linuxだよ、`sore?linuxdayo` → それ?linuxだよ、`are!linuxdayo` → あれ!linuxだよ、`hello,world` → hello,world。記号が半角なのは設定による。**`mite-linuxdayo` の直しと Safari は未確認。**
 - 要件 185 の入った main 111e8438 も取り込んで測り直した: Core 2206 / 2206、正解表 2655 → 2657 / 2738 (broken 0 / fixed 2)、境界例 light の変化 0。別エージェントの査読は 2 周で、止める・直すが 0。
+- 実機 (2026-12-31、macOS 27.2、テキストエディット、AI の画面操作、データの写し。版は PR #219 の 703e8ba9 (main 97d27024 に候補の一覧の見た目を足した版)): `mite-linuxdayo` → みてーlinuxだよ。期待どおり。チェックの付いていないほかの TextEdit の項目は、この版では打っていない (2026-12-30 の前の版では期待どおり)。**Safari は未確認。**
