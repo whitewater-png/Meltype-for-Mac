@@ -54,6 +54,16 @@ ZenzaiModel.shared.onUsableChange = { NativeCore.shared.setZenzaiAvailable($0) }
 ZenzaiSetup.shared.attach(to: ZenzaiModel.shared)
 ZenzaiModel.shared.start()
 
+// Zenzai を使わないときの、同梱の軽いモデル (要件 201)。確かめ終わったら、入力の無いときに先に読み込む (最初のキーで待たせない)。
+if ZenzaiLightModel.isEnabled() {
+    ZenzaiLightModel.shared.onActiveChange = { NativeCore.shared.setLightModelActive($0) }
+    ZenzaiLightModel.shared.start {
+        for seconds in [2.0, 5, 10, 20] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { MeltypeConverter.shared.warmUpZenzaiIfIdle() }
+        }
+    }
+}
+
 // 変換エンジンの辞書を、最初のキーより先に読んでおく (要件 167)。起動の処理が落ち着いてから 1 回だけ。先に打ち始めていれば何もしない。
 DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MeltypeConverter.shared.warmUpIfUnused() }
 

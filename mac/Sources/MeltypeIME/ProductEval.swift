@@ -119,9 +119,11 @@ enum ProductEval {
             return false
         }
         defer { try? FileManager.default.removeItem(at: zenzai.modelsDirectory.deletingLastPathComponent()) }
+        // --light <GGUF>: 軽いモデル (要件 201) を使う。検査は製品と同じ
+        let light = value(arguments, "--light").map { ZenzaiLightModel(url: URL(fileURLWithPath: $0)) }
         MeltypeConverter.measurementShared = MeltypeConverter(
             dictionaryURL: MeltypeConverter.resource("Dictionary"), emojiDictionaryURL: MeltypeConverter.emojiDictionary(),
-            memoryDirectory: memoryDirectory, incremental: true, zenzai: zenzai, zenzaiEnabled: { ProductEval.zenzaiSetting })
+            memoryDirectory: memoryDirectory, incremental: true, zenzai: zenzai, zenzaiEnabled: { ProductEval.zenzaiSetting }, light: light)
 
         let core = NativeCore.shared
         // 保存場所は、初期化とセッションを作る前に確かめる (MELTYPE_DATA_DIR が効いていなければ、利用者のフォルダーを読む前に止める)
@@ -142,6 +144,16 @@ enum ProductEval {
         // 製品 (main.swift) と同じく、使えるかを本体に知らせる
         zenzai.onUsableChange = { core.setZenzaiAvailable($0) }
         core.setZenzaiAvailable(zenzai.isUsable)
+        if let light {
+            light.onActiveChange = { core.setLightModelActive($0) }
+            var checked = false
+            light.start { checked = true }
+            while !checked { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+            guard light.isActive else {
+                print("軽いモデルの検査が通りませんでした (--light のファイルを確認してください)")
+                return false
+            }
+        }
         _ = core.setApp(session, bundleIdentifier: "com.apple.TextEdit")
         // 要件 164: 1 打鍵で操作の番号が 1 進む (進まないと、続けて打ったキーが 1 キーに見えて、遅さの休みが働かない)
         let serial = MeltypeConverter.keySerial

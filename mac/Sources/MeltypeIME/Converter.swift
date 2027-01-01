@@ -66,23 +66,27 @@ final class MeltypeConverter {
     private convenience init() {
         self.init(dictionaryURL: MeltypeConverter.resource("Dictionary"), emojiDictionaryURL: MeltypeConverter.emojiDictionary(),
                   memoryDirectory: MeltypeConverter.defaultMemoryDirectory, incremental: true,
-                  zenzai: ZenzaiModel.shared, zenzaiEnabled: { NativeCore.shared.zenzaiEnabled })
+                  zenzai: ZenzaiModel.shared, zenzaiEnabled: { NativeCore.shared.zenzaiEnabled }, light: ZenzaiLightModel.shared)
     }
 
     /// Zenzai (ニューラル変換) のモデルの管理と、設定が ON か。zenzai が nil なら、常に使わない (ベンチなど)。
     private let zenzai: ZenzaiModel?
     private let zenzaiEnabled: () -> Bool
+    /// Zenzai を使わないときに使う、同梱の軽いモデル (要件 201)。nil なら使わない。
+    private let light: ZenzaiLightModel?
 
     /// Zenzai の推論の上限。実験 (docs/ZENZAI_EXPERIMENT_2026-10.md) で 3 で頭打ち (5 でも増えない) だった。
     private static let zenzaiInferenceLimit = 3
     /// 読み込みずみのモデル (最初の 1 回は読み込みを含むので、遅さに数えない)。モデルが替わったら、また最初から。
     private var warmedWeight: URL?
-    private var zenzaiWarmedUp: Bool { warmedWeight != nil && warmedWeight == zenzai?.activeWeightURL }
+    private var zenzaiWarmedUp: Bool { warmedWeight != nil && warmedWeight == neuralWeight }
     /// 利用者の操作 (キー・候補のクリックなど) の番号。操作ごとに NativeCore が進める。1 回の操作の中の変換の時間を合わせて数えるために使う (要件 164)。
     /// 番号だけを static に置くのは、ここを触っても変換エンジン (shared) を作らないようにするため。メインスレッドだけ。
     private(set) static var keySerial = 0
     static func noteKeyStart() {
         keySerial &+= 1
+        // 本体がキーを処理する前に、軽いモデルを使うかを合わせる (設定の ON / OFF や、Zenzai の休みで変わる。要件 201)
+        ZenzaiLightModel.shared.refresh()
         noteInput()
     }
     /// 最後にキーを押した・操作した時刻 (要件 195)。英数モードのキーや候補の移動のように、変換を頼まない操作も含む。文字は残さない。
@@ -93,7 +97,8 @@ final class MeltypeConverter {
 
     /// 辞書・学習データの場所と、差分変換を使うかを指定して作る (ベンチが従来・新の 2 つを比べるのに使う。通常は shared)。
     init(dictionaryURL: URL, emojiDictionaryURL: URL, memoryDirectory directory: URL, incremental: Bool,
-         zenzai: ZenzaiModel? = nil, zenzaiEnabled: @escaping () -> Bool = { false }) {
+         zenzai: ZenzaiModel? = nil, zenzaiEnabled: @escaping () -> Bool = { false }, light: ZenzaiLightModel? = nil) {
+        self.light = light
         self.zenzai = zenzai
         self.zenzaiEnabled = zenzaiEnabled
         self.incremental = incremental
@@ -159,8 +164,10 @@ final class MeltypeConverter {
     /// Zenzai を使うときは、結果が左文脈で変わるので、左文脈もキャッシュの鍵に入れる (同じ読みを文脈ありとなしで続けて変換して、
     /// 2 度目が 1 度目の結果に当たらないように)。Zenzai を使わないときの鍵は、今までどおり読みだけ。
     private func results(for hiragana: String, context: String? = nil, rightContext: String? = nil) -> [Candidate] {
-        let leftContext = zenzaiActive ? (context ?? "") : nil
-        var key = leftContext.map { "Z\u{1}" + $0 + "\u{1}" + hiragana } ?? hiragana
+        let leftContext = neuralWeight == nil ? nil : (context ?? "")
+        // 軽いモデルの答えを、Zenzai の答えと取り違えない (要件 201)
+        let mark = zenzaiActive ? "Z\u{1}" : "L\u{1}"
+        var key = leftContext.map { mark + $0 + "\u{1}" + hiragana } ?? hiragana
         // 右文脈 (要件 051) があるときだけ、鍵に足す。無いとき (文の最後に打つとき) の鍵は今までどおり
         if leftContext != nil, let right = rightContext, !right.isEmpty { key += "\u{1}R" + right }
         if let cached = resultCache[key] {
@@ -194,6 +201,13 @@ final class MeltypeConverter {
         return zenzaiEnabled()
     }
 
+    /// 今の要求に使うモデル: Zenzai を使うならそのモデル、使わないなら軽いモデル (要件 201)。どちらも使えなければ nil (モデルなしの変換)。
+    private var neuralWeight: URL? {
+        if zenzaiActive { return zenzai?.activeWeightURL }
+        guard let light, light.isActive else { return nil }
+        return light.url
+    }
+
     /// azooKey に変換を要求する。Zenzai を使うときは、この要求の左文脈を入れたオプションにする (context が空なら左文脈なし)。
     /// ConvertRequestOptions は値型で、複製は軽い (重いのは辞書や学習データの参照ではなく、Zenzai のモデルを読む最初の 1 回だけ)。
     /// prediction が true なら、予測も要求する (通常の変換結果が変わらないよう、予測は予測変換のときだけ .manualMix で要求する)。
@@ -212,7 +226,7 @@ final class MeltypeConverter {
         // 差分変換 (kana2lattice_no_change) がそれを読んで落ちる (docs/CONVERTER_CRASH_2026-11-30.md)。
         // 遅さの安全弁・設定の OFF / ON・モデルの状態の変化のどれで変わっても効く。プロセスで初めての要求 (前が無い) では捨てない。
         // 途中でモデルが替わったとき (前の版のモデル → 取得した今の版。要件 195) も、同じように捨てる。
-        let weight = zenzaiActive ? zenzai?.activeWeightURL : nil
+        let weight = neuralWeight
         if let previous = lastRequestWeight, previous != weight {
             endComposition()
             if previous != nil, weight != nil { clearCaches() }
@@ -222,11 +236,11 @@ final class MeltypeConverter {
             return inSession(for: reading) { converter.requestCandidates(composing, options: request) }
         }
         request.zenzaiMode = zenzaiMode(weight: weight, context: context, rightContext: rightContext)
-        onZenzaiInferring?(true)
-        defer { onZenzaiInferring?(false) }
+        if zenzaiActive { onZenzaiInferring?(true) }
+        defer { if zenzaiActive { onZenzaiInferring?(false) } }
         let start = Date()
         let result = inSession(for: reading) { converter.requestCandidates(composing, options: request) }
-        noteZenzaiRequest(from: start)
+        noteZenzaiRequest(from: start, weight: weight)
         return result
     }
 
@@ -268,11 +282,11 @@ final class MeltypeConverter {
     /// 1 回だけ、最後の変換から zenzaiIdleSeconds 以上あいているときに、ほかのセッションに触れない既定のセッションで 1 語を要求する。
     /// 先読みの要求も noteZenzaiRequest を通るので、読み込めなかったときは同じ安全弁 (このプロセスでは使わない) が働く。
     func warmUpZenzaiIfIdle() {
-        guard !zenzaiWarmedUp, zenzaiActive, let zenzai,
+        guard !zenzaiWarmedUp, let weight = neuralWeight,
               Date().timeIntervalSince(lastRequestAt) >= Self.zenzaiIdleSeconds else { return }
         let start = Date()
-        requestOutsideSessions("あ", weight: zenzai.activeWeightURL)
-        noteZenzaiRequest(from: start)
+        requestOutsideSessions("あ", weight: weight)
+        noteZenzaiRequest(from: start, weight: weight)
     }
 
     /// 既定のセッション (入力には使わない) で、Zenzai ありの変換を 1 回する。
@@ -312,7 +326,11 @@ final class MeltypeConverter {
 
     /// Zenzai を使った 1 回の要求の安全弁。モデルを読み込めなかったとき (azooKey は黙って Zenzai なしの変換に落ちる) は、このプロセスでは
     /// Zenzai を使わない (IME を起動し直すと戻る)。1 キーの変換が遅いことが続いたときは、しばらく休ませて自動で戻す (要件 164)。
-    private func noteZenzaiRequest(from start: Date) {
+    private func noteZenzaiRequest(from start: Date, weight: URL) {
+        if let light, weight == light.url {
+            noteLightRequest(light, seconds: Date().timeIntervalSince(start), weight: weight)
+            return
+        }
         guard let zenzai else { return }
         let seconds = Date().timeIntervalSince(start)
         // 読み込みに失敗すると、azooKey は zenzStatus に理由を足す ("load <URL>    <理由>")。成功のときは足さない。
@@ -328,6 +346,20 @@ final class MeltypeConverter {
             zenzai.suspend(reason: "変換が遅いため一時的に OFF", resumeAfter: pause)
             if zenzaiOverload.isHopeless { zenzai.whenTooSlow?() }
         }
+    }
+
+    /// 軽いモデルの安全弁 (要件 201)。読み込めなければ、このプロセスでは使わない。遅いキーが続いたら休ませ、長い休みが続いたら、もう使わない。
+    private func noteLightRequest(_ light: ZenzaiLightModel, seconds: TimeInterval, weight: URL) {
+        if converter.zenzStatus.contains("    ") {
+            light.stop(reason: "モデルを読み込めない")
+            return
+        }
+        guard warmedWeight == weight else {
+            warmedWeight = weight
+            return
+        }
+        guard let pause = light.overload.note(key: Self.keySerial, seconds: seconds) else { return }
+        light.overload.isHopeless ? light.stop(reason: "変換が遅い") : light.rest(for: pause)
     }
 
     private func suspendIfLoadFailed(_ zenzai: ZenzaiModel) -> Bool {
@@ -483,7 +515,7 @@ final class MeltypeConverter {
         // 次の 2 つは除く。差分変換の答えが、それまでの打ち方で変わるため (要件 167 の査読で見つかった。どちらも第一候補は同じ):
         // 数字の入った読み (1234 の 3 番目以降) と、3 文字までの読み (「にも」と打って消し、「にい」と打ったときの 13 番目以降)。
         // Core のライブ変換は 4 文字からなので、短い読みを除いても、省ける要求はほとんど減らない。
-        if sharesPredictionResults, !zenzaiActive, hiragana.count >= Self.sharedReadingLength, !hiragana.contains(where: \.isNumber) {
+        if sharesPredictionResults, neuralWeight == nil, hiragana.count >= Self.sharedReadingLength, !hiragana.contains(where: \.isNumber) {
             store(Self.wholeResults(results, count: hiragana.count), key: hiragana)
         }
         var seen = Set<String>()

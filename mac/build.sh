@@ -147,6 +147,9 @@ cp -R Resources/ja.lproj Resources/en.lproj "$APP/Contents/Resources/"
 for bundle in "$BIN"/*.bundle; do
     [[ -e "$bundle" ]] && cp -R "$bundle" "$APP/Contents/Resources/"
 done
+# 設定の Zenzai が OFF のときに使う軽いモデル (約 20 MB、CC BY-SA 4.0。要件 201)。表示 (NOTICE.txt) も同じ場所に入れる
+cp -R Resources/zenzai-light "$APP/Contents/Resources/"
+chmod 644 "$APP/Contents/Resources/zenzai-light/"*
 # ライセンス表示: Meltype.app を配布するとき、GPL-3.0・MIT・Apache-2.0 の部品の著作権表示とライセンス全文を一緒に渡す義務がある。
 # 署名すると中身を変えられなくなるので、署名の前に入れる。部品のライセンスは取得済みのソース (.build/checkouts) から写す。
 LICENSES="$APP/Contents/Resources/Licenses"

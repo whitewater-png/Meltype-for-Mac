@@ -1,2 +1,3 @@
 # データのファイル。改行の変換・差分の表示をしない
 *.bin binary
+*.gguf binary

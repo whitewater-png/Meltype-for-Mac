@@ -821,6 +821,33 @@ enum IMESelfTest {
         check(G.slowSeconds == 0.3 && G.streakLimit == 3, "遅いとみなす時間と回数は今までと同じ (0.3 秒・3 回)")
         check(zip(G.pauses, G.pauses.dropFirst()).allSatisfy { $0 < $1 } && (G.pauses.last ?? 0) <= 120, "休む長さは段ごとに延び、上限は 120 秒")
 
+        var light = G(limit: ZenzaiLightModel.slowSeconds)
+        check(pauses(&light, [0.09, 0.09, 0.09]).isEmpty && pauses(&light, from: 10, [0.12, 0.12, 0.12]).map(\.pause) == [5] && pauses(&light, from: 20, [0.12, 0.12]).map(\.pause) == [30],
+              "(軽いモデル) 0.1 秒を超えるキーが 3 回続いたら休み、戻ったあとも同じ時間で数える")
+        var blocked = false
+        var told: [Bool] = []
+        let model = ZenzaiLightModel(url: ZenzaiLightModel.bundledURL, isBlocked: { blocked })
+        model.onActiveChange = { told.append($0) }
+        func load(_ sha256: String) {
+            var checked = false
+            model.start(sha256: sha256) { checked = true }
+            let limit = Date().addingTimeInterval(20)
+            while !checked, Date() < limit { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
+        }
+        load(String(repeating: "0", count: 64))
+        check(!model.isActive && told.isEmpty, "(軽いモデル) 中身が固定した値と合わなければ使わない")
+        load(ZenzaiLightModel.sha256)
+        check(model.isActive && told == [true], "(軽いモデル) 同梱のファイルが合えば使い、1 回だけ知らせる")
+        blocked = true; model.refresh()
+        blocked = false; model.refresh()
+        check(told == [true, false, true], "(軽いモデル) Zenzai が休んでいるあいだは使わない")
+        model.rest(for: 0.05)
+        check(!model.isActive, "(軽いモデル) 遅ければ休む")
+        Thread.sleep(forTimeInterval: 0.1); model.refresh()
+        check(model.isActive, "(軽いモデル) 時間がたてば戻る")
+        model.stop(reason: "テスト"); model.refresh()
+        check(!model.isActive, "(軽いモデル) やめたら戻さない")
+
         var first = G()
         let tripped = pauses(&first, [0.4, 0.4, 0.4])
         check(tripped.count == 1 && tripped.first?.key == 2 && tripped.first?.pause == G.pauses[0], "遅いキーが 3 回続いたら、いちばん短い長さだけ休む")

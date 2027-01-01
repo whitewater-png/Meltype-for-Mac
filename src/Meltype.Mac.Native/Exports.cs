@@ -153,6 +153,24 @@ public static unsafe class Exports
     }
 
     /// <summary>
+    /// 軽いモデル (要件 201) を今の変換に使うか (0 以外で使う) を、Swift が変わるたびに知らせる。使うあいだは、設定の Zenzai が OFF でも、前後の文脈を渡す。
+    /// 関数を足しただけなので、ABI 版数は変えない。知らせたら 1。
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_set_light_model_active")]
+    public static int SetLightModelActive(int active)
+    {
+        try
+        {
+            ZenzaiUse.Light = active != 0;
+            return 1;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>
     /// 専門用語集の分野の一覧。1 行 1 分野で「ID\t名称\t語数\t有効なら 1・そうでなければ 0」を改行でつないだ文字列 (meltype_free で解放する)。
     /// 分野が無い・取れないときは NULL。
     /// </summary>
@@ -1404,7 +1422,7 @@ public static unsafe class Exports
 
     private sealed class CallbackConverter : IKanjiConverter, ILearningConverter, IRightContextConverter, IContextOptionalConverter
     {
-        /// <summary>Swift 側 (MeltypeConverter) が文脈を使うのは Zenzai のときだけ。設定が OFF のときと、モデルが使えないと Swift が知らせたとき (要件 195) は使わない。</summary>
+        /// <summary>Swift 側 (MeltypeConverter) が文脈を使うのは Zenzai のときだけ。軽いモデル (要件 201) のときも使う。どちらも使えないときは使わない。</summary>
         public bool UsesContext => ZenzaiUse.IsOn(Config.SharedSettings.Shared.Current.Zenzai);
 
         /// <summary>確定した文節を Swift 側に渡す。Core の確定処理から ThreadPool 経由で呼ばれる (メインスレッドではない)。</summary>
