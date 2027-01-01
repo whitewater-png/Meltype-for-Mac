@@ -38,7 +38,8 @@ Meltype はアプリではなく「入力ソース」(日本語入力) です。
     実行ファイル (IME と辞書の管理画面) と libMeltypeNative.dylib の SHA-256 を表示します。これもリリースページの値と見比べられます
   ・install.sh がやること (これ以外には触れません。管理者権限・ネットワーク通信は使いません)
       - ~/Library/Input Methods/Meltype.app に入れる (入れ直しのときは rsync で中身だけ入れ替え、動いている Meltype と、
-        開いている辞書の管理画面「Meltype 辞書」を止める。辞書の変更はその都度保存済みなので消えません)
+        開いている辞書の管理画面「Meltype 辞書」を止める。辞書の変更はその都度保存済みなので消えません。
+        Meltype が終わるのを待つので、ここで数秒かかることがあります)
       - 入力ソースとして登録し、入力メニューと IME の起動役を起動し直す (killall imklaunchagent TextInputMenuAgent)
       - 登録できないときだけ、入力ソースの一覧に書き込む (defaults write com.apple.HIToolbox AppleEnabledInputSources)
       - 「インターネットから取得した」印 (隔離属性) を外す: macOS の Gatekeeper の検査を、この Meltype.app について回避します。
