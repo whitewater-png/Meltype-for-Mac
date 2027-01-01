@@ -95,7 +95,7 @@ import MeltypeLook
         let side = split?.arrangedSubviews.first?.frame.width ?? 0
         check(abs(side - MainWindowController.sidebarMaximumWidth) <= 1 && window.frame.size == size, "窓: いちばん狭い窓でも、左の一覧をいちばん広げられる (\(side)・\(window.frame.size))")
         /// 画面を替えても、左の一覧の幅が動かない (中身の幅の決まりが、仕切りを押さない)。
-        func checkSide(_ name: String, _ expected: CGFloat = MainWindowController.sidebarMaximumWidth) {
+        func checkSide(_ name: String, _ expected: CGFloat) {
             let width = split?.arrangedSubviews.first?.frame.width ?? 0
             check(abs(width - expected) <= 1, "窓: \(name)を開いても、左の一覧の幅が変わらない (\(expected) → \(width))")
         }
@@ -116,7 +116,7 @@ import MeltypeLook
                 SidebarPane.allCases.contains { $0 != place.pane && id.hasPrefix("\($0.rawValue).") }
             }
             check(others.isEmpty, "窓: 「\(place.title)」の上の帯に、前の画面のものが残らない \(others)")
-            checkSide("「\(place.title)」")
+            checkSide("「\(place.title)」", MainWindowController.sidebarMaximumWidth)
         }
         // ⌘1〜⌘5 で画面を替えたら、キーボードの操作先も、その画面の中 (設定は左の一覧) に移る
         let menus: [(SidebarPane, (Any?) -> Void)] = [(.learned, controller.showLearnedWords), (.term, controller.showTermDictionary), (.judge, controller.showJudge),
@@ -147,7 +147,7 @@ import MeltypeLook
                 let room = list.enclosingScrollView?.contentView.bounds.width ?? 0
                 check(room > 0 && list.frame.width <= room + 1, "窓: いちばん狭くしても「\(place.title)」の列が右にはみ出さない (\(list.frame.width) / \(room))")
             }
-            checkSide("もう一度「\(place.title)」")
+            checkSide("もう一度「\(place.title)」", MainWindowController.sidebarMaximumWidth)
             check(tables.allSatisfy { $0.selectionHighlightStyle == .none && !$0.usesAlternatingRowBackgroundColors }, "窓: 「\(place.title)」の一覧はどれも、選択を自分で描き、しまが無い")
         }
         // 初めの大きさでも、左の幅が動かず、列がはみ出さない
