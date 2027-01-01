@@ -7,7 +7,7 @@ namespace Meltype.Tests;
 
 /// <summary>
 /// 要件 197 (案 B): 英字で終わる語のすぐ後ろの 用・版・付き・側・中 は、かな 3 文字以下でも、打っている途中の表示と Enter で漢字にする (iphoneようで → iphone用で)。
-/// 決まりは <see cref="SuffixAfterWord.ShortForm"/> と、Zenzai が ON のときの ようで・ようも (<see cref="SuffixAfterWord.Find"/>)。
+/// 決まりは <see cref="SuffixAfterWord.ShortForm"/> と、Zenzai が ON のときの ようで・ようも (<see cref="SuffixAfterWord.IsUseAfterLetters"/>)。
 /// 変換エンジンの答えは、Mac の製品の経路で出た字 (2027-01-01) に合わせた。
 /// </summary>
 internal static class ShortSuffix197Tests
@@ -21,6 +21,8 @@ internal static class ShortSuffix197Tests
             ["つき"] = "つき=付き", ["つきの"] = "つきの=付きの", ["つきに"] = "つきに=付きに", ["つき。"] = "つき。=付き。", ["つきあう"] = "つきあう=付き合う",
             ["がわで"] = "がわで=側で", ["がわ"] = "がわ=側", ["ちゅう"] = "ちゅう=中", ["てきを"] = "てきを=敵を", ["てんは"] = "てんは=点は", ["さんの"] = "さんの=さんの", ["ようすは"] = "ようすは=様子は",
             ["かいぎようで"] = "かいぎ=会議|ようで=用で", ["かいぎようも"] = "かいぎ=会議|ようも=用も", ["かいぎようでつかう"] = "かいぎ=会議|ようで=用で|つかう=使う", ["かいぎようでは"] = "かいぎ=会議|ようでは=用では",
+            // 頼み直すと、会議 に引かれて後ろの字まで変わる (公園 → 講演)
+            ["かいぎようでこうえんをさがす"] = "かいぎ=会議|ようで=用で|こうえんを=講演を|さがす=探す",
             ["かいぎようです"] = "かいぎ=会議|ようです=用です", ["かいぎように"] = "かいぎ=会議|ように=用に",
         };
 
@@ -28,6 +30,7 @@ internal static class ShortSuffix197Tests
         private static readonly Dictionary<string, (string On, string Off)> Differs = new(StringComparer.Ordinal)
         {
             ["ようで"] = ("ようで=ようで", "ようで=用で"), ["ようも"] = ("ようも=ようも", "ようも=用も"), ["ようでは"] = ("ようでは=ようでは", "ようでは=用では"),
+            ["ようでこうえんをさがす"] = ("ようで=ようで|こうえんを=公園を|さがす=探す", "ようで=用で|こうえんを=公園を|さがす=探す"),
             ["ようでつかう"] = ("ようで=ようで|つかう=使う", "ようで=用で|つかう=使う"), ["ようが"] = ("ようが=用が", "ようが=洋画"),
         };
 
@@ -43,11 +46,11 @@ internal static class ShortSuffix197Tests
         }
     }
 
-    private static CompositionTests.Keyboard Keyboard(bool zenzai = true, bool live = true, ConversionHistory? history = null, RecordedConverter? converter = null, params (string Reading, string Word)[] registered)
+    private static CompositionTests.Keyboard Keyboard(bool zenzai = true, bool live = true, ConversionHistory? history = null, RecordedConverter? converter = null, DictionarySuggestions? suggestions = null, params (string Reading, string Word)[] registered)
     {
         var words = new UserDictionary(null, builtIn: false);
         foreach (var (reading, word) in registered) Assert.True(words.Add(reading, word) is null, "登録できる: " + word);
-        return new CompositionTests.Keyboard(live: live, history: history, userDictionary: words, converter: converter ?? new RecordedConverter(zenzai)) { WideContext = zenzai };
+        return new CompositionTests.Keyboard(live: live, history: history, userDictionary: words, converter: converter ?? new RecordedConverter(zenzai), suggestions: suggestions) { WideContext = zenzai };
     }
 
     /// <summary>打っている途中の表示と、Enter で確定した字が、どちらも expected。</summary>
@@ -80,7 +83,7 @@ internal static class ShortSuffix197Tests
     [Test]
     public static void Req197_ZenzaiOn_YouDe_IsUse_EvenWhenContinued()
     {
-        Check(zenzai: true, ("iphoneyoudetukau", "iphone用で使う"), ("iphoneyoudeha", "iphone用では"));
+        Check(zenzai: true, ("iphoneyoudetukau", "iphone用で使う"), ("iphoneyoudeha", "iphone用では"), ("iphoneyoudesikatukau", "iphone用でしかつかう"), ("iphoneyoudekouenwosagasu", "iphone用で公園を探す"));
         foreach (var typed in new[] { "iphoneyoude", "iphoneyoumo" })
         {
             var k = Keyboard(live: false);
@@ -115,7 +118,7 @@ internal static class ShortSuffix197Tests
         {
             Check(zenzai,
                 ("iphoneyouni", "iphoneように"), ("iphoneyouto", "iphoneようと"), ("iphonebannya", "iphoneばんや"), ("PDFtekiwo", "PDFてきを"), ("iphonetennha", "iphoneてんは"), ("iphonesannno", "iphoneさんの"),
-                ("iphoneyoudesu", "iphoneようです"), ("iphoneyoudesita", "iphoneようでした"), ("iphoneyoudesyou", "iphoneようでしょう"), ("iphonebanngumi", "iphone番組"), ("iphonetukiau", "iphone付き合う"), ("iphoneyousuha", "iphone様子は"));
+                ("iphoneyoudesu", "iphoneようです"), ("iphoneyoudesita", "iphoneようでした"), ("iphoneyoudesyou", "iphoneようでしょう"), ("iphonebanngumi", "iphone番組"), ("iphonetukiau", "iphone付き合う"), ("iphoneyousuha", "iphone様子は"), ("githubtukau", "githubつかう"), ("mp4bannno", "mp4ばんの"));
         }
         Check(zenzai: false, ("iphoneyouga", "iphoneようが"));
     }
@@ -172,17 +175,42 @@ internal static class ShortSuffix197Tests
         }
     }
 
+    [Test]
+    public static void Req197_RegisteredOtherWord_EnterStaysKana_SpaceKeepsRegistered()
+    {
+        foreach (var (typed, expected) in new[] { ("AWStukini\n", "AWSつきに"), ("AWStukini \n", "AWS月に") })
+        {
+            var k = Keyboard(registered: ("つき", "月"));
+            k.Type(typed);
+            Assert.Equal(expected, k.Host.Document, typed.TrimEnd('\n') + " + Enter");
+        }
+    }
+
+    /// <summary>登録した語で決めた字になるとき (エンジンの答えはかなのまま) も、後ろに英単語が続く形の Space は、見えている字のまま。</summary>
+    [Test]
+    public static void Req197_RegisteredSuffix_BeforeEnglish_SpaceKeepsShown()
+    {
+        var k = Keyboard(registered: ("ばん", "版"));
+        k.Type("PDFbannhegithub");
+        Assert.Equal("PDF版へgithub", k.Host.View!.Text);
+        k.Type(" ");
+        Assert.Equal("PDF版へgithub", k.Host.Document.TrimEnd());
+    }
+
     /// <summary>かなに戻したときは、調べた答えの使った回数を数えない。決めた字を確定したときも、変換エンジンには覚えさせない (見ずに通した字を強めない)。</summary>
     [Test]
     public static void Req197_LookedUpAnswer_IsNotLearned()
     {
         var history = new ConversionHistory(null);
         history.Remember("ばんが", "番が");
-        var version = history.Version;
+        var used = history.Usage()["番が"];
+        var suggestions = new DictionarySuggestions(null);
         var converter = new RecordedConverter(zenzai: true);
-        var k = Keyboard(history: history, converter: converter);
+        var k = Keyboard(history: history, converter: converter, suggestions: suggestions);
         k.Type("LINEbannga\n");
-        Assert.Equal(version, history.Version, "番が の回数を足さない");
+        Assert.Equal("LINEばんが", k.Host.Document);
+        Assert.Equal(used, history.Usage()["番が"], "番が の回数を足さない");
+        Assert.Equal(0, suggestions.Count, "番が を登録の提案に数えない");
         k.Type("PDFbannwo\n");
         Assert.True(history.Get("ばんを") is null, "版を を覚えない");
         lock (converter.Learned) Assert.Equal(0, converter.Learned.Count, string.Join(",", converter.Learned));
