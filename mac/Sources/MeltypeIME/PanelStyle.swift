@@ -3,8 +3,8 @@
 
 import AppKit
 
-/// 自前のパネル (候補の一覧・格子・意味・全文) の見た目 (要件 190)。色と形の値は、このファイルだけに置く。
-/// classic: 今までの見た目。隠し設定 (MeltypeOwnCandidateList) が OFF のときの格子・意味・全文は、いつもこちら。
+/// 自前のパネル (候補の一覧・格子・全文) の見た目 (要件 190)。色と形の値は、このファイルだけに置く。
+/// classic: 今までの見た目。隠し設定 (MeltypeOwnCandidateList) が OFF のときの格子・全文は、いつもこちら。
 /// ice: アイコンの氷の色。隠し設定が ON のとき。どちらで描くかは、InputController が出すたびに決めて渡す (窓の側では設定を読まない)。
 /// 見た目だけで、キーの処理・確定・学習には関わらない。
 enum PanelLook: Equatable {
@@ -26,8 +26,6 @@ enum PanelLook: Equatable {
     var windowRadius: CGFloat { self == .ice ? 12 : 6 }
     /// 選択行・選んだマスの丸み。
     var rowRadius: CGFloat { self == .ice ? 7 : 4 }
-    /// 意味のパネルの丸み。
-    var annotationRadius: CGFloat { self == .ice ? 8 : 6 }
     /// 格子の長い候補の全文のパネルの丸み。
     var tipRadius: CGFloat { self == .ice ? 8 : 4 }
     /// 格子の 1 マスの高さ。

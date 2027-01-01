@@ -73,6 +73,7 @@ public sealed record SessionResult(bool Consumed, IReadOnlyList<TextEdit> Commit
         // 打っていた読み (クイック語句登録) は、あるときだけ書く。Swift は無いキーを nil として読む。
         if (view.Reading is { } reading) { builder.Append(",\"reading\":"); AppendString(builder, reading); }
         AppendNotes(builder, view);
+        AppendMeanings(builder, view);
         builder.Append("}}");
         return builder.ToString();
     }
@@ -86,11 +87,30 @@ public sealed record SessionResult(bool Consumed, IReadOnlyList<TextEdit> Commit
     {
         var count = view.Candidates.Count;
         if (view.Notes is not { } notes || !notes.Take(count).Any(n => n is not null)) return;
-        builder.Append(",\"notes\":[");
+        builder.Append(",\"notes\":");
+        AppendPerCandidate(builder, notes, count);
+    }
+
+    /// <summary>
+    /// 候補ごとの意味 (要件 190 の第 2 段)。候補と同じ長さ・同じ順で、意味の無い候補は null。
+    /// notes と違い、全部 null でもキーを出す: Swift は「このキーがあるか」で、設定「候補の意味を表示」が ON か OFF かを知り、
+    /// 一覧の下の意味の帯を出すかを決める (語によってキーが出たり消えたりすると、窓の高さが変わってしまう)。OFF ならキーごと無く、JSON は今までと同じ。
+    /// </summary>
+    private static void AppendMeanings(StringBuilder builder, CompositionView view)
+    {
+        if (view.Meanings is not { } meanings) return;
+        builder.Append(",\"meanings\":");
+        AppendPerCandidate(builder, meanings, view.Candidates.Count);
+    }
+
+    /// <summary>候補と同じ長さの配列を書く。足りない分は null、多い分は捨てる。</summary>
+    private static void AppendPerCandidate(StringBuilder builder, IReadOnlyList<string?> items, int count)
+    {
+        builder.Append('[');
         for (var i = 0; i < count; i++)
         {
             if (i > 0) builder.Append(',');
-            if (notes.ElementAtOrDefault(i) is { } note) AppendString(builder, note);
+            if (i < items.Count && items[i] is { } item) AppendString(builder, item);
             else builder.Append("null");
         }
         builder.Append(']');

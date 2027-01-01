@@ -31,6 +31,7 @@ public sealed partial class CompositionController
                 ? "←→ 区切り　Shift+←→ 文節　Space 候補　↓ 部分確定　Enter 確定　Esc 戻る"
                 : "←→ 文節　Space/↓ 候補　Shift+←→ 区切り　Enter 確定　Esc 戻る";
             if (_retypeSuffix is not null) convertingHint = $"消した文節の後ろは「{SuffixText}」のまま　" + convertingHint;
+            var meanings = _options.CandidateMeanings() ? CandidateMeanings(selected) : null;
             _host.Show(new CompositionView(
                 convertedText + SuffixText,
                 selected.Candidates,
@@ -40,11 +41,12 @@ public sealed partial class CompositionController
                 [.. _clauses.Select(c => c.Text), .. SuffixTexts],
                 _selectedClause,
                 CandidateNotes(selected),
-                _options.CandidateMeanings() ? CandidateMeaning(selected) : null,
+                meanings?[selected.Index],
                 MisspellingSuggestion(),
                 Grid: _gridCandidates,
                 Caret: _retypeSuffix is null ? -1 : convertedText.Length,
-                Reading: ReadingForDialog(string.Concat(_clauses.Select(c => c.Reading)) + SuffixReading)));
+                Reading: ReadingForDialog(string.Concat(_clauses.Select(c => c.Reading)) + SuffixReading),
+                Meanings: meanings));
         }
         else
         {

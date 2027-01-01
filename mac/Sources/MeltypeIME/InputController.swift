@@ -384,7 +384,7 @@ final class MeltypeInputController: IMKInputController {
 
     /// この入力欄が出している自前の一覧の枠 (画面座標)。出していなければ nil。
     private var ownListFrame: NSRect? {
-        OwnCandidatePanel.existing?.host(for: ObjectIdentifier(self))?.frame
+        OwnCandidatePanel.existing?.shownFrame(for: ObjectIdentifier(self))
     }
 
     /// 変換・予測の一覧が見えているか (候補の意味を出してよいかの判断)。
@@ -935,12 +935,10 @@ final class MeltypeInputController: IMKInputController {
     private var meaningGeneration = 0
 
     private func scheduleMeaning(_ view: CompositionView) {
-        // 自前の一覧では、注釈は行の右に出ている (要件 173 第 2 段)
-        let note = AnnotationContent.panelNote(AnnotationContent.selectedNote(in: view), inRow: useOwnList)
-        let meaning = AnnotationContent.normalized(view.meaning)
-        // Core の意味が無く、選んでいる候補が英字の語なら、macOS の辞書で引く (端末内・通信なし)。
-        let word = meaning == nil && view.candidates.indices.contains(view.selectedIndex) ? view.candidates[view.selectedIndex] : nil
-        let dictionaryWord = word.flatMap { CandidateDictionary.isLookupWord($0) ? $0 : nil }
+        // 自前の一覧では、注釈と Core の意味は一覧の中にもう出ている。ここから出すのは、macOS の辞書で引く意味だけ (要件 190 第 2 段)
+        let note = AnnotationContent.sidePanel(AnnotationContent.selectedNote(in: view), ownList: useOwnList)
+        let meaning = AnnotationContent.sidePanel(AnnotationContent.normalized(view.meaning), ownList: useOwnList)
+        let dictionaryWord = AnnotationContent.dictionaryWord(in: view, ownList: useOwnList)
         let key = AnnotationContent.cacheKey(selectedIndex: view.selectedIndex, note: note, meaning: meaning, dictionaryWord: dictionaryWord)
         guard key != meaningKey else { return }
         meaningKey = key
@@ -968,19 +966,19 @@ final class MeltypeInputController: IMKInputController {
         DispatchQueue.main.asyncAfter(deadline: .now() + AnnotationContent.showDelay, execute: item)
     }
 
-    /// 候補の意味を、候補ウィンドウの横の自前のパネルに出す。IMKCandidates.showAnnotation は macOS 26 で注釈の窓が作られず
+    /// 候補の意味を、候補ウィンドウの横の自前のパネルに出す。自前の一覧なら、一覧の下の帯に出す (要件 190。窓の大きさは変わらない)。
+    /// IMKCandidates.showAnnotation は macOS 26 で注釈の窓が作られず
     /// 何も出ない (実機のトレースで確認) ので使わない。入力モード (「あ」) の表示もやめた。語・意味はログに書かない。
     private func presentMeaning(_ text: String) {
         guard !IsSecureEventInputEnabled() else {
             AnnotationPanel.shared.hide()
             return
         }
-        let ownList = useOwnList ? OwnCandidatePanel.existing?.host(for: ObjectIdentifier(self)) : nil
-        guard !useOwnList || ownList != nil else {
-            AnnotationPanel.shared.hide()
+        if useOwnList {
+            OwnCandidatePanel.existing?.showLookedUp(text, ifOwner: ObjectIdentifier(self))
             return
         }
-        switch AnnotationPanel.shared.show(text, ownList: ownList) {
+        switch AnnotationPanel.shared.show(text) {
         case .shown: break
         case .empty: Self.trace("意味のパネル: 文字が空")
         case .noCandidateWindow: Self.trace("意味のパネル: 候補ウィンドウが見つからない")
@@ -1173,13 +1171,14 @@ final class MeltypeInputController: IMKInputController {
         let predicting = window == .ownPredictions
         let candidates = predicting ? view.predictions : view.candidates
         let notes = predicting ? [] : view.notes ?? []
+        let meanings = predicting ? nil : view.meanings
         let clause = predicting ? 0 : view.selectedClause
         let previous = panel.state(for: owner)
         // 中身が変わった・出していないときだけ、入力欄に行の位置を聞いて置き直す
-        let place = OwnCandidateList.needsPlacement(previous, predicting: predicting, candidates: candidates, notes: notes, clause: clause)
+        let place = OwnCandidateList.needsPlacement(previous, predicting: predicting, candidates: candidates, notes: notes, meanings: meanings, clause: clause)
         if place || predicting { meaningKey = nil }
         candidateList = candidates
-        let next = OwnCandidateList.next(previous, predicting: predicting, candidates: candidates, notes: notes, clause: clause,
+        let next = OwnCandidateList.next(previous, predicting: predicting, candidates: candidates, notes: notes, meanings: meanings, clause: clause,
                                          selected: predicting ? view.selectedPrediction : view.selectedIndex)
         panel.present(next, place: place, line: place ? lineRect(client: client()) : nil)
         shownIndex = max(next.selected, 0)

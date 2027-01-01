@@ -182,10 +182,13 @@ struct CompositionView: Decodable {
     let hint: String
     let candidates: [String]
     let clauses: [String]
-    /// 選んでいる候補の意味 (無ければ nil)。候補の横のパネルに出す。
+    /// 選んでいる候補の意味 (無ければ nil)。macOS の候補ウィンドウの横のパネルに出す。
     let meaning: String?
     /// 候補ごとの注釈 (英訳・全角・半角。candidates と同じ順、注釈が無い候補は nil。キーごと省略されることもある)。
     let notes: [String?]?
+    /// 候補ごとの意味 (candidates と同じ順、意味が無い候補は nil。要件 190)。設定「候補の意味を表示」が OFF ならキーごと無い (nil)。
+    /// 自前の一覧 (OwnCandidatePanel) は、これが nil かで、行の中の意味と下の帯を出すかを決める。
+    let meanings: [String?]?
     /// 予測変換の候補と、Tab で入って選んでいる位置 (入っていなければ -1)。
     let predictions: [String]
     let selectedPrediction: Int
