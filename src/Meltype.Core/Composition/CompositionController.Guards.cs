@@ -141,7 +141,7 @@ public sealed partial class CompositionController
     /// 単位・英単語・登録した語のすぐ後ろの助詞 (5kg|だけ) の答え (要件 144)。parts (今の答え) のままでよければ null。
     /// 変換エンジンは前に語があることを知らず、単独の語 (竹) と答える。読みの頭に英字を 1 文字付けて頼み直すと、語の後ろの助詞と読む。
     /// 頼み直した答えは、決めた助詞で始まるときだけ使う (いつも使うと、早く起きる → は約起きる のように、関係のない文が崩れる)。決まりは <see cref="TypedWordFollower"/>。
-    /// Zenzai が ON のときは、変換エンジンが前の文字を見て答えるので、助詞は直さない。版・用・付き など (<see cref="ConvertSuffixAfterWord"/>) だけを見る。
+    /// Zenzai が ON のときは、変換エンジンが前の文字を見て答えるので、助詞は直さない。版・用・付き など (<see cref="ConvertSuffixAfterWord"/>) と、ようで・ようも (<see cref="SuffixAfterWord.IsUseAfterLetters"/>) だけを見る。
     /// </summary>
     /// <param name="typedBefore">変換する読みのすぐ前の文字。</param>
     /// <param name="context">parts を頼んだときの文脈。Zenzai が ON のときだけ使う。</param>
@@ -154,6 +154,11 @@ public sealed partial class CompositionController
         // 答えは、見える形で比べる: 助詞だけの文節 (間で) は、後の決まり (Particles) で かな (まで) になる
         static string Shown(IEnumerable<ConversionClause> clauses) => string.Concat(clauses.Select(c => Particles.Contains(c.Reading) ? c.Reading : c.Text));
         var shown = Shown(parts);
+        if (_options.WideConversionContext() && _registeredBefore is null && char.IsAsciiLetter(typedBefore[^1]) && SuffixAfterWord.IsUseAfterLetters(shown)
+            && parts[0] is { } first && first.Reading.StartsWith("よう", StringComparison.Ordinal) && first.Text.StartsWith("よう", StringComparison.Ordinal))
+        {
+            return [new ConversionClause(first.Reading, "用" + first.Text["よう".Length..]), .. parts.Skip(1)];
+        }
         if (_options.WideConversionContext()) return ConvertSuffixAfterWord(kana, shown, typedBefore, context, zenzai: true);
         if (TypedWordFollower.Find(kana, shown, before) is not { } found) return ConvertSuffixAfterWord(kana, shown, typedBefore, null, zenzai: false);
         if (found.IsAnswer(shown))

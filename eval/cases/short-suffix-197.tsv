@@ -1,0 +1,20 @@
+# 要件 197: 英単語のすぐ後ろの 用・版・付き・側・中 を、短いときも Enter で漢字にする (docs/requirements/197-short-suffix-after-english.md)。
+# 1 行 = 打鍵<Tab>期待<Tab>比べ方<Tab>出典。Core のテスト用キーボードで打って Enter した結果を測る。実機の記録ではない。
+# テスト用の偽の変換エンジンは 用で・版を を答えないので、直す形はここに書けない (ShortSuffix197Tests で守る)。ここは、変えない形の守り。
+# カテゴリ: 変えない
+iphoneyouni	iphoneように	full	要件 197
+iphoneyouto	iphoneようと	full	要件 197
+iphonesannno	iphoneさんの	full	要件 197
+iphonetatiha	iphoneたちは	full	要件 197
+PDFtekiwo	PDFてきを	full	要件 197
+iphonetennha	iphoneてんは	full	要件 197
+youde	ようで	full	要件 197
+bannno	ばんの	full	要件 197
+tukini	つきに	full	要件 197
+tyuu	ちゅう	full	要件 197
+iphonedake	iphoneだけ	full	要件 197
+iphoneyoudesu	iphoneようです	full	要件 197
+iphonebanngumi	iphoneばんぐみ	full	要件 197
+iphoneyousuha	iphoneようすは	full	要件 197
+iphonetukiau	iphoneつきあう	full	要件 197
+githubtukau	githubつかう	full	要件 197
