@@ -340,7 +340,8 @@ cd .. && python3 tools/check-mac-aot-settings.py
   log stream --predicate 'process == "Meltype"' --level debug
   ```
 
-- 止まってしまった: `pkill -x Meltype` (次にキーを打つと macOS が起動し直します)
+- 止まってしまった: `pkill -x Meltype` (次にキーを打つと macOS が起動し直します)。
+  止めた直後は、最初の 1 文字が英字のまま入ることがあります。いちど別のアプリに切り替えて戻ってから打つと、起きにくくなります
 - 「設定・辞書…」で何も開かない・「見つかりません」と出る: `~/Library/Input Methods/Meltype.app/Contents/Helpers/MeltypeDictionary.app` があるか確かめ、無ければ入れ直す。
   「本体の版が合いません」と出るときは、Meltype.app の中身が古い版と混ざっているので入れ直す
 - 画面で「ほかの画面 (またはプロセス) が … を保存中」と出る: IME などが同じファイルを書いている途中 (3 秒待っても終わらなかった)。少し待ってからやり直す (変更はしていない)
