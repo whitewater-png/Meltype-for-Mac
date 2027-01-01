@@ -174,9 +174,24 @@ final class MeltypeConverter {
             remember(cached, for: hiragana)
             return cached
         }
-        let filtered = rawMainResults(for: hiragana, context: context, rightContext: rightContext)
+        var filtered = rawMainResults(for: hiragana, context: context, rightContext: rightContext)
+        if leftContext != nil, !zenzaiActive { filtered = Self.preferringKatakana(filtered) }
         store(filtered, key: key)
         return filtered
+    }
+
+    /// 軽いモデル (要件 201) は、ふつうの外来語を小文字の英字で答えることがある (のーとにかく → noteに書く)。第一候補の 4 文字以上の小文字だけの語をカタカナにし、
+    /// 英字のほうは 2 番目に残す。km・pdf のような短い単位・略語と、大文字の入る名前 (GitHub) はそのまま。
+    static func preferringKatakana(_ results: [Candidate]) -> [Candidate] {
+        guard let first = results.first else { return results }
+        var changed = first
+        for (index, element) in first.data.enumerated() where element.word.count >= 4 && element.word.allSatisfy({ ("a"..."z").contains($0) }) {
+            changed.data[index].word = element.ruby
+        }
+        changed.text = changed.data.map(\.word).joined()
+        guard changed.data != first.data, first.data.map(\.word).joined() == first.text else { return results }
+        let same = results.first { $0.text == changed.text }
+        return [same ?? changed] + results.filter { $0.text != changed.text }
     }
 
     private func store(_ results: [Candidate], key: String) {

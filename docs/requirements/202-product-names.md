@@ -33,5 +33,5 @@ scope: dictionary
 - [x] 独立した査読で、止める・直すの指摘が 0
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
-- [ ] TextEdit: `puremiapurodedougawotsukuru` → Premiere Proで動画を作る
-- [ ] TextEdit: `puremiapuroguramunisannkasuru` → プレミアプログラムに参加する
+- [x] (2027-01-01) TextEdit: `puremiapurodedougawotsukuru` → Premiere Proで動画を作る
+- [x] (2027-01-01) TextEdit: `puremiapuroguramunisannkasuru` → プレミアプログラムに参加する
