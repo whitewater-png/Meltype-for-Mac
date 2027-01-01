@@ -10,7 +10,8 @@
 #   - Meltype.app の署名が壊れていないか確かめる (壊れていたら何も入れずに中止)
 #   - ~/Library/Input Methods/Meltype.app に入れる (cp / 入れ直しのときは、今のものを一時の場所に退避してから rsync --delete で中身だけ入れ替え、署名の検査に失敗したら退避から戻す)
 #   - 入れ直しのとき、動いている Meltype と、開いている辞書の管理画面「Meltype 辞書」を止める
-#     (killall Meltype、pkill -f …/Meltype.app/Contents/Helpers/MeltypeDictionary.app/。辞書の変更はその都度保存済み)
+#     (killall Meltype、pkill -f …/Meltype.app/Contents/Helpers/MeltypeDictionary.app/。辞書の変更はその都度保存済み。
+#     Meltype が終わるのを待ってから (6 秒ほどまで) 管理画面を閉じる)
 #   - 隔離属性 (com.apple.quarantine) を外す (確認してから。下を読むこと)
 #   - 入力ソースとして登録し (Meltype --register)、入力メニューと IME の起動役を起動し直す (killall imklaunchagent TextInputMenuAgent)
 #   - 登録できなかったときだけ、入力ソースの一覧に書き込む (defaults write com.apple.HIToolbox AppleEnabledInputSources)
@@ -95,6 +96,20 @@ is_registered() {
     "$TARGET/Meltype.app/Contents/MacOS/Meltype" --register-check
 }
 
+# 前の IME が終わるのを待つ (最大 5 秒)。そのあと 1 秒おいて、IME の起動役 (imklaunchagent) が終了に気づく時間を取る。
+# IME と辞書の管理画面を同時に止めると、管理画面の後ろにいたアプリが前に出て、すぐ IME の起動を頼む。起動役が終了に気づく前だと
+# その頼みが捨てられ、打っても何も出ない状態が続くとみている (推定。2027-01-01 の実機確認で手で止めたときに 1 回、約 1 分半。要件 198)。
+wait_for_exit() {
+    local pid waited=0
+    for pid in "$@"; do
+        while kill -0 "$pid" 2>/dev/null && [[ $waited -lt 50 ]]; do
+            sleep 0.1
+            waited=$((waited + 1))
+        done
+    done
+    [[ $# -eq 0 ]] || sleep 1
+}
+
 TARGET="$HOME/Library/Input Methods"
 mkdir -p "$TARGET"
 if [[ -d "$TARGET/Meltype.app" ]]; then
@@ -133,7 +148,12 @@ if [[ -d "$TARGET/Meltype.app" ]]; then
     # (古い版が動き続ける。1.1.3 以降では、入れ替えたあとも「新しい版があります」が出る)。ターミナルから手で実行したときは問題にならないので、
     # 手で試しただけでは気づけない。確かめ方: python3 tools/check-install-stop-ime.py
     # (build.sh・uninstall.sh・pkg の postinstall の pkill は、IME から起動されない前提で、そのままにしてある)
+    # (pgrep の -a も同じ理由: 祖先の IME も数える。止める前に番号を控え、新しく起動した IME は待たない)
+    old_ime="$(pgrep -a -U "$(id -u)" -x Meltype 2>/dev/null || true)"
     killall Meltype 2>/dev/null || true
+    # 前の IME が終わってから、次の管理画面を閉じる (同時に止めると、IME が起動し直さないことがある。wait_for_exit)
+    # shellcheck disable=SC2086  # 番号の並びを、1 つずつの引数に分ける
+    wait_for_exit $old_ime
     # 開いていた辞書の管理画面も閉じる (古い版のまま残さない。変更はその都度保存済み)。
     # 実行ファイル名が 16 文字を超え pkill -x では合わないので、入れ替えた Meltype.app の中のパスで探す。
     pkill -f "$TARGET/Meltype.app/Contents/Helpers/MeltypeDictionary.app/" 2>/dev/null || true
