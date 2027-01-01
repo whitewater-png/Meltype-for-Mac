@@ -30,21 +30,36 @@ final class SuggestionHint {
     private lazy var label: NSTextField = {
         let label = NSTextField(labelWithString: "")
         label.font = .systemFont(ofSize: 12)
-        label.textColor = .labelColor
+        label.textColor = PanelPalette.labelColor(\.text)
         return label
     }()
     private lazy var background: NSVisualEffectView = {
         let background = NSVisualEffectView()
         background.material = .popover
         background.state = .active
-        background.wantsLayer = true
-        background.layer?.cornerRadius = 6
+        // ほかの窓と同じ maskImage で丸める (要件 190)。層の cornerRadius だけでは、すりガラスと窓の影の角が丸くならない見込み。
+        background.maskImage = GridCandidatePanel.roundedMask(radius: PanelLook.ice.tipRadius)
+        backdrop.autoresizingMask = [.width, .height]
+        backdrop.frame = background.bounds
+        background.addSubview(backdrop)
         background.addSubview(label)
         return background
     }()
+    /// 氷の幕と窓のふち (要件 190)。
+    private let backdrop = GridBackdropView()
 
-    private init(above: Bool = false) {
+    init(above: Bool = false) {
         self.above = above
+    }
+
+    /// 文と幕を入れて、窓の大きさにした中身を返す (窓には触らない。`Meltype --self-test` でも使う)。
+    func prepare(_ text: String) -> NSView {
+        label.stringValue = text
+        label.sizeToFit()
+        label.frame.origin = NSPoint(x: 10, y: 5)
+        background.frame = NSRect(x: 0, y: 0, width: label.frame.width + 20, height: label.frame.height + 10)
+        backdrop.apply(.ice, radius: PanelLook.ice.tipRadius)
+        return background
     }
 
     /// duration 秒後に消す。nil なら hide() まで出し続ける。
@@ -73,18 +88,14 @@ final class SuggestionHint {
             return
         }
 
-        label.stringValue = text
-        label.sizeToFit()
-        let size = NSSize(width: label.frame.width + 20, height: label.frame.height + 10)
-        label.frame.origin = NSPoint(x: 10, y: 5)
+        let content = prepare(text)
+        let size = content.frame.size
         // 行の上に出すとき、画面の上端からはみ出すなら行の下に回す。
         if above, rect != .zero,
            let screen = NSScreen.screens.first(where: { $0.frame.contains(NSPoint(x: rect.midX, y: rect.midY)) }) ?? NSScreen.main,
            origin.y + size.height > screen.visibleFrame.maxY {
             origin.y = rect.minY - size.height - 4
         }
-
-        background.frame = NSRect(origin: .zero, size: size)
 
         let panel = self.panel ?? NSPanel(contentRect: NSRect(origin: origin, size: size),
                                           styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -94,10 +105,11 @@ final class SuggestionHint {
         panel.level = .popUpMenu
         panel.ignoresMouseEvents = true
         panel.collectionBehavior = [.canJoinAllSpaces, .transient, .ignoresCycle]
-        if panel.contentView !== background { panel.contentView = background }
+        if panel.contentView !== content { panel.contentView = content }
         let base = NSRect(origin: origin, size: size)
         baseFrame = base
         panel.setFrame(avoided(base), display: true)
+        panel.invalidateShadow()
         fader.show(panel)
         self.panel = panel
         shownText = text

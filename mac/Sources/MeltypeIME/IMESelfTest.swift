@@ -25,10 +25,10 @@ import Carbon.HIToolbox
 ///  13. 縦の候補一覧の見えている先頭 (CandidateListTop): 範囲の中の移動・下へ出る・上へ出る・1 つずつ動かしたときと同じ (要件 119)
 ///  14. 格子の置き場所 (GridPlacement): 縦の一覧と同じ側の、入力の行のすぐ隣・行を覆わない・画面からはみ出さない・行の位置が分からないとき (要件 131)
 ///  15. Zenzai の遅さの休み (ZenzaiOverloadGuard): 休むまでの回数・休む長さの段と上限・落ち着いたら最初に戻る (要件 164)
-///  16. 入力メニューの状態の行 (InputMenuStatus)・登録できたときの知らせ (QuickAddWord) (要件 164)
+///  16. 入力メニューの状態の行 (InputMenuStatus)・登録できたときの知らせ (QuickAddWord) (要件 164)・いつも出す項目のまとまり (InputMenuItem。要件 190)
 ///  17. 自前の候補一覧 (OwnCandidateList・OwnCandidatePanel): 切り替え・どの窓を出すか・見える 1 行目と番号・置き直し・置き場所・キーを取らない (要件 173)・行の中の意味と下の帯の大きさ (要件 190)
 ///  18. Zenzai の速さの確認 (ZenzaiTrial): 遅い文をいくつまで許すか・最初の読み込みを数えない (要件 195)
-///  19. 氷の見た目 (PanelLook・PanelPalette・OwnCandidateList.positionMark): 今までの値が変わらない・字とふちの読みやすさ・アクセントカラー・角の丸み・続きの印・同じ窓の使い回し・意味の帯 (要件 190。
+///  19. 氷の見た目 (PanelLook・PanelPalette・OwnCandidateList.positionMark): 今までの値が変わらない・字とふちの読みやすさ・アクセントカラー・角の丸み・続きの印・同じ窓の使い回し・意味の帯・登録提案と案内 (要件 190。
 ///      窓を描いて比べるので、macOS の全体の設定 AppleAccentColor だけは読む)
 enum IMESelfTest {
     /// すべて通れば true。出力は辞書の管理画面の self-test と同じ (群ごとの件数・FAIL の行・最後に合計)。
@@ -427,6 +427,15 @@ enum IMESelfTest {
             let hovered = p.hover.over(ground)
             need("マウスを乗せた行の字", p.text, hovered, PanelPalette.minimumTextContrast, gray)
             need("マウスを乗せた行の面", hovered, ground, 1.1, gray)
+            need("押せる字", p.action, ground, PanelPalette.minimumTextContrast, gray)
+            need("エラーの字", p.error, ground, PanelPalette.minimumTextContrast, gray)
+            for kind in PanelButtonKind.allCases {
+                for pressed in [false, true] {
+                    let button = p.button(kind, pressed: pressed)
+                    need("ボタンの字 (\(kind)・押している \(pressed))", button.text, button.face.over(ground), PanelPalette.minimumTextContrast, gray)
+                }
+                need("押している間の面 (\(kind))", p.button(kind, pressed: true).face.over(ground), p.button(kind, pressed: false).face.over(ground), 1.2, gray)
+            }
         }
         for face in [p.selectionTop, p.selectionBottom] {
             need("選択行の字", p.selectedText, face, PanelPalette.minimumTextContrast)
@@ -490,6 +499,8 @@ enum IMESelfTest {
                     check(unreadable(plain).isEmpty, "氷の色が読める (\(name)): \(unreadable(plain))")
                     check((plain.veil.alpha == 1) == (increaseContrast || reduceTransparency), "幕が不透明になるのは、コントラストを上げるか透明度を下げるとき (\(name))")
                     check(plain.ringWidth == (increaseContrast ? 2 : 1), "選択のふちの太さ (\(name))")
+                    check(plain.action == PanelPalette.ice(dark: dark, increaseContrast: false, reduceTransparency: false, accent: nil).action && plain.action != plain.text,
+                          "押せる字の色は、コントラストを上げても、ほかの字と見分けられる (\(name))")
                     for (colorName, color) in systemColors {
                         guard let accent = appearance.flatMap({ PanelColor(color, appearance: $0) }) else {
                             check(false, "\(colorName) を読めない (\(name))")
@@ -497,7 +508,9 @@ enum IMESelfTest {
                         }
                         let chosen = palette(accent)
                         check(unreadable(chosen).isEmpty, "アクセントカラー \(colorName) でも読める (\(name)): \(unreadable(chosen))")
-                        check(chosen.text == plain.text && chosen.veil == plain.veil && chosen.number == plain.number && chosen.note == plain.note, "アクセントカラーで変わるのは、選択の面とふちだけ (\(colorName)・\(name))")
+                        check(chosen.text == plain.text && chosen.veil == plain.veil && chosen.number == plain.number && chosen.note == plain.note
+                              && chosen.action == plain.action && chosen.error == plain.error
+                              && PanelButtonKind.allCases.allSatisfy { chosen.button($0, pressed: false) == plain.button($0, pressed: false) }, "アクセントカラーで変わるのは、選択の面とふちだけ (\(colorName)・\(name))")
                     }
                     var failed = 0
                     for value in 0..<343 {
@@ -702,6 +715,38 @@ enum IMESelfTest {
                   "設定を切り替えて同じ窓を使い回しても、前の帯も意味も残らない (\(name))")
             check(png(list([place(bridge), click(1, in: side), move(side)])) == png(list([place(side)])),
                   "行をクリックすると、選択の面と帯の意味がその候補に移る (\(name))")
+
+            // 登録提案・「もしかして」・登録のヒント (要件 190 第 3 段)
+            let proposals = [("めるたいぷ", "Meltype"), ("きごうとう", "記号等"), ("ぎっと", "Git")].map { SuggestionItem(reading: $0.0, word: $0.1) }
+            /// ビューを、画面に出さない窓に入れて描く。
+            func drawn(_ content: NSView) -> NSBitmapImageRep? {
+                let window = NSPanel(contentRect: content.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.appearance = appearance
+                let size = content.frame.size
+                window.contentView = content
+                return draw(content, size)
+            }
+            /// 枠 (左下が原点) の左端から 4pt 内側の、上下の真ん中の色。ボタンなら、字の無い所の面の色。
+            func face(_ image: NSBitmapImageRep?, _ rect: NSRect, in content: NSView) -> PanelColor? {
+                guard let image else { return nil }
+                let scale = CGFloat(image.pixelsWide) / content.frame.width
+                return pixel(image, x: Int((rect.minX + 4) * scale), y: Int((content.frame.height - rect.midY) * scale))
+            }
+            let suggestion = SuggestionPanel()
+            let content = suggestion.prepare(items: proposals, error: "ユーザー辞書に保存できませんでした")
+            let image = drawn(content)
+            let acceptFaces = suggestion.rowButtons.map { face(image, $0[0].convert($0[0].bounds, to: content), in: content) }
+            check(near(acceptFaces.first ?? nil, from: palette.strongFace, to: palette.strongFace), "いちばん上の「登録」は強いボタンの面 (\(name)): \(acceptFaces)")
+            check(acceptFaces.count == 3 && acceptFaces.dropFirst().allSatisfy { $0 != nil && !near($0, from: palette.strongFace, to: palette.strongFace) }, "ほかの行の「登録」は、強いボタンの面ではない (\(name)): \(acceptFaces)")
+            let guide = SuggestionHint(above: true).prepare("もしかして: ブレスレット　<Tab>で修正")
+            check((guide as? NSVisualEffectView)?.maskImage?.capInsets.left == 8 && (content as? NSVisualEffectView)?.maskImage?.capInsets.left == 12, "案内と登録提案の角は maskImage で丸める")
+            // 幕の青み (青 − 赤)。すりガラスだけなら灰色で 0、幕があれば、うしろがどの灰色でもライト 0.034・ダーク 0.072
+            for (part, color) in [("案内", face(drawn(guide), guide.bounds, in: guide)), ("登録提案", face(image, content.bounds, in: content))] {
+                check(color.map { $0.blue - $0.red > 0.02 } ?? false, "\(part)は氷の幕の上に出る (\(name)): \(String(describing: color))")
+            }
+            let lines = content.subviews.flatMap(\.subviews).flatMap(\.subviews).compactMap { $0 as? NSBox }
+            check(lines.count == 3 && lines.allSatisfy { $0.titlePosition == .noTitle }, "行の区切り線に、箱の題を出さない")
         }
 
         // 一覧の大きさ: 候補 2〜60 件・設定の ON と OFF・意味の有無と長さと改行・注釈・色見本を混ぜ、選択・ホイール・後から届いた意味で変わらない
@@ -898,6 +943,26 @@ enum IMESelfTest {
             let lines = S.lines(zenzai: state, learningPaused: false, megabytes: 74)
             check(lines.map(\.action) == [.fetchModel] && lines[0].title.contains("約 74 MB"), "選ぶと取得する行に、大きさを出す")
         }
+        // いつも出す項目 (要件 190 第 3 段): 前の並びと同じ 10 項目が、同じ働きで 1 回ずつ。消去はいちばん下
+        let before: [(title: String, action: String)] = [
+            ("設定・辞書…", "openDictionaryManager:"), ("選択中の文字をユーザー辞書に登録…", "registerWord:"), ("絵文字と記号…", "openCharacterPalette:"),
+            ("学習を一時停止", "toggleLearningPause:"), ("辞書の登録提案の履歴を消去…", "clearSuggestions:"), ("学習データをすべて消去…", "clearLearningData:"),
+            ("更新を確認する", "toggleUpdateCheck:"), ("今すぐ更新を確認する", "checkUpdateNow:"), ("補助アプリとの連携", "toggleCompanion:"), ("不具合の報告・提案…", "openReport:"),
+        ]
+        let groups = InputMenuItem.groups(supportsLearningPause: true), items = groups.flatMap { $0 }
+        check(groups.map { $0.map(\.title) } == [
+            ["設定・辞書…", "選択中の文字をユーザー辞書に登録…", "絵文字と記号…"],
+            ["学習を一時停止", "補助アプリとの連携"],
+            ["更新を確認する", "今すぐ更新を確認する", "不具合の報告・提案…"],
+            ["辞書の登録提案の履歴を消去…", "学習データをすべて消去…"],
+        ], "メニューは、使うもの・切り替え・更新と報告・消去の 4 つのまとまり")
+        check(items.count == before.count && Set(items) == Set(InputMenuItem.allCases), "前と同じ 10 項目が 1 回ずつ")
+        for (title, action) in before {
+            let item = items.first { $0.title == title }
+            check(item.map { NSStringFromSelector(MeltypeInputController.menuAction($0)) } == action, "「\(title)」の働きは前と同じ")
+        }
+        check(items.allSatisfy { MeltypeInputController.instancesRespond(to: MeltypeInputController.menuAction($0)) }, "どの項目も、選ぶと働く")
+        check(InputMenuItem.groups(supportsLearningPause: false).flatMap { $0 } == items.filter { $0 != .pauseLearning }, "学習の一時停止が使えないときは、その項目だけが消える")
         let all: [S.Zenzai] = [.off, .preparing, .ready, .slow, .loadFailed, .needsModel, .previousModel]
         let titles = all.flatMap { S.lines(zenzai: $0, learningPaused: false) }.map(\.title)
         check(Set(titles).count == all.count - 1 && titles.allSatisfy { !$0.isEmpty }, "状態ごとに違う文を出す")
@@ -1474,6 +1539,28 @@ enum IMESelfTest {
         let failed = P.announcement(word: "Git", accepted: true, error: "保存できません", remaining: 3)
         check(failed.contains("登録できませんでした") && failed.contains("保存できません") && !failed.contains("登録しました"), "失敗したらエラーの文を伝える")
         check(P.announcement(word: "Git", accepted: true, error: "", remaining: 1).contains("登録しました"), "空のエラーは失敗にしない")
+        // 強いボタンは、いちばん上の行の「登録」だけ。処理して畳んでいる途中も 1 つ以下 (要件 190 第 3 段)
+        for removed in [[0], [1], [2], [0, 1], []] {
+            for added in [[], [d]] where !(removed.isEmpty && !added.isEmpty) {
+                let panel = P()
+                _ = panel.prepare(items: [a, b, c])
+                let name = "抜く\(removed) 足す\(added.count)"
+                let old = panel.rowButtons
+                check(panel.strongButtons.count == 1 && panel.strongButtons.first === old[0][0], "始めは先頭の「登録」だけが強い (\(name))")
+                panel.changeRows(removed: removed, added: added, hadError: false)
+                let now = panel.rowButtons
+                check(panel.strongButtons.count == 1 && panel.strongButtons.first === now[0][0], "畳み始めたら、新しい先頭の「登録」だけが強い (\(name))")
+                check(removed.allSatisfy { !old[$0][0].isEnabled && !old[$0][1].isEnabled } && now.allSatisfy { $0[0].isEnabled && $0[1].isEnabled }, "抜いた行のボタンだけ押せなくなる (\(name))")
+                let loop = now.flatMap { $0 }
+                check(zip(loop, loop.dropFirst()).allSatisfy { $0.nextKeyView === $1 } && loop.last?.nextKeyView?.nextKeyView === loop.first, "キーボードで移る順番は、各行の「登録」→「登録しない」→「閉じる」→ 先頭 (\(name))")
+                var left = [a, b, c]
+                for index in removed.reversed() { left.remove(at: index) }
+                let labels = loop.map { $0.accessibilityLabel() ?? "" }
+                let expected = (left + added).flatMap { ["「\($0.word)」を登録", "「\($0.word)」を登録しない"] }
+                check(labels == expected, "読み上げの名前は今までと同じ (\(name)): \(labels)")
+                check(now.allSatisfy { $0.map(\.title) == ["登録", "登録しない"] && $0.allSatisfy { $0.target === panel && $0.action != nil } }, "ボタンの字と、押した先 (\(name))")
+            }
+        }
         let long = String(repeating: "あ", count: 25)
         check(P.announcement(word: long, accepted: true, error: nil, remaining: 1).contains(String(repeating: "あ", count: 20) + "…」"), "長い語は表示と同じく省略して読む")
     }

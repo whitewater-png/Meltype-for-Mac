@@ -6,6 +6,7 @@ import AppKit
 /// 自前のパネル (候補の一覧・格子・全文) の見た目 (要件 190)。色と形の値は、このファイルだけに置く。
 /// classic: 今までの見た目。隠し設定 (MeltypeOwnCandidateList) が OFF のときの格子・全文は、いつもこちら。
 /// ice: アイコンの氷の色。隠し設定が ON のとき。どちらで描くかは、InputController が出すたびに決めて渡す (窓の側では設定を読まない)。
+/// 登録提案・「もしかして」・登録のヒントは、隠し設定に関わらず、いつも ice。
 /// 見た目だけで、キーの処理・確定・学習には関わらない。
 enum PanelLook: Equatable {
     case classic, ice
@@ -104,6 +105,12 @@ struct PanelPalette: Equatable {
     /// 窓のふち。
     var edge: PanelColor
     var edgeWidth: Double
+    /// 押せる字 (登録提案の 2 行目からの「登録」)。
+    var action: PanelColor
+    /// 強いボタン (登録提案のいちばん上の「登録」)。
+    var strongFace: PanelColor
+    var strongText: PanelColor
+    var error: PanelColor
 
     /// 字と地の差・ふちと地の差の下限 (Apple の目安は、17pt までの字で 4.5)。
     static let minimumTextContrast = 4.5
@@ -125,7 +132,11 @@ struct PanelPalette: Equatable {
             selectedText: PanelColor(dark ? 0xFFFFFF : 0x062A3E),
             selectedNumber: PanelColor(dark ? 0xD3EEFB : 0x1F5672),
             edge: dark ? PanelColor(0x93D4F3, alpha: 0.24) : PanelColor(0x186086, alpha: 0.20),
-            edgeWidth: 0.5)
+            edgeWidth: 0.5,
+            action: PanelColor(dark ? 0x7CC8EC : 0x165C84),
+            strongFace: PanelColor(0x1E7099),
+            strongText: PanelColor(0xFFFFFF),
+            error: PanelColor(dark ? 0xFFB4AB : 0xA8231B))
         if reduceTransparency || increaseContrast { palette.veil.alpha = 1 }
         if increaseContrast {
             palette.number = palette.text
@@ -142,6 +153,14 @@ struct PanelPalette: Equatable {
 
     /// うしろの明るさ (0 = 真っ黒 〜 1 = 真っ白) に幕を重ねた地。
     func ground(behind gray: Double) -> PanelColor { veil.over(PanelColor(red: gray, green: gray, blue: gray)) }
+
+    /// 登録提案のボタンの面と字 (要件 190 第 3 段)。面は幕の上に重ねる。強いボタンの色は、アクセントカラーでは変わらない。
+    /// 強くないボタンの面は、押せる字との差が 4.5 を割らない薄さにする。押している間は、面を見て分かるまで濃くし、字を読みやすい色にする。
+    func button(_ kind: PanelButtonKind, pressed: Bool) -> (face: PanelColor, text: PanelColor) {
+        if kind == .strong { return (pressed ? strongFace.mixed(with: PanelColor(0x000000), 0.15) : strongFace, strongText) }
+        let face = PanelColor(red: text.red, green: text.green, blue: text.blue, alpha: pressed ? max(0.16, hover.alpha) : 0.05)
+        return (face, kind == .action && !pressed ? action : text)
+    }
 
     /// 選択の面とふちだけを、利用者が選んだ色から作る。面は字が読めるまで幕の色に寄せ、ふちは地から見分けられるまで字の色に寄せる。
     private mutating func use(accent: PanelColor) {
@@ -225,6 +244,9 @@ struct PanelPalette: Equatable {
         NSColor(name: nil) { pick(current($0)).nsColor }
     }
 }
+
+/// 登録提案のボタンの強さ。strong: いちばん上の行の「登録」(1 つだけ)。action: ほかの行の「登録」。plain: 「登録しない」と「閉じる」。
+enum PanelButtonKind: CaseIterable { case strong, action, plain }
 
 /// 候補の行・マスを描く色の組。classic は今までの色のまま。
 struct PanelPaint {
