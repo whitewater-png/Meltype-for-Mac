@@ -408,7 +408,7 @@ enum IMESelfTest {
         check(panel.shownFrame(for: ObjectIdentifier(panel)) == nil, "出していない一覧の枠は無い")
     }
 
-    // ---- 18. 氷の見た目 (要件 190) ----
+    // ---- 19. 氷の見た目 (要件 190) ----
 
     /// 1 つの色の組で、字・ふち・マウスを乗せた行の読みやすさを、うしろの明るさ 0〜1 で確かめる。足りない所の説明を返す。
     private static func unreadable(_ p: PanelPalette) -> [String] {
