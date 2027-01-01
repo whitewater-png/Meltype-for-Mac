@@ -496,6 +496,14 @@ public sealed partial class CompositionText
     private static string MoraWithHa(string consonant) => consonant switch { "s" => "しゃ", "c" => "ちゃ", _ => "うぁ" };
 
     /// <summary>
+    /// english-before-ha.txt の語の しゃ・ちゃ に続くかなが、かなのまま読む日本語の続きか (要件 199)。
+    /// ちゃ: 蒸しちゃう・蒸しちゃえ・蒸しちゃおう・蒸しちゃいけない・蒸しちゃならない。しゃ: して|しゃぶる・それ|しゃれてる と、きっしゃ|が・きっしゃ|を (「は + 助詞」という続きは無い)。
+    /// </summary>
+    private static bool ContinuesJapaneseAfterListed(string consonant, string next) => consonant == "c"
+        ? next is ['う' or 'え', ..] or "お" || new[] { "おう", "おっ", "いけな", "いけま", "いかん", "いかな", "ならな", "なりま" }.Any(j => next.StartsWith(j, StringComparison.Ordinal))
+        : next is ['ぶ' or 'を', ..] or "が" or "に" or "の" or "と" or "で" or "も" or "から" or "まで" or "です" or "ですか" or "ですね" or "でした" or "だった" || next.StartsWith("れて", StringComparison.Ordinal) || next.StartsWith("れた", StringComparison.Ordinal);
+
+    /// <summary>
     /// 英字の並び [start, end) + 子音 + ha + 続き (after から) が、英単語 + は か。
     /// ローマ字として読めない英単語 (users) は、続きが英単語でなければ は とみる。読める英単語 (files・modes) は、日本語として読めるなら日本語にする。
     /// </summary>
@@ -545,8 +553,10 @@ public sealed partial class CompositionText
         if (!phrase && StartsWithReading(tail)) return false;
         var typed = consonant + "ha" + Letters(after, _units.Count);
         if (!phrase && next.Length > 0 && _detector.IsCommonJapanese?.Invoke(typed) == true) return false;
+        // 入力の先頭の onions|は・music|は は、前が日本語やカタカナ語の読みでも割る (要件 199)。むしちゃう・むしちゃえ・むしちゃおう (蒸しちゃう) と、して|しゃぶる・ぱん|しゃぶる は除く
+        var listed = word == 0 && _detector.IsEnglishBeforeHaWord(Letters(word, end) + consonant) && !ContinuesJapaneseAfterListed(consonant, next);
         // 英単語の頭か、それより前から始まる日本語 (じ|てんしゃ の tens、じぶん|しゃ の buns、ながめて|しゃ の metes)
-        for (var k = start; k <= word; k++)
+        for (var k = start; k <= word && !listed; k++)
         {
             var stem = Kana(k, end);
             // うぁ で終わる日本語は無いので、w は語の頭 (うぃんど|うぁ) を見ない
@@ -2891,7 +2901,8 @@ public sealed partial class CompositionText
     {
         if (Segments(final: false) is not [{ IsEnglish: true } head, var after, ..] || after.IsEnglish || head.Raw.Length < 4 || first > head.Raw.Length ||
             !letters.StartsWith(head.Raw, StringComparison.Ordinal) || !_detector.IsBundledEnglishWord(head.Raw)) return false;
-        return StartsWithParticle(after.Kana, CaseParticles);
+        // です も同じ (fansです が、確定で ふぁんです に直されていた。要件 199)
+        return StartsWithParticle(after.Kana, CaseParticles) || after.Kana.StartsWith("です", StringComparison.Ordinal);
     }
 
     private static bool IsLetters(string raw) => raw.Length > 0 && raw.All(char.IsAsciiLetter);
