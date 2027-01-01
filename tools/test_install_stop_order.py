@@ -23,15 +23,18 @@ BLOCK = re.compile(r"^ *old_ime=.*?^ *pkill [^\n]*MeltypeDictionary\.app/[^\n]*\
 # 偽の止めるコマンド。IME: $DELAY 秒後に身代わりを終わらせる (空なら止まらない IME のつもり)。管理画面: 閉じた時刻を書く。
 FAKE_STOP = """#!/bin/bash
 if [[ "$*" == *MeltypeDictionary.app/* ]]; then
-    date +%s.%N > "$OUT"
+    touch "$OUT"
 elif [[ "$*" == *Meltype* && -n "$DELAY" ]]; then
     (sleep "$DELAY"; kill "$PID") >/dev/null 2>&1 &
 fi
 """
 FAKE_PGREP = """#!/bin/bash
+echo "$*" >> "$OUT.pgrep"
 [[ -n "$PID" ]] || exit 1
 echo "$PID"
 """
+
+LAST_PGREP = []   # 最後の run() で pgrep に渡った引数
 
 
 def run(script, alive=True, delay="0.5"):
@@ -64,8 +67,9 @@ def run(script, alive=True, delay="0.5"):
                 if ime.poll() is None:
                     ime.kill()
                 watcher.join()
-        with open(out, encoding="utf-8") as f:
-            closed = float(f.read())
+        closed = os.stat(out).st_mtime
+        with open(out + ".pgrep", encoding="utf-8") as f:
+            LAST_PGREP[:] = f.read().splitlines()
         return (None if not ime or still_running else closed - ended[0]), total, code
 
 
@@ -84,6 +88,14 @@ class InstallStopOrder(unittest.TestCase):
                 _, total, code = run(script, alive=False)
                 self.assertEqual(code, 0)
                 self.assertLess(total, 0.8)
+
+    def test_finds_the_right_ime(self):
+        """install.sh: 更新機能では IME が祖先なので -a が要る (無いと番号が取れず、待たない)。postinstall: root で動くので、ログイン中の人のものだけ。"""
+        user = str(os.getuid())
+        for script, expected in zip(SCRIPTS, ("-a -U %s -x Meltype" % user, "-U %s -x Meltype" % user, "-U 501 -x Meltype")):
+            with self.subTest(script):
+                run(script, alive=False)
+                self.assertEqual(LAST_PGREP, [expected])
 
     def test_gives_up_when_ime_does_not_exit(self):
         for script in SCRIPTS:

@@ -11,7 +11,7 @@
 #   - ~/Library/Input Methods/Meltype.app に入れる (cp / 入れ直しのときは、今のものを一時の場所に退避してから rsync --delete で中身だけ入れ替え、署名の検査に失敗したら退避から戻す)
 #   - 入れ直しのとき、動いている Meltype と、開いている辞書の管理画面「Meltype 辞書」を止める
 #     (killall Meltype、pkill -f …/Meltype.app/Contents/Helpers/MeltypeDictionary.app/。辞書の変更はその都度保存済み。
-#     Meltype が終わるのを待ってから (最大 6 秒) 管理画面を閉じる)
+#     Meltype が終わるのを待ってから (6 秒ほどまで) 管理画面を閉じる)
 #   - 隔離属性 (com.apple.quarantine) を外す (確認してから。下を読むこと)
 #   - 入力ソースとして登録し (Meltype --register)、入力メニューと IME の起動役を起動し直す (killall imklaunchagent TextInputMenuAgent)
 #   - 登録できなかったときだけ、入力ソースの一覧に書き込む (defaults write com.apple.HIToolbox AppleEnabledInputSources)
