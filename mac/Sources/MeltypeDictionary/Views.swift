@@ -163,7 +163,8 @@ enum UI {
             // 見出しより長い数字は、右へ伸ばす (切らない)
             text.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
             let title = (column.title as NSString).size(withAttributes: [.font: column.headerCell.font ?? .systemFont(ofSize: NSFont.smallSystemFontSize)])
-            edge = text.trailingAnchor.constraint(equalTo: cell.leadingAnchor, constant: title.width.rounded(.up) + 4)
+            let digits = ("000" as NSString).size(withAttributes: [.font: text.font ?? .systemFont(ofSize: NSFont.systemFontSize)])
+            edge = text.trailingAnchor.constraint(equalTo: cell.leadingAnchor, constant: max(title.width, digits.width).rounded(.up) + 4)
         } else {
             edge = text.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -2)
         }
@@ -218,13 +219,16 @@ enum UI {
         return label
     }
 
+    /// 中身の「できればこの幅」の強さ。窓の大きさ (windowSizeStayPut = 500) と、左の一覧の幅 (MainWindowController の holdingPriority) のどちらも動かさない。
+    static let fillPriority = NSLayoutConstraint.Priority(480)
+
     /// view を container の右端 (余白 trailing) まで広げる制約。幅に上限 (lessThanOrEqualToConstant) がある中身に使う。
     /// 「右端まで」は窓の大きさを保つ強さ (windowSizeStayPut) より弱くする: 強いと、上限のある中身に合わせて窓のほうが縮み、
     /// 画面を選んだだけで窓が狭くなって、ほかの画面に戻っても狭いままになる (判定を調べる・設定で起きていた)。
     /// はみ出さないこと (右端より内側) は必須のままにする。
     static func fillWidth(_ view: NSView, in container: NSView, trailing: CGFloat) -> [NSLayoutConstraint] {
         let fill = view.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -trailing)
-        fill.priority = NSLayoutConstraint.Priority(NSLayoutConstraint.Priority.windowSizeStayPut.rawValue - 1)
+        fill.priority = fillPriority
         return [fill, view.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor, constant: -trailing)]
     }
 
@@ -242,7 +246,7 @@ enum UI {
     static func countLabel() -> NSTextField {
         let label = UI.statusLabel()
         label.alignment = .right
-        label.setContentCompressionResistancePriority(.init(NSLayoutConstraint.Priority.windowSizeStayPut.rawValue - 1), for: .horizontal)
+        label.setContentCompressionResistancePriority(fillPriority, for: .horizontal)
         return label
     }
 
@@ -305,7 +309,7 @@ enum UI {
     /// 440pt の強さは、窓の大きさを保つ強さより弱く (窓を広げない)、文の横に縮みにくい強さ (250) より強くする (長い文を 1 行に伸ばさず折り返す)。
     static func center(_ view: NSView, over list: NSView) -> [NSLayoutConstraint] {
         let preferred = view.widthAnchor.constraint(equalToConstant: 440)
-        preferred.priority = NSLayoutConstraint.Priority(NSLayoutConstraint.Priority.windowSizeStayPut.rawValue - 1)
+        preferred.priority = fillPriority
         return [
             view.centerXAnchor.constraint(equalTo: list.centerXAnchor),
             view.centerYAnchor.constraint(equalTo: list.centerYAnchor),

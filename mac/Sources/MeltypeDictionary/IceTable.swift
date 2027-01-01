@@ -78,20 +78,31 @@ class IceRowView: NSTableRowView {
 
 /// 表の見出し。システムの見出しは、地と違う色の板になって浮いて見えるので、地の色で塗って字だけを描き、下に行と同じ細い線を引く。
 final class IceHeaderView: NSTableHeaderView {
+    /// 見出しの帯の混ぜ方で、塗った色が地と変わらないように。
+    override var allowsVibrancy: Bool { false }
+
     override func draw(_ dirtyRect: NSRect) {
         // 列を動かしている間は、システムの絵に任せる (動いている列を描くため)
         guard let tableView, draggedColumn < 0 else { return super.draw(dirtyRect) }
-        NSColor.windowBackgroundColor.setFill()
+        // 色は表と同じ見た目で読む (見出しの帯は、表と違う見た目になることがある)
+        tableView.effectiveAppearance.performAsCurrentDrawingAppearance { self.paint(tableView) }
+    }
+
+    private func paint(_ tableView: NSTableView) {
+        tableView.backgroundColor.setFill()
         bounds.fill()
         let sort = tableView.sortDescriptors.first
         for (index, column) in tableView.tableColumns.enumerated() where !column.isHidden {
             let frame = headerRect(ofColumn: index)
-            column.headerCell.drawInterior(withFrame: frame, in: self)
+            // drawInterior は字を枠の上に寄せて描くので、字の高さの枠を真ん中に置いて渡す
+            let font = column.headerCell.font ?? .systemFont(ofSize: NSFont.smallSystemFontSize)
+            let height = (column.title as NSString).size(withAttributes: [.font: font]).height.rounded(.up)
+            column.headerCell.drawInterior(withFrame: NSRect(x: frame.minX, y: (frame.midY - height / 2).rounded(), width: frame.width, height: height), in: self)
             if let sort, sort.key == column.sortDescriptorPrototype?.key {
                 column.headerCell.drawSortIndicator(withFrame: frame, in: self, ascending: sort.ascending, priority: 0)
             }
         }
-        PanelPalette.current(effectiveAppearance).edge.nsColor.setFill()
+        PanelPalette.current(tableView.effectiveAppearance).edge.nsColor.setFill()
         NSRect(x: bounds.minX, y: isFlipped ? bounds.maxY - 0.5 : bounds.minY, width: bounds.width, height: 0.5).fill(using: .sourceOver)
     }
 }

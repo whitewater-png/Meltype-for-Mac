@@ -138,11 +138,11 @@ final class TermDictionaryViewController: NSViewController, Pane, NSTableViewDat
         // 一覧が空のときの案内は、一覧 (NSScrollView) の外の親に置いて上に重ねる。
         // NSScrollView の直下に足すと、制約の結果が位置と大きさに当てはまらず、作ったときの 4×16 のまま描かれなかった (Q32)
         root.addSubview(emptyLabel)
-        // 分野の名前が切れない幅。窓が狭いときは、表の幅を先に取る。どちらも、窓の大きさを保つ強さ (500) より弱くして、窓を広げない
+        // 分野の名前が切れない幅。窓が狭いときは、表の幅を先に取る。どちらも弱くして、窓と左の一覧の幅を動かさない
         let sourceWidth = sourceScroll.widthAnchor.constraint(equalToConstant: 250)
-        sourceWidth.priority = .init(NSLayoutConstraint.Priority.windowSizeStayPut.rawValue - 20)
+        sourceWidth.priority = .init(UI.fillPriority.rawValue - 10)
         let tableWidth = scroll.widthAnchor.constraint(greaterThanOrEqualToConstant: 340)
-        tableWidth.priority = .init(NSLayoutConstraint.Priority.windowSizeStayPut.rawValue - 10)
+        tableWidth.priority = .init(UI.fillPriority.rawValue - 5)
         NSLayoutConstraint.activate([
             sourceScroll.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 6),
             // 一覧の中に上の余白があるので、右の説明の文と始まりの高さがそろうように、上に寄せる
@@ -160,18 +160,16 @@ final class TermDictionaryViewController: NSViewController, Pane, NSTableViewDat
     /// 注記のある語が 1 つも無い分野では、注記の列を隠して、読みと語に幅を回す (同梱の分野には、ほとんど注記が無い)。
     private func showNotes(_ shown: Bool) {
         let columns = ["reading", "word", "note"].compactMap { tableView.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier($0)) }
-        guard columns.count == 3, columns[2].isHidden == shown else { return }
-        let gap = tableView.intercellSpacing.width
-        if shown {
-            // 隠しているあいだに窓の幅が変わっていることもあるので、今の幅を 3 つに分け直す
-            let width = (columns[0].width + columns[1].width - gap) / 3
-            columns[2].isHidden = false
-            for column in columns { column.width = width }
-        } else {
-            let extra = (columns[2].width + gap) / 2
-            columns[2].isHidden = true
-            for column in columns.prefix(2) { column.width += extra }
-        }
+        guard columns.count == 3, columns[2].isHidden == shown, let room = tableView.enclosingScrollView?.contentView.bounds.width else { return }
+        columns[2].isHidden = !shown
+        // 隠す・出すと、ほかの列の幅を表が変えることもあるので、いちばん狭くしてから、見えている幅の残りを同じだけ分ける
+        let stretched = columns.filter { !$0.isHidden }
+        for column in stretched { column.width = column.minWidth }
+        tableView.tile()
+        guard let first = tableView.tableColumns.firstIndex(where: { !$0.isHidden }), let last = tableView.tableColumns.lastIndex(where: { !$0.isHidden }) else { return }
+        // 左右の余白は同じ (表の形 .inset)
+        let spare = room - tableView.rect(ofColumn: first).minX - tableView.rect(ofColumn: last).maxX
+        if spare > 0 { for column in stretched { column.width += (spare / CGFloat(stretched.count)).rounded(.down) } }
     }
 
     override func viewDidLoad() {

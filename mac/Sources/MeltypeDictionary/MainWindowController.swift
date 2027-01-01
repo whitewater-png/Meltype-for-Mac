@@ -71,6 +71,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         sidebarItem.minimumThickness = 190
         // 窓がいちばん狭いとき、専門用語集の列が入りきる幅まで
         sidebarItem.maximumThickness = Self.sidebarMaximumWidth
+        // 画面を替えても幅が動かないように、中身の「できればこの幅」より強く保つ (仕切りのドラッグの 490 よりは弱く)
+        sidebarItem.holdingPriority = .init(UI.fillPriority.rawValue + 5)
         let contentItem = NSSplitViewItem(viewController: container)
         contentItem.minimumThickness = 500
         split.addSplitViewItem(sidebarItem)
@@ -133,7 +135,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private static let sidebarWidth: CGFloat = 208
     static let sidebarMaximumWidth: CGFloat = 240
     /// 初めて開いたときの大きさ。窓の上の帯を含む (高さは、前の版の、帯を除いて 620 とだいたい同じ枠になる)。幅は、左の一覧が増えた分だけ広げる。
-    private static let defaultSize = NSSize(width: 980, height: 700)
+    static let defaultSize = NSSize(width: 980, height: 700)
 
     // ---- 画面の切り替え ----
 

@@ -94,6 +94,11 @@ import MeltypeLook
         window.layoutIfNeeded()
         let side = split?.arrangedSubviews.first?.frame.width ?? 0
         check(abs(side - MainWindowController.sidebarMaximumWidth) <= 1 && window.frame.size == size, "窓: いちばん狭い窓でも、左の一覧をいちばん広げられる (\(side)・\(window.frame.size))")
+        /// 画面を替えても、左の一覧の幅が動かない (中身の幅の決まりが、仕切りを押さない)。
+        func checkSide(_ name: String, _ expected: CGFloat = MainWindowController.sidebarMaximumWidth) {
+            let width = split?.arrangedSubviews.first?.frame.width ?? 0
+            check(abs(width - expected) <= 1, "窓: \(name)を開いても、左の一覧の幅が変わらない (\(expected) → \(width))")
+        }
         for place in places {
             controller.go(to: place)
             window.layoutIfNeeded()
@@ -111,6 +116,7 @@ import MeltypeLook
                 SidebarPane.allCases.contains { $0 != place.pane && id.hasPrefix("\($0.rawValue).") }
             }
             check(others.isEmpty, "窓: 「\(place.title)」の上の帯に、前の画面のものが残らない \(others)")
+            checkSide("「\(place.title)」")
         }
         // ⌘1〜⌘5 で画面を替えたら、キーボードの操作先も、その画面の中 (設定は左の一覧) に移る
         let menus: [(SidebarPane, (Any?) -> Void)] = [(.learned, controller.showLearnedWords), (.term, controller.showTermDictionary), (.judge, controller.showJudge),
@@ -123,6 +129,12 @@ import MeltypeLook
             let isPart = responder is NSTableView || (responder as? NSText)?.delegate is NSTextField || responder is NSTextField
             check(controller.place.pane == pane && isPart && inSidebar == (pane == .settings), "窓: ⌘ キーで開いた画面 (\(pane.rawValue)) に、キーボードの操作先が移る (\(String(describing: responder)))")
         }
+        // 専門用語集の語は、裏のスレッドで読む。読み終わってから (注記の列を隠した後の幅も) 見る
+        controller.go(to: .term)
+        let deadline = Date(timeIntervalSinceNow: 10)
+        func words() -> NSTableView? { window.contentView.flatMap { Self.tables(in: $0).first { $0.headerView != nil } } }
+        while (words()?.numberOfRows ?? 0) == 0, Date() < deadline { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02)) }
+        check((words()?.numberOfRows ?? 0) > 0, "窓: 専門用語集の語を読める")
         for place in [SidebarPlace.user, .term, .learned] {
             controller.go(to: place)
             window.layoutIfNeeded()
@@ -135,7 +147,20 @@ import MeltypeLook
                 let room = list.enclosingScrollView?.contentView.bounds.width ?? 0
                 check(room > 0 && list.frame.width <= room + 1, "窓: いちばん狭くしても「\(place.title)」の列が右にはみ出さない (\(list.frame.width) / \(room))")
             }
+            checkSide("もう一度「\(place.title)」")
             check(tables.allSatisfy { $0.selectionHighlightStyle == .none && !$0.usesAlternatingRowBackgroundColors }, "窓: 「\(place.title)」の一覧はどれも、選択を自分で描き、しまが無い")
+        }
+        // 初めの大きさでも、左の幅が動かず、列がはみ出さない
+        window.setContentSize(MainWindowController.defaultSize)
+        split?.setPosition(208, ofDividerAt: 0)
+        window.layoutIfNeeded()
+        for place in places {
+            controller.go(to: place)
+            window.layoutIfNeeded()
+            checkSide("初めの大きさで「\(place.title)」", 208)
+            guard let list = words(), place.pane != .settings, place.pane != .judge else { continue }
+            let room = list.enclosingScrollView?.contentView.bounds.width ?? 0
+            check(room > 0 && list.frame.width <= room + 1, "窓: 初めの大きさで「\(place.title)」の列が右にはみ出さない (\(list.frame.width) / \(room))")
         }
     }
 
