@@ -26,8 +26,8 @@ import Carbon.HIToolbox
 ///  14. 格子の置き場所 (GridPlacement): 縦の一覧と同じ側の、入力の行のすぐ隣・行を覆わない・画面からはみ出さない・行の位置が分からないとき (要件 131)
 ///  15. Zenzai の遅さの休み (ZenzaiOverloadGuard): 休むまでの回数・休む長さの段と上限・落ち着いたら最初に戻る (要件 164)
 ///  16. 入力メニューの状態の行 (InputMenuStatus)・登録できたときの知らせ (QuickAddWord) (要件 164)
-///  17. 自前の候補一覧 (OwnCandidateList・OwnCandidatePanel): 切り替え・どの窓を出すか・見える 1 行目と番号・置き直し・置き場所・キーを取らない (要件 173)
-///  18. 氷の見た目 (PanelLook・PanelPalette・OwnCandidateList.positionMark): 今までの値が変わらない・字とふちの読みやすさ・アクセントカラー・角の丸み・続きの印・同じ窓の使い回し (要件 190。
+///  17. 自前の候補一覧 (OwnCandidateList・OwnCandidatePanel): 切り替え・どの窓を出すか・見える 1 行目と番号・置き直し・置き場所・キーを取らない (要件 173)・行の中の意味と下の帯の大きさ (要件 190)
+///  18. 氷の見た目 (PanelLook・PanelPalette・OwnCandidateList.positionMark): 今までの値が変わらない・字とふちの読みやすさ・アクセントカラー・角の丸み・続きの印・同じ窓の使い回し・意味の帯 (要件 190。
 ///      窓を描いて比べるので、macOS の全体の設定 AppleAccentColor だけは読む)
 enum IMESelfTest {
     /// すべて通れば true。出力は辞書の管理画面の self-test と同じ (群ごとの件数・FAIL の行・最後に合計)。
@@ -190,6 +190,11 @@ enum IMESelfTest {
         check(L.needsPlacement(placed, predicting: false, candidates: words(11), clause: 0), "候補が変われば置き直す")
         check(L.needsPlacement(placed, predicting: false, candidates: words(12), clause: 1), "文節が変われば置き直す")
         check(L.needsPlacement(placed, predicting: true, candidates: words(12), clause: 0), "予測と変換が入れ替われば置き直す")
+        let glossed = L.next(nil, predicting: false, candidates: words(3), meanings: ["い", nil, nil], clause: 0, selected: 0)
+        check(!L.needsPlacement(glossed, predicting: false, candidates: words(3), meanings: ["い", nil, nil], clause: 0), "意味が同じなら置き直さない")
+        check(L.needsPlacement(glossed, predicting: false, candidates: words(3), meanings: [nil, nil, nil], clause: 0), "意味が変われば置き直す")
+        check(L.needsPlacement(glossed, predicting: false, candidates: words(3), clause: 0) && L.needsPlacement(placed, predicting: false, candidates: words(12), meanings: [], clause: 0),
+              "設定「候補の意味を表示」が切り替われば (帯の有無が変わるので) 置き直す")
 
         // 大きさ
         check(L.size(count: 3, widestText: 20, predicting: false).height == 3 * L.rowHeight + L.inset * 2, "高さは行の数で決まる")
@@ -208,7 +213,7 @@ enum IMESelfTest {
         let noted = L.next(nil, predicting: false, candidates: ["日本語", "Japanese", "ＡＢＣ"], notes: [nil, "英訳", " "], clause: 0, selected: 0)
         check(noted.note(0) == nil && noted.note(1) == "英訳" && noted.note(2) == nil && noted.note(3) == nil, "行の注釈は候補と同じ順。無い・空白・範囲の外は出さない")
         check(L.scrolled(noted, by: 1).notes == noted.notes && L.clicked(noted, index: 1).notes == noted.notes, "ホイールとクリックで注釈は消えない")
-        check(AnnotationContent.panelNote("英訳", inRow: true) == nil && AnnotationContent.panelNote("英訳", inRow: false) == "英訳", "注釈は、自前の一覧なら行の中だけ、今の窓なら横のパネルだけ")
+        check(AnnotationContent.sidePanel("英訳", ownList: true) == nil && AnnotationContent.sidePanel("英訳", ownList: false) == "英訳", "注釈と意味は、自前の一覧なら一覧の中だけ、今の窓なら横のパネルだけ")
         check(!L.needsPlacement(noted, predicting: false, candidates: noted.candidates, notes: noted.notes, clause: 0), "注釈が同じなら置き直さない")
         check(L.needsPlacement(noted, predicting: false, candidates: noted.candidates, notes: [], clause: 0), "注釈が変われば (幅が変わるので) 置き直す")
 
@@ -240,6 +245,74 @@ enum IMESelfTest {
             }
         }
 
+        // 行の中の意味と、下の帯の意味 (要件 190 第 2 段)
+        let senses = L.next(nil, predicting: false, candidates: ["橋", "箸", "嘴", "bridge"], notes: [nil, nil, nil, "英訳"],
+                            meanings: [" 川を渡るもの ", "① 食べる道具\n② つまむ棒", nil, nil], clause: 0, selected: 1)
+        check(senses.rowMeaning(0) == "川を渡るもの" && senses.rowMeaning(1) == "① 食べる道具 ② つまむ棒", "行の中の意味は 1 行 (2 つの意味は空白でつなぐ)")
+        check(senses.rowMeaning(2) == nil && senses.rowMeaning(3) == nil && senses.rowMeaning(4) == nil, "意味の無い候補・範囲の外は、行の中に何も出さない")
+        check(senses.bandMeaning(lookedUp: nil) == "① 食べる道具\n② つまむ棒", "帯には、選んだ候補の意味を改行のまま出す")
+        check(senses.bandMeaning(lookedUp: "辞書の意味") == senses.bandMeaning(lookedUp: nil), "Core の意味があれば、後から届いた意味に替えない")
+        let english = L.clicked(senses, index: 3)
+        check(english.bandMeaning(lookedUp: nil) == nil && english.bandMeaning(lookedUp: " 橋 ") == "橋" && english.bandMeaning(lookedUp: " ") == nil, "Core の意味が無い候補は、辞書から届いた意味を帯に出す")
+        check(L.scrolled(senses, by: 1).meanings == senses.meanings && english.meanings == senses.meanings, "ホイールとクリックで意味は消えない")
+        let unglossed = L.next(nil, predicting: false, candidates: ["橋", "bridge"], clause: 0, selected: 1)
+        check(unglossed.meanings == nil && unglossed.rowMeaning(0) == nil && unglossed.bandMeaning(lookedUp: "橋") == nil, "設定が OFF (並びごと無い) なら、後から届いても出さない")
+
+        // macOS の辞書で引くのは、Core の意味が無い英字の候補だけ。自前の一覧で設定が OFF なら引かない
+        func conversion(_ candidate: String, meaning: String, tail: String) -> CompositionView? {
+            try? JSONDecoder().decode(CompositionView.self, from: Data("""
+            {"text":"x","converting":true,"selectedIndex":0,"selectedClause":0,"hint":"","candidates":["\(candidate)","橋"],"clauses":["x"],"suggestion":null,"meaning":\(meaning),"predictions":[],"selectedPrediction":-1\(tail)}
+            """.utf8))
+        }
+        for ownList in [false, true] {
+            func word(_ candidate: String, meaning: String = "null", tail: String = ",\"meanings\":[null,\"い\"]") -> String? {
+                conversion(candidate, meaning: meaning, tail: tail).flatMap { AnnotationContent.dictionaryWord(in: $0, ownList: ownList) }
+            }
+            check(word("bridge") == "bridge" && word("橋") == nil && word("bridge", meaning: "\"い\"") == nil, "辞書で引くのは、Core の意味が無い英字の候補だけ (自前の一覧 \(ownList))")
+            check(word("bridge", tail: "") == (ownList ? nil : "bridge"), "設定が OFF のとき、自前の一覧では引かない。今の窓では今までどおり (自前の一覧 \(ownList))")
+        }
+
+        // 行の中の意味の置き場所: 候補の字を縮めない・ほかと重ならない・60pt 取れなければ出さない
+        var squeezed = 0, badMeanings = 0, shownMeanings = 0
+        for width in [72, 120, 312, 392] as [CGFloat] {
+            for text in [8, 14, 28.3, 42, 150, 212, 213, 260, 500] as [CGFloat] {
+                for note in [nil, 22, 60] as [CGFloat?] {
+                    for swatch in [false, true] {
+                        let row = NSRect(x: 0, y: 25, width: width, height: 25)
+                        let plain = L.rowLayout(row, leading: 20, noteWidth: note, swatch: swatch)
+                        let layout = L.rowLayout(row, leading: 20, noteWidth: note, swatch: swatch, meaningAfter: text)
+                        if layout.note != plain.note || layout.swatch != plain.swatch || layout.text.minX != plain.text.minX { badMeanings += 1 }
+                        if layout.text.width < min(ceil(text), plain.text.width) { squeezed += 1 }
+                        guard let meaning = layout.meaning else {
+                            // 出さないのは、候補の字と余白を引いた残りが 60pt に届かないときだけ
+                            let rest = min(plain.text.maxX, row.maxX - L.trailing) - (row.minX + 20 + max(ceil(text), L.meaningColumn) + L.meaningGap)
+                            if rest >= L.minMeaningWidth || layout != plain { badMeanings += 1 }
+                            continue
+                        }
+                        shownMeanings += 1
+                        let right = [layout.note?.minX, layout.swatch?.minX].compactMap { $0 }.min() ?? row.maxX
+                        if meaning.width < L.minMeaningWidth || meaning.minX < layout.text.maxX || meaning.maxX > right || !row.contains(meaning) { badMeanings += 1 }
+                    }
+                }
+            }
+        }
+        check(squeezed == 0, "候補の字が、意味のせいで縮まない (違い \(squeezed))")
+        check(badMeanings == 0 && shownMeanings > 50, "意味は候補の字と注釈のあいだに 60pt 以上取れるときだけ出て、注釈と色見本は動かない (違い \(badMeanings)、出た \(shownMeanings))")
+        let short = L.rowLayout(NSRect(x: 0, y: 0, width: 312, height: 25), leading: 20, noteWidth: nil, swatch: false, meaningAfter: 14)
+        let pair = L.rowLayout(NSRect(x: 0, y: 0, width: 312, height: 25), leading: 20, noteWidth: nil, swatch: false, meaningAfter: 28)
+        check(short.meaning == pair.meaning && short.meaning != nil, "漢字 1 字と 2 字の候補では、意味の始まりが縦にそろう")
+
+        // 大きさ: 意味の有無 (設定の ON・OFF) だけで決まる
+        let bare = L.size(count: 2, widestText: 28, predicting: false, metrics: .ice)
+        check(bare == NSSize(width: 80, height: 58) && L.size(count: 2, widestText: 28, predicting: false, metrics: .ice, meanings: true) == NSSize(width: 320, height: 58 + 65),
+              "意味を出す一覧は、幅 320 から、下の帯の分だけ 65pt 高い")
+        check(L.size(count: 9, widestText: 330, predicting: false, metrics: .ice, meanings: true).width == L.size(count: 9, widestText: 330, predicting: false, metrics: .ice).width
+              && L.size(count: 9, widestText: 900, predicting: false, metrics: .ice, meanings: true).width == 400, "候補の字と注釈だけで 320 を超えるときは、今と同じ幅 (400 まで)")
+        let split = L.parts(NSSize(width: 320, height: 298), meanings: true), whole = L.parts(NSSize(width: 320, height: 233), meanings: false)
+        check(split.list == NSRect(x: 0, y: 65, width: 320, height: 233) && split.band == NSRect(x: 0, y: 0, width: 320, height: 65), "帯は窓の下、一覧はその上")
+        check(whole.list == NSRect(x: 0, y: 0, width: 320, height: 233) && whole.band == nil, "意味を出さなければ、窓の全部が一覧")
+        check(L.bandTop + MeaningLabel.maxHeight <= L.bandHeight - 4, "帯に 3 行が入る (3 行の高さ \(MeaningLabel.maxHeight))")
+
         // 置き場所の総当たり: 画面 1 枚・2 枚目 (座標が負)・全画面 (見える範囲の外の行)、行の位置、1〜9 行
         let displays: [(frame: NSRect, visibleFrame: NSRect)] = [
             (NSRect(x: 0, y: 0, width: 2056, height: 1329), NSRect(x: 0, y: 42, width: 2056, height: 1248)),
@@ -254,9 +327,9 @@ enum IMESelfTest {
                         for y in stride(from: room.minY, through: room.maxY - height, by: 11) {
                             for (x, width) in [(room.minX, 1), (room.midX, 1), (room.maxX - 2, 1), (room.minX, 0), (room.midX, 0)] as [(CGFloat, CGFloat)] {
                                 let line = NSRect(x: x, y: y, width: width, height: height)
-                                for index in 0..<18 {
-                                    let metrics = index < 9 ? L.Metrics.classic : .ice   // 1〜9 行を、2 つの見た目の寸法で
-                                    let size = L.size(count: index % 9 + 1, widestText: 200, predicting: false, metrics: metrics)
+                                for index in 0..<27 {
+                                    let metrics = index < 9 ? L.Metrics.classic : .ice   // 1〜9 行を、2 つの見た目の寸法と、意味の帯のある寸法で
+                                    let size = L.size(count: index % 9 + 1, widestText: 200, predicting: false, metrics: metrics, meanings: index >= 18)
                                     let frame = L.frame(size: size, line: line, mouse: .zero, predicting: false, metrics: metrics, screens: screens, fallback: screens[0].visibleFrame)
                                     tried += 1
                                     if !display.frame.contains(frame) { outside += 1 }
@@ -327,11 +400,10 @@ enum IMESelfTest {
         check(ownership.adopt(b), "別の入力欄が出すときは、前の一覧を隠す")
         check(!ownership.owns(a) && ownership.owns(b), "前の入力欄の後始末は、次の入力欄の一覧を消さない")
 
-        // 窓はキーもフォーカスも取らない・自前の一覧では見張りを始めない
+        // 窓はキーもフォーカスも取らない
         let panel = OwnCandidatePanel()
         check(!panel.canBecomeKey && !panel.canBecomeMain, "一覧の窓は canBecomeKey・canBecomeMain が false")
-        check(panel.host(for: ObjectIdentifier(panel)) == nil, "出していない一覧の枠は無い")
-        check(!AnnotationPanel.shouldWatch(ownList: true) && AnnotationPanel.shouldWatch(ownList: false), "自前の一覧では意味のパネルの見張りを始めない (今の窓では始める)")
+        check(panel.shownFrame(for: ObjectIdentifier(panel)) == nil, "出していない一覧の枠は無い")
     }
 
     // ---- 18. 氷の見た目 (要件 190) ----
@@ -374,10 +446,9 @@ enum IMESelfTest {
         // 今までの見た目 (隠し設定が OFF): 値が 1 つも変わっていない
         let classic = PanelLook.classic, ice = PanelLook.ice
         check(classic.candidateFont == .systemFont(ofSize: 13) && classic.numberFont == .monospacedDigitSystemFont(ofSize: 10, weight: .regular), "今までの字は 13pt、番号は 10pt")
-        check(classic.windowRadius == 6 && classic.rowRadius == 4 && classic.annotationRadius == 6 && classic.tipRadius == 4, "今までの丸みは、格子 6・選んだマス 4・意味 6・全文 4")
+        check(classic.windowRadius == 6 && classic.rowRadius == 4 && AnnotationPanel.cornerRadius == 6 && classic.tipRadius == 4, "今までの丸みは、格子 6・選んだマス 4・意味 6・全文 4")
         check(P.cellHeight == 22 && P.footerHeight == 14 && P.layout(count: 24, cellWidth: 64).contentSize == NSSize(width: 328, height: 132), "今までの格子は、マス 22・帯 14")
         check(L.Metrics.classic == L.Metrics(rowHeight: 22, numberGutter: 18), "今までの行は、高さ 22・番号の欄 18")
-        check(AnnotationPanel.look(ownList: false) == .classic && AnnotationPanel.look(ownList: true) == .ice, "意味のパネルは、自前の一覧の横に出すときだけ氷")
 
         // 氷の形: 内と外の角の中心がそろう・選択行の無い小さい窓でも丸みが入る
         check(ice.windowRadius == L.inset + PanelLook.rowMargin + ice.rowRadius && P.inset == L.inset, "外側の丸み = 窓の余白 + 行の余白 + 選択行の丸み")
@@ -385,8 +456,6 @@ enum IMESelfTest {
         check(P.layout(count: 24, cellWidth: 64, look: .ice).contentSize == NSSize(width: 328, height: 28 * 5 + 16 + 8), "氷の格子は、マス 28・帯 16")
         let oneLine = ("あ" as NSString).size(withAttributes: [.font: ice.candidateFont])
         check(ice.tipRadius <= GridFullTextTip.panelSize(textSize: oneLine).height / 2, "全文のパネルは、1 行でも丸みが入る")
-        let meaningLine = ("あ" as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 12)])
-        check(ice.annotationRadius <= (ceil(meaningLine.height) + 8) / 2, "意味のパネルは、1 行でも丸みが入る")
         let medium = "あいうえお"
         check(P.cellWidth(for: [medium], look: .ice) - GridCandidateView.numberGutter * 2 >= (medium as NSString).size(withAttributes: [.font: ice.candidateFont]).width,
               "氷でも、120pt に収まる候補は、番号のあるマスで省略されない")
@@ -525,7 +594,7 @@ enum IMESelfTest {
             check(png(today) != nil && png(grid([.ice, .classic])) == png(today), "氷で出した格子を OFF で出し直すと、今までと同じ絵 (\(name))")
             check(png(icy) != nil && png(grid([.ice, .classic, .ice])) == png(icy), "もう一度 ON にすると、氷の絵 (\(name))")
 
-            // 長い候補の全文のパネル・意味のパネル (意味のパネルは 1 つを使い回すので、今まで → 氷 → 今まで → 氷 の順に描く)
+            // 長い候補の全文のパネル
             let long = "とても長い候補の全文"
             func tip(_ looks: [PanelLook]) -> Data? {
                 let tip = GridFullTextTip()
@@ -534,13 +603,147 @@ enum IMESelfTest {
             }
             check(tip([.classic]) != nil && tip([.classic]) != tip([.ice]), "全文のパネルを、今までと氷で描き分ける (字の大きさが違うので、窓の大きさも違う) (\(name))")
             check(tip([.ice, .classic]) == tip([.classic]) && tip([.ice, .classic, .ice]) == tip([.ice]), "全文のパネルを使い回しても、前の見た目が残らない (\(name))")
-            let annotation = AnnotationPanel.shared
-            annotation.content.appearance = appearance
-            let meanings = [PanelLook.classic, .ice, .classic, .ice].map { png(draw(annotation.content, annotation.prepare("川にかけて、人が渡る物。", look: $0))) }
-            check(meanings[0] != nil && meanings[0] != meanings[1], "意味のパネルの絵が、今までと氷で違う (\(name))")
-            check(meanings[0] == meanings[2] && meanings[1] == meanings[3], "意味のパネルを使い回しても、前の見た目が残らない (\(name))")
-            annotation.content.appearance = nil
+
+            // 縦の一覧 (要件 190 第 2 段): 行の中の意味と下の帯
+            let candidates = ["橋", "端", "箸", "嘴", "梯", "ハシ", "はし", "bridge", "hashi", "ｈａｓｈｉ", "階"]
+            let notes: [String?] = [nil, nil, nil, nil, nil, nil, nil, "英訳", "半角", "全角", nil]
+            let meanings: [String?] = ["川などを渡るための構築物", "全体の中で、中央から最も離れた位置。", "① 食べる道具\n② つまむ棒", nil, nil, nil, nil, nil, nil, nil, "きざはし"]
+            func state(_ selected: Int, meanings: [String?]?, top: Int = 0) -> L.State {
+                L.State(predicting: false, candidates: candidates, notes: notes, meanings: meanings, clause: 0, selected: selected, top: top)
+            }
+            /// 1 つの窓で steps を順に行い、最後の絵を返す。
+            func list(_ steps: [(OwnCandidatePanel) -> NSSize]) -> NSBitmapImageRep? {
+                let panel = OwnCandidatePanel()
+                panel.appearance = appearance
+                var image: NSBitmapImageRep?
+                for step in steps {
+                    let size = step(panel)
+                    image = panel.contentView.flatMap { draw($0, size) }
+                }
+                return image
+            }
+            /// 出し直す (大きさも決め直す)。
+            func place(_ next: L.State) -> (OwnCandidatePanel) -> NSSize {
+                { panel in
+                    let size = OwnCandidatePanel.size(of: next)
+                    panel.fill(next, size: size)
+                    return size
+                }
+            }
+            /// 選択だけを動かす (大きさは前のまま)。
+            func move(_ next: L.State) -> (OwnCandidatePanel) -> NSSize {
+                { panel in
+                    panel.fill(next, size: nil)
+                    return OwnCandidatePanel.size(of: next)
+                }
+            }
+            /// 辞書から意味が届く。
+            func arrive(_ text: String, in next: L.State) -> (OwnCandidatePanel) -> NSSize {
+                { panel in
+                    panel.setLookedUp(text)
+                    return OwnCandidatePanel.size(of: next)
+                }
+            }
+            /// 行をクリックする (本体の返事はまだ来ていない)。
+            func click(_ index: Int, in next: L.State) -> (OwnCandidatePanel) -> NSSize {
+                { panel in
+                    panel.click(index)
+                    return OwnCandidatePanel.size(of: next)
+                }
+            }
+            /// 絵の、帯の部分か、一覧の部分だけ。
+            func part(_ image: NSBitmapImageRep?, band: Bool) -> Data? {
+                guard let image, let whole = image.cgImage else { return nil }
+                let cut = Int((CGFloat(image.pixelsHigh) * L.bandHeight / OwnCandidatePanel.size(of: state(0, meanings: meanings)).height).rounded())
+                let rect = band ? CGRect(x: 0, y: whole.height - cut, width: whole.width, height: cut) : CGRect(x: 0, y: 0, width: whole.width, height: whole.height - cut)
+                return whole.cropping(to: rect).flatMap { png(NSBitmapImageRep(cgImage: $0)) }
+            }
+            let bridge = state(0, meanings: meanings), side = state(1, meanings: meanings), beak = state(3, meanings: meanings), word = state(7, meanings: meanings)
+            let off = state(0, meanings: nil)
+            let first = list([place(bridge)])
+            check(png(first) != nil && png(list([place(side), move(bridge)])) == png(first), "候補を動かして戻ると、行も帯も同じ絵 (\(name))")
+            let empty = part(list([place(beak)]), band: true)
+            check(part(first, band: true) != empty, "帯に、選んだ候補の意味が出る (\(name))")
+            check(part(list([place(side)]), band: true) != part(first, band: true), "候補ごとに、帯の意味が替わる (\(name))")
+            check(part(list([place(bridge), move(beak)]), band: true) == empty, "意味の無い候補へ動かすと、帯に前の意味が残らない (\(name))")
+            check(part(list([place(state(0, meanings: meanings.map { _ in nil }))]), band: false) != part(first, band: false), "行の中にも意味が出る (\(name))")
+            let waiting = list([place(word)]), arrived = list([place(word), arrive("川にかけて、人が渡る物。", in: word)])
+            check(part(waiting, band: true) == empty && part(arrived, band: true) != empty, "辞書から後で届いた意味は、帯に出る (\(name))")
+            check(part(arrived, band: false) == part(waiting, band: false), "後から届いた意味で、一覧の部分は 1 点も変わらない (\(name))")
+            check(png(list([place(word), arrive("川にかけて、人が渡る物。", in: word), move(beak)])) == png(list([place(beak)])), "届いた意味は、次の候補へ動かすと消える (\(name))")
+            check(png(list([place(word), arrive("川にかけて、人が渡る物。", in: word), place(word)])) == png(waiting), "出し直すと、前に届いた意味は残らない (\(name))")
+            check(png(list([place(off), place(bridge)])) == png(first) && png(list([place(bridge), place(off)])) == png(list([place(off)])),
+                  "設定を切り替えて同じ窓を使い回しても、前の帯も意味も残らない (\(name))")
+            check(png(list([place(bridge), click(1, in: side), move(side)])) == png(list([place(side)])),
+                  "行をクリックすると、選択の面と帯の意味がその候補に移る (\(name))")
         }
+
+        // 一覧の大きさ: 候補 2〜60 件・設定の ON と OFF・意味の有無と長さと改行・注釈・色見本を混ぜ、選択・ホイール・後から届いた意味で変わらない
+        let texts = ["橋", "交渉", "はし", "とても長い変換の候補の文字", "bridge", "#30b0e8", "ｈａｓｈｉ"]
+        let glosses: [String?] = [nil, "短い意味", String(repeating: "長い意味の文。", count: 20), "① 一つ目の意味\n② 二つ目の意味", nil,
+                                  "① " + String(repeating: "あ", count: 90) + "\n② " + String(repeating: "い", count: 90)]
+        let tags: [String?] = [nil, nil, "英訳", "半角", nil]
+        let sized = OwnCandidatePanel()
+        var resized = 0, moved = 0, cut = 0, different = 0, tallRows = 0, replaced = 0
+        for count in 2...60 {
+            for shift in 0..<3 {
+                let candidates = (0..<count).map { texts[($0 + shift) % texts.count] + (($0 + shift) % texts.count == 5 ? "" : "\($0)") }
+                let notes = (0..<count).map { tags[($0 * 3 + shift) % tags.count] }
+                let meanings = (0..<count).map { glosses[($0 * 5 + shift) % glosses.count] }
+                for shown in [nil, meanings, meanings.map { _ in nil }] as [[String?]?] {
+                    var current = L.next(nil, predicting: false, candidates: candidates, notes: notes, meanings: shown, clause: 0, selected: 0)
+                    let size = OwnCandidatePanel.size(of: current)
+                    let plain = L.State(predicting: false, candidates: candidates, notes: notes, clause: 0, selected: 0, top: 0)
+                    let stageOne = OwnCandidatePanel.size(of: plain)
+                    if shown == nil ? size != stageOne : size != NSSize(width: max(stageOne.width, 320), height: stageOne.height + 65) { different += 1 }
+                    if stageOne.height != CGFloat(min(count, 9)) * 25 + 8 { tallRows += 1 }
+                    sized.fill(current, size: size)
+                    let frames = sized.partFrames
+                    for step in 0..<8 {
+                        switch step % 4 {
+                        case 0: current = L.scrolled(current, by: step + 1)
+                        case 1: sized.setLookedUp(String(repeating: "辞", count: 50) + "…")
+                        default:
+                            let target = (step * 7 + shift) % count
+                            if L.needsPlacement(current, predicting: false, candidates: candidates, notes: notes, meanings: shown, clause: 0) { replaced += 1 }
+                            current = L.next(current, predicting: false, candidates: candidates, notes: notes, meanings: shown, clause: 0, selected: target)
+                        }
+                        sized.fill(current, size: nil)
+                        if step % 4 == 3, OwnCandidatePanel.size(of: current) != size { resized += 1 }
+                        if sized.partFrames != frames { moved += 1 }
+                    }
+                    guard shown != nil else { continue }
+                    // 候補の字が、意味のせいで「…」にならない
+                    let row = NSRect(x: 0, y: 0, width: size.width - L.inset * 2, height: L.Metrics.ice.rowHeight)
+                    for index in candidates.indices where current.rowMeaning(index) != nil {
+                        let width = (candidates[index] as NSString).size(withAttributes: [.font: ice.candidateFont]).width
+                        let noteWidth = current.note(index).map { ($0 as NSString).size(withAttributes: [.font: L.noteFont]).width }
+                        let swatch = L.color(candidates[index]) != nil
+                        let without = L.rowLayout(row, leading: L.Metrics.ice.numberGutter, noteWidth: noteWidth, swatch: swatch).text.width
+                        let with = L.rowLayout(row, leading: L.Metrics.ice.numberGutter, noteWidth: noteWidth, swatch: swatch, meaningAfter: width).text.width
+                        if with < min(ceil(width), without) { cut += 1 }
+                    }
+                }
+            }
+        }
+        check(resized == 0 && moved == 0, "同じ一覧を出している間は、選択・ホイール・後から届いた意味で、窓も帯も大きさが変わらない (違い \(resized)・\(moved))")
+        check(replaced == 0, "選択とホイールでは、置き直しにならない (違い \(replaced))")
+        check(different == 0 && tallRows == 0, "設定が OFF なら第 1 段と同じ大きさ。ON なら幅 320 から、高さは 65pt だけ増える (違い \(different)・\(tallRows))")
+        check(cut == 0, "候補の字が、意味のせいで「…」にならない (違い \(cut))")
+
+        // 帯の字: 辞書の意味 (最長 50 字と「…」) は切れない。3 行を超える 2 つの意味は、3 行で切る
+        let narrow = L.meaningListWidth - L.bandLeading - L.bandTrailing
+        let label = MeaningLabel.make(width: narrow)
+        func lines(_ text: String) -> CGFloat {
+            label.maximumNumberOfLines = 0
+            label.stringValue = text
+            return ceil(label.sizeThatFits(NSSize(width: narrow, height: .greatestFiniteMagnitude)).height)
+        }
+        for text in [String(repeating: "あ", count: 50) + "…", "ミーティング：" + String(repeating: "打", count: 43) + "…", String(repeating: "W", count: 50) + "…",
+                     "Kyoto：an industrial city in central Japan, on the i…", "デプロイ：internationalization internationalization in…"] {
+            check(lines(text) <= MeaningLabel.maxHeight, "辞書の意味は帯で切れない: \(text.prefix(12))…")
+        }
+        check(lines(glosses[5] ?? "") > MeaningLabel.maxHeight, "長い 2 つの意味は 3 行を超える (帯の高さは上の総当たりで変わらない)")
     }
 
     // ---- 15. Zenzai の遅さの休み (要件 164) ----
@@ -1586,6 +1789,10 @@ enum IMESelfTest {
         let viewWithNotes = try? JSONDecoder().decode(CompositionView.self, from: Data(jsonWithNotes.utf8))
         check(viewWithNotes != nil && AnnotationContent.selectedNote(in: viewWithNotes!) == "英訳", "notes 付き JSON をデコードして注釈を取れる")
         let jsonWithoutNotes = #"{"text":"橋","converting":true,"selectedIndex":0,"selectedClause":0,"hint":"","candidates":["橋"],"clauses":["橋"],"meaning":"川を渡る","predictions":[],"selectedPrediction":-1}"#
+        check(viewWithNotes?.meanings == nil, "meanings の無い JSON (設定「候補の意味を表示」が OFF・古い本体) は nil")
+        let jsonWithMeanings = jsonWithNotes.replacingOccurrences(of: "\"notes\":", with: "\"meanings\":[null,\"① い\\n② ろ\"],\"notes\":")
+        let viewWithMeanings = try? JSONDecoder().decode(CompositionView.self, from: Data(jsonWithMeanings.utf8))
+        check(viewWithMeanings?.meanings == [nil, "① い\n② ろ"], "meanings を、意味の無い候補は nil、改行は改行のまま読む")
         let viewWithoutNotes = try? JSONDecoder().decode(CompositionView.self, from: Data(jsonWithoutNotes.utf8))
         check(viewWithoutNotes != nil && viewWithoutNotes?.notes == nil && AnnotationContent.selectedNote(in: viewWithoutNotes!) == nil, "notes なしの旧 JSON も後方互換で読める")
     }

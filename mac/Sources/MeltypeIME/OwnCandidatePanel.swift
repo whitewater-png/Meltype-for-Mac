@@ -37,6 +37,10 @@ final class OwnCandidatePanel: NSPanel {
     private let listView = OwnCandidateListView()
     /// 続きの印 (10 件目より先があるときだけ)。
     private let markView = OwnCandidateMarkView()
+    /// 選んだ候補の意味の帯 (要件 190)。設定「候補の意味を表示」が ON の変換の一覧だけ。
+    private let bandView = OwnCandidateBandView()
+    /// 選んでいる候補の意味のうち、macOS の辞書から後で届いたもの。選択か中身が変われば捨てる。
+    private var lookedUp: String?
     private let fader = PanelFader()
 
     init() {
@@ -64,6 +68,7 @@ final class OwnCandidatePanel: NSPanel {
         effect.addSubview(backdrop)
         effect.addSubview(listView)
         effect.addSubview(markView)
+        effect.addSubview(bandView)
         contentView = effect
 
         let center = NSWorkspace.shared.notificationCenter
@@ -95,41 +100,74 @@ final class OwnCandidatePanel: NSPanel {
         ownership.owns(owner) && isVisible ? state : nil
     }
 
-    /// owner が出している一覧の枠 (画面座標) とレベル。出していなければ nil。
-    func host(for owner: ObjectIdentifier) -> (frame: NSRect, level: NSWindow.Level)? {
-        state(for: owner) == nil ? nil : (frame, level)
+    /// owner が出している一覧の枠 (画面座標。下の意味の帯を含む)。出していなければ nil。
+    func shownFrame(for owner: ObjectIdentifier) -> NSRect? {
+        state(for: owner) == nil ? nil : frame
     }
 
     /// next を出す。place が true のとき (出していない・中身が変わった) だけ、大きさと場所を line から決め直す。
     func present(_ next: OwnCandidateList.State, place: Bool, line: NSRect?) {
-        let changed = state != next
         if place {
-            let widest = next.candidates.indices.reduce(CGFloat(0)) { widest, index in
-                let text = next.candidates[index]
-                let tail = OwnCandidateList.tailWidth(noteWidth: OwnCandidateListView.noteWidth(next.note(index)), swatch: OwnCandidateList.color(text) != nil)
-                return max(widest, ceil((text as NSString).size(withAttributes: [.font: Self.look.candidateFont]).width) + tail)
-            }
-            let size = OwnCandidateList.size(count: next.candidates.count, widestText: widest, predicting: next.predicting, metrics: Self.metrics)
             let screens = NSScreen.screens.map { (frame: $0.frame, visibleFrame: $0.visibleFrame) }
-            let newFrame = OwnCandidateList.frame(size: size, line: line, mouse: NSEvent.mouseLocation, predicting: next.predicting,
+            let newFrame = OwnCandidateList.frame(size: Self.size(of: next), line: line, mouse: NSEvent.mouseLocation, predicting: next.predicting,
                                                   metrics: Self.metrics, screens: screens, fallback: NSScreen.main?.visibleFrame ?? .zero)
             setFrame(newFrame, display: false)
-            backdrop.frame = NSRect(origin: .zero, size: newFrame.size)
-            listView.frame = NSRect(origin: .zero, size: newFrame.size).insetBy(dx: OwnCandidateList.inset, dy: OwnCandidateList.inset)
-            markView.frame = NSRect(origin: .zero, size: newFrame.size)
+            fill(next, size: newFrame.size)
+            displayIfNeeded()
+            invalidateShadow()
+        } else {
+            fill(next, size: nil)
+        }
+        fader.show(self)
+    }
+
+    /// state を出すときの窓の大きさ。選択・見えている 1 行目・意味の中身では変わらない (要件 190)。
+    static func size(of state: OwnCandidateList.State) -> NSSize {
+        let widest = state.candidates.indices.reduce(CGFloat(0)) { widest, index in
+            let text = state.candidates[index]
+            let tail = OwnCandidateList.tailWidth(noteWidth: OwnCandidateListView.noteWidth(state.note(index)), swatch: OwnCandidateList.color(text) != nil)
+            return max(widest, ceil(OwnCandidateListView.textWidth(text)) + tail)
+        }
+        return OwnCandidateList.size(count: state.candidates.count, widestText: widest, predicting: state.predicting, metrics: metrics,
+                                     meanings: state.meanings != nil)
+    }
+
+    /// 窓の中身を next にする (窓は出さない・動かさない。`--self-test` でも使う)。size は、中身の大きさも決め直すときだけ渡す。
+    func fill(_ next: OwnCandidateList.State, size: NSSize?) {
+        // 比べる相手は、いま描いてある中身。クリックでは state だけが先に進んでいる (click)
+        let drawn = listView.state
+        if let size {
+            let parts = OwnCandidateList.parts(size, meanings: next.meanings != nil)
+            backdrop.frame = NSRect(origin: .zero, size: size)
+            listView.frame = parts.list.insetBy(dx: OwnCandidateList.inset, dy: OwnCandidateList.inset)
+            markView.frame = parts.list
+            bandView.isHidden = parts.band == nil
+            if let band = parts.band { bandView.place(band) }
             pendingWheel = 0
         }
+        if size != nil || drawn?.selected != next.selected { lookedUp = nil }
         let announce = state == nil || state?.selected != next.selected || state?.candidates != next.candidates
         state = next
-        if changed || place {
+        if size != nil || drawn != next {
             listView.update(next, announce: announce)
             markView.update(count: next.candidates.count, top: next.top)
         }
-        if place {
-            displayIfNeeded()
-            invalidateShadow()
-        }
-        fader.show(self)
+        bandView.update(next.bandMeaning(lookedUp: lookedUp))
+    }
+
+    /// 窓の中の、一覧・印・帯の枠 (帯が無ければ 3 つ目は大きさ 0。`--self-test` で、動かないことを見る)。
+    var partFrames: [NSRect] { [listView.frame, markView.frame, bandView.isHidden ? .zero : bandView.frame] }
+
+    /// 選んでいる候補の意味が、macOS の辞書から後で届いた。owner の一覧の帯に出す (窓の大きさは変えない)。
+    func showLookedUp(_ text: String, ifOwner owner: ObjectIdentifier) {
+        guard state(for: owner) != nil else { return }
+        setLookedUp(text)
+    }
+
+    func setLookedUp(_ text: String) {
+        guard let state else { return }
+        lookedUp = text
+        bandView.update(state.bandMeaning(lookedUp: text))
     }
 
     /// owner が出したものだけを隠す (前の入力欄の後始末が、次の入力欄の一覧を消さない)。
@@ -139,15 +177,16 @@ final class OwnCandidatePanel: NSPanel {
 
     private func hide() {
         state = nil
+        lookedUp = nil
         pendingWheel = 0
         listView.clearHover()
         guard isVisible else { return }
         fader.hide(self, animated: false)
-        // 意味のパネルは一覧の横に出しているので、一緒に消す (見張りのタイマーは使わない)。
-        AnnotationPanel.shared.hide()
     }
 
-    private func click(_ index: Int) {
+    /// 行が押された。state を先に進めておくのは、本体の返事で選択が戻ったと数えて一覧が先頭へ動かないようにするため (OwnCandidateList.next)。
+    /// 描き直しは、本体の返事を受けた fill がする。
+    func click(_ index: Int) {
         guard let current = state, current.candidates.indices.contains(index) else { return }
         state = OwnCandidateList.clicked(current, index: index)
         onSelect?(index)
@@ -180,11 +219,55 @@ final class OwnCandidatePanel: NSPanel {
         backdrop.needsDisplay = true
         listView.needsDisplay = true
         markView.needsDisplay = true
+        bandView.displayOptionsChanged()
         invalidateShadow()
     }
 }
 
-/// 続きの印 (要件 190)。窓と同じ大きさで、右の端に細い棒を 1 本だけ描く。クリックもホイールも一覧に通す。読み上げは一覧の値 (「7 / 24」) に任せる。
+/// 選んだ候補の意味の帯 (要件 190)。一覧の下に、細い線で分けて 3 行まで出す。高さはいつも同じで、意味の無い候補では空けておく。クリックは受けない。
+private final class OwnCandidateBandView: NSView {
+    private let label = MeaningLabel.make(width: 0)
+
+    override var isFlipped: Bool { true }
+    override var isOpaque: Bool { false }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        addSubview(label)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) は使わない") }
+
+    /// 帯の枠を決める。字の欄はいつも 3 行分の高さで、上からつめて出る。
+    func place(_ rect: NSRect) {
+        frame = rect
+        let width = max(0, rect.width - OwnCandidateList.bandLeading - OwnCandidateList.bandTrailing)
+        label.preferredMaxLayoutWidth = width
+        label.frame = NSRect(x: OwnCandidateList.bandLeading, y: OwnCandidateList.bandTop, width: width, height: MeaningLabel.maxHeight)
+    }
+
+    func update(_ text: String?) {
+        let text = text ?? ""
+        if label.stringValue != text { label.stringValue = text }
+        displayOptionsChanged()
+    }
+
+    /// 字と線の色は「コントラストを上げる」などで変わるので、出すたびに読み直す。
+    func displayOptionsChanged() {
+        label.textColor = PanelPalette.labelColor(\.number)
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let palette = PanelPalette.current(effectiveAppearance)
+        palette.edge.nsColor.setFill()
+        NSRect(x: 0, y: 0, width: bounds.width, height: CGFloat(palette.edgeWidth)).fill(using: .sourceOver)
+    }
+}
+
+/// 続きの印 (要件 190)。窓の、一覧の部分と同じ大きさで、右の端に細い棒を 1 本だけ描く。クリックもホイールも一覧に通す。読み上げは一覧の値 (「7 / 24」) に任せる。
 private final class OwnCandidateMarkView: NSView {
     private var count = 0
     private var top = 0
@@ -208,13 +291,14 @@ private final class OwnCandidateMarkView: NSView {
 }
 
 /// 一覧の中身。座標は左上が原点。選んだ行は角丸の面とふち、マウスを乗せた行は薄く塗る (格子の「氷」と同じ色)。
-/// 行の右に、注釈 (英訳・全角・半角) と、候補が #rrggbb などのときの色見本を出す (第 2 段。読み上げは候補の文字のまま)。
+/// 行の中に意味を 1 行で (要件 190)、行の右に、注釈 (英訳・全角・半角) と、候補が #rrggbb などのときの色見本を出す (要件 173 第 2 段)。読み上げは候補の文字のまま。
 /// VoiceOver には候補の一覧として、見えている行ごとの要素を返し、選択が動いたら読み上げる (格子と同じ)。
 private final class OwnCandidateListView: NSView {
     var onClick: ((Int) -> Void)?
     var onWheel: ((NSEvent) -> Void)?
 
-    private var state: OwnCandidateList.State?
+    /// いま描いてある中身。
+    private(set) var state: OwnCandidateList.State?
     private var rows: [OwnCandidateList.Row] = []
     /// マウスを乗せた行 (上から何行目か)。
     private var hovered: Int?
@@ -226,6 +310,10 @@ private final class OwnCandidateListView: NSView {
 
     static func noteWidth(_ note: String?) -> CGFloat? {
         note.map { ($0 as NSString).size(withAttributes: [.font: OwnCandidateList.noteFont]).width }
+    }
+
+    static func textWidth(_ text: String) -> CGFloat {
+        (text as NSString).size(withAttributes: [.font: OwnCandidatePanel.look.candidateFont]).width
     }
 
     func update(_ next: OwnCandidateList.State, announce: Bool) {
@@ -262,6 +350,8 @@ private final class OwnCandidateListView: NSView {
         let numberLineHeight = ceil(numberFont.ascender - numberFont.descender + numberFont.leading)
         let noteFont = OwnCandidateList.noteFont
         let noteLineHeight = ceil(noteFont.ascender - noteFont.descender + noteFont.leading)
+        let meaningFont = OwnCandidateList.meaningFont
+        let meaningLineHeight = ceil(meaningFont.ascender - meaningFont.descender + meaningFont.leading)
         let palette = PanelPalette.current(effectiveAppearance)
         let paint = PanelPaint.current(look, effectiveAppearance)
         let paragraph = NSMutableParagraphStyle()
@@ -288,12 +378,21 @@ private final class OwnCandidateListView: NSView {
             let text = state.candidates[row.index]
             let note = state.note(row.index)
             let color = OwnCandidateList.color(text)
-            let layout = OwnCandidateList.rowLayout(rect, leading: leading, noteWidth: Self.noteWidth(note), swatch: color != nil)
+            let meaning = state.rowMeaning(row.index)
+            let layout = OwnCandidateList.rowLayout(rect, leading: leading, noteWidth: Self.noteWidth(note), swatch: color != nil,
+                                                    meaningAfter: meaning == nil ? nil : Self.textWidth(text))
             (text as NSString).draw(
                 with: NSRect(x: layout.text.minX, y: rect.minY + (rect.height - lineHeight) / 2, width: layout.text.width, height: lineHeight),
                 options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
                 attributes: [.font: font, .paragraphStyle: paragraph,
                              .foregroundColor: isSelected ? paint.selectedText : paint.text])
+            if let meaning, let meaningRect = layout.meaning {
+                (meaning as NSString).draw(
+                    with: NSRect(x: meaningRect.minX, y: rect.minY + (rect.height - meaningLineHeight) / 2, width: meaningRect.width, height: meaningLineHeight),
+                    options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
+                    attributes: [.font: meaningFont, .paragraphStyle: paragraph,
+                                 .foregroundColor: isSelected ? paint.selectedNumber : isHovered ? paint.hoveredNumber : paint.number])
+            }
             if let note, let noteRect = layout.note {
                 (note as NSString).draw(
                     with: NSRect(x: noteRect.minX, y: rect.minY + (rect.height - noteLineHeight) / 2, width: noteRect.width, height: noteLineHeight),
