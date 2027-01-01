@@ -34,7 +34,8 @@ scope: core
 - [x] 設定を ON にして正解表を回し、OFF との違いが大文字・小文字だけ (正解表の道具は設定 OFF で動くため、別に比べる)
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
-- [x] TextEdit: `google` → Google、`nvidia` → NVIDIA、`kyouhagoogledekensaku` → 今日はGoogleで検索
+- [x] TextEdit: `google` → Google、`nvidia` → NVIDIA
+- [ ] TextEdit: `kyouhagoogledekensaku` → 今日はGoogleで検索 (Google は OK。頭が「京は」になった。下の結果)
 - [x] TextEdit: `apple`・`line`・`google.com` は打ったまま
 - [x] TextEdit: `google` と打ち、確定する前に F10 で google に戻る
 - [x] ターミナル (日本語入力中): `docker ps` が小文字のまま
