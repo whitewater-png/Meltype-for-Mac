@@ -238,6 +238,20 @@ public sealed partial class CompositionDetector
         return list;
     });
 
+    /// <summary>english-before-ha.txt の語 (onions・music)。入力の先頭で は が続くときは、しゃ・ちゃ にまとめずに 英単語 + は と読む (要件 199)。</summary>
+    private static readonly Lazy<WordList> EnglishBeforeHa = new(() =>
+    {
+        var list = new WordList();
+        foreach (var word in DictionarySource.Load("english-before-ha.txt", null)) list.Add(word);
+        return list;
+    });
+
+    private static readonly string[] ChinaAsJapanese = ["nodes", "gare", "gashit", "gasit", "gasana"];
+    private static readonly string[] WokeAsJapanese = ["toba", "gashi", "gasi", "gasu"];
+
+    /// <summary>english-before-ha.txt の語か。</summary>
+    internal bool IsEnglishBeforeHaWord(string lower) => EnglishBeforeHa.Value.ContainsWord(lower);
+
     /// <summary>n を除いた残り (vim・vm・map) も英字として打つ語。日本語のすぐ後ろの n は、前の語の ん (にほん|map) かもしれない (要件 181)。</summary>
     private static readonly HashSet<string> NamesAfterFinalN = new(StringComparer.Ordinal) { "nvim", "nvm", "nmap" };
 
@@ -277,8 +291,8 @@ public sealed partial class CompositionDetector
     {
         var n = units.Count;
         if (i == 0 && j + 1 < n && units[j].Raw + units[j + 1].Raw is var two && TwoUnitParticles.Contains(two) && EnglishBeforeParticle.Value.ContainsWord(table.Raw(i, j))) return two;
-        // 日本語になる続き (mouse|nobi) は、4 単位先まで見ないと助詞 (mouse|no) と区別できない
-        if (i == 0 && j + 1 < n && table.Raw(i, j) == EnglishAfterCommitted) return string.Concat(units.Skip(j).Take(4).Select(u => u.Raw)) + (j + 4 >= n ? pending : "");
+        // 日本語になる続き (mouse|nobi、china|gare、woke|toba) は、4 単位先まで見ないと助詞 (mouse|no) と区別できない
+        if (i == 0 && j + 1 < n && table.Raw(i, j) is EnglishAfterCommitted or "china" or "woke") return string.Concat(units.Skip(j).Take(4).Select(u => u.Raw)) + (j + 4 >= n ? pending : "");
         return units[j].Raw + (j + 1 == n ? pending : "");
     }
 
@@ -288,6 +302,13 @@ public sealed partial class CompositionDetector
         !(StartsLikeParticle(lower) && (before != 0 || !startOfInput) && !(startOfInput && lower == EnglishAfterCommitted && !JapaneseAfterMouse.Any(j => next.StartsWith(j, StringComparison.OrdinalIgnoreCase)))) &&
         // infodemikku (インフォデミック) の途中
         !(lower == "info" && next.StartsWith("de", StringComparison.OrdinalIgnoreCase)) &&
+        // mementomori (メメント・モリ) の途中 (要件 199)
+        !(lower == "memento" && next.StartsWith("mo", StringComparison.OrdinalIgnoreCase)) &&
+        // bodega (ボデガ)
+        !(lower == "bode" && next.StartsWith("ga", StringComparison.OrdinalIgnoreCase)) &&
+        // 血なので・血なのに・血なのか、血流れてる・血流してる、を蹴飛ばす・を汚す (前の文字が読めない欄の先頭)
+        !(lower == "china" && (string.Concat(next.ToLowerInvariant().TakeWhile(char.IsAsciiLetter)) is "node" or "noni" or "noka" or "gasu" || ChinaAsJapanese.Any(j => next.StartsWith(j, StringComparison.OrdinalIgnoreCase)))) &&
+        !(lower == "woke" && WokeAsJapanese.Any(j => next.StartsWith(j, StringComparison.OrdinalIgnoreCase))) &&
         (Detection.DictionaryDetector.StartsWithParticle(next.ToLowerInvariant()) is not (null or "wa") || TwoUnitParticles.Any(p => next.StartsWith(p, StringComparison.OrdinalIgnoreCase))) &&
         !ContinuesJapaneseWord(lower, next);
 

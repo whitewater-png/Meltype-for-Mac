@@ -1,0 +1,9 @@
+# Meltype 入力の先頭で、は (ha) が続くときは 英単語 + は と読む、s・c で終わる英単語 (要件 199)
+# 最後の s・c と は が しゃ・ちゃ にまとまり、前が日本語やカタカナ語の読み (onion: おにおん、music: むし) なので、丸ごとかなになっていた語。続きが しゃべる・しゃしん・ちゃう などになるときは、今までどおりかな
+# しゃ で終わる日本語になるもの (tens: 転写、dens: 電車、cans: 感謝、bins: 貧者、buns: 分社、tans: 単車、shins・sins: 新車、chins・tins: 陳謝、gins: 銀しゃり、mans: 満車、hens: 編者、hiss: 筆者、dais: 台車、ties: 知恵者、dates: 伊達者、yous: 容赦、ones: おねしゃす、miss: ミシャ、wagons: ワゴン車、sedans: セダン車、panoramas: パノラマ車、operas: オペラ社、rains: ライン社) は入れない。4 文字以上の小文字
+ages antic ares arias attic autos bananas basic basis batons bias bikinis cabins cacaos cafeterias cages cakes cameras canes
+cares cocoas comas cones cores cottons cousins cures dames dares dotes douses egos eras fans fins fuses games hares hates heroins
+hires hones hues humans iris irons kimonos kiss kites macaronis makes mamas manes maniac manias mattes memos mess messes mimic
+mines mites moss music numeric oboes onions opinions ores pagodas pajamas pandas pans papas pates peas pens pentagons pianos
+pikes pins regattas rices rises rodeos safaris sagas saunas shares shuns sinus sirens sites sofas sonatas sores sues takes tacos
+tames tangos tennis toss toucans tubas tunas tunes wakes zeros zinc

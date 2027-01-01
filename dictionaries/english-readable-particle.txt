@@ -1,20 +1,20 @@
 # Meltype 入力の先頭で、すぐ後ろに助詞が続くときだけ英語にする英単語 (要件 180)
 # ローマ字として読めて丸ごとかなになる語。語だけ (bike) と、日本語の後ろ・助詞でない続きの前では、今までどおりかな
 # 読みが日本語の語になるもの (sake: さけ、iron: いろん、home: ほめ、suite: 空いて)、日本語が助詞まで含めてこの綴りになるもの (site|ha: しては、aide|mo: 愛でも、node|ha: のでは)、
-# 語 + 助詞 で始まる日本語の語がよく使われるもの (hero|he…: へろへろ、pure|de…: プレデター、memento|mo…: メメント・モリ)、か行を c で打つとよく使う語になるもの (core: これ、care: かれ) は入れない。4 文字以上の小文字
-abide abode abuse ache adore again agenda amaze annotate area arise attain awake awaken awoke babe
-banjo base bean began begun beside beware bike bite bitten bone buff bunion cake case change chase
-chime chinese choke chore coin cute daemon damage dean debate deli demean demure dense depose derange
-deride desire devise devote dine dominion donate done dose dove doze dude dune engage engine ensue
-ensure erase evade fame fate faze fine gain gait gala gale game gape gate gauge gauze gaze gene genie
-genii genre goat goose gore gotten hale halo here heron hinge homemade horizon house huff huge
-humanize icon image imagine inane info insane insure into iota itch itemize jade jibe join joke june
-jute mace machine macho mandate manure marinate maritime menu mere meteorite minion mink mitigate
-moan moat mode mole monotone moon moose moot mope moron morose motion mouse mousse mundane mute
-myopia negate nice niche nine nineteen noise nominee noon noose nope note noun nova nude nuns onion
-ooze open operate opinion ores pagan pantie pave peruse pike pine pinion pipe pirate pogo pope pore
-pose puny puree rage rake range rare rate ratio ration rave rayon raze rebase rebate redo redone
-remain renegade renege resume retain ride rinse ripe ripen rise rite robe rode rogue rope rose rote
-rouse route rune runtime ruse satire sedan seize serene shoe shone siege singe situate size sofa sons
-sudo sundae tape tense tiara time tire token tons tureen unaware undo unsure untie vain vane vase
-vein veto vice vine vise wage wooden zeta zone
+# 語 + 助詞 で始まる日本語の語がよく使われるもの (hero|he…: へろへろ、pure|de…: プレデター、raisin: 来診、demote|ga: でも手が)、か行を c で打つとよく使う語になるもの (core: これ、care: かれ) は入れない。4 文字以上の小文字
+abide abode abuse ache adore again agenda amaze annotate area arise attain awake awaken awoke babe banjo
+base bean began begun beside beware bike bite bitten bode bone buff bunion cake case change chase chime
+china chinese choke chore coin cute daemon damage dean debate deli demean demure dense depose derange
+deride desire devise devote dine dominion donate done dose dove doze dude dune engage engine ensue ensure
+erase evade fame fate faze fine gain gait gala gale game gape gate gauge gauze gaze gene genie genii
+genre goat goose gore gotten hale halo here heron hinge homemade horizon house huff huge humanize icon
+image imagine inane info insane insure into iota itch itemize jade jibe join joke judo june jute mace
+machine macho mandate manure marinate maritime memento menu mere meteorite minion mink mitigate moan moat
+mode mole monotone moon moose moot mope moron morose motion mouse mousse mundane mute myopia negate nice
+niche nine nineteen noise nominee noon noose nope note noun nova nude nuns onion ooze open operate
+opinion ores pagan pantie pave peruse pike pine pinion pipe pirate pogo pope pore pose puny puree
+rage rake range rare rate ratio ration rave rayon raze rebase rebate redo redone remain renegade renege
+resin resume retain ride rinse ripe ripen rise rite robe rode rogue rope rose rote rouse route rune
+runtime ruse satire sedan seize serene shoe shone siege singe situate size sofa sons sudo sundae tape
+tense tiara time tire token tonne tons tureen unaware undo unsure untie vain vane vase vein veto vice
+vine vise wage woke wooden wore zeta zone
