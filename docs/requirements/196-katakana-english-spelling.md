@@ -31,16 +31,16 @@ scope: dictionary
 - 2 文字の語 (`ばぐ`・`ろぐ`・`たぐ`)、予測変換、判定 (日英の区切り)、Swift。
 
 ## 完成条件 (先に決める。機械で判定できる形)
-- [ ] テスト `src/Meltype.Core.Tests/KatakanaEnglish196Tests.cs`。同梱の辞書で確かめ、1・2 は実装前に落ちる
+- [x] テスト `src/Meltype.Core.Tests/KatakanaEnglish196Tests.cs`。同梱の辞書で確かめ、1・2 は実装前に落ちる
   1. `debaggu`・`ekusupo-to`・`risupo-nn`・`depuroi` + Space の候補に `debug`・`export`・`respawn`・`deploy` が出る。1 番目はカタカナの変換のまま
   2. 助詞が付いても出る (`debagguwo` → `debugを`)
   3. `さーばー`・`こんぴゅーたー` は今までどおり `server`・`computer` が出る
   4. 足した語の読みはすべて 3 文字以上のひらがなで、今ある読みと重ならない
   5. 今ある語 × 後ろに付く助詞の全組み合わせで、英訳が足す前と同じ
   6. `debug` を選んでも、変換の学習に入らない
-- [ ] `node tools/check-dictionaries.mjs`・`node tools/check-terms.mjs` のエラー 0。`node tools/make-translations.mjs --loanwords` を流しても差分が出ない
-- [ ] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過
-- [ ] 文書: `THIRD-PARTY-NOTICES.md` に、手で書いた語が入ることを書く
+- [x] `node tools/check-dictionaries.mjs`・`node tools/check-terms.mjs` のエラー 0。`node tools/make-translations.mjs --loanwords` を流しても差分が出ない
+- [x] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過
+- [x] 文書: `THIRD-PARTY-NOTICES.md` に、手で書いた語が入ることを書く
 
 正解表 (`eval/cases`) には行を足さない。正解表は確定した文字だけを見る形で、候補の一覧を書けないため。
 
@@ -53,3 +53,8 @@ scope: dictionary
 - 1 番目の候補や、今ある英訳が変わる。外の表を写さないと語がそろわない。
 
 ## 記録 (ループが書く)
+- 足した語は 358 語。新しいテストは実装前に 1 / 6 (通ったのは今の動きを守る 1 件だけ)、実装後に 6 / 6。Core 2231 / 2231 (権限・実機データの要るものはスキップ)、正解表 2718 / 2799 で broken 0 (正解表は候補の一覧を見ないので、英訳の確かめにはならない)。
+- 手戻り: `すきーま` が `すきーまで` (スキーまで) の英訳を変えていた (テスト 5 で見つけて外した)。
+- 査読 (実装者とは別のエージェント): 1 回目は「止める」0・「直す」2 (`ごーるーちん` → `ごるーちん`、この記録と AGENT_STATE)・「任意」5。査読員の境界例 12,096 入力で、1 番目の候補・確定した文字・元の候補の順の変化は 0。任意のうち、日本語の 絡む とぶつかる `からむ`、範囲の外の `きゃっしゅふろー`・`りありてぃ`・`ばずわーど` を外し、JMdict 側と重なって足さない語を生成スクリプトが知らせるようにした。
+- 見送った任意: `ぱーさー` に purser を足す (開発の語に絞る)。表だけ直して生成を忘れたことを見つける検査。`tools/make-meanings.mjs` が次に作り直すとき、足した語も対象に入ること (今の `meanings.txt` は変わらない)。
+- 本物の JMdict を使った作り直しは流していない (小さな XML で確かめた)。実機は未確認。
