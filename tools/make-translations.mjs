@@ -3,8 +3,33 @@
 //
 // JMdict (EDRDG、CC BY-SA 4.0) から、よく使う語の英訳の表 dictionaries/translations.txt を作る。
 //   node tools/make-translations.mjs JMdict_e.xml > dictionaries/translations.txt
+//   node tools/make-translations.mjs --loanwords    … 手で書いたカタカナ語の部分だけを作り直す (JMdict は要らない。要件 196)
+// 末尾には、手で書いたカタカナ語 (tools/translations-loanwords.tsv。デバッグ → debug) を足す。
 // JMdict_e.gz は https://www.edrdg.org/jmdict/j_jmdict.html (http://ftp.edrdg.org/pub/Nihongo/JMdict_e.gz) から。
 import fs from 'node:fs';
+
+// 手で書いた部分の始まり (テスト KatakanaEnglish196Tests の Marker と同じ)
+const marker = '# --- ここから下は tools/translations-loanwords.tsv';
+
+/** jmdict (JMdict から作った部分) の後ろに、手で書いたカタカナ語を足す。JMdict 側に読みがある語は足さない。 */
+function withLoanwords(jmdict) {
+  const known = new Set(jmdict.split('\n').map(line => line.split('\t')[0]));
+  const added = fs.readFileSync(new URL('translations-loanwords.tsv', import.meta.url), 'utf8').split('\n')
+    .map(line => line.replace(/\r$/, '')).filter(line => line && !line.startsWith('#')).map(line => line.split('\t'))
+    .filter(([reading]) => {
+      if (known.has(reading)) console.error(`足さない (JMdict 側に読みがある): ${reading}`);
+      return !known.has(reading);
+    }).map(([reading, words]) => `${reading}\tn\t${words}`);
+  return `${jmdict}${marker} (手で書いた語。JMdict からではない) ---\n${added.join('\n')}\n`;
+}
+
+if (process.argv[2] === '--loanwords') {
+  const file = new URL('../dictionaries/translations.txt', import.meta.url);
+  const text = fs.readFileSync(file, 'utf8');
+  const at = text.indexOf(marker);
+  fs.writeFileSync(file, withLoanwords(at < 0 ? text : text.slice(0, at)));
+  process.exit(0);
+}
 
 const xml = fs.readFileSync(process.argv[2], 'utf8');
 // よく使う語の印 (ichi1: 日常語、news1: 新聞の頻出語、spec1/2: よく使う、gai1: よく使う外来語)
@@ -69,4 +94,4 @@ const out = [
   '# JMdict は Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0) で公開されている: https://www.edrdg.org/edrdg/licence.html',
   ...[...lines].map(([key, list]) => `${key}\t${list.join(',')}`),
 ];
-process.stdout.write(out.join('\n') + '\n');
+process.stdout.write(withLoanwords(out.join('\n') + '\n'));
