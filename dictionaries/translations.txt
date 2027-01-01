@@ -23130,10 +23130,8 @@
 おーばーれい	n	overlay
 おーばーろーど	n	overload
 かすたまいず	n	customize
-からむ	n	column
 かれんと	n	current
 がいどらいん	n	guideline
-きゃっしゅふろー	n	cash flow
 きゃぷちゃ	n	capture
 きゃぷちゃー	n	capture
 くえすと	n	quest
@@ -23168,7 +23166,7 @@
 こーでっく	n	codec
 こーどれびゅー	n	code review
 こーるばっく	n	callback
-ごーるーちん	n	goroutine
+ごるーちん	n	goroutine
 さいどばー	n	sidebar
 さすぺんど	n	suspend
 さぶくえり	n	subquery
@@ -23290,7 +23288,6 @@
 ばいなり	n	binary
 ばいなりー	n	binary
 ばぐふぃっくす	n	bug fix
-ばずわーど	n	buzzword
 ばっくえんど	n	backend
 ばっくとらっく	n	backtrack
 ばっくろぐ	n	backlog
@@ -23389,7 +23386,6 @@
 らいふさいくる	n	lifecycle
 らいぶらり	n	library
 らんたいむ	n	runtime
-りありてぃ	n	reality
 りあるたいむ	n	real time
 りかばり	n	recovery
 りぐれっしょん	n	regression

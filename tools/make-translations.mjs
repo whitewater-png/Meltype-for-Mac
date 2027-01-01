@@ -16,7 +16,10 @@ function withLoanwords(jmdict) {
   const known = new Set(jmdict.split('\n').map(line => line.split('\t')[0]));
   const added = fs.readFileSync(new URL('translations-loanwords.tsv', import.meta.url), 'utf8').split('\n')
     .map(line => line.replace(/\r$/, '')).filter(line => line && !line.startsWith('#')).map(line => line.split('\t'))
-    .filter(([reading]) => !known.has(reading)).map(([reading, words]) => `${reading}\tn\t${words}`);
+    .filter(([reading]) => {
+      if (known.has(reading)) console.error(`足さない (JMdict 側に読みがある): ${reading}`);
+      return !known.has(reading);
+    }).map(([reading, words]) => `${reading}\tn\t${words}`);
   return `${jmdict}${marker} (手で書いた語。JMdict からではない) ---\n${added.join('\n')}\n`;
 }
 
