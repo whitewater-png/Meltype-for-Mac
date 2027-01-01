@@ -3,7 +3,7 @@
 `Casks/meltype-for-mac.rb` が cask の正本です。tap リポジトリ (`whitewater-png/homebrew-meltype-for-mac`) へは、ここからコピーして使います。
 公開 tap は作成済みです (2026-10-14。<https://github.com/whitewater-png/homebrew-meltype-for-mac>)。利用者は `brew install --cask whitewater-png/meltype-for-mac/meltype-for-mac` で入れられます。tap への push は公開行為なので、Release の公開と同時に、許可を取って行います (下の「公開 tap」の節)。
 
-配布物は zip (`Meltype-mac-<version>.zip`) です。dmg の中身は pkg で、Homebrew の `pkg` stanza は `sudo installer -target /` になり、「このユーザーのみ」の pkg と合わないため使いません。Apple シリコン・macOS 13.3 以降だけが対象です (cask の `depends_on macos:` は Ventura = 13 までしか書けないので、13.0〜13.2 の人には caveats で案内します)。
+配布物は zip です (1.6.0 までは `Meltype-mac-<version>.zip`。その次の版からは、Zenzai のモデルが入った `Meltype-mac-with-model-<version>.zip`。要件 195)。dmg の中身は pkg で、Homebrew の `pkg` stanza は `sudo installer -target /` になり、「このユーザーのみ」の pkg と合わないため使いません。Apple シリコン・macOS 13.3 以降だけが対象です (cask の `depends_on macos:` は Ventura = 13 までしか書けないので、13.0〜13.2 の人には caveats で案内します)。
 
 ## ローカル tap で確かめる
 
@@ -21,10 +21,10 @@ brew install --cask whitewater-png/meltype-for-mac/meltype-for-mac
 
 ## 版を上げる
 
-version と sha256 の 2 行だけを変えます。
+version と sha256 の 2 行を変えます (1.6.0 の次の版で初めて動かしたときだけ、url の zip の名前もモデル入りに変わります)。
 
 ```bash
-python3 tools/update-cask.py <version> <sha256>      # 例: 1.1.8 と、zip の shasum -a 256
+python3 tools/update-cask.py <version> <sha256>      # 例: 1.1.8 と、モデル入りの zip の shasum -a 256
 ```
 
 そのあと tap 側へコピーし、上の audit / style を通します。`livecheck` は GitHub の Release のタグ (`v<version>-mac`) を見ます。

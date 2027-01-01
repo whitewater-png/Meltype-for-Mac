@@ -1,0 +1,20 @@
+Meltype.app に同梱している、かな漢字変換のニューラルモデル (Zenzai) の表示
+
+モデル: 次の 2 つのモデルの重みを、70% と 30% の割合で平均した改変版 (ファイル zenz-v3.2-small-genmai-90M-mix30-Q5_K_M.gguf)
+  70%: zenz-v3.2-small
+    著作者: Miwa Keita (Keita Miwa)
+    配布元: https://huggingface.co/Miwa-Keita/zenz-v3.2-small-gguf (リビジョン c67e03e07d215c869f591b274c1631170d3e11fe)
+  30%: genmai-90M v1.0.0 (zenz-v3.2-small を元に学習し直したもの)
+    著作者: subdiox
+    配布元: https://huggingface.co/subdiox/genmai-90M/tree/v1.0.0
+改変した人と内容: Meltype for Mac が重みを平均し、GGUF Q5_K_M 形式で書き出しました。作り方は https://github.com/whitewater-png/Meltype-for-Mac の tools/mix-zenz-model.py
+改変版の配布ページ: https://github.com/whitewater-png/Meltype-for-Mac/releases/tag/zenzai-model-1
+SHA-256: ed758d25057704200f7eb00f6e45a2a02ab6b2ec6530b4abf096c81f274bab87
+ライセンス: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+  https://creativecommons.org/licenses/by-sa/4.0/
+  https://creativecommons.org/licenses/by-sa/4.0/legalcode
+  (zenz-v3.2-small は、配布元の頁によって Apache-2.0 と CC BY-SA 4.0 の表示があるので、条件の厳しい CC BY-SA 4.0 として扱っています)
+
+元の 2 つのモデルの著作者が、この改変版や Meltype を推奨しているわけではありません。
+genmai-90M の説明が挙げる学習データ: Wikipedia (CC BY-SA)、FineWeb-2 (ODC-By)、青空文庫、国会会議録、Mozc の辞書 (BSD-3-Clause、Copyright Google Inc.。IPAdic (Copyright Nara Institute of Science and Technology) から作ったデータを含む)
+このモデルは Meltype の本体 (GPL-3.0-or-later) とは別の著作物で、上のライセンスで配布しています。無保証です。

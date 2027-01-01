@@ -248,4 +248,40 @@ internal static class KanjiLattice185Tests
         Assert.True(reorder("ふうとうにきってをはった", [new("ふうとうにきってをはった", "学習した答え")], "") is null, "一覧の 1 番目が、エンジンの答えと違う");
         Assert.True(MeltypeSession.ReorderProvider(new Engine(), null, () => false) is null, "一覧が無い");
     }
+
+    /// <summary>
+    /// 設定が ON でも、モデルが使えない (無い・準備中・遅くて休んでいる) と OS 側が知らせている間は、OFF と同じ答えにする (要件 195)。
+    /// 製品と同じ作り方 (CreateDefault) のセッションで見る。知らせが無いときと、使えるときは、今までどおり選び直さない。
+    /// </summary>
+    [Test]
+    public static void ZenzaiOnWithoutAModel_AnswersLikeOff()
+    {
+        static string Commit()
+        {
+            var session = MeltypeSession.CreateDefault(new Engine(), Candidates, null);
+            foreach (var c in "fuutounikittewohatta") session.HandleKey(char.ToUpperInvariant(c), c, false, false, false, false);
+            session.HandleKey(VirtualKeys.Space, ' ', false, false, false, false);
+            return string.Concat(session.HandleKey(VirtualKeys.Return, null, false, false, false, false).Commits.Select(c => c.Text));
+        }
+        var settings = Config.SharedSettings.Shared.Current;
+        var before = settings.Zenzai;
+        try
+        {
+            settings.Zenzai = false;
+            Assert.Equal("封筒に切手を貼った", Commit(), "前提: OFF なら選び直す");
+            settings.Zenzai = true;
+            Assert.Equal("封筒に切ってを貼った", Commit(), "前提: ON で、知らせが無い (使える) なら選び直さない");
+            ZenzaiUse.Available = false;
+            Assert.Equal("封筒に切手を貼った", Commit(), "ON でも、モデルが使えない間は OFF と同じ");
+            Assert.True(!ZenzaiUse.IsOn(true) && !ZenzaiUse.IsOn(false), "使えない間は、設定によらず使わない");
+            ZenzaiUse.Available = true;
+            Assert.Equal("封筒に切ってを貼った", Commit(), "使えるようになれば、また Zenzai の答えのまま");
+            Assert.True(ZenzaiUse.IsOn(true) && !ZenzaiUse.IsOn(false), "使えるときは、設定で決まる");
+        }
+        finally
+        {
+            settings.Zenzai = before;
+            ZenzaiUse.Available = true;
+        }
+    }
 }

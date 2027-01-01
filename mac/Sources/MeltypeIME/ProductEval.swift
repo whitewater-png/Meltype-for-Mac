@@ -61,10 +61,19 @@ enum ProductEval {
             print("--product-eval <tsv> の表が読めません")
             return false
         }
-        guard let weights = value(arguments, "--weights") else {
+        // --zenzai: on (既定)・off (設定 OFF)・no-model (設定は ON だがモデルが無い)・suspended (設定は ON だが遅くて休んでいる)。要件 195 で、後ろの 3 つの答えが同じかを見る
+        let zenzaiMode = value(arguments, "--zenzai") ?? "on"
+        guard ["on", "off", "no-model", "suspended"].contains(zenzaiMode) else {
+            print("--zenzai は on・off・no-model・suspended です")
+            return false
+        }
+        let needsWeights = zenzaiMode == "on" || zenzaiMode == "suspended"
+        let weights = value(arguments, "--weights")
+        guard weights != nil || !needsWeights else {
             print("--weights <zenz の GGUF> が必要です (Zenzai ON で測る)")
             return false
         }
+        zenzaiSetting = zenzaiMode != "off"
         let condition = value(arguments, "--condition") ?? "a"
         guard ["a", "b", "c", "d", "e"].contains(condition) else {
             print("--condition は a〜e です")
@@ -102,7 +111,10 @@ enum ProductEval {
         // 本体を読む前に置く (本体は最初に使うときに MELTYPE_DATA_DIR を読む)
         setenv("MELTYPE_DATA_DIR", dataDirectory.path, 1)
 
-        guard let zenzai = ConvertEval.makeZenzai(weights: weights) else {
+        // モデルなしのときは、用意を始めていない (使えない) 入れ物だけを作る。poll を呼ばないので通信しない
+        let emptyDirectory = base.appendingPathComponent("no-model/data", isDirectory: true)
+        guard let zenzai = needsWeights ? weights.flatMap({ ConvertEval.makeZenzai(weights: $0) })
+            : ZenzaiModel(source: .production, dataDirectory: { emptyDirectory }, turnOffSetting: { false }) else {
             print("Zenzai のモデルの検査が通りませんでした (--weights のファイルを確認してください)")
             return false
         }
@@ -123,10 +135,13 @@ enum ProductEval {
             return false
         }
         defer { core.destroySession(session) }
-        guard core.setZenzaiEnabled(true) else {
-            print("一時フォルダーの設定で Zenzai を ON にできませんでした")
+        guard core.setZenzaiEnabled(zenzaiSetting) else {
+            print("一時フォルダーの設定で Zenzai を切り替えられませんでした")
             return false
         }
+        // 製品 (main.swift) と同じく、使えるかを本体に知らせる
+        zenzai.onUsableChange = { core.setZenzaiAvailable($0) }
+        core.setZenzaiAvailable(zenzai.isUsable)
         _ = core.setApp(session, bundleIdentifier: "com.apple.TextEdit")
         // 要件 164: 1 打鍵で操作の番号が 1 進む (進まないと、続けて打ったキーが 1 キーに見えて、遅さの休みが働かない)
         let serial = MeltypeConverter.keySerial
@@ -137,7 +152,8 @@ enum ProductEval {
         }
         _ = MeltypeConverter.shared.clauses(for: "きょうはいいてんき", context: nil)   // ウォームアップ
         MeltypeConverter.shared.endComposition()
-        print("# summary 製品の経路 (Core + azooKey + Zenzai ON)。条件 \(condition)\(condition == "d" ? " (学習 \(learnTimes) 回)" : "")")
+        if zenzaiMode == "suspended" { zenzai.suspend(reason: "計測で止めた (要件 195)") }
+        print("# summary 製品の経路 (Core + azooKey、Zenzai \(zenzaiMode))。条件 \(condition)\(condition == "d" ? " (学習 \(learnTimes) 回)" : "")")
         // 切り分け (計測だけ、2026-11-30 の落ちた件の調査): Zenzai がこのプロセスで止められたか (安全弁) を、操作のたびに出す
         let traceZenzai = arguments.contains("--trace-zenzai")
         func noteZenzai(_ label: String) {
