@@ -47,6 +47,7 @@ python3 tools/test_kanji_bench.py
 python3 tools/test_bench_compare.py
 python3 tools/test_llm_rerank_eval.py
 python3 tools/test_llm_correct_eval.py
+python3 tools/test_install_stop_order.py   # 入れ替えのとき IME → 辞書の管理画面の順に止めるか (約 25 秒)
 ```
 Mac 専用 (クラウドでは動かない): `mac/build.sh`、`tools/check-mac-aot-settings.py`、`tools/check-release.py`、`tools/check-install-stop-ime.py`。
 

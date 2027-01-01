@@ -38,6 +38,19 @@ register_input_source() {
 is_registered() {
     "$TARGET/Meltype.app/Contents/MacOS/Meltype" --register-check
 }
+# 前の IME が終わるのを待つ (最大 5 秒)。そのあと 1 秒おいて、IME の起動役 (imklaunchagent) が終了に気づく時間を取る。
+# IME と辞書の管理画面を同時に止めると、管理画面の後ろにいたアプリが前に出て、すぐ IME の起動を頼む。起動役が終了に気づく前だと
+# その頼みが捨てられ、打っても何も出ない状態が続くことがある (2027-01-01 に 1 回、約 1 分半。要件 198)。
+wait_for_exit() {
+    local pid waited=0
+    for pid in "$@"; do
+        while kill -0 "$pid" 2>/dev/null && [[ $waited -lt 50 ]]; do
+            sleep 0.1
+            waited=$((waited + 1))
+        done
+    done
+    [[ $# -eq 0 ]] || sleep 1
+}
 [[ "${1:-}" == "--no-install" ]] && INSTALL=0
 
 case "$(uname -m)" in
@@ -219,7 +232,11 @@ if [[ $INSTALL -eq 1 ]]; then
         rsync -a --delete "$APP/" "$TARGET/Meltype.app/"
         # 入れ替えてから、動いていた Meltype を止める (次にキーを打ったときに macOS が新しい Meltype を起動する)。
         # 先に止めると、入れ替えの途中でキーを打ったときに、新旧が混ざった Meltype が起動されてしまう。
+        old_ime="$(pgrep -U "$(id -u)" -x Meltype 2>/dev/null || true)"
         pkill -x Meltype 2>/dev/null || true
+        # 前の IME が終わってから、次の管理画面を閉じる (同時に止めると、IME が起動し直さないことがある。wait_for_exit)
+        # shellcheck disable=SC2086  # 番号の並びを、1 つずつの引数に分ける
+        wait_for_exit $old_ime
         # 開いていた辞書の管理画面も閉じる (古い版のまま残さない。変更はその都度保存済み)。
         # 実行ファイル名が 16 文字を超え pkill -x では合わないので、入れ替えた Meltype.app の中のパスで探す。
         pkill -f "$TARGET/Meltype.app/Contents/Helpers/MeltypeDictionary.app/" 2>/dev/null || true
