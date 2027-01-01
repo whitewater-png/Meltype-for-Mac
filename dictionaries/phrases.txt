@@ -48,3 +48,76 @@
 ぶいすぽ	ぶいすぽ
 # 要件 085 (本家 #2873): メスガキ口調を文節に分けない
 めすがきくちょう	メスガキ口調
+# 英字で書く製品・サービスの正式な名前 (要件 200)。2 語以上の名前か、カタカナで書くことがほとんど無い語だけ。エクセル・フォトショップのようにカタカナでも書く語は入れない (候補には brands.txt から出る)
+だゔぃんちりぞるぶ	DaVinci Resolve
+だびんちりぞるぶ	DaVinci Resolve
+ぷれみあぷろ	Premiere Pro
+あふたーえふぇくつ	After Effects
+ふぁいなるかっとぷろ	Final Cut Pro
+めでぃあえんこーだー	Media Encoder
+くりえいてぃぶくらうど	Creative Cloud
+きゃっぷかっと	CapCut
+じぇいかっと	Jカット
+あくてぃぶでぃれくとり	Active Directory
+あくてぃぶでぃれくとりー	Active Directory
+えんとらあいでぃー	Entra ID
+えんとらあいでぃ	Entra ID
+いんちゅーん	Intune
+びっとろっかー	BitLocker
+あどびえくすぷれす	Adobe Express
+あどびふぁいあふらい	Adobe Firefly
+くりっぷすたじおぺいんと	CLIP STUDIO PAINT
+まいくろそふとてぃーむず	Microsoft Teams
+まいくろそふとえくせる	Microsoft Excel
+まいくろそふとわーど	Microsoft Word
+まいくろそふとえっじ	Microsoft Edge
+まいくろそふとあじゅーる	Microsoft Azure
+うぃんどうずでぃふぇんだー	Windows Defender
+うぃんどうずあっぷでーと	Windows Update
+うぃんどうずさーばー	Windows Server
+うぃんどうずはろー	Windows Hello
+ぱわーしぇる	PowerShell
+ぱわーおーとめいと	Power Automate
+ぱわーあっぷす	Power Apps
+ぱわーびーあい	Power BI
+ぐーぐるどらいぶ	Google Drive
+ぐーぐるくろーむ	Google Chrome
+ぐーぐるくらうど	Google Cloud
+ぐーぐるわーくすぺーす	Google Workspace
+ぐーぐるどきゅめんと	Google ドキュメント
+ぐーぐるすぷれっどしーと	Google スプレッドシート
+ぐーぐるみーと	Google Meet
+ぐーぐるかれんだー	Google カレンダー
+びじゅあるすたじおこーど	Visual Studio Code
+びじゅあるすたじお	Visual Studio
+あんどろいどすたじお	Android Studio
+ぎっとはぶあくしょんず	GitHub Actions
+ぎっとはぶこぱいろっと	GitHub Copilot
+どっかーでぃすくとっぷ	Docker Desktop
+あまぞんうぇぶさーびす	Amazon Web Services
+あまぞんぷらいむ	Amazon Prime
+あっぷるうぉっち	Apple Watch
+あっぷるみゅーじっく	Apple Music
+あっぷるしりこん	Apple Silicon
+まっくぶっくぷろ	MacBook Pro
+まっくぶっくえあー	MacBook Air
+まっくぶっくえあ	MacBook Air
+まっくすたじお	Mac Studio
+あいぱっどぷろ	iPad Pro
+あいぱっどえあー	iPad Air
+えあーぽっずぷろ	AirPods Pro
+えあぽっずぷろ	AirPods Pro
+わーどぷれす	WordPress
+すたっくおーばーふろー	Stack Overflow
+# 上の名前が途中まで重なる語 (長いほうを先に取るので、上の名前に巻き込まれない)
+ぷれみあぷろぐらむ	プレミアプログラム
+ぷれみあぷろじぇくと	プレミアプロジェクト
+ぷれみあぷろもーしょん	プレミアプロモーション
+ぷれみあぷろだくと	プレミアプロダクト
+ぷれみあぷろだくしょん	プレミアプロダクション
+ぷれみあぷろせす	プレミアプロセス
+ぷれみあぷろふぃーる	プレミアプロフィール
+ふぁいなるかっとぷろせす	ファイナルカットプロセス
+ちょびっと	ちょびっと
+ふぁいんちゅーん	ファインチューン
+かるちょびっと	カルチョビット
