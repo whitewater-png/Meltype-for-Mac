@@ -18,7 +18,7 @@ jobs:
           tar xzf app.tgz; export MELTYPE_DATA_DIR=$(mktemp -d)
           M=$PWD/Meltype.app/Contents/MacOS/Meltype; L=$PWD/Meltype.app/Contents/Resources/zenzai-light/zenz-v3.2-xsmall-Q5_K_M.gguf
           "$M" --self-test | tail -1
-          for t in work-terms proper-nouns left-context-particles-078 bench-homophones kanji-cases bench-mixed; do
+          for t in kanji-cases; do
             "$M" --product-eval eval/kanji/$t.tsv --zenzai off > $t.off 2>/dev/null || echo "exit $?"
             "$M" --product-eval eval/kanji/$t.tsv --zenzai off --light "$L" > $t.light 2>/dev/null || echo "exit $?"
             python3 - $t <<'P'
@@ -26,7 +26,7 @@ jobs:
           t=sys.argv[1]
           def rd(m):
               L=open(f'{t}.{m}').read().split('\n'); print(t,m,[l for l in L if '1 キーの時間' in l])
-              return {p[0]:p for p in (l.split('\t') for l in L if l and l[0]!='#') if len(p)>3}
+              R=[l.split('\t') for l in L if l and l[0]!='#']; return {(i,p[0]):p for i,p in enumerate(R) if len(p)>3}
           a,b=rd('off'),rd('light'); h=lambda d:sum(p[1]=='1' for p in d.values())
           print('RESULT',t,len(a),len(b),'off',h(a),'light',h(b))
           for k in a:
