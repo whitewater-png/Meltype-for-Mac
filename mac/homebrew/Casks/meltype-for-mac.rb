@@ -1,8 +1,8 @@
 cask "meltype-for-mac" do
-  version "1.6.0"
-  sha256 "08b1dbf1c492c5a85988c979c37b81a8fa5ece923b85c3e8a7bffc78a74b9df7"
+  version "1.7.0"
+  sha256 "f9f5d735a843acbcab690ed774e91901ef484c2f91a7e1a23c7545b924b53fcc"
 
-  url "https://github.com/whitewater-png/Meltype-for-Mac/releases/download/v#{version}-mac/Meltype-mac-#{version}.zip"
+  url "https://github.com/whitewater-png/Meltype-for-Mac/releases/download/v#{version}-mac/Meltype-mac-with-model-#{version}.zip"
   name "Meltype for Mac"
   desc "Japanese input method with English-aware conversion"
   homepage "https://github.com/whitewater-png/Meltype-for-Mac"
