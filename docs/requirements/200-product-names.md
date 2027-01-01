@@ -30,7 +30,7 @@ scope: dictionary
 ## 完成条件
 - [x] テスト `ProductNames200Tests`
 - [x] `tools/eval-compare.sh` で broken 0、Core のテスト全件通過
-- [ ] 独立した査読で、止める・直すの指摘が 0
+- [x] 独立した査読で、止める・直すの指摘が 0
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
 - [ ] TextEdit: `puremiapurodedougawotsukuru` → Premiere Proで動画を作る
