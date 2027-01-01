@@ -5,7 +5,7 @@ import Foundation
 
 /// 「すべての辞書から探す…」(⇧⌘F。要件 108) の、探す・並べる・出どころの名前。画面 (AppKit) から切り離して --self-test で確かめる。
 /// ユーザー辞書・専門用語集のすべての分野 (OFF の分野も)・除外した語・学習した語を 1 つの一覧にして探す。
-/// 読むだけ: ここで作った一覧から辞書を変える操作は無い (語を直すときは、結果の行からそのタブを開いて、そのタブで直す)。
+/// 読むだけ: ここで作った一覧から辞書を変える操作は無い (語を直すときは、結果の行からその画面を開いて、その画面で直す)。
 /// 本体の既存の読み取り (userEntries・termDomains・termWords・excludedTerms・learnedWords) の結果だけを使う (本体との約束 = ABI は増やさない)。
 
 /// どれだけ合ったか (小さいほど上)。完全一致 → 前方一致 → 部分一致 → 注記だけに含む。
@@ -54,12 +54,12 @@ public enum GlobalSearchOrigin: Hashable {
         }
     }
 
-    /// 結果の行を開くときのタブ (ToolbarTabs.identifiers の 1 つ)。
-    public var tabIdentifier: String {
+    /// 結果の行を開くときの画面。
+    public var pane: SidebarPane {
         switch self {
-        case .user: return "user"
-        case .term, .excluded: return "term"
-        case .learned: return "learned"
+        case .user: return .user
+        case .term, .excluded: return .term
+        case .learned: return .learned
         }
     }
 }
@@ -81,7 +81,7 @@ public struct GlobalSearchRow: Hashable {
         self.match = match
     }
 
-    /// 読みと語の組 (結果の行を開いたタブで、その語を選ぶ鍵)。
+    /// 読みと語の組 (結果の行を開いた画面で、その語を選ぶ鍵)。
     public var key: WordKey { WordKey(reading: reading, word: word) }
 }
 
@@ -173,7 +173,7 @@ public final class GlobalSearchIndex {
         self.entries = order.map { entries[$0] }
     }
 
-    /// 探す。検索の文字は各タブの検索と同じそろえ方 (カタカナ → ひらがな、全角英数 → 半角、英字は小文字。RowList.keywords) で、
+    /// 探す。検索の文字は各画面の検索と同じそろえ方 (カタカナ → ひらがな、全角英数 → 半角、英字は小文字。RowList.keywords) で、
     /// 空白で区切ったキーワードをすべて含む行だけを残す (AND)。並びは 合い方 (完全一致 → 前方一致 → 部分一致 → 注記だけ) → 出どころ → 読み → 語。
     /// キーワードが複数なら、いちばん弱い合い方で並べる。検索の文字が空なら何も出さない。
     public func search(_ query: String, limit: Int = GlobalSearchIndex.defaultLimit) -> GlobalSearchResult {
@@ -230,7 +230,7 @@ public enum GlobalSearch {
 
     /// 「読めなかったので探していないもの」の文。無ければ nil。domains は読めなかった専門用語集の分野の名前。
     /// ユーザー辞書は、読めなくても空の一覧が返り、理由が userProblem に入る (NativeDictionary.userProblem)。
-    /// 使っている途中で読めなくなったときは、前に読めた語が残っていてそれを探すので、ここには出さない (理由はユーザー辞書のタブに出る)。
+    /// 使っている途中で読めなくなったときは、前に読めた語が残っていてそれを探すので、ここには出さない (理由はユーザー辞書の画面に出る)。
     public static func unreadableNotice(user: [UserEntry]?, userProblem: String?, learned: [LearnedWord]?, domains: [String]) -> String? {
         var names: [String] = []
         if user == nil || (user?.isEmpty == true && userProblem != nil) { names.append("ユーザー辞書") }

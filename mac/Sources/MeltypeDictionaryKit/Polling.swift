@@ -4,11 +4,11 @@
 import Foundation
 
 // 「Meltype 辞書」の 1.5 秒ごとの読み直しを軽くする決まり (要件 100 O17)。
-// 読み直すのは選んでいるタブだけ (選んでいないタブは、選ばれたときに読み直す)。設定タブは config.json の印が変わったときだけ読み直す。
+// 読み直すのは選んでいる画面だけ (選んでいない画面は、選ばれたときに読み直す)。設定は config.json の印が変わったときだけ読み直す。
 
-/// 読み直すタブを決める。
+/// 読み直す画面を決める。
 public enum TabPolling {
-    /// 1.5 秒ごと・アプリが前に出たときに読み直すタブの位置。窓が見えていて、選んでいるタブが範囲の中なら、そのタブだけ。
+    /// 1.5 秒ごと・アプリが前に出たときに読み直す画面の位置。窓が見えていて、選んでいる画面が範囲の中なら、その画面だけ。
     public static func tabsToPoll(selected: Int, count: Int, windowVisible: Bool) -> [Int] {
         guard windowVisible, (0..<count).contains(selected) else { return [] }
         return [selected]

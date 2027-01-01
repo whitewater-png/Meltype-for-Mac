@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Yukishiro
+
+import AppKit
+import MeltypeDictionaryKit
+import MeltypeLook
+
+/// 要件 190 第 4 段の画面の確認 (`MeltypeDictionary --self-test`)。窓は作るが、画面には出さない。
+@MainActor enum IceSelfTest {
+    /// 本体が無くても確かめられる部品: 記号・表の形・選んだ行の描き方と字の色。
+    static func checkParts(_ check: (Bool, String) -> Void) {
+        _ = NSApplication.shared
+        let places = Sidebar.sections(groups: Array(Sidebar.settingSymbols.keys) + ["知らない見出し"]).flatMap(\.places)
+        let missing = (places.map(\.symbolName) + MainToolbar.symbols).filter { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil }
+        check(missing.isEmpty, "左の一覧と上の帯の記号を、この macOS で出せる \(missing)")
+
+        let table = NSTableView()
+        UI.configure(list: table)
+        checkShape(table, scroll: UI.scroll(table), rowHeight: 36, name: "表の形", check)
+
+        for dark in [false, true] {
+            let name = dark ? "ダーク" : "ライト"
+            guard let appearance = NSAppearance(named: dark ? .darkAqua : .aqua) else {
+                check(false, "見た目を作れない (\(name))")
+                continue
+            }
+            let palette = PanelPalette.current(appearance)
+            /// 行を 1 つ描く。セルは表と同じ作り方 (UI.cell) で、左から 16pt に置く。
+            func row(selected: Bool, emphasized: Bool = true) -> (view: IceRowView, cell: IceCellView, image: NSBitmapImageRep?) {
+                let view = IceRowView(frame: NSRect(x: 0, y: 0, width: 300, height: UI.rowHeight))
+                view.appearance = appearance
+                view.selectionHighlightStyle = .none
+                view.backgroundColor = .clear
+                let cell = UI.cell(in: table, identifier: NSUserInterfaceItemIdentifier("sample"))
+                cell.frame = NSRect(x: 16, y: 0, width: 100, height: UI.rowHeight)
+                cell.show("語")
+                view.addSubview(cell)
+                view.isEmphasized = emphasized
+                view.isSelected = selected
+                let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)
+                if let image { view.cacheDisplay(in: view.bounds, to: image) }
+                return (view, cell, image)
+            }
+            /// 字の無い所 (右寄り・縦の真ん中) の色。
+            func face(_ image: NSBitmapImageRep?) -> PanelColor? {
+                image.flatMap { PanelColor($0, x: $0.pixelsWide * 2 / 3, y: $0.pixelsHigh / 2) }
+            }
+            func between(_ v: Double, _ a: Double, _ b: Double) -> Bool { v >= min(a, b) - 0.04 && v <= max(a, b) + 0.04 }
+            let on = row(selected: true), off = row(selected: false)
+            let top = palette.selectionTop, bottom = palette.selectionBottom
+            check(face(on.image).map { between($0.red, top.red, bottom.red) && between($0.green, top.green, bottom.green) && between($0.blue, top.blue, bottom.blue) } == true,
+                  "選んだ行は氷の選択の面 (\(name)): \(String(describing: face(on.image)))")
+            check(face(off.image).map { $0.alpha < 0.02 } == true, "選んでいない行には、しまも面も無い (\(name)): \(String(describing: face(off.image)))")
+            check(on.image?.tiffRepresentation != nil && on.image?.tiffRepresentation != row(selected: true, emphasized: false).image?.tiffRepresentation,
+                  "キーボードの操作先でない表は、選択のふちがうすい (\(name))")
+            check(on.cell.textField?.textColor == IceColor.selectedText && off.cell.textField?.textColor == IceColor.text, "選んだ行だけ、字も選択の色 (\(name))")
+            on.view.isSelected = false
+            check(on.cell.textField?.textColor == IceColor.text, "選択を外すと、字の色が戻る (\(name))")
+            // 表の色と、窓の地の差。読めない組み合わせを作らない
+            if let ground = PanelColor(NSColor.windowBackgroundColor, appearance: appearance) {
+                let low = [palette.text, palette.number].map { $0.contrast(ground) }.min() ?? 0
+                check(low >= PanelPalette.minimumTextContrast, "表の字は、窓の地の上で読める (\(name)。いちばん低い比 \(low))")
+            }
+        }
+
+        let orange = UI.cell(in: table, identifier: NSUserInterfaceItemIdentifier("sample"))
+        orange.show("除外中", color: .systemOrange)
+        let before = orange.textField?.textColor
+        orange.rowSelected = true
+        check(before == .systemOrange && orange.textField?.textColor == IceColor.selectedText, "注意の色の字も、選んだ行では読める色になる")
+        orange.show("語", struck: true)
+        let strike = orange.textField?.attributedStringValue.attribute(.strikethroughStyle, at: 0, effectiveRange: nil) as? Int
+        orange.show("語")
+        let after = orange.textField?.attributedStringValue.attribute(.strikethroughStyle, at: 0, effectiveRange: nil)
+        check(strike == NSUnderlineStyle.single.rawValue && after == nil, "取り消し線は、セルを使い回しても残らない")
+    }
+
+    /// 窓: どの行を開いても、左の一覧・タイトル・上の帯がそろい、窓の大きさが変わらず、表の形がそろっている。
+    static func checkWindow(_ controller: MainWindowController, dictionary: NativeDictionary, _ check: (Bool, String) -> Void) {
+        guard let window = controller.window else {
+            check(false, "窓を作れない")
+            return
+        }
+        check(controller.place == .user && window.title == "ユーザー辞書", "窓: 覚えが無ければユーザー辞書から始まる (\(window.title))")
+        let places = Sidebar.sections(groups: dictionary.settings()?.groups.map(\.name) ?? []).flatMap(\.places)
+        // いちばん狭くして、どの画面を開いても広がらないことと、表の列が右にはみ出さないことを見る
+        window.setContentSize(window.contentMinSize)
+        window.layoutIfNeeded()
+        let size = window.frame.size
+        for place in places {
+            controller.go(to: place)
+            window.layoutIfNeeded()
+            check(controller.place == place && window.title == place.title, "窓: 「\(place.title)」を開ける (\(window.title))")
+            check(window.frame.size == size, "窓: 「\(place.title)」を開いても大きさが変わらない (\(size) → \(window.frame.size))")
+            let tools = (window.toolbar?.items ?? []).map(\.itemIdentifier.rawValue).filter { $0.hasPrefix("\(place.pane.rawValue).") }
+            let expected: [String]
+            switch place.pane {
+            case .user, .term, .learned: expected = ["search", "add", "more"]
+            case .settings: expected = ["search"]
+            case .judge: expected = []
+            }
+            check(tools == expected.map { "\(place.pane.rawValue).\($0)" }, "窓: 「\(place.title)」の上の帯 \(tools)")
+            let others = (window.toolbar?.items ?? []).map(\.itemIdentifier.rawValue).filter { id in
+                SidebarPane.allCases.contains { $0 != place.pane && id.hasPrefix("\($0.rawValue).") }
+            }
+            check(others.isEmpty, "窓: 「\(place.title)」の上の帯に、前の画面のものが残らない \(others)")
+        }
+        for place in [SidebarPlace.user, .term, .learned] {
+            controller.go(to: place)
+            window.layoutIfNeeded()
+            let tables = window.contentView.map { Self.tables(in: $0) } ?? []
+            let lists = tables.filter { $0.headerView != nil }
+            check(lists.count == 1, "窓: 「\(place.title)」の表は 1 つ (\(lists.count))")
+            for list in lists {
+                checkShape(list, scroll: list.enclosingScrollView, rowHeight: 36, name: "「\(place.title)」の表", check)
+                let room = list.enclosingScrollView?.contentView.bounds.width ?? 0
+                check(room > 0 && list.frame.width <= room + 1, "窓: いちばん狭くしても「\(place.title)」の列が右にはみ出さない (\(list.frame.width) / \(room))")
+            }
+            check(tables.allSatisfy { $0.selectionHighlightStyle == .none && !$0.usesAlternatingRowBackgroundColors }, "窓: 「\(place.title)」の一覧はどれも、選択を自分で描き、しまが無い")
+        }
+    }
+
+    private static func checkShape(_ table: NSTableView, scroll: NSScrollView?, rowHeight: CGFloat, name: String, _ check: (Bool, String) -> Void) {
+        check(table.rowHeight == rowHeight && !table.usesAlternatingRowBackgroundColors && table.selectionHighlightStyle == .none && scroll?.borderType == .noBorder,
+              "\(name): 行の高さ \(table.rowHeight)・しま \(table.usesAlternatingRowBackgroundColors)・枠 \(scroll?.borderType.rawValue ?? 99)・選択 \(table.selectionHighlightStyle.rawValue)")
+    }
+
+    private static func tables(in view: NSView) -> [NSTableView] {
+        (view as? NSTableView).map { [$0] } ?? view.subviews.flatMap { tables(in: $0) }
+    }
+}

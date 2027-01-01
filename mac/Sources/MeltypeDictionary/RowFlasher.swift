@@ -3,20 +3,11 @@
 
 import AppKit
 import MeltypeDictionaryKit
+import MeltypeLook
 
 /// 増えた行を光らせられる一覧の行 (要件 107)。背景・選択の色の上、文字 (セルの view。この view の子) の下に、濃さ flashLevel の色を重ねる。
 /// 行の view は NSTableView が使い回すので、濃さは行を出すたびに RowFlasher が語から決め直す (この view に語は覚えさせない)。
-final class FlashRowView: NSTableRowView {
-    static let identifier = NSUserInterfaceItemIdentifier("FlashRow")
-
-    /// 使い回しの行の view を出す (無ければ作る)。NSTableViewDelegate の rowViewForRow から呼ぶ。
-    static func make(in tableView: NSTableView) -> FlashRowView {
-        if let reused = tableView.makeView(withIdentifier: identifier, owner: nil) as? FlashRowView { return reused }
-        let rowView = FlashRowView()
-        rowView.identifier = identifier
-        return rowView
-    }
-
+final class FlashRowView: IceRowView {
     /// 0 = 光らない、1 = いちばん濃い。
     var flashLevel: Double = 0 {
         didSet { if flashLevel != oldValue { needsDisplay = true } }
@@ -30,10 +21,9 @@ final class FlashRowView: NSTableRowView {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         guard flashLevel > 0 else { return }
-        // 選んでいる行は、強調中 (一覧にキーボードの操作先がある) ならアクセントカラーで塗られていて、同じ色を重ねても見えないので白を重ねる
-        let base: NSColor = isSelected && isEmphasized ? .white : .controlAccentColor
-        base.withAlphaComponent(CGFloat(RowFlash.peakOpacity * min(1, flashLevel))).setFill()
-        NSBezierPath(rect: bounds).fill()
+        // 選択のふちの色。選択の面 (うすい色か、ふちより暗い色) の上でも、選んでいない行の上でも見分けられる
+        PanelPalette.current(effectiveAppearance).ring.nsColor.withAlphaComponent(CGFloat(RowFlash.peakOpacity * min(1, flashLevel))).setFill()
+        NSBezierPath(roundedRect: selectionRect, xRadius: Self.selectionRadius, yRadius: Self.selectionRadius).fill()
     }
 }
 
@@ -52,7 +42,7 @@ final class RowFlasher<Key: Hashable> {
     /// flash のたびに進める (前の flash のシート待ちの見直しを、新しい flash で止めるため)。
     private var generation = 0
 
-    /// window: シートを確かめる窓 (タブを切り替えると view.window が nil になるので、関数で渡す)。rowCount・key: 今の一覧 (検索・並べ替えの後) の行の数と、行の番号 → 語。
+    /// window: シートを確かめる窓 (ほかの画面に切り替えると view.window が nil になるので、関数で渡す)。rowCount・key: 今の一覧 (検索・並べ替えの後) の行の数と、行の番号 → 語。
     init(tableView: NSTableView, window: @escaping () -> NSWindow?, rowCount: @escaping () -> Int, key: @escaping (Int) -> Key?) {
         self.tableView = tableView
         self.window = window

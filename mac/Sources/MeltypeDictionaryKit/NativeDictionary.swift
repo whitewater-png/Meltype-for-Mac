@@ -485,7 +485,7 @@ public final class NativeDictionary: DictionaryOperations, LearnedWordOperations
 
     // ---- 設定 ----
 
-    /// 設定タブの項目と今の値 (config.json から読み直す)。config.json が読めない (壊れている)・取れないときは nil。
+    /// 設定の画面の項目と今の値 (config.json から読み直す)。config.json が読めない (壊れている)・取れないときは nil。
     public func settings() -> SettingsCatalog? {
         take(settingsGetFunction()).flatMap(SettingsCatalog.parse)
     }
@@ -495,7 +495,7 @@ public final class NativeDictionary: DictionaryOperations, LearnedWordOperations
         key.withCString { name in value.jsonLiteral.withCString { take(settingsSetFunction(name, $0)) } }
     }
 
-    /// 設定タブにある項目をすべて既定値に戻す (ほかの設定は触らない)。だめなら理由。
+    /// 設定の画面にある項目をすべて既定値に戻す (ほかの設定は触らない)。だめなら理由。
     public func resetSettings() -> String? { take(settingsResetFunction()) }
 }
 

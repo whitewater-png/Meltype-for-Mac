@@ -6,9 +6,9 @@ import MeltypeDictionaryKit
 
 /// 「すべての辞書から探す…」(⇧⌘F。要件 108) のシート: 検索欄と、結果の表 (読み・語・出どころ)。
 /// ユーザー辞書・専門用語集のすべての分野 (OFF の分野も)・除外した語・学習した語を同時に探す。探す・並べる・出どころの文字は GlobalSearchIndex。
-/// 読むだけ: このシートから辞書を変える操作は無い。行をダブルクリック (または Return・「タブで開く」) すると、シートを閉じて、
-/// その語のあるタブを開いてその語を選ぶ (直すのはそのタブで)。
-/// 開くたびに本体の既存の読み取りで読み直す (専門用語集の語は重いので、各タブと同じく裏のスレッドで読む)。探すのも裏のスレッドで行う。
+/// 読むだけ: このシートから辞書を変える操作は無い。行をダブルクリック (または Return・「開く」) すると、シートを閉じて、
+/// その語のある画面を開いてその語を選ぶ (直すのはその画面で)。
+/// 開くたびに本体の既存の読み取りで読み直す (専門用語集の語は重いので、専門用語集の画面と同じく裏のスレッドで読む)。探すのも裏のスレッドで行う。
 final class GlobalSearchSheet: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate {
     private let dictionary: NativeDictionary
     /// 行を開いたとき (シートを閉じた後に呼ぶ)。
@@ -54,14 +54,14 @@ final class GlobalSearchSheet: NSObject, NSTableViewDataSource, NSTableViewDeleg
     private func build() {
         let heading = NSTextField(labelWithString: "すべての辞書から探す")
         heading.font = .boldSystemFont(ofSize: NSFont.systemFontSize + 1)
-        let explanation = UI.wrapping("ユーザー辞書・専門用語集 (OFF の分野も)・除外した語・学習した語をまとめて探します。ここでは変更しません。行をダブルクリックすると、その語のあるタブを開いて選びます。")
+        let explanation = UI.wrapping("ユーザー辞書・専門用語集 (OFF の分野も)・除外した語・学習した語をまとめて探します。ここでは変更しません。行をダブルクリックすると、その語のある画面を開いて選びます。")
 
         searchField.placeholderString = "読み・語で検索"
         searchField.setAccessibilityLabel("すべての辞書から探す (読み・語)")
         searchField.target = self
         searchField.action = #selector(searchChanged(_:))
         searchField.delegate = self
-        // 各タブの UI.configure(search:) (打つたびに action を送る設定) は使わない。打つたびの検索は controlTextDidChange で間引いて
+        // ほかの画面の UI.configure(search:) (打つたびに action を送る設定) は使わない。打つたびの検索は controlTextDidChange で間引いて
         // 読み上げずに行い、action (= 件数を読み上げる検索) は Return と✕ボタン (Esc で消したときも) だけに来るようにする。
         // 欄から一覧へ移ったとき (編集の終わり) にも action を送らない (↓ で選んだ行を、読み上げ付きの検索が選び直さないように)
         searchField.sendsSearchStringImmediately = false
@@ -74,13 +74,12 @@ final class GlobalSearchSheet: NSObject, NSTableViewDataSource, NSTableViewDeleg
         top.orientation = .horizontal
         top.spacing = 8
 
-        tableView.usesAlternatingRowBackgroundColors = true
-        tableView.style = .fullWidth
+        UI.configure(list: tableView)
         tableView.allowsMultipleSelection = false
         // 並びは「合い方 → 出どころ」で決めてあるので、列で並べ替えない (sortKey なし)
-        tableView.addTableColumn(UI.column("reading", title: "読み", width: 170, sortKey: nil))
-        tableView.addTableColumn(UI.column("word", title: "語", width: 190, sortKey: nil))
-        let originColumn = UI.column("origin", title: "出どころ", width: 260, sortKey: nil)
+        tableView.addTableColumn(UI.column("reading", title: "読み", width: 150, sortKey: nil))
+        tableView.addTableColumn(UI.column("word", title: "語", width: 170, sortKey: nil))
+        let originColumn = UI.column("origin", title: "出どころ", width: 180, sortKey: nil)
         originColumn.resizingMask = .autoresizingMask
         tableView.addTableColumn(originColumn)
         tableView.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
@@ -90,11 +89,7 @@ final class GlobalSearchSheet: NSObject, NSTableViewDataSource, NSTableViewDeleg
         tableView.doubleAction = #selector(openClicked(_:))
         tableView.onActivate = { [weak self] in self?.openSelected() }
         tableView.setAccessibilityLabel("見つけた語 (読み・語・出どころ)")
-        let scroll = NSScrollView()
-        scroll.documentView = tableView
-        scroll.hasVerticalScroller = true
-        scroll.borderType = .bezelBorder
-        scroll.translatesAutoresizingMaskIntoConstraints = false
+        let scroll = UI.scroll(tableView)
         scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 180).isActive = true
         scroll.setContentHuggingPriority(.defaultLow, for: .vertical)
 
@@ -103,8 +98,8 @@ final class GlobalSearchSheet: NSObject, NSTableViewDataSource, NSTableViewDeleg
 
         let close = UI.button("閉じる", target: self, action: #selector(closeSheet(_:)))
         close.keyEquivalent = "\u{1b}"
-        openButton = UI.button("タブで開く", target: self, action: #selector(openButtonPressed(_:)))
-        openButton.setAccessibilityHelp("選んだ語のあるタブを開いて、その語を選びます")
+        openButton = UI.button("開く", target: self, action: #selector(openButtonPressed(_:)))
+        openButton.setAccessibilityHelp("選んだ語のある画面を開いて、その語を選びます")
         let buttons = NSStackView(views: [statusLabel, UI.spacer(), close, openButton])
         buttons.orientation = .horizontal
 
@@ -155,13 +150,13 @@ final class GlobalSearchSheet: NSObject, NSTableViewDataSource, NSTableViewDeleg
 
     // ---- 読み込み・探す ----
 
-    /// 各タブと同じ読み取りで、すべての辞書を読み直して索引を作る。軽い読み取り (ユーザー辞書・分野の一覧・除外した語・学習した語) は
-    /// 各タブと同じくメインのスレッドで、専門用語集の分野ごとの語は専門用語集のタブと同じく裏のスレッドで読む。
+    /// ほかの画面と同じ読み取りで、すべての辞書を読み直して索引を作る。軽い読み取り (ユーザー辞書・分野の一覧・除外した語・学習した語) は
+    /// ほかの画面と同じくメインのスレッドで、専門用語集の分野ごとの語は専門用語集の画面と同じく裏のスレッドで読む。
     private func load() {
         let user = dictionary.userEntries()
         let userProblem = dictionary.userProblem()
         let domains = dictionary.termDomains()
-        // 専門用語集のタブと同じ並び (同梱の分野 → 自作の分野)
+        // 専門用語集の画面と同じ並び (同梱の分野 → 自作の分野)
         let ordered = domains.filter { !$0.isUser } + domains.filter(\.isUser)
         let excluded = dictionary.excludedTerms()
         let learned = dictionary.learnedWords()
@@ -242,24 +237,21 @@ final class GlobalSearchSheet: NSObject, NSTableViewDataSource, NSTableViewDeleg
         guard let column = tableColumn, row < result.rows.count else { return nil }
         let item = result.rows[row]
         let cell = UI.cell(in: tableView, identifier: column.identifier)
-        guard let text = cell.textField else { return cell }
-        text.alignment = .left
         switch column.identifier.rawValue {
         case "reading":
-            text.stringValue = GlobalSearch.readingText(item)
-            text.textColor = item.reading.isEmpty ? .tertiaryLabelColor : .labelColor
-            text.setAccessibilityLabel(item.reading.isEmpty ? "読みなし" : item.reading)
+            cell.show(GlobalSearch.readingText(item), quiet: true)
+            cell.textField?.setAccessibilityLabel(item.reading.isEmpty ? "読みなし" : item.reading)
         case "word":
-            text.stringValue = item.word
-            text.textColor = .labelColor
-            text.setAccessibilityLabel(nil)
-            text.toolTip = item.note.isEmpty ? nil : "注記: \(item.note)"
+            cell.show(item.word)
+            cell.textField?.toolTip = item.note.isEmpty ? nil : "注記: \(item.note)"
         default:
-            text.stringValue = item.origin.label
-            text.textColor = .secondaryLabelColor
-            text.setAccessibilityLabel(nil)
+            cell.show(item.origin.label, quiet: true)
         }
         return cell
+    }
+
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        UI.row(in: tableView) { IceRowView() }
     }
 
     func tableViewSelectionDidChange(_ notification: Notification) { updateState() }
@@ -280,7 +272,7 @@ final class GlobalSearchSheet: NSObject, NSTableViewDataSource, NSTableViewDeleg
 
     /// 検索欄で ↓ を押したら一覧へ。
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
-        // Esc: 検索の文字を消して件数の案内を読む (✕ボタンと同じ。各タブと同じく、空のときは何もせず、ほかの処理 = 閉じる に任せる)。
+        // Esc: 検索の文字を消して件数の案内を読む (✕ボタンと同じ。ほかの画面と同じく、空のときは何もせず、ほかの処理 = 閉じる に任せる)。
         // 日本語の変換中の Esc は、入力メソッドが先に受けて変換を取り消すはず (実機で未確認。要件 108 のチェックリスト)
         if control === searchField, commandSelector == #selector(NSResponder.cancelOperation(_:)), !searchField.stringValue.isEmpty {
             searchField.stringValue = ""
@@ -310,7 +302,7 @@ final class GlobalSearchSheet: NSObject, NSTableViewDataSource, NSTableViewDeleg
         open(result.rows[row])
     }
 
-    /// シートを閉じてから、その語のあるタブを開いてその語を選ぶ。
+    /// シートを閉じてから、その語のある画面を開いてその語を選ぶ。
     private func open(_ row: GlobalSearchRow) {
         // シートが閉じると keepAlive を手放すので、呼ぶものを先に取っておく
         let reveal = self.reveal

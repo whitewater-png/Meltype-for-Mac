@@ -41,8 +41,8 @@ final class KeyTableView: NSTableView {
     }
 }
 
-/// ファイルを落とせるタブの地 (ユーザー辞書の一覧へ .txt を落として取り込む。要件 100 D5)。
-/// 一覧 (NSTableView) ではなく、タブ全体の地で受ける (一覧が空のときの案内は一覧の上に重ねてあり、一覧で受けると案内の上に落とせないため)。
+/// ファイルを落とせる画面の地 (ユーザー辞書の一覧へ .txt を落として取り込む。要件 100 D5)。
+/// 一覧 (NSTableView) ではなく、画面全体の地で受ける (一覧が空のときの案内は一覧の上に重ねてあり、一覧で受けると案内の上に落とせないため)。
 /// 一覧・案内は落とし先として登録しないので、その上に落としたファイルも、親のこの view に届く。
 final class FileDropView: NSView {
     /// 落としたファイルの URL のうち、受けるもの (受けないときは nil)。
@@ -103,7 +103,7 @@ final class FileDropView: NSView {
         super.draw(dirtyRect)
         guard highlighted, let target = highlightTarget, target.superview != nil else { return }
         let frame = target.convert(target.bounds, to: self).insetBy(dx: -3, dy: -3)
-        let path = NSBezierPath(roundedRect: frame, xRadius: 4, yRadius: 4)
+        let path = NSBezierPath(roundedRect: frame, xRadius: 8, yRadius: 8)
         path.lineWidth = 3
         NSColor.controlAccentColor.setStroke()
         path.stroke()
@@ -136,9 +136,9 @@ enum UI {
     }
 
     /// 一覧のセル (文字 1 つ)。作り直さずに使い回す。
-    static func cell(in tableView: NSTableView, identifier: NSUserInterfaceItemIdentifier) -> NSTableCellView {
-        if let reused = tableView.makeView(withIdentifier: identifier, owner: nil) as? NSTableCellView { return reused }
-        let cell = NSTableCellView()
+    @MainActor static func cell(in tableView: NSTableView, identifier: NSUserInterfaceItemIdentifier) -> IceCellView {
+        if let reused = tableView.makeView(withIdentifier: identifier, owner: nil) as? IceCellView { return reused }
+        let cell = IceCellView()
         cell.identifier = identifier
         let text = NSTextField(labelWithString: "")
         text.lineBreakMode = .byTruncatingTail
@@ -154,13 +154,29 @@ enum UI {
         return cell
     }
 
-    static func column(_ id: String, title: String, width: CGFloat, sortKey: String?, ascending: Bool = true) -> NSTableColumn {
+    /// 表の列。width は狭めに決めておき、窓の幅に合わせて伸ばす (広めに作ると、狭い窓で右の列がはみ出す)。fixed: 窓の幅で伸び縮みさせない (数字の列など)。
+    static func column(_ id: String, title: String, width: CGFloat, sortKey: String?, ascending: Bool = true, fixed: Bool = false) -> NSTableColumn {
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(id))
         column.title = title
         column.width = width
         column.minWidth = 50
+        if fixed { column.resizingMask = .userResizingMask }
         if let sortKey { column.sortDescriptorPrototype = NSSortDescriptor(key: sortKey, ascending: ascending) }
         return column
+    }
+
+    /// メニューの項目。help はマウスを乗せたときの説明 (読み上げの補足にもなる)。
+    @MainActor static func item(_ title: String, target: AnyObject, action: Selector, help: String? = nil) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = target
+        item.toolTip = help
+        return item
+    }
+
+    @MainActor static func menu(_ items: [NSMenuItem]) -> NSMenu {
+        let menu = NSMenu()
+        items.forEach(menu.addItem(_:))
+        return menu
     }
 
     static func button(_ title: String, target: AnyObject, action: Selector) -> NSButton {
@@ -186,7 +202,7 @@ enum UI {
 
     /// view を container の右端 (余白 trailing) まで広げる制約。幅に上限 (lessThanOrEqualToConstant) がある中身に使う。
     /// 「右端まで」は窓の大きさを保つ強さ (windowSizeStayPut) より弱くする: 強いと、上限のある中身に合わせて窓のほうが縮み、
-    /// タブを選んだだけで窓が狭くなって、ほかのタブに戻っても狭いままになる (判定を調べる・設定のタブで起きていた)。
+    /// 画面を選んだだけで窓が狭くなって、ほかの画面に戻っても狭いままになる (判定を調べる・設定で起きていた)。
     /// はみ出さないこと (右端より内側) は必須のままにする。
     static func fillWidth(_ view: NSView, in container: NSView, trailing: CGFloat) -> [NSLayoutConstraint] {
         let fill = view.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -trailing)
@@ -201,6 +217,14 @@ enum UI {
         let label = UI.label(secondary: true)
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         label.allowsExpansionToolTips = true
+        return label
+    }
+
+    /// 件数の文字 (右下)。状態の文が長いときは、そちらを先に切る (窓は広げない)。
+    static func countLabel() -> NSTextField {
+        let label = UI.statusLabel()
+        label.alignment = .right
+        label.setContentCompressionResistancePriority(.init(NSLayoutConstraint.Priority.windowSizeStayPut.rawValue - 1), for: .horizontal)
         return label
     }
 
@@ -271,6 +295,32 @@ enum UI {
             preferred,
         ]
     }
+
+    /// 表のある画面の部品を縦に並べて root に入れる (表の左右は狭く、ほかの部品は表の字の左端の近くにそろえる)。
+    /// 隠した部品 (注意の文など) は場所を取らない。
+    static func stack(_ views: [NSView], list: NSView, in root: NSView, from left: NSLayoutXAxisAnchor? = nil) {
+        let stack = NSStackView(views: views)
+        stack.orientation = .vertical
+        stack.alignment = .centerX
+        stack.spacing = 8
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        root.addSubview(stack)
+        for view in views {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            view.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: view === list ? -2 * listMargin : -2 * textMargin).isActive = true
+        }
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: left ?? root.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: root.topAnchor, constant: 8),
+            stack.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -10),
+            list.heightAnchor.constraint(greaterThanOrEqualToConstant: 200),
+        ])
+        list.setContentHuggingPriority(.init(1), for: .vertical)
+    }
+
+    private static let listMargin: CGFloat = 6
+    private static let textMargin: CGFloat = 20
 
     static func spacer() -> NSView {
         let view = NSView()

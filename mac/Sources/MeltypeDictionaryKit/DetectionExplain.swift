@@ -20,7 +20,7 @@ public enum DetectionStrength: Int32, CaseIterable {
         }
     }
 
-    /// 設定タブの選択肢の名前と同じ呼び方 (画面でどれのことか分かるように)。
+    /// 設定の画面の選択肢の名前と同じ呼び方 (画面でどれのことか分かるように)。
     public var label: String {
         switch self {
         case .aggressive: return "積極的"
@@ -87,7 +87,7 @@ public struct ExplainRun: Hashable {
     }
 }
 
-/// 画面の 1 行。removableWord があれば、行の右に「この語を消す」を出す (学習した語タブと同じ削除操作)。
+/// 画面の 1 行。removableWord があれば、行の右に「この語を消す」を出す (「学習した語」の画面と同じ削除操作)。
 public struct ExplainLine: Hashable {
     public let text: String
     public let removableWord: String?
@@ -135,7 +135,7 @@ public struct SegmentFix: Hashable {
         english ? "「\(word)」(\(shown)) を英字のまま覚える" : "「\(word)」をかなにする"
     }
 
-    /// 足した・直したあとに出す 1 行 (「学習した語」タブの言い方に合わせる)。
+    /// 足した・直したあとに出す 1 行 (「学習した語」の画面の言い方に合わせる)。
     public var doneMessage: String {
         let kind = english ? "英字のまま" : "かなにする"
         return oldWord == nil ? "「\(word)」を「\(kind)」で学習した語に追加しました" : "学習した語「\(word)」を「\(kind)」に直しました"
@@ -376,12 +376,12 @@ public struct DetectionExplanation: Equatable {
     }
 }
 
-/// 「判定を調べる」タブの画面の外のきまり (--self-test で確かめる)。
+/// 「判定を調べる」の、画面の外のきまり (--self-test で確かめる)。
 public enum DetectionExplainInput {
     /// 前後の文字は IME が Core に渡す長さ (キャレットの前後 20 UTF-16 単位) に合わせて切る。前は末尾、後ろは先頭。
     public static let contextLength = 20
 
-    /// タブ下部の案内。english.txt の読み直しの時期は、コードで確かめた事実 (Core の CompositionDetector.CreateDefault は
+    /// 画面の下の案内。english.txt の読み直しの時期は、コードで確かめた事実 (Core の CompositionDetector.CreateDefault は
     /// MeltypeSession.CreateDefault = 入力欄ごとの入力のセッションを作るときに 1 回だけ辞書ファイルを読む。IME の InputController.init が作る。
     /// この画面の判定器も最初に調べるときに 1 回読む) のとおりに書く。
     public static let guidance =

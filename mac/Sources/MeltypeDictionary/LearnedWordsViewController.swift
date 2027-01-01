@@ -4,25 +4,22 @@
 import AppKit
 import MeltypeDictionaryKit
 
-/// 「学習した語」のタブ: 打った英字を、英字のまま / かなにする と覚えた語 (languages.json) の一覧。検索・扱いでの絞り込み・並べ替え・複数選択、
+/// 「学習した語」の画面: 打った英字を、英字のまま / かなにする と覚えた語 (languages.json) の一覧。検索・扱いでの絞り込み・並べ替え・複数選択、
 /// 追加・編集・削除、選んだ語の扱いをまとめて切り替える (右クリック)。
 /// 変更はすぐ languages.json に保存される。IME (別のプロセス) は、次に語を確かめるときにファイルを読み直す (本体の LanguageMemory.Refresh)。
 /// 削除は元に戻せない (回数・最後に使った日まで戻す口が本体に無いため)。確認の文でそう伝える。
-final class LearnedWordsViewController: NSViewController, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate, NSMenuItemValidation {
+final class LearnedWordsViewController: NSViewController, Pane, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate, NSMenuItemValidation {
     private let operations: LearnedWordOperations
     private let list = LearnedWordList(column: .used, ascending: false)
     private let searchField = NSSearchField()
     private let filterPopup = NSPopUpButton()
     private let tableView = KeyTableView()
-    private let countLabel = UI.statusLabel()
+    private let countLabel = UI.countLabel()
     private let statusLabel = UI.statusLabel()
     private let emptyLabel = UI.emptyLabel()
     /// 学習した語が 1 語も無いときに一覧の真ん中に出す案内 (検索・絞り込みで 0 件のときは emptyLabel)。
     private let emptyState = UI.emptyState(symbol: "brain.head.profile", title: "まだ覚えた語はありません",
                                            detail: "変換のあとで F10 (英字にする)・F6 (ひらがなにする) などで直すと、Meltype がその語を覚えて、ここに出ます。")
-    private var addButton: NSButton!
-    private var editButton: NSButton!
-    private var deleteButton: NSButton!
     private var lastVersion: Int32 = .min
     /// 一覧を読めなかった版 (同じ版で読み直しても同じなので、知らせは 1 回だけにする)。
     private var failedVersion: Int32?
@@ -32,7 +29,7 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
         formatter.timeStyle = .short
         return formatter
     }()
-    /// このタブを入れているウインドウ (タブを切り替えると view.window が nil になるので、シートはこちらを使う)。
+    /// この画面を入れているウインドウ (ほかの画面に切り替えると view.window が nil になるので、シートはこちらを使う)。
     weak var hostWindow: NSWindow?
     private var window: NSWindow? { view.window ?? hostWindow }
 
@@ -56,22 +53,18 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
         searchField.action = #selector(searchChanged(_:))
         searchField.delegate = self
         UI.configure(search: searchField)
-        searchField.translatesAutoresizingMaskIntoConstraints = false
-        searchField.widthAnchor.constraint(greaterThanOrEqualToConstant: 240).isActive = true
         filterPopup.addItems(withTitles: LearnedFilter.allCases.map(\.title))
         filterPopup.target = self
         filterPopup.action = #selector(filterChanged(_:))
         filterPopup.setAccessibilityLabel("表示する語の絞り込み")
-        countLabel.alignment = .right
 
         tableView.allowsMultipleSelection = true
-        tableView.usesAlternatingRowBackgroundColors = true
-        tableView.style = .fullWidth
-        tableView.addTableColumn(UI.column("word", title: "語 (英字)", width: 220, sortKey: "word"))
-        tableView.addTableColumn(UI.column("english", title: "扱い", width: 90, sortKey: "english"))
-        tableView.addTableColumn(UI.column("count", title: "回数", width: 60, sortKey: "count", ascending: false))
-        tableView.addTableColumn(UI.column("used", title: "最後に使った日", width: 160, sortKey: "used", ascending: false))
-        tableView.addTableColumn(UI.column("state", title: "状態", width: 170, sortKey: "state"))
+        UI.configure(list: tableView)
+        tableView.addTableColumn(UI.column("word", title: "語 (英字)", width: 130, sortKey: "word"))
+        tableView.addTableColumn(UI.column("english", title: "扱い", width: 54, sortKey: "english", fixed: true))
+        tableView.addTableColumn(UI.column("count", title: "回数", width: 54, sortKey: "count", ascending: false, fixed: true))
+        tableView.addTableColumn(UI.column("used", title: "最後に使った日", width: 120, sortKey: "used", ascending: false))
+        tableView.addTableColumn(UI.column("state", title: "状態", width: 126, sortKey: "state"))
         tableView.dataSource = self
         tableView.delegate = self
         tableView.target = self
@@ -80,53 +73,26 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
         tableView.onDelete = { [weak self] in self?.deleteSelected(nil) }
         tableView.onActivate = { [weak self] in self?.editSelected(nil) }
         tableView.contextMenu = { [weak self] in self?.rowMenu() }
-        let scroll = NSScrollView()
-        scroll.documentView = tableView
-        scroll.hasVerticalScroller = true
-        scroll.borderType = .bezelBorder
-        scroll.translatesAutoresizingMaskIntoConstraints = false
+        let scroll = UI.scroll(tableView)
 
         emptyLabel.alignment = .center
         emptyLabel.translatesAutoresizingMaskIntoConstraints = false
         emptyState.isHidden = true
 
-        addButton = UI.button("追加…", target: self, action: #selector(addWord(_:)))
-        addButton.setAccessibilityHelp("英字のまま / かなにする語を、自分で足します")
-        editButton = UI.button("編集…", target: self, action: #selector(editSelected(_:)))
-        editButton.setAccessibilityHelp("選んだ語のつづり・扱いを直します (Return)")
-        deleteButton = UI.button("削除…", target: self, action: #selector(deleteSelected(_:)))
-        deleteButton.setAccessibilityHelp("選んだ語を忘れさせます (Delete。元に戻せません)")
-
-        let top = NSStackView(views: [searchField, filterPopup, UI.spacer(), countLabel])
-        let bottom = NSStackView(views: [addButton, editButton, deleteButton, UI.spacer()])
+        let top = NSStackView(views: [filterPopup, UI.spacer()])
+        let bottom = NSStackView(views: [statusLabel, UI.spacer(), countLabel])
         statusLabel.setAccessibilityLabel("状態")
-        let stack = NSStackView(views: [explanation, top, scroll, bottom, statusLabel])
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 8
-        stack.edgeInsets = NSEdgeInsets(top: 12, left: 16, bottom: 12, right: 16)
-        stack.translatesAutoresizingMaskIntoConstraints = false
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 820, height: 540))
-        root.addSubview(stack)
+        UI.stack([explanation, top, scroll, bottom], list: scroll, in: root)
         // 一覧が空のときの案内は、一覧 (NSScrollView) の外の親に置いて上に重ねる。
         // NSScrollView の直下に足すと、制約の結果が位置と大きさに当てはまらず、作ったときの 4×16 のまま描かれなかった (Q32)
         root.addSubview(emptyLabel)
         root.addSubview(emptyState)
-        for view in [explanation, top, scroll, bottom, statusLabel] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            view.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32).isActive = true
-        }
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: root.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-            stack.topAnchor.constraint(equalTo: root.topAnchor),
-            stack.bottomAnchor.constraint(equalTo: root.bottomAnchor),
-            scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 200),
             emptyLabel.centerXAnchor.constraint(equalTo: scroll.centerXAnchor),
             emptyLabel.centerYAnchor.constraint(equalTo: scroll.centerYAnchor),
             emptyLabel.widthAnchor.constraint(lessThanOrEqualTo: scroll.widthAnchor, constant: -40),
         ] + UI.center(emptyState, over: scroll))
-        scroll.setContentHuggingPriority(.init(1), for: .vertical)
         view = root
         tableView.sortDescriptors = [NSSortDescriptor(key: "used", ascending: false)]
     }
@@ -136,9 +102,25 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
         reload()
     }
 
-    /// ⌘F: 検索の欄へ。
-    func focusSearch() {
-        window?.makeFirstResponder(searchField)
+    // ---- 窓の上の帯 (要件 190 第 4 段) ----
+
+    var paneSearchField: NSSearchField? { searchField }
+
+    var paneAdd: PaneAdd? {
+        .action(title: "学習した語を追加", help: "英字のまま / かなにする語を、自分で足します", target: self, action: #selector(addWord(_:)))
+    }
+
+    private(set) lazy var paneMenu: NSMenu? = UI.menu(wordItems())
+
+    /// 選んだ語の操作 (「…」と右クリックで共通)。
+    private func wordItems() -> [NSMenuItem] {
+        [
+            UI.item("編集…", target: self, action: #selector(editSelected(_:)), help: "選んだ語のつづり・扱いを直します (Return)"),
+            UI.item("削除…", target: self, action: #selector(deleteSelected(_:)), help: "選んだ語を忘れさせます (Delete。元に戻せません)"),
+            .separator(),
+            UI.item("英字のままにする", target: self, action: #selector(makeEnglish(_:))),
+            UI.item("かなにする", target: self, action: #selector(makeKana(_:))),
+        ]
     }
 
     /// 「すべての辞書から探す…」(要件 108) の結果から開いたとき: その語を選んで見せる。検索・扱いの絞り込みで隠れていたら、どちらも外す。
@@ -214,9 +196,6 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
             emptyLabel.stringValue = list.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "条件に合う語はありません。" : "見つかりません"
         }
         emptyLabel.isHidden = !unreadable && (shown > 0 || total == 0)
-        let count = tableView.selectedRowIndexes.count
-        editButton.isEnabled = count == 1
-        deleteButton.isEnabled = count > 0
     }
 
     private func selectedWords() -> [String] {
@@ -244,28 +223,28 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
         guard let column = tableColumn, row < list.visible.count else { return nil }
         let entry = list.visible[row]
         let cell = UI.cell(in: tableView, identifier: column.identifier)
-        guard let text = cell.textField else { return cell }
-        text.alignment = .left
-        text.textColor = .labelColor
+        let text = cell.textField
+        text?.alignment = .left
         switch column.identifier.rawValue {
         case "word":
-            text.stringValue = entry.word
+            cell.show(entry.word)
         case "english":
-            text.stringValue = entry.english ? "英字" : "かな"
-            text.setAccessibilityLabel(Self.kind(entry.english))
+            cell.show(entry.english ? "英字" : "かな")
+            text?.setAccessibilityLabel(Self.kind(entry.english))
         case "count":
-            text.stringValue = "\(entry.count)"
-            text.alignment = .right
-            text.textColor = .secondaryLabelColor
-            text.setAccessibilityLabel("\(entry.count) 回")
+            cell.show("\(entry.count)", quiet: true)
+            text?.alignment = .right
+            text?.setAccessibilityLabel("\(entry.count) 回")
         case "used":
-            text.stringValue = entry.used == .distantPast ? "不明" : dateFormatter.string(from: entry.used)
-            text.textColor = .secondaryLabelColor
+            cell.show(entry.used == .distantPast ? "不明" : dateFormatter.string(from: entry.used), quiet: true)
         default:
-            text.stringValue = entry.active ? "有効" : "2 回目を待っています"
-            text.textColor = entry.active ? .labelColor : .secondaryLabelColor
+            cell.show(entry.active ? "有効" : "2 回目を待っています", quiet: !entry.active)
         }
         return cell
+    }
+
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        UI.row(in: tableView) { IceRowView() }
     }
 
     func tableView(_ tableView: NSTableView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) {
@@ -311,14 +290,7 @@ final class LearnedWordsViewController: NSViewController, NSTableViewDataSource,
     }
 
     private func rowMenu() -> NSMenu? {
-        let menu = NSMenu()
-        menu.addItem(withTitle: "編集…", action: #selector(editSelected(_:)), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "削除…", action: #selector(deleteSelected(_:)), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "コピー", action: #selector(copy(_:)), keyEquivalent: "").target = self
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "英字のままにする", action: #selector(makeEnglish(_:)), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "かなにする", action: #selector(makeKana(_:)), keyEquivalent: "").target = self
-        return menu
+        UI.menu(wordItems() + [.separator(), UI.item("コピー", target: self, action: #selector(copy(_:)))])
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
