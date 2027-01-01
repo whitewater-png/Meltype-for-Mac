@@ -47,7 +47,7 @@ final class ZenzaiLightModel {
     static func isEnabled(_ defaults: UserDefaults = .standard) -> Bool { defaults.object(forKey: defaultsKey) as? Bool ?? true }
 
     /// ファイルを確かめて、使えるようにする。done は、確かめ終わったときにメインスレッドで呼ぶ。
-    func start(size: Int64 = size, sha256: String = sha256, done: (() -> Void)? = nil) {
+    func start(size: Int64 = ZenzaiLightModel.size, sha256: String = ZenzaiLightModel.sha256, done: (() -> Void)? = nil) {
         guard let url else { done?(); return }
         DispatchQueue.global(qos: .utility).async {
             let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
