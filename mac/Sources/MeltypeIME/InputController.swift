@@ -16,7 +16,7 @@ final class MeltypeInputController: IMKInputController {
     private var gridPanel: GridCandidatePanel?
     /// 格子を出したときの場所 (要件 131)。IMK の候補バーは隠すので、2 回目以降は測り直さずこの場所に置き直す。
     private var gridPlacement: GridPlacement?
-    /// 変換と予測の一覧を自前のパネル (OwnCandidatePanel) で出すか (要件 173 の隠し設定。既定は OFF)。変換ボックスを開いた最初の表示で読む。
+    /// 変換と予測の一覧を自前のパネル (OwnCandidatePanel) で出すか (要件 173 の隠し設定。既定は ON)。変換ボックスを開いた最初の表示で読む。
     private var useOwnList = false
     private(set) var hasMarkedText = false
     /// 直前に本体から受け取った表示。候補ウィンドウのクリックが変換の候補か予測かを見分けるのに使う。
