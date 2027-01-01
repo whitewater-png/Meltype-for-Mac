@@ -40,7 +40,7 @@ scope: dictionary
   3. `さーばー`・`こんぴゅーたー` は今までどおり `server`・`computer` が出る
   4. 足した語の読みはすべて 3 文字以上のひらがなで、今ある読みと重ならない
   5. 今ある語 × 後ろに付く助詞の全組み合わせで、英訳が足す前と同じ
-  6. `debug` を選んでも、変換の学習に入らない (Core の偽の変換エンジンで。実機の `debug` は変換エンジンの候補なので覚える)
+  6. `debug` を選んでも、変換の学習に入らない (Core の偽の変換エンジンで。Mac の製品の経路の `debug` は変換エンジンの候補なので覚える)
 - [x] `node tools/check-dictionaries.mjs`・`node tools/check-terms.mjs` のエラー 0。`node tools/make-translations.mjs --loanwords` を流しても差分が出ない
 - [x] 回帰なし: `tools/eval-compare.sh` の broken 0、Core のテスト全件通過
 - [x] 文書: `THIRD-PARTY-NOTICES.md` に、手で書いた語が入ることを書く
