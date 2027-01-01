@@ -57,6 +57,7 @@ def load(lib_path):
         "meltype_set_shift_enter_newline": ([i], i),
         "meltype_get_shift_enter_newline": ([], i),
         "meltype_get_zenzai": ([], i),
+        "meltype_set_zenzai_available": ([i], i),
         "meltype_get_learning_paused": ([], i),
         "meltype_set_learning_paused": ([i], i),
         "meltype_term_create": ([s, ctypes.POINTER(p)], p),
@@ -174,6 +175,8 @@ def child_settings(lib, step):
     if step == "write" and out["safe"]:
         lib.meltype_set_learning_paused(1)
         out["pause_on"] = lib.meltype_get_learning_paused()
+    # Zenzai のモデルが使えるかの知らせ (要件 195)。設定の値は変えない
+    out["zenzai_available"] = [lib.meltype_set_zenzai_available(0), lib.meltype_get_zenzai(), lib.meltype_set_zenzai_available(1)]
     out["domains"] = domains(lib)
     out["continue"] = lib.meltype_get_continue_after_conversion()
     out["shift_enter"] = lib.meltype_get_shift_enter_newline()
@@ -798,6 +801,7 @@ def check_settings(lib_path, failures):
             print(f"FAIL: 保存場所が一時フォルダーの外のため、何も書かずに止めた: {first['data_directory']} (古いライブラリでは MELTYPE_DATA_DIR が効かない。ビルドし直す)")
             return False
         if first["set_term_domain"] != 1: failures.append("専門用語集の分野を保存できなかった")
+        if first["zenzai_available"] != [1, 0, 1]: failures.append("Zenzai のモデルが使えるかの知らせ (要件 195) が受け取れない、または設定の値が変わった")
         if first["pause_start"] != 0 or first["pause_on"] != 1: failures.append("学習の一時停止が、OFF で始まり ON に切り替わる形でない")
         if first["set_continue"] != 1: failures.append("変換後も続けて入力の設定を保存できなかった")
         if first["set_shift_enter"] != 1: failures.append("Shift+Enter で確定して改行の設定を保存できなかった")

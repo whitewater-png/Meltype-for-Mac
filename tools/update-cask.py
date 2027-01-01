@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Homebrew cask (mac/homebrew/Casks/meltype-for-mac.rb) の version と sha256 を書き換える。
+"""Homebrew cask (mac/homebrew/Casks/meltype-for-mac.rb) の version と sha256 を書き換え、url をモデル入りの zip にする。
 
     python3 tools/update-cask.py <version> <sha256> [cask のパス] [--force]
+
+sha256 は、モデル入りの zip (Meltype-mac-with-model-<version>.zip。要件 195) のもの。
+更新用の zip (Meltype-mac-<version>.zip) ではない。版が変わるときに、url の zip の名前もモデル入りに替える (公開済みの版の url は変えない)。
 
 version は 1.1.7 の形、sha256 は 64 桁の 16 進数。それぞれ cask にちょうど 1 か所あることを確かめてから書く。
 版が変わらないのに sha256 だけを変える書き換えは拒否する (同じ版の ZIP を差し替えると、Homebrew の
@@ -16,6 +19,7 @@ DEFAULT_CASK = pathlib.Path(__file__).resolve().parent.parent / "mac" / "homebre
 VERSION_RE = re.compile(r'^(\s*version\s+)"[^"]*"', re.MULTILINE)
 SHA_RE = re.compile(r'^(\s*sha256\s+)"[^"]*"', re.MULTILINE)
 VERSION_VALUE_RE = re.compile(r'(?m)^\s*version\s+"([^"]*)"')
+URL_ZIP_RE = re.compile(r'(?m)^(\s*url\s+"[^"]*/)Meltype-mac(?:-with-model)?(-#\{version\}\.zip")')
 SHA_VALUE_RE = re.compile(r'(?m)^\s*sha256\s+"([^"]*)"')
 
 
@@ -39,6 +43,10 @@ def update(text, version, sha256, force=False):
             "同じ版の ZIP を差し替えると Homebrew のキャッシュと食い違い、SHA-256 不一致が再発します。"
             "版を上げてください (どうしても同じ版で直すときは --force)。"
         )
+    if len(URL_ZIP_RE.findall(text)) != 1:
+        raise ValueError("cask の url の行が読めません")
+    if old_version != version:
+        text = URL_ZIP_RE.sub(lambda m: f"{m.group(1)}Meltype-mac-with-model{m.group(2)}", text)
     text = VERSION_RE.sub(lambda m: f'{m.group(1)}"{version}"', text)
     return SHA_RE.sub(lambda m: f'{m.group(1)}"{sha256}"', text)
 

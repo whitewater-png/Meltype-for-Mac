@@ -21,6 +21,11 @@ struct ZenzaiOverloadGuard {
 
     /// 次に休むときの段 (pauses の添字。上限で止まる)。
     private(set) var level = 0
+    /// 上限の長さで続けて休んだ回数。落ち着いたら 0 に戻す。
+    private(set) var longPauses = 0
+    /// 上限の長さの休みがこの回数続いたら、この Mac では間に合わないとみなす (自動で ON になった人だけ、設定を OFF に戻す。要件 195)。
+    static let hopelessPauses = 2
+    var isHopeless: Bool { longPauses >= Self.hopelessPauses }
     private var currentKey: Int?
     private var keyTotal = 0.0
     private var keyIsSlow = false
@@ -39,7 +44,7 @@ struct ZenzaiOverloadGuard {
                 } else {
                     slowStreak = 0
                     healthyKeys += 1
-                    if healthyKeys >= Self.healthyKeysToForget { level = 0 }
+                    if healthyKeys >= Self.healthyKeysToForget { level = 0; longPauses = 0 }
                 }
             }
             currentKey = key
@@ -51,11 +56,15 @@ struct ZenzaiOverloadGuard {
         keyIsSlow = true
         slowStreak += 1
         guard slowStreak >= (level == 0 ? Self.streakLimit : Self.streakLimitAfterPause) else { return nil }
-        let pause = Self.pauses[min(level, Self.pauses.count - 1)]
-        self = ZenzaiOverloadGuard(level: min(level + 1, Self.pauses.count - 1))
+        let last = Self.pauses.count - 1
+        let pause = Self.pauses[min(level, last)]
+        self = ZenzaiOverloadGuard(level: min(level + 1, last), longPauses: level >= last ? longPauses + 1 : 0)
         return pause
     }
 
     init() {}
-    private init(level: Int) { self.level = level }
+    private init(level: Int, longPauses: Int) {
+        self.level = level
+        self.longPauses = longPauses
+    }
 }

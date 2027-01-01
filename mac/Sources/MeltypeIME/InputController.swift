@@ -18,7 +18,7 @@ final class MeltypeInputController: IMKInputController {
     private var gridPlacement: GridPlacement?
     /// 変換と予測の一覧を自前のパネル (OwnCandidatePanel) で出すか (要件 173 の隠し設定。既定は OFF)。変換ボックスを開いた最初の表示で読む。
     private var useOwnList = false
-    private var hasMarkedText = false
+    private(set) var hasMarkedText = false
     /// 直前に本体から受け取った表示。候補ウィンドウのクリックが変換の候補か予測かを見分けるのに使う。
     private var lastView: CompositionView?
     /// 登録ダイアログを開いている間 true (Ctrl+Shift+A・メニューの二重起動を防ぐ)。
@@ -148,6 +148,7 @@ final class MeltypeInputController: IMKInputController {
             return false
         }
         guard event.type == .keyDown, let client = sender as? IMKTextInput else { return false }
+        MeltypeConverter.noteInput()   // 英数モード・素通しのキーも「打っている」に数える (要件 195)
 
         // パスワード欄など、macOS が「秘匿入力」にしているとき (IsSecureEventInputEnabled) は、キーを一切扱わずアプリに素通しする。
         // 本体 (学習・提案・ログ) にも何も渡さず、周りの文字 (surroundingText) も読まない。未確定の文字が残っていれば先に確定する。
@@ -442,14 +443,15 @@ final class MeltypeInputController: IMKInputController {
         let menu = NSMenu()
         // 今の状態 (要件 164)。知らせるだけの行は action を付けないので押せない
         let zenzai = InputMenuStatus.zenzai(enabled: NativeCore.shared.zenzaiEnabled, suspension: ZenzaiModel.shared.suspension,
-                                            ready: ZenzaiModel.shared.isReady, busy: ZenzaiModel.shared.isBusy)
-        let status = InputMenuStatus.lines(zenzai: zenzai, learningPaused: NativeCore.shared.learningPaused)
+                                            ready: ZenzaiModel.shared.isReady, busy: ZenzaiModel.shared.isBusy, missing: ZenzaiModel.shared.isMissing)
+        let status = InputMenuStatus.lines(zenzai: zenzai, learningPaused: NativeCore.shared.learningPaused, megabytes: ZenzaiModel.shared.megabytes)
         for line in status {
             let action: Selector?
             switch line.action {
             case .none: action = nil
             case .resumeZenzai: action = #selector(resumeZenzai(_:))
             case .resumeLearning: action = #selector(toggleLearningPause(_:))
+            case .fetchModel: action = #selector(fetchZenzaiModel(_:))
             }
             menu.addItem(withTitle: line.title, action: action, keyEquivalent: "")
         }
@@ -502,6 +504,11 @@ final class MeltypeInputController: IMKInputController {
     /// 遅さで休んでいる Zenzai を、待たずに戻す。
     @objc private func resumeZenzai(_ sender: Any?) {
         MeltypeConverter.shared.resumeZenzaiNow()
+    }
+
+    /// Zenzai の今の版のモデルを取得する (選んだときだけ通信する。要件 195)。
+    @objc private func fetchZenzaiModel(_ sender: Any?) {
+        ZenzaiModel.shared.fetch()
     }
 
     /// 「学習を一時停止」の ON/OFF。すべての入力欄に効く。保存しないので、Meltype を起動し直すと OFF に戻る。

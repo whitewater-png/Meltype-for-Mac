@@ -6,7 +6,8 @@ import MeltypeDictionaryKit
 import os
 
 /// Zenzai (ニューラル変換) のモデル (重み。GGUF) の取得と、使ってよいかの管理。IME のプロセスで 1 つだけ動く。
-/// 設定の「Zenzai」が ON になったときだけ、HTTPS で 1 回取得する。送るのは取得の要求だけで、打った内容は一切送らない。
+/// 設定の「Zenzai」が ON になったときだけ用意する。アプリに同梱されていればそれを写し (要件 195)、無ければ HTTPS で 1 回取得する。送るのは取得の要求だけで、打った内容は一切送らない。
+/// 自動で ON になった人 (ZenzaiSetup) のところでは、頼まれずに取得しない。
 /// 取得の作法は Updater.swift と同じ (使い捨てセッション・Cookie/認証/キャッシュ無し・転送先のホストを許可リストで制限)。
 /// 取得したファイルは、サイズと SHA-256 がアプリに固定した値と合うことを確かめてから置く (別のファイルを native コードに読ませない)。
 /// 状態 (isReady など) はメインスレッドだけで触る。通信・検査は裏のスレッドで行い、結果はメインスレッドに戻す (入力を止めない)。
@@ -52,7 +53,12 @@ final class ZenzaiModel {
     static let shared = ZenzaiModel(source: .production, dataDirectory: {
         if let path = NativeCore.shared.dataDirectory { return URL(fileURLWithPath: path, isDirectory: true) }
         return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Meltype", isDirectory: true)
-    })
+    }, bundled: bundledURL(.production), mayDownload: { ZenzaiSetup.shared.mayDownload })
+
+    /// アプリに同梱したモデルの場所 (Contents/Resources/zenzai/<ファイル名>)。新しく入れる人のファイルにだけ入っている (要件 195)。あるかは見ない。
+    static func bundledURL(_ source: Source) -> URL? {
+        Bundle.main.resourceURL?.appendingPathComponent("zenzai", isDirectory: true).appendingPathComponent(source.fileName)
+    }
 
     private static let logger = Logger(subsystem: "io.github.yksr-melt.inputmethod.Meltype", category: "zenzai")
 
@@ -60,14 +66,31 @@ final class ZenzaiModel {
     private let dataDirectory: () -> URL
     /// 取得に失敗したとき、設定を OFF に戻す処理 (既定は config.json の Zenzai を false にする)。戻せたら true。
     private let turnOffSetting: () -> Bool
+    /// アプリに同梱したモデル (無いこともある)。
+    private let bundled: URL?
+    /// 頼まれずに取りに行ってよいか。自動で ON になった人では false (要件 195)。
+    private let mayDownload: () -> Bool
 
-    /// モデルがあり、検査も通った (取得が終わった)。
-    private(set) var isReady = false
+    /// モデルがあり、検査も通った (取得が終わった)。前の版のモデルを使い続けているとき (previousWeightURL) も true。
+    private(set) var isReady = false { didSet { noteUsable() } }
+    /// 今の版のモデルが手元に無く、頼まれるまで取りに行かないで待っている (要件 195)。
+    private(set) var isMissing = false
+    /// 今の版のモデルを取得するまで使い続ける、前の版のモデル (検査ずみ)。
+    private var previousWeightURL: URL?
+    /// 速さを確かめている途中 (ZenzaiSetup)。設定タブの文だけに使う。
+    var isTrying = false
+    /// 長い休みが続いた (Converter が呼ぶ)。自動で ON になった人では、設定を OFF に戻す (ZenzaiSetup が入れる)。
+    var whenTooSlow: (() -> Void)?
+    /// 使える・使えないが変わったとき。本体に知らせるのに使う (使えないあいだは、本体も OFF と同じに変換する)。
+    var onUsableChange: ((Bool) -> Void)?
+    private var lastUsable = false
+    /// 取得を始めた回数 (テストが、通信しないことを確かめるのに使う)。
+    private(set) var downloadCount = 0
     /// 取得 (または既にあるファイルの検査) をしている。同時に 2 つは走らせない。
     private(set) var isBusy = false
     /// 止めている理由。遅い (slow) ときは時間がたつか入力メニューから戻る。読み込めなかった (loadFailed) ときは、IME を起動し直すまで戻さない。
     enum Suspension { case slow, loadFailed }
-    private(set) var suspension: Suspension?
+    private(set) var suspension: Suspension? { didSet { noteUsable() } }
     /// 動かしたが遅い・読み込めなかったので、今は使わない。
     var isSuspended: Bool { suspension != nil }
     /// 遅さで休んでいるとき、自動で戻す予約 (要件 164)。メインスレッドだけ。
@@ -93,8 +116,12 @@ final class ZenzaiModel {
     /// 状態ファイルの今の state (書いたもの。まだ書いていなければ、最初に 1 回だけファイルから読む)。メインスレッドだけ。
     private var knownState: ZenzaiStatus.State?
     private var knownStateLoaded = false
+    private var statusOffersFetch = false
 
-    init(source: Source, dataDirectory: @escaping () -> URL, turnOffSetting: (() -> Bool)? = nil) {
+    init(source: Source, dataDirectory: @escaping () -> URL, turnOffSetting: (() -> Bool)? = nil,
+         bundled: URL? = nil, mayDownload: @escaping () -> Bool = { true }) {
+        self.bundled = bundled
+        self.mayDownload = mayDownload
         self.source = source
         self.dataDirectory = dataDirectory
         self.turnOffSetting = turnOffSetting ?? { NativeCore.shared.setZenzaiEnabled(false) }
@@ -106,10 +133,20 @@ final class ZenzaiModel {
     private lazy var dataDirectoryURL: URL = dataDirectory()
     var modelsDirectory: URL { dataDirectoryURL.appendingPathComponent("models", isDirectory: true) }
     var weightURL: URL { modelsDirectory.appendingPathComponent(source.fileName) }
+    /// 変換に使うモデル。ふつうは weightURL、前の版のモデルを使い続けているあいだはそちら。
+    var activeWeightURL: URL { previousWeightURL ?? weightURL }
     var statusFile: URL { dataDirectoryURL.appendingPathComponent("zenzai.json") }
+    /// 取得する大きさ (MB。画面に出す)。
+    var megabytes: Int { Int((Double(source.size) / 1_000_000).rounded()) }
 
     /// 変換に使ってよいか (モデルが準備でき、このプロセスで止められていない)。
     var isUsable: Bool { isReady && !isSuspended }
+
+    private func noteUsable() {
+        guard isUsable != lastUsable else { return }
+        lastUsable = isUsable
+        onUsableChange?(isUsable)
+    }
 
     // ---- 取得を始める ----
 
@@ -119,17 +156,26 @@ final class ZenzaiModel {
     func start() {
         guard timer == nil else { return }
         startWatching()
-        lastEnabled = NativeCore.shared.zenzaiEnabled
+        // 用意ができるまでは使えない、と本体に先に知らせる
+        onUsableChange?(isUsable)
+        lastEnabled = Self.wanted()
         poll(enabled: lastEnabled)
         reschedule()
+    }
+
+    /// モデルを用意すべきか (設定が ON か、速さの確認中)。本体を使えないときは設定も読めないので、本人の変更とは取らない。
+    private static func wanted() -> Bool {
+        let setting = NativeCore.shared.zenzaiEnabled
+        return NativeCore.shared.isCompatible ? ZenzaiSetup.shared.observe(setting) : setting
     }
 
     /// タイマー・知らせの 1 回分 (メインスレッド)。設定を見て poll し、準備ができていれば先読みし、タイマーの間隔を合わせ直す。
     private func tick() {
         // フォルダーが後からできた・作り直されたときは、ここで見張りを作り直す (作れなければ 2 秒ごとのまま)
         if watcher == nil { startWatching() }
-        lastEnabled = NativeCore.shared.zenzaiEnabled
+        lastEnabled = Self.wanted()
         poll(enabled: lastEnabled)
+        takeFetchRequest()
         // 準備ができたら、入力の無いときにモデルを先に読み込む (最初のキーで止まらないように)。OFF のあいだは変換エンジンを作らない
         if isUsable { MeltypeConverter.shared.warmUpZenzaiIfIdle() }
         reschedule()
@@ -212,9 +258,10 @@ final class ZenzaiModel {
             markOff()
             return
         }
-        if isReady {
+        // 前の版のモデルで動いていて、本人が設定を入れ直したときは、下へ進んで今の版を取得する
+        if isReady, !(isMissing && mayDownload()) {
             // OFF にしていたあとに ON へ戻した。準備はできているので、状態の表示だけ戻す (休みから戻したときに書けず、slow のまま残った表示も直す)
-            if currentState() == .off || (currentState() == .slow && !isSuspended) { writeStatus(suspendedStatus ?? ZenzaiStatus(state: .ready)) }
+            if needsReadyStatus { writeStatus(suspendedStatus ?? readyStatus) }
             return
         }
         guard !isBusy, !attempted else { return }
@@ -225,15 +272,85 @@ final class ZenzaiModel {
         let weight = weightURL
         // 既にファイルがあれば検査だけ (通信しない)。無ければ取得
         let existing = FileManager.default.fileExists(atPath: weight.path)
-        writeStatus(existing ? ZenzaiStatus(state: .checking) : ZenzaiStatus(state: .downloading, progress: 0))
+        let bundled = bundled.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+        let mayDownload = mayDownload()
+        if !existing, bundled != nil { removeLeftovers() }
+        writeStatus(isTrying ? ZenzaiStatus(state: .trial)
+            : existing || bundled != nil || !mayDownload ? ZenzaiStatus(state: .checking) : ZenzaiStatus(state: .downloading, progress: 0))
         DispatchQueue.global(qos: .utility).async { [self] in
             // 既にあるファイルが合っていれば、通信しない (IME を起動し直すたびに取り直さない)
             if verify(weight) == nil {
                 DispatchQueue.main.async { if self.generation == mine { self.finish(error: nil) } }
                 return
             }
+            // 同梱されていれば写して使う (通信しない。更新でアプリの中から消えても使い続けられる。要件 195)
+            if let bundled, copyBundled(bundled, to: weight) == nil {
+                DispatchQueue.main.async { if self.generation == mine { self.finish(error: nil) } }
+                return
+            }
+            guard mayDownload else {
+                // 頼まれるまで取りに行かない。アプリが知っている前の版のモデルが残っていれば、それを使い続ける
+                let previous = source.retired.first { verify(modelsDirectory(file: $0.fileName, beside: weight), size: $0.size, sha256: $0.sha256) == nil }
+                    .map { modelsDirectory(file: $0.fileName, beside: weight) }
+                DispatchQueue.main.async { if self.generation == mine { self.finishWithoutModel(previous: previous) } }
+                return
+            }
             DispatchQueue.main.async { if self.generation == mine { self.download() } }
         }
+    }
+
+    /// weight と同じフォルダーの中のファイル (裏のスレッドから呼ぶので、dataDirectoryURL には触らない)。
+    private func modelsDirectory(file: String, beside weight: URL) -> URL { weight.deletingLastPathComponent().appendingPathComponent(file) }
+
+    /// 今の版のモデルが無く、取りにも行かないと決めた (メインスレッド)。設定は変えない。
+    private func finishWithoutModel(previous: URL?) {
+        isBusy = false
+        isMissing = true
+        previousWeightURL = previous
+        isReady = previous != nil
+        Self.logger.info("今の版の Zenzai のモデルがありません。頼まれるまで取得しません (前の版のモデル: \(previous == nil ? "なし" : "使う", privacy: .public))")
+        writeStatus(previous == nil ? ZenzaiStatus(state: .needsModel, megabytes: megabytes) : readyStatus)
+        onChange?()
+    }
+
+    /// 本人が「モデルを取得する」を選んだ (入力メニュー・設定タブ)。メインスレッド。
+    func fetch() {
+        guard isMissing, !isBusy else { return }
+        isBusy = true
+        generation += 1
+        download()
+    }
+
+    /// 設定タブ (別のプロセス) が置いた「取得して」の印を見る。待っているとき (isMissing) だけ取得し、要らなくなった印は消す。
+    private func takeFetchRequest() {
+        let file = dataDirectoryURL.appendingPathComponent(ZenzaiStatus.fetchRequestName)
+        guard !isBusy, isMissing || isReady || !lastEnabled, FileManager.default.fileExists(atPath: file.path) else { return }
+        try? FileManager.default.removeItem(at: file)
+        if lastEnabled { fetch() }
+    }
+
+    /// 設定を本人が変えたので、もう一度用意してよい (次の poll で始める)。メインスレッド。
+    func allowPreparation() { attempted = false }
+
+    /// 同梱のモデルを、models フォルダーへ写す。検査を通ったものだけを置く。だめなら理由 (裏のスレッドから呼ぶ)。
+    /// FileManager.copyItem は、APFS では中身を共有する写し方 (clone) になり、場所をほとんど使わない。
+    private func copyBundled(_ bundled: URL, to destination: URL) -> String? {
+        let manager = FileManager.default
+        let directory = destination.deletingLastPathComponent()
+        let part = directory.appendingPathComponent("download.\(UUID().uuidString).part")
+        do {
+            try manager.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: directory.path)
+            try manager.copyItem(at: bundled, to: part)
+        } catch {
+            try? manager.removeItem(at: part)
+            Self.logger.error("同梱の Zenzai のモデルを写せませんでした")
+            return "同梱のモデルを写せませんでした。"
+        }
+        guard let error = verify(part) ?? install(part, to: destination) else { return nil }
+        try? manager.removeItem(at: part)
+        Self.logger.error("同梱の Zenzai のモデルを使えません: \(error, privacy: .public)")
+        return error
     }
 
     /// 取得・検査の途中なら中止する (メインスレッド)。通信を打ち切り、一時ファイルを消す。失敗とは扱わない (設定は利用者が OFF にしたもの)。
@@ -267,6 +384,7 @@ final class ZenzaiModel {
     }
 
     private func download() {
+        downloadCount += 1
         removeLeftovers()
         guard let scheme = source.url.scheme?.lowercased(), source.allowedSchemes.contains(scheme) else {
             finish(error: "モデルの取得先が https ではありません。")
@@ -323,13 +441,15 @@ final class ZenzaiModel {
     }
 
     /// サイズと SHA-256 が固定した値と合うか。合えば nil、だめなら理由 (裏のスレッドから呼ぶ)。
-    private func verify(_ file: URL) -> String? {
+    private func verify(_ file: URL) -> String? { verify(file, size: source.size, sha256: source.sha256) }
+
+    private func verify(_ file: URL, size expected: Int64, sha256: String) -> String? {
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: file.path),
               attributes[.type] as? FileAttributeType == .typeRegular,
               let size = attributes[.size] as? Int64 ?? (attributes[.size] as? NSNumber)?.int64Value else { return "モデルのファイルを読めませんでした。" }
-        guard size == source.size else { return "モデルのサイズが固定した値と一致しませんでした (\(size) バイト)。" }
+        guard size == expected else { return "モデルのサイズが固定した値と一致しませんでした (\(size) バイト)。" }
         guard let actual = Updater.sha256(of: file) else { return "モデルのファイルを読めませんでした。" }
-        guard actual == source.sha256 else { return "モデルの SHA-256 が固定した値と一致しませんでした。" }
+        guard actual == sha256 else { return "モデルの SHA-256 が固定した値と一致しませんでした。" }
         return nil
     }
 
@@ -360,12 +480,15 @@ final class ZenzaiModel {
         if let error {
             // 通信できない・値が合わない。OFF に戻して、理由を設定タブと os_log に出す (取り直しは、設定を ON にし直したとき)
             Self.logger.error("Zenzai のモデルを用意できませんでした: \(error, privacy: .public)")
-            writeStatus(ZenzaiStatus(state: .failed, error: error))
-            if !turnOffSetting() { Self.logger.error("Zenzai の設定を OFF に戻せませんでした") }
+            writeStatus(ZenzaiStatus(state: .failed, error: error, megabytes: isMissing && !mayDownload() ? megabytes : nil))
+            // 自動で ON になった人が「取得する」を選んで失敗したときは、設定はそのまま (前の版のモデルか、OFF と同じ変換で続ける。また選べる)
+            if mayDownload(), !turnOffSetting() { Self.logger.error("Zenzai の設定を OFF に戻せませんでした") }
         } else {
+            isMissing = false
+            previousWeightURL = nil
             isReady = true
             Self.logger.info("Zenzai のモデルの準備ができました")
-            writeStatus(ZenzaiStatus(state: .ready))
+            writeStatus(suspendedStatus ?? readyStatus)
             // 今のモデルが使えると分かってから、前の版のモデルを片付ける (裏のスレッド。消せなくても変換には関係しない)
             let retired = source.retired
             let directory = modelsDirectory
@@ -433,12 +556,30 @@ final class ZenzaiModel {
         suspendedStatus = nil
         Self.logger.info("休ませていた Zenzai を戻します")
         // 休んでいる間に設定が OFF になっていれば、表示は「OFF」のまま (次に ON にしたとき、poll が ready を書く)
-        if currentState() == .slow { writeStatus(ZenzaiStatus(state: .ready)) }
+        if currentState() == .slow { writeStatus(readyStatus) }
         onChange?()
         return true
     }
 
     // ---- 状態ファイル (zenzai.json) ----
+
+    /// 使えるときの状態。確認中なら「速さを確認中」、前の版のモデルで動いているなら、取得できることも出す。
+    private var readyStatus: ZenzaiStatus {
+        isTrying ? ZenzaiStatus(state: .trial) : isMissing ? ZenzaiStatus(state: .previousModel, megabytes: megabytes) : ZenzaiStatus(state: .ready)
+    }
+
+    /// 使えるのに、表示が前の状態のまま残っている。
+    private var needsReadyStatus: Bool {
+        switch currentState() {
+        case .off, .tooSlow: return true
+        case .slow: return !isSuspended
+        case .trial: return !isTrying
+        default: return false
+        }
+    }
+
+    /// 速さの確認の結果などを、設定タブに出す (ZenzaiSetup)。
+    func showStatus(_ state: ZenzaiStatus.State) { writeStatus(ZenzaiStatus(state: state)) }
 
     /// 状態ファイルの今の state。書いたものを覚えていて、まだ書いていなければ、最初に 1 回だけファイルから読む (IME の前の起動が残したもの)。
     private func currentState() -> ZenzaiStatus.State? {
@@ -451,8 +592,10 @@ final class ZenzaiModel {
 
     /// 設定が OFF のあいだの表示を「OFF」にする。状態ファイルがまだ無ければ作らない (使っていない人にファイルを増やさない)。
     /// 失敗 (failed) の記録は、設定を OFF に戻したこと自体が失敗の結果なので、理由を読めるよう、次に ON にするまで残す。
+    /// 遅いので OFF にした (tooSlow) も、理由を読めるように残す。
+    /// 「取得する」を出したままの失敗 (設定は ON のまま続けていたもの) は、本人が OFF にしたら片付ける。
     private func markOff() {
-        guard let state = currentState(), state != .off, state != .failed else { return }
+        guard let state = currentState(), state != .off, state != .failed || statusOffersFetch, state != .tooSlow else { return }
         writeStatus(ZenzaiStatus(state: .off))
     }
 
@@ -467,6 +610,7 @@ final class ZenzaiModel {
             guard manager.createFile(atPath: temp.path, contents: data, attributes: [.posixPermissions: 0o600]) else { return }
             if rename(temp.path, statusFile.path) != 0 { try? manager.removeItem(at: temp); return }
             knownState = status.state
+            statusOffersFetch = status.offersFetch
             knownStateLoaded = true
             CompanionBridge.shared.emitZenzaiStatusChanged()
         } catch {

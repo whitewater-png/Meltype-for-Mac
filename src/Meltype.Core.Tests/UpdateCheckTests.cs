@@ -37,6 +37,25 @@ internal static class UpdateCheckTests
         Assert.Equal(5, info.ToLines().Split('\n').Length);
     }
 
+    /// <summary>新しく入れる人用の、モデル入りの zip (要件 195) が前後どちらに並んでいても、今までの更新用の zip を選ぶ。モデル入りしか無ければ案内しない。</summary>
+    [Test]
+    public static void ModelBundledZip_IsNeverChosen()
+    {
+        static string Asset(string name, long size) =>
+            $"{{\"name\":\"{name}\",\"size\":{size},\"browser_download_url\":\"{Base}v1.0.4-mac/{name}\",\"digest\":\"{Sha}\"}}";
+        static string Release(params string[] assets) =>
+            $"{{\"tag_name\":\"v1.0.4-mac\",\"draft\":false,\"prerelease\":false,\"html_url\":\"https://github.com/whitewater-png/Meltype-for-Mac/releases/tag/v1.0.4-mac\",\"assets\":[{string.Join(",", assets)}]}}";
+        var update = Asset("Meltype-mac-1.0.4.zip", 44_000_000);
+        var bundled = Asset("Meltype-mac-with-model-1.0.4.zip", 116_000_000);
+        var dmg = Asset("Meltype-mac-1.0.4.dmg", 115_000_000);
+        foreach (var json in new[] { Release(bundled, dmg, update), Release(update, bundled, dmg) })
+        {
+            var info = UpdateCheck.Evaluate(json, "1.0.3");
+            Assert.True(info is not null && info.DownloadUrl.EndsWith("/Meltype-mac-1.0.4.zip", StringComparison.Ordinal) && info.Size == 44_000_000, "更新用の zip: " + info?.DownloadUrl);
+        }
+        Assert.True(UpdateCheck.Evaluate(Release(bundled, dmg), "1.0.3") is null, "更新用の zip が無ければ案内しない");
+    }
+
     [Test]
     public static void SameOrOlder_ReturnsNull()
     {
