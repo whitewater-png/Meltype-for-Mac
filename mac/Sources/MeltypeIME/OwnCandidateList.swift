@@ -248,8 +248,8 @@ enum OwnCandidateList {
     static let meaningListWidth: CGFloat = 320
     /// 選んだ候補の意味を出す、下の帯の高さ (3 行分)。意味の有無・長さ・届く時期では変えない (候補を動かすたびに窓の高さが変わらないように)。
     static let bandHeight: CGFloat = 65
-    /// 帯の字の、上と左右の余白。左は番号の左端にそろえる。
-    static let bandTop: CGFloat = 7
+    /// 帯の字の、上と左右の余白。上は、3 行 (45pt) を出したときに下の余白とつり合う値。左は番号の左端にそろえる。
+    static let bandTop: CGFloat = 10
     static let bandLeading: CGFloat = inset + 7
     static let bandTrailing: CGFloat = inset + trailing
 

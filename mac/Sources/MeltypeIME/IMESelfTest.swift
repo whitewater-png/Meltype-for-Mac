@@ -313,7 +313,7 @@ enum IMESelfTest {
         let split = L.parts(NSSize(width: 320, height: 298), meanings: true), whole = L.parts(NSSize(width: 320, height: 233), meanings: false)
         check(split.list == NSRect(x: 0, y: 65, width: 320, height: 233) && split.band == NSRect(x: 0, y: 0, width: 320, height: 65), "帯は窓の下、一覧はその上")
         check(whole.list == NSRect(x: 0, y: 0, width: 320, height: 233) && whole.band == nil, "意味を出さなければ、窓の全部が一覧")
-        check(L.bandTop + MeaningLabel.maxHeight <= L.bandHeight - 4, "帯に 3 行が入る (3 行の高さ \(MeaningLabel.maxHeight))")
+        check(abs(L.bandHeight - MeaningLabel.maxHeight - L.bandTop * 2) <= 2, "帯に 3 行が入り、上と下の余白がつり合う (3 行の高さ \(MeaningLabel.maxHeight))")
 
         // 置き場所の総当たり: 画面 1 枚・2 枚目 (座標が負)・全画面 (見える範囲の外の行)、行の位置、1〜9 行
         let displays: [(frame: NSRect, visibleFrame: NSRect)] = [
