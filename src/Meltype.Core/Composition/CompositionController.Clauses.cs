@@ -338,7 +338,7 @@ public sealed partial class CompositionController
         TrimToFixedClauses();
         var clauses = new List<Clause>();
         var segments = _text.ConversionSegments();
-        var autoCase = _options.ProperNounAutoCase();
+        var autoCase = AutoCasesProperNouns;
         var caseState = autoCase ? ProperNounCase.ContextState.From(PrecedingForConversion) : default;
         var trailingAfter = autoCase && SuffixText.Length > 0 ? SuffixText : null;
         for (var s = 0; s < segments.Count; s++)

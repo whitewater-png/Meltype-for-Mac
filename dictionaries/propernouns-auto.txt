@@ -1,0 +1,25 @@
+# 小文字で打つと、自動で正式な表記にする名前 (設定「固有名詞の大文字を自動で整える」。要件 200)
+# 会社・サービス・製品の名前だけを、1 語ずつ選んで書く。表記は propernouns.txt と同じにする (語を足すときは両方に書く)。
+# iPhone・GitHub のように途中に大文字を含む名前は、propernouns.txt にあれば直すので、ここには書かない。
+# 普通の英単語と同じ綴りの名前 (apple・line・zoom・word)、人名・地名としての使い方が主なものは入れない。例外は、動画編集でよく使う Adobe・Premiere。
+# すべて小文字で書いた語は、自動で直さない (本来は空白が入る名前と、人の名前にも使う綴り。roberta → RoBERTa)。
+
+# 直さない語
+newyork cocacola mcdonalds huggingface openwebui
+roberta lora devito
+
+# IT・サービス
+Google Amazon Microsoft Meltype AWS Yahoo Baidu Facebook Instagram Pinterest Snapchat Bluesky Reddit Tumblr Wikipedia
+Netflix Spotify Hulu Disney Pixar Vimeo Skype Webex Dropbox Evernote Trello Jira Figma Canva Salesforce Zendesk Zapier Mailchimp
+Anthropic Claude Gemini Gemma Copilot Midjourney Alexa Siri Cortana Firefox Thunderbird Vivaldi
+Linux Ubuntu Debian Fedora Docker Kubernetes Heroku Vercel Netlify Firebase Supabase Cloudflare Bitbucket Databricks
+Java PHP Kotlin Laravel Django Redis Elasticsearch Jenkins Terraform Ansible Grafana Xcode
+Photoshop Lightroom Adobe Premiere
+Xbox Minecraft Fortnite Roblox Overwatch Nintendo Suica
+Uber Airbnb PayPal Shopify Etsy Mastercard JCB Starlink
+
+# メーカー・ブランド
+NVIDIA AMD Intel IBM HP Dell Lenovo ASUS Acer Samsung LG Huawei Xiaomi Xperia Qualcomm Broadcom Cisco Logitech Razer Seagate Ryzen RTX
+Sony Panasonic Nikon Epson Alibaba Tencent
+Tesla Lexus BMW Audi Volkswagen Porsche Ferrari Lamborghini Volvo Hyundai Renault Peugeot Chevrolet Cadillac Boeing Airbus
+Nike Reebok Gucci Prada Chanel Rolex Cartier Dior UNIQLO IKEA LEGO Starbucks KFC Costco Walmart

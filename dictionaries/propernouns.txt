@@ -19,15 +19,15 @@ Python JavaScript TypeScript Java Kotlin Swift Rust Ruby PHP Perl Haskell Scala 
 Node Deno Bun Django Flask Rails Laravel Spring Next Nuxt Vite Webpack Tailwind Bootstrap jQuery
 MySQL PostgreSQL SQLite MongoDB Redis Oracle Elasticsearch Kafka Nginx Apache Tomcat
 Steam PlayStation Xbox Switch Minecraft Fortnite Roblox Valorant Apex Overwatch Tetris
-Uber Airbnb Tesla Paypal Stripe Shopify Etsy eBay
+Uber Airbnb Tesla PayPal Stripe Shopify Etsy eBay
 Visa Mastercard JCB Amex
 
 # 企業・ブランド
 Adidas Nike Puma Reebok Converse Vans Gucci Prada Chanel Hermes Rolex Omega Citizen
 Sony Panasonic Sharp Canon Nikon Fujifilm Olympus Epson Brother
  Lexus Mercedes BMW Audi Volkswagen Porsche Ferrari Lamborghini Volvo Hyundai Kia
-Samsung LG Huawei Xiaomi Lenovo Dell HP Asus Acer Intel AMD Nvidia Qualcomm Arm IBM Cisco
-CocaCola Pepsi Starbucks McDonalds Burger KFC Subway Domino Nestle Kellogg Lego Ikea Costco Walmart Target
+Samsung LG Huawei Xiaomi Lenovo Dell HP ASUS Acer Intel AMD NVIDIA Qualcomm Arm IBM Cisco
+CocaCola Pepsi Starbucks McDonalds Burger KFC Subway Domino Nestle Kellogg LEGO IKEA Costco Walmart Target
 Boeing Airbus Disney Pixar Marvel DC Netflix Warner Paramount Universal
 
 # 地名
@@ -58,10 +58,10 @@ Python Ruby Rust Golang Haskell Scala Clojure Elixir Erlang Julia Fortran COBOL 
 PyTorch TensorFlow Keras NumPy Pandas SciPy Jupyter Anaconda Matplotlib OpenCV
 # 会社・サービス
 Salesforce Shopify Stripe PayPal Square Adyen Klarna Airbnb Uber Lyft DoorDash Instacart Etsy eBay Alibaba Tencent ByteDance Xiaomi Huawei Lenovo
-Samsung Intel AMD Nvidia Qualcomm Broadcom Cisco IBM Dell Asus Acer Logitech Razer Corsair Seagate Kingston
+Samsung Intel AMD NVIDIA Qualcomm Broadcom Cisco IBM Dell ASUS Acer Logitech Razer Corsair Seagate Kingston
 Adobe Photoshop Illustrator Premiere Lightroom Acrobat InDesign Dropbox Evernote Slack Asana Monday ClickUp Airtable Zapier Calendly Typeform Mailchimp HubSpot Zendesk Intercom
 Tesla SpaceX Starlink Boeing Airbus Porsche Ferrari Lamborghini Volkswagen Audi BMW Mercedes Volvo Jaguar Hyundai Kia Peugeot Renault Chevrolet Cadillac
-Starbucks McDonalds KFC Subway Dominos Costco Walmart Target IKEA Uniqlo Nike Adidas Puma Reebok Gucci Prada Chanel Hermes Louis Vuitton Rolex Cartier Tiffany
+Starbucks McDonalds KFC Subway Dominos Costco Walmart Target IKEA UNIQLO Nike Adidas Puma Reebok Gucci Prada Chanel Hermes Louis Vuitton Rolex Cartier Tiffany
 Coca Pepsi Nestle Danone Heineken Budweiser
 Microsoft Excel Word PowerPoint Outlook OneDrive OneNote SharePoint Bing Edge Chrome Firefox Safari Opera Brave Vivaldi Thunderbird
 Wikipedia Quora Medium Discord Mastodon Bluesky Threads Snapchat Pinterest Vimeo Dailymotion SoundCloud Bandcamp Deezer Tidal
