@@ -166,7 +166,8 @@ final class MeltypeConverter {
     private func results(for hiragana: String, context: String? = nil, rightContext: String? = nil) -> [Candidate] {
         let leftContext = neuralWeight == nil ? nil : (context ?? "")
         // 軽いモデルの答えを、Zenzai の答えと取り違えない (要件 201)
-        let mark = zenzaiActive ? "Z\u{1}" : "L\u{1}"
+        let zenzaiAnswers = zenzaiActive   // この要求のあいだに Zenzai が休みに入っても、変えない
+        let mark = zenzaiAnswers ? "Z\u{1}" : "L\u{1}"
         var key = leftContext.map { mark + $0 + "\u{1}" + hiragana } ?? hiragana
         // 右文脈 (要件 051) があるときだけ、鍵に足す。無いとき (文の最後に打つとき) の鍵は今までどおり
         if leftContext != nil, let right = rightContext, !right.isEmpty { key += "\u{1}R" + right }
@@ -175,17 +176,23 @@ final class MeltypeConverter {
             return cached
         }
         var filtered = rawMainResults(for: hiragana, context: context, rightContext: rightContext)
-        if leftContext != nil, !zenzaiActive { filtered = Self.preferringKatakana(filtered) }
+        if leftContext != nil, !zenzaiAnswers {
+            filtered = Self.preferringKatakana(filtered)
+            remember(filtered, for: hiragana)   // 確定したときに、作り替えた候補も学習できるように
+        }
         store(filtered, key: key)
         return filtered
     }
 
-    /// 軽いモデル (要件 201) は、ふつうの外来語を小文字の英字で答えることがある (のーとにかく → noteに書く)。第一候補の 4 文字以上の小文字だけの語をカタカナにし、
-    /// 英字のほうは 2 番目に残す。km・pdf のような短い単位・略語と、大文字の入る名前 (GitHub) はそのまま。
+    /// 軽いモデル (要件 201) が英字で答えるが、ふつうはカタカナで書く語。確かめた語だけを入れる (https・pixiv のように、小文字の英字が正しい語もある)。
+    private static let writtenInKatakana: Set<String> = ["note"]
+
+    /// 第一候補の writtenInKatakana の語をカタカナにし、英字のほうは 2 番目に残す (のーとにかく → ノートに書く、noteに書く)。利用者が選んで学習した語・登録した語は変えない。
     static func preferringKatakana(_ results: [Candidate]) -> [Candidate] {
         guard let first = results.first else { return results }
         var changed = first
-        for (index, element) in first.data.enumerated() where element.word.count >= 4 && element.word.allSatisfy({ ("a"..."z").contains($0) }) {
+        for (index, element) in first.data.enumerated()
+        where writtenInKatakana.contains(element.word) && element.metadata.isDisjoint(with: [.isLearned, .isFromUserDictionary]) {
             changed.data[index].word = element.ruby
         }
         changed.text = changed.data.map(\.word).joined()

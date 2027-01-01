@@ -822,16 +822,20 @@ enum IMESelfTest {
         check(G.slowSeconds == 0.3 && G.streakLimit == 3, "遅いとみなす時間と回数は今までと同じ (0.3 秒・3 回)")
         check(zip(G.pauses, G.pauses.dropFirst()).allSatisfy { $0 < $1 } && (G.pauses.last ?? 0) <= 120, "休む長さは段ごとに延び、上限は 120 秒")
 
-        func candidate(_ words: [(word: String, ruby: String)]) -> Candidate {
-            let data = words.map { DicdataElement(word: $0.word, ruby: $0.ruby, cid: CIDData.固有名詞.cid, mid: MIDData.一般.mid, value: -10) }
+        func candidate(_ words: [(word: String, ruby: String)], metadata: DicdataElementMetadata = .empty) -> Candidate {
+            let data = words.map { DicdataElement(word: $0.word, ruby: $0.ruby, cid: CIDData.固有名詞.cid, mid: MIDData.一般.mid, value: -10, metadata: metadata) }
             return Candidate(text: words.map(\.word).joined(), value: 0, composingCount: .inputCount(1), lastMid: MIDData.一般.mid, data: data)
         }
-        func katakana(_ lists: [[(word: String, ruby: String)]]) -> [String] { MeltypeConverter.preferringKatakana(lists.map(candidate)).map(\.text) }
+        func katakana(_ lists: [[(word: String, ruby: String)]]) -> [String] { MeltypeConverter.preferringKatakana(lists.map { candidate($0) }).map(\.text) }
         check(katakana([[("note", "ノート"), ("に", "ニ")], [("仁", "ニ")]]) == ["ノートに", "noteに", "仁"]
               && katakana([[("note", "ノート"), ("に", "ニ")], [("仁", "ニ")], [("ノート", "ノート"), ("に", "ニ")]]) == ["ノートに", "noteに", "仁"],
               "(軽いモデル) 小文字の英字になった外来語はカタカナを先にし、英字は 2 番目に残す")
-        check(katakana([[("45", "45"), ("km", "キロメートル")]]) == ["45km"] && katakana([[("GitHub", "ギットハブ")]]) == ["GitHub"] && katakana([]).isEmpty,
-              "(軽いモデル) 短い単位と、大文字の入る名前は変えない")
+        check(katakana([[("https", "エイチティーティーピーエス")]]) == ["https"] && katakana([[("GitHub", "ギットハブ")]]) == ["GitHub"] && katakana([]).isEmpty,
+              "(軽いモデル) 英字が正しい語は変えない")
+        check(MeltypeConverter.preferringKatakana([candidate([("note", "ノート")], metadata: .isLearned)]).map(\.text) == ["note"], "(軽いモデル) 利用者が学習させた語は変えない")
+        var shifted = candidate([("note", "ノート")])
+        shifted.text = "note!"
+        check(MeltypeConverter.preferringKatakana([shifted]).map(\.text) == ["note!"], "(軽いモデル) 文字と中身がずれた候補は変えない")
         var light = G(limit: ZenzaiLightModel.slowSeconds)
         check(pauses(&light, [0.09, 0.09, 0.09]).isEmpty && pauses(&light, from: 10, [0.12, 0.12, 0.12]).map(\.pause) == [5] && pauses(&light, from: 20, [0.12, 0.12]).map(\.pause) == [30],
               "(軽いモデル) 0.1 秒を超えるキーが 3 回続いたら休み、戻ったあとも同じ時間で数える")
