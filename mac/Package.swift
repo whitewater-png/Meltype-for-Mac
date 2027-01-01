@@ -35,6 +35,7 @@ let package = Package(
                 .product(name: "KanaKanjiConverterModuleWithDefaultDictionary", package: "AzooKeyKanaKanjiConverter"),
                 // Zenzai の状態ファイル (zenzai.json) の形を、辞書の管理画面と共有する (ZenzaiStatus)
                 "MeltypeDictionaryKit",
+                "MeltypeLook",
             ],
             path: "Sources/MeltypeIME",
             // azooKey を Zenzai 付きで使うと、公開される C++ のヘッダー (llama.cpp・marisa) を読むために必要 (azooKey 側の Package.swift と同じ設定)。
@@ -43,6 +44,11 @@ let package = Package(
                 .linkedFramework("InputMethodKit"),
                 .linkedFramework("Carbon"),
             ]
+        ),
+        // 「氷」の色の組 (要件 190)。IME のパネルと「Meltype 辞書」が同じ色を使うため、ここだけに置く (AppKit だけを使う)。
+        .target(
+            name: "MeltypeLook",
+            path: "Sources/MeltypeLook"
         ),
         // 辞書の管理画面「Meltype 辞書」(MeltypeDictionary.app。build.sh が Meltype.app/Contents/Helpers に入れる) のロジック。
         // AppKit を使わない部分 (FFI・一覧の検索と並べ替え・元に戻す) をここに分け、`MeltypeDictionary --self-test` で確かめる。
@@ -53,7 +59,7 @@ let package = Package(
         // 辞書の管理画面 (AppKit)。IME (背面専用) のウインドウはキーボード入力を受けられないので、別のふつうのアプリにしている。
         .executableTarget(
             name: "MeltypeDictionary",
-            dependencies: ["MeltypeDictionaryKit"],
+            dependencies: ["MeltypeDictionaryKit", "MeltypeLook"],
             path: "Sources/MeltypeDictionary",
             linkerSettings: [
                 .linkedFramework("AppKit"),

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Yukishiro
 
 import AppKit
+import MeltypeLook
 import QuartzCore
 
 /// 辞書の登録提案の 1 件。

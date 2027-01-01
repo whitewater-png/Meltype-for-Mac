@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Yukishiro
 
 import AppKit
+import MeltypeLook
 import QuartzCore
 
 /// 格子状 (5 列) の候補を出す自前のパネル。設定「Tab で候補を格子状に広げる」が ON のとき、変換中に Tab を押すと出る。
