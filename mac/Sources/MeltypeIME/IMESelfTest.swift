@@ -452,12 +452,18 @@ enum IMESelfTest {
         check(P.cellHeight == 22 && P.footerHeight == 14 && P.layout(count: 24, cellWidth: 64).contentSize == NSSize(width: 328, height: 132), "今までの格子は、マス 22・帯 14")
         check(L.Metrics.classic == L.Metrics(rowHeight: 22, numberGutter: 18), "今までの行は、高さ 22・番号の欄 18")
 
+        // macOS の候補ウィンドウの横の意味のパネル (隠し設定が OFF のとき) は、今までの大きさ: 中身に合わせ、幅 300・3 行まで
+        let beside = AnnotationPanel.shared
+        let (oneLine, threeLines, tooLong) = (beside.prepare("あ"), beside.prepare("あ\nあ\nあ"), beside.prepare(String(repeating: "長い意味の文。", count: 40)))
+        check(threeLines.height == MeaningLabel.maxHeight + 8 && tooLong.height == threeLines.height && oneLine.height < threeLines.height, "横の意味のパネルの高さは、3 行まで (\(oneLine.height)・\(threeLines.height)・\(tooLong.height))")
+        check(oneLine.width < 40 && tooLong.width > 280 && tooLong.width <= 300, "横の意味のパネルの幅は、中身に合わせて 300 まで (\(oneLine.width)・\(tooLong.width))")
+
         // 氷の形: 内と外の角の中心がそろう・選択行の無い小さい窓でも丸みが入る
         check(ice.windowRadius == L.inset + PanelLook.rowMargin + ice.rowRadius && P.inset == L.inset, "外側の丸み = 窓の余白 + 行の余白 + 選択行の丸み")
         check(L.size(count: 9, widestText: 100, predicting: false, metrics: .ice).height == 233, "氷の 9 行の一覧は 233pt")
         check(P.layout(count: 24, cellWidth: 64, look: .ice).contentSize == NSSize(width: 328, height: 28 * 5 + 16 + 8), "氷の格子は、マス 28・帯 16")
-        let oneLine = ("あ" as NSString).size(withAttributes: [.font: ice.candidateFont])
-        check(ice.tipRadius <= GridFullTextTip.panelSize(textSize: oneLine).height / 2, "全文のパネルは、1 行でも丸みが入る")
+        let tipLine = ("あ" as NSString).size(withAttributes: [.font: ice.candidateFont])
+        check(ice.tipRadius <= GridFullTextTip.panelSize(textSize: tipLine).height / 2, "全文のパネルは、1 行でも丸みが入る")
         let medium = "あいうえお"
         check(P.cellWidth(for: [medium], look: .ice) - GridCandidateView.numberGutter * 2 >= (medium as NSString).size(withAttributes: [.font: ice.candidateFont]).width,
               "氷でも、120pt に収まる候補は、番号のあるマスで省略されない")
@@ -669,6 +675,20 @@ enum IMESelfTest {
             check(part(list([place(side)]), band: true) != part(first, band: true), "候補ごとに、帯の意味が替わる (\(name))")
             check(part(list([place(bridge), move(beak)]), band: true) == empty, "意味の無い候補へ動かすと、帯に前の意味が残らない (\(name))")
             check(part(list([place(state(0, meanings: meanings.map { _ in nil }))]), band: false) != part(first, band: false), "行の中にも意味が出る (\(name))")
+            // 候補の字は、意味があっても無くても同じ絵 (縮まない・「…」にならない)。行ごとに、字の枠だけを比べる
+            let wordy = ["橋", "端っこ", "交渉人", "変換の候補", "とても長い変換の候補", "bridge"]
+            func glyphs(_ shown: [String?]) -> [Data?] {
+                let next = L.State(predicting: false, candidates: wordy, meanings: shown, clause: 0, selected: 0, top: 0)
+                guard let image = list([place(next)]), let whole = image.cgImage else { return [] }
+                let scale = CGFloat(whole.width) / OwnCandidatePanel.size(of: next).width
+                return wordy.enumerated().map { row, text in
+                    let width = ceil((text as NSString).size(withAttributes: [.font: ice.candidateFont]).width)
+                    let rect = CGRect(x: (L.inset + L.Metrics.ice.numberGutter) * scale, y: (L.inset + CGFloat(row) * 25) * scale, width: width * scale, height: 25 * scale)
+                    return whole.cropping(to: rect).flatMap { png(NSBitmapImageRep(cgImage: $0)) }
+                }
+            }
+            let without = glyphs(wordy.map { _ in nil })
+            check(without.count == wordy.count && !without.contains(nil) && glyphs(wordy.map { _ in "川にかけて、人が渡る物。" }) == without, "候補の字は、意味があっても無くても同じ絵 (\(name))")
             let waiting = list([place(word)]), arrived = list([place(word), arrive("川にかけて、人が渡る物。", in: word)])
             check(part(waiting, band: true) == empty && part(arrived, band: true) != empty, "辞書から後で届いた意味は、帯に出る (\(name))")
             check(part(arrived, band: false) == part(waiting, band: false), "後から届いた意味で、一覧の部分は 1 点も変わらない (\(name))")

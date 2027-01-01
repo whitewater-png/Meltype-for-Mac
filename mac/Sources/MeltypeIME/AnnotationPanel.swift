@@ -161,16 +161,21 @@ final class AnnotationPanel {
         host.orderFrontRegardless()
     }
 
+    /// 文字を入れて、窓の大きさを返す (窓は出さない。`--self-test` でも使う)。
+    func prepare(_ text: String) -> NSSize {
+        label.stringValue = text
+        let textSize = label.sizeThatFits(NSSize(width: Self.maxWidth - Self.padding * 2, height: .greatestFiniteMagnitude))
+        let textHeight = min(ceil(textSize.height), MeaningLabel.maxHeight)
+        label.frame = NSRect(x: Self.padding, y: Self.padding / 2, width: ceil(textSize.width), height: textHeight)
+        return NSSize(width: ceil(textSize.width) + Self.padding * 2, height: textHeight + Self.padding)
+    }
+
     /// 出せなかったときは隠して、理由を返す。
     @discardableResult
     func show(_ text: String) -> ShowResult {
         guard !text.isEmpty else { hide(); return .empty }
         guard let host = Self.candidateWindow() else { hide(); return .noCandidateWindow }
-        label.stringValue = text
-        let textSize = label.sizeThatFits(NSSize(width: Self.maxWidth - Self.padding * 2, height: .greatestFiniteMagnitude))
-        let textHeight = min(ceil(textSize.height), MeaningLabel.maxHeight)
-        let size = NSSize(width: ceil(textSize.width) + Self.padding * 2, height: textHeight + Self.padding)
-        label.frame = NSRect(x: Self.padding, y: Self.padding / 2, width: ceil(textSize.width), height: textHeight)
+        let size = prepare(text)
 
         let frame = host.frame
         let center = NSPoint(x: frame.midX, y: frame.midY)
