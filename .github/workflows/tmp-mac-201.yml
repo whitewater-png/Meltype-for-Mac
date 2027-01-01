@@ -1,0 +1,35 @@
+# 要件 201 の一時的な確認。PR を出す前に消す
+name: tmp-mac-201
+on:
+  push:
+    branches: [claude/project-thread-ji1w5i]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: cd mac && ./build.sh --no-install
+      - name: self-test
+        if: always()
+        run: |
+          M=mac/build/Meltype.app/Contents/MacOS/Meltype
+          ls -la mac/build/Meltype.app/Contents/Resources/zenzai-light; du -sm mac/build/Meltype.app
+          export MELTYPE_DATA_DIR=$(mktemp -d)
+          "$M" --self-test | grep -v PASS | tail -40; "$M" --zenzai-self-test | tail -5
+      - name: eval
+        if: always()
+        run: |
+          M=mac/build/Meltype.app/Contents/MacOS/Meltype; L=mac/build/Meltype.app/Contents/Resources/zenzai-light/zenz-v3.2-xsmall-Q5_K_M.gguf
+          sysctl -n machdep.cpu.brand_string
+          for t in kanji-cases bench-homophones bench-mixed proper-nouns work-terms left-context-particles-078; do
+            for m in off light; do
+              a=(); [ $m = light ] && a=(--light "$L")
+              s=$(date +%s); "$M" --product-eval eval/kanji/$t.tsv --zenzai off "${a[@]}" > $t.$m 2>&1 || true
+              echo "== $t $m $(( $(date +%s)-s ))s"; grep '^# summary' $t.$m | tail -3; [ $m = light ] && diff $t.off $t.light | grep '^[<>]' | head -150
+            done
+          done
