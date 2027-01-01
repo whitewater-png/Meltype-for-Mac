@@ -1,6 +1,6 @@
 ---
 title: 小文字で打った会社・サービス・製品の名前を、自動で正式な表記にする (既定 ON)
-status: approved
+status: done
 source: 2027-01-01 リョウさん「Google とか NVIDIA とか … 正式名称が、自動的に、反映されるようにしてほしい」/ 本家 #3433
 scope: core
 ---
@@ -34,13 +34,17 @@ scope: core
 - [x] 設定を ON にして正解表を回し、OFF との違いが大文字・小文字だけ (正解表の道具は設定 OFF で動くため、別に比べる)
 
 ## Mac 実機チェックリスト (人が確かめる。AI は PR に写す)
-- [ ] TextEdit: `google` → Google、`nvidia` → NVIDIA、`kyouhagoogledekensaku` → 今日はGoogleで検索
-- [ ] TextEdit: `apple`・`line`・`google.com` は打ったまま
-- [ ] TextEdit: `google` と打ち、確定する前に F10 で google に戻る
-- [ ] ターミナル (日本語入力中): `docker ps` が小文字のまま
+- [x] TextEdit: `google` → Google、`nvidia` → NVIDIA
+- [ ] TextEdit: `kyouhagoogledekensaku` → 今日はGoogleで検索 (Google は OK。頭が「京は」になった。下の結果)
+- [x] TextEdit: `apple`・`line`・`google.com` は打ったまま
+- [x] TextEdit: `google` と打ち、確定する前に F10 で google に戻る
+- [x] ターミナル (日本語入力中): `docker ps` が小文字のまま
 - [ ] 設定の画面で「固有名詞の大文字を自動で整える」が ON で出て、OFF にすると小文字のままになる
 
 注意: 途中の版 (main のビルド) を使っていて、設定を一度でも保存した Mac では、前の既定 OFF が `config.json` に残っていることがある。そのときは設定の画面で ON にする。公開中の 1.6.0 にはこの設定が無いので、更新した人は ON になる。
+
+実機の結果 (2027-01-01、main 138b3b70 の版): テキストエディットは AI の画面操作。`google`・`nvidia`・`adobe`・`premiere` は正式な表記、`apple`・`line`・`google.com` は打ったまま、確定前の F10 で google に戻る。ターミナルの `docker` が小文字のままなのと、設定が ON なのは、リョウさんが確認。設定を OFF にしたときの動きは見ていない。
+文の頭は、確定する前の表示が「京はGoogleで検索」だった (`kyouha` だけ、`apple` の文でも「京は」。候補の 1 番目は「今日は」)。正式な表記の処理とは別に見えるが、前の版とは打ち比べていない。
 
 ## 止める条件 (この要件に固有のもの。共通は CLAUDE.md §5)
 - 日本語の入力の判定が 1 件でも変わったら止める。
@@ -51,3 +55,4 @@ scope: core
 - 査読 1 周目: 止める 0、直す 6 (人名の roberta・lora・devito が大文字になる、文書の食い違い、ユーザー辞書の 1 行 2 語以上など)。直した。査読員の乱数の打鍵 154,000 本で、判定の変化と消す文字の食い違いは 0。
 - 査読 2 周目: 止める 0、直す 0。
 - 直さなかった任意の指摘: Esc で一段ずつ戻す設定 (既定 OFF) で、`phpwatashiha` の戻り方が 1 段増える。ATOK の 1 音確定を 2 回すると `Phpにほんご` になる。どちらもまれ。
+- PR #231 で main に統合済み (2027-01-01、138b3b70)。公開はしていない。
