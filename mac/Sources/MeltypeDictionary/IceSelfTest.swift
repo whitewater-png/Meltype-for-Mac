@@ -161,6 +161,10 @@ import MeltypeLook
             guard let list = words(), place.pane != .settings, place.pane != .judge else { continue }
             let room = list.enclosingScrollView?.contentView.bounds.width ?? 0
             check(room > 0 && list.frame.width <= room + 1, "窓: 初めの大きさで「\(place.title)」の列が右にはみ出さない (\(list.frame.width) / \(room))")
+            guard place == .term, let first = list.tableColumns.firstIndex(where: { !$0.isHidden }), let last = list.tableColumns.lastIndex(where: { !$0.isHidden }) else { continue }
+            // 注記の列を隠した後も、残りの列が幅を分け合う (20 は、縦のスクロールバーの分)
+            let spare = room - list.rect(ofColumn: first).minX - list.rect(ofColumn: last).maxX
+            check(spare <= 20, "窓: 「\(place.title)」の列が、右を空けずに幅を使う (空き \(spare))")
         }
     }
 
