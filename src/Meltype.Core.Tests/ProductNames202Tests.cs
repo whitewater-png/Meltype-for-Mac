@@ -5,8 +5,8 @@ using Meltype.Composition;
 
 namespace Meltype.Tests;
 
-/// <summary>要件 200: 英字で書く製品の正式な名前を、同梱の語句 (phrases.txt) で最初から出す。</summary>
-internal static class ProductNames200Tests
+/// <summary>要件 202: 英字で書く製品の正式な名前を、同梱の語句 (phrases.txt) で最初から出す。</summary>
+internal static class ProductNames202Tests
 {
     private static string Show(string reading) => string.Join("|", new UserDictionary(null).Split(reading)?.Select(p => p.Word ?? p.Reading) ?? [reading]);
 
@@ -16,12 +16,12 @@ internal static class ProductNames200Tests
     }
 
     [Test]
-    public static void Req200_ProductName_IsOneWord() => Check(("ぷれみあぷろでどうがをつくる", "Premiere Pro|でどうがをつくる"), ("あたらしいあふたーえふぇくつ", "あたらしい|After Effects"),
+    public static void Req202_ProductName_IsOneWord() => Check(("ぷれみあぷろでどうがをつくる", "Premiere Pro|でどうがをつくる"), ("あたらしいあふたーえふぇくつ", "あたらしい|After Effects"),
         ("びっとろっかーをゆうこうにする", "BitLocker|をゆうこうにする"), ("びじゅあるすたじおこーどをひらく", "Visual Studio Code|をひらく"), ("まっくぶっくえあーがほしい", "MacBook Air|がほしい"));
 
     /// <summary>途中まで同じ読みの語は、製品名で切らない。</summary>
     [Test]
-    public static void Req200_LongerWord_IsNotCut() => Check(("ぷれみあぷろぐらむにさんかする", "プレミアプログラム|にさんかする"), ("ぷれみあぷろじぇくと", "プレミアプロジェクト"),
+    public static void Req202_LongerWord_IsNotCut() => Check(("ぷれみあぷろぐらむにさんかする", "プレミアプログラム|にさんかする"), ("ぷれみあぷろじぇくと", "プレミアプロジェクト"),
         ("ふぁいなるかっとぷろせす", "ファイナルカットプロセス"), ("ちょびっとろっかーをかたづけた", "ちょびっと|ろっかーをかたづけた"), ("ふぁいんちゅーんする", "ファインチューン|する"), ("まっくみにいく", "まっくみにいく"),
         ("きゃらがぱわーあっぷするあいてむ", "きゃらがぱわーあっぷするあいてむ"), ("すたっくおーばーふろーがおきた", "すたっくおーばーふろーがおきた"), ("ぷれみあぷろぐらみんぐ", "プレミアプログラミング"),
         ("あいぱっどぷろてくと", "iPadプロテクト"), ("めいんちゅーんあっぷ", "メインチューン|あっぷ"), ("でざいんちゅーん", "デザインチューン"));

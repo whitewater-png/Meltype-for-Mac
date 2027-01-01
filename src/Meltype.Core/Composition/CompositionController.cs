@@ -181,10 +181,13 @@ public sealed partial class CompositionController
         _text.Braces = () => _options.Braces();
         _text.ZSymbolConversion = () => _options.ZSymbolConversion();
         _text.SlashAsNakaguro = () => _options.SlashAsNakaguro();
-        _text.ProperNounAutoCase = () => _options.ProperNounAutoCase();
+        _text.ProperNounAutoCase = () => AutoCasesProperNouns;
         _text.QuoteContext = () => PrecedingForConversion;
         _text.TrailingContext = () => SuffixText;
     }
+
+    /// <summary>固有名詞の大文字を自動で整えるか (要件 162・200)。ターミナル・コードエディターではコマンドや識別子 (docker・terraform) を壊さないよう整えない。</summary>
+    private bool AutoCasesProperNouns => _options.ProperNounAutoCase() && !_options.CodeApp();
 
     /// <summary>変換ボックスに入力中か、英数状態で打ち始めの語を判定中か。</summary>
     /// <summary>今の変換ボックスの、確定する前 (Enter の前) の自動の区間分け (「判定を調べる」の答えと突き合わせるテスト用)。</summary>

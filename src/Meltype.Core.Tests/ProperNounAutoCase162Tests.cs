@@ -9,7 +9,7 @@ using Meltype.Input;
 namespace Meltype.Tests;
 
 /// <summary>
-/// 要件 162 (T1-2): 固有名詞の大文字自動補正 (既定 OFF のオプトイン設定 ProperNounAutoCase)。
+/// 要件 162 (T1-2): 固有名詞の大文字自動補正 (設定 ProperNounAutoCase。既定は要件 200 で ON になった)。
 /// 文書: docs/requirements/162-proper-noun-auto-case.md
 /// </summary>
 internal static class ProperNounAutoCase162Tests
@@ -26,10 +26,8 @@ internal static class ProperNounAutoCase162Tests
     };
 
     [Test]
-    public static void Setting_DefaultIsOff()
+    public static void Setting_IsInCatalog()
     {
-        var s = new Settings();
-        Assert.True(!s.ProperNounAutoCase, "ProperNounAutoCase の既定値は OFF");
         var item = MacSettingsCatalog.Items.FirstOrDefault(i => i.Key == nameof(Settings.ProperNounAutoCase));
         Assert.True(item is not null, "MacSettingsCatalog に ProperNounAutoCase が登録されている");
     }
@@ -54,11 +52,9 @@ internal static class ProperNounAutoCase162Tests
         Assert.True(nouns.AutoCanonical("GitHub") is null, "すでに大文字を含む語は変えない");
         Assert.True(nouns.AutoCanonical("IPHONE's") is null, "大文字を含む所有格は変えない");
 
-        // 先頭だけ大文字・全大文字の固有名詞は自動補正しない
-        Assert.True(nouns.AutoCanonical("google") is null, "先頭だけ大文字の Google は自動補正しない");
+        // 普通の英単語と同じ綴りの固有名詞は自動補正しない (Google・AWS は要件 200 で直すようになった)
         Assert.True(nouns.AutoCanonical("apple") is null, "先頭だけ大文字の Apple は自動補正しない");
         Assert.True(nouns.AutoCanonical("line") is null, "全大文字の LINE は自動補正しない");
-        Assert.True(nouns.AutoCanonical("aws") is null, "全大文字の AWS は自動補正しない");
 
         // 通常の英単語や二重所有格は補正しない
         Assert.True(nouns.AutoCanonical("hello") is null, "通常英単語は補正しない");

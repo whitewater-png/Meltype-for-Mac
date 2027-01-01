@@ -152,7 +152,7 @@ internal static class KanjiLattice185Tests
     [Test]
     public static void SessionKeepsParticlesAfterAWord()
     {
-        foreach (var (keys, expected) in new[] { ("5kgnomino", "5kgのみの"), ("iphoneyoude", "iphone用で"), ("iphonemadenaosu", "iphoneまで直す"), ("5kgmadeokuru", "5kgまで送る") })
+        foreach (var (keys, expected) in new[] { ("5kgnomino", "5kgのみの"), ("iphoneyoude", "iPhone用で"), ("iphonemadenaosu", "iPhoneまで直す"), ("5kgmadeokuru", "5kgまで送る") })
         {
             var session = MeltypeSession.CreateDefault(new AfterWordEngine(), AfterWordEngine.Candidates, null);
             foreach (var c in keys) session.HandleKey(char.ToUpperInvariant(c), c, false, false, false, false);
