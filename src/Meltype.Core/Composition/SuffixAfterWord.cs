@@ -95,6 +95,20 @@ internal sealed partial record SuffixAfterWord(string Reading, string Answer, Re
         text.StartsWith(Answer, StringComparison.Ordinal) && (Following().IsMatch(text[Answer.Length..]) || (zenzai && Katakana().IsMatch(text[Answer.Length..])));
 
     /// <summary>
+    /// 読み (kana) が、よう・ばん・つき・がわ・ちゅう だけか、助詞 1 つ・句読点が付いた形なら、用・版・付き・側・中 にした字 (ようで → 用で)。違えば null (要件 197)。
+    /// 的・店 などは、Space の答えが 敵・点 になることが多いので入れない。
+    /// </summary>
+    public static string? ShortForm(string kana)
+    {
+        if (ShortReading().Match(kana) is not { Success: true } match) return null;
+        var word = match.Groups[1].Value switch { "よう" => "用", "ばん" => "版", "つき" => "付き", "がわ" => "側", _ => "中" };
+        return word + kana[match.Groups[1].Length..];
+    }
+
+    [GeneratedRegex("^(よう|ばん|つき|がわ|ちゅう)[はがをにでとものへや]?[、。！？!?,.]*$", RegexOptions.CultureInvariant)]
+    private static partial Regex ShortReading();
+
+    /// <summary>
     /// 登録した語の読みごと頼んだ答え (whole) が、山・川の名前か (<see cref="MayBePlaceName"/>)。登録した字のすぐ後ろが今の答えの頭の字 (筑波|山) なら、後ろの文の字が違ってもよい
     /// (筑波山の超上から と 山の頂上から)。登録した字と違う字で答えたとき (登録した字が ひらがな の ふじ で、答えが 富士山に) は、後ろが今の答えと全部同じときだけ。
     /// </summary>
@@ -163,6 +177,19 @@ internal sealed partial record SuffixAfterWord(string Reading, string Answer, Re
     /// </summary>
     [GeneratedRegex("^(葉" + End + "|要は|妖魔で|よう(?=$|[はがをへ、。ァ-ヶ]|や(?!っと|く)|だけ(?!ど|れ)|から|まで|より|なら|って|という)|洋(?=$|[はをにのともでへや、。]|だけ|から|まで|です|なら|より))", RegexOptions.CultureInvariant)]
     private static partial Regex InsteadOfYouWithZenzai();
+
+    /// <summary>
+    /// Zenzai が ON のとき、英字で終わる語 (iphone・100ml) のすぐ後ろの答え (shown) の頭の よう を 用 にするか (要件 197)。
+    /// 頼み直さずに よう だけを替える: 会議 を付けて頼み直すと、後ろの字まで変わる (用で公園を探す → 用で講演を探す)。
+    /// </summary>
+    public static bool IsUseAfterLetters(string shown) => InsteadOfYouAfterLetters().IsMatch(shown);
+
+    /// <summary>
+    /// ようで使う・ようも は、用で使う・用も (Zenzai が OFF の答えと同じ)。ようです・ようでした・ようでしょう・ようでして は、用 と見分けられないので入れない。
+    /// 損: 「の」を省いた readyようで も 用で になる。
+    /// </summary>
+    [GeneratedRegex("^よう(も|で(?!す|し[たてょ]))", RegexOptions.CultureInvariant)]
+    private static partial Regex InsteadOfYouAfterLetters();
 
     /// <summary>立ちはだかる は、そのまま。</summary>
     [GeneratedRegex("^(質|立ち(?!はだか))" + End, RegexOptions.CultureInvariant)]
