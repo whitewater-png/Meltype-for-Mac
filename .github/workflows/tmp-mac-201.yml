@@ -5,54 +5,31 @@ on:
     branches: [claude/project-thread-ji1w5i]
 permissions:
   contents: read
+  actions: read
 jobs:
-  mac:
-    runs-on: macos-26
-    timeout-minutes: 50
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: 10.0.x }
-      - run: |
-          python3 - <<'P'
-          p='mac/Sources/MeltypeIME/CandidateDictionary.swift';s=open(p).read()
-          a='let summary = define(word).flatMap { summary(of: $0, word: word) }'
-          assert a in s
-          s=s.replace(a,'var summary: String?\n        if let d = define(word) { summary = Self.summary(of: d, word: word) }');open(p,'w').write(s)
-          P
-          cd mac && ./build.sh --no-install 2>&1 | tail -150
-      - name: self-test
-        if: always()
-        run: |
-          M=mac/build/Meltype.app/Contents/MacOS/Meltype
-          ls -la mac/build/Meltype.app/Contents/Resources/zenzai-light; du -sm mac/build/Meltype.app
-          export MELTYPE_DATA_DIR=$(mktemp -d)
-          "$M" --self-test | grep -v PASS | tail -40; "$M" --zenzai-self-test | tail -5
-      - if: always()
-        run: tar czf app.tgz -C mac/build Meltype.app
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: app, path: app.tgz, retention-days: 3 }
   eval:
-    needs: mac
-    if: always()
     runs-on: macos-26
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix: { table: [kanji-cases, bench-homophones, bench-mixed, proper-nouns, work-terms, left-context-particles-078] }
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: app }
+        with: { name: app, run-id: 53134087583, github-token: "${{ github.token }}" }
       - run: |
-          tar xzf app.tgz; t=${{ matrix.table }}
-          export MELTYPE_DATA_DIR=$(mktemp -d)
+          tar xzf app.tgz; export MELTYPE_DATA_DIR=$(mktemp -d)
           M=$PWD/Meltype.app/Contents/MacOS/Meltype; L=$PWD/Meltype.app/Contents/Resources/zenzai-light/zenz-v3.2-xsmall-Q5_K_M.gguf
-          sysctl -n machdep.cpu.brand_string
-          for m in off light; do
-            a=(); [ $m = light ] && a=(--light "$L")
-            s=$(date +%s); "$M" --product-eval eval/kanji/$t.tsv --zenzai off "${a[@]}" > $m.txt 2> $m.err || { echo "exit $?"; tail -5 $m.err; }
-            echo "== $t $m $(( $(date +%s)-s ))s lines $(wc -l < $m.txt)"; grep -i 'summary\|total\|合計\|ms' $m.txt | tail -8; tail -3 $m.txt
+          "$M" --self-test | tail -1
+          for t in work-terms proper-nouns left-context-particles-078 bench-homophones kanji-cases bench-mixed; do
+            "$M" --product-eval eval/kanji/$t.tsv --zenzai off > $t.off 2>/dev/null || echo "exit $?"
+            "$M" --product-eval eval/kanji/$t.tsv --zenzai off --light "$L" > $t.light 2>/dev/null || echo "exit $?"
+            python3 - $t <<'P'
+          import sys
+          t=sys.argv[1]
+          def rd(m):
+              L=open(f'{t}.{m}').read().split('\n'); print(t,m,[l for l in L if '1 キーの時間' in l])
+              return {p[0]:p for p in (l.split('\t') for l in L if l and l[0]!='#') if len(p)>3}
+          a,b=rd('off'),rd('light'); h=lambda d:sum(p[1]=='1' for p in d.values())
+          print('RESULT',t,len(a),len(b),'off',h(a),'light',h(b))
+          for k in a:
+              if k in b and a[k][1]!=b[k][1]: print('FIXED' if b[k][1]=='1' else 'BROKE',k,a[k][2],'=>',b[k][2])
+          P
           done
-          diff off.txt light.txt | grep '^[<>]' | head -300
