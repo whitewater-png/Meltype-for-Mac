@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Yukishiro
 
 import AppKit
+import MeltypeLook
 
 /// 自前の候補一覧 (要件 173。変換の一覧と予測の一覧) の窓。隠し設定が ON のときだけ作る (全入力欄で 1 つを共有)。
 /// キーもフォーカスも取らない。キーは今までどおり IMK → MeltypeInputController に届き、このパネルは本体の表示を写すだけ。

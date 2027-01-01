@@ -4,14 +4,14 @@
 import AppKit
 import MeltypeDictionaryKit
 
-/// 「専門用語集」のタブ: 左に分野 (チェックで ON/OFF)、右にその分野の語 (約 2 万語でも軽い一覧。検索・並べ替え・絞り込み)。
+/// 「専門用語集」の画面: 左に分野 (チェックで ON/OFF)、右にその分野の語 (約 2 万語でも軽い一覧。検索・並べ替え・絞り込み)。
 /// 同梱の分野の下に、自分で作った分野 (「自作」の印) が並ぶ。自作の分野は、新規作成・名前の変更・削除 (⌘Z で戻せる)・書き出し・取り込みができ、
-/// 語の追加・編集・削除もできる (ユーザー辞書の語は、ユーザー辞書のタブの「専門用語集へ移す…」で入れる)。
+/// 語の追加・編集・削除もできる (ユーザー辞書の語は、ユーザー辞書の画面の「専門用語集へ移す…」で入れる)。
 /// 同梱の語は書き換えられないので、
 ///   - 「除外」(Delete) = その語を変換に使わない (terms-excluded.txt に保存。「除外をやめる」・⌘Z で元に戻せる。除外中の語も一覧に出る)
 ///   - 「直す」(Return) = 元の語を除外して、直した語をユーザー辞書に登録する (ユーザー辞書が専門用語集より優先)
 ///   - 「複製」 = そのままユーザー辞書にコピーする
-final class TermDictionaryViewController: NSViewController, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate, NSMenuItemValidation {
+final class TermDictionaryViewController: NSViewController, Pane, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate, NSMenuItemValidation, NSMenuDelegate {
     /// 左の一覧の 1 行: 分野か、すべての分野の除外した語。
     private enum Source: Equatable {
         case domain(TermDomainInfo)
@@ -31,22 +31,12 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
     private let searchField = NSSearchField()
     private let searchDebouncer = SearchDebouncer()
     private let filterPopup = NSPopUpButton()
-    private let countLabel = UI.statusLabel()
+    private let countLabel = UI.countLabel()
     private let statusLabel = UI.statusLabel()
     private let infoLabel = UI.wrapping("")
     private let offLabel = UI.wrapping("", secondary: false)
     private let emptyLabel = UI.emptyLabel()
     private let spinner = NSProgressIndicator()
-    private var excludeButton: NSButton!
-    private var includeButton: NSButton!
-    private var editButton: NSButton!
-    private var copyButton: NSButton!
-    private var addTermButton: NSButton!
-    private var editTermButton: NSButton!
-    private var deleteTermButton: NSButton!
-    private var bundledButtons: [NSView] = []
-    private var userButtons: [NSView] = []
-    private var domainActions: NSPopUpButton!
     private var lastRevision: Int32 = .min
     private var loadToken = 0
     private var loadedSource: Source?
@@ -56,14 +46,14 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
     /// 「すべての辞書から探す…」(要件 108) の結果から開いた語と、その語のある左の行 (読み込みが終わったら選ぶ)。
     private var pendingReveal: (key: WordKey, source: Source)?
     var didChange: (() -> Void)?
-    /// ユーザー辞書の取り込み中か (MainWindowController がユーザー辞書のタブから渡す)。取り込み中は、ユーザー辞書へ書く「直す」「複製」を止める
+    /// ユーザー辞書の取り込み中か (MainWindowController がユーザー辞書の画面から渡す)。取り込み中は、ユーザー辞書へ書く「直す」「複製」を止める
     /// (本体が取り込みで書き終えるまで、メインスレッドが本体のロックを待って固まらないように。要件 110)。
     var isUserImporting: () -> Bool = { false }
-    /// このタブを入れているウインドウ (タブを切り替えると view.window が nil になるので、シート・取り消しはこちらを使う)。
+    /// この画面を入れているウインドウ (ほかの画面に切り替えると view.window が nil になるので、シート・取り消しはこちらを使う)。
     weak var hostWindow: NSWindow?
     private var window: NSWindow? { view.window ?? hostWindow }
-    /// 辞書の変更を積む undoManager (MainWindowController がユーザー辞書のタブと共有のものを渡す)。
-    /// window.undoManager は選んでいるタブで変わるので経由しない。
+    /// 辞書の変更を積む undoManager (MainWindowController がユーザー辞書と共有のものを渡す)。
+    /// window.undoManager は選んでいる画面で変わるので経由しない。
     var dictionaryUndoManager: UndoManager?
 
     init(dictionary: NativeDictionary) {
@@ -86,42 +76,22 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
         sourceTable.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
         sourceTable.headerView = nil
         sourceTable.style = .sourceList
-        sourceTable.rowHeight = 26
+        // 選択は IceRowView が描く (style が変えるので、後に置く)
+        sourceTable.selectionHighlightStyle = .none
+        sourceTable.backgroundColor = .clear
+        sourceTable.rowHeight = 30
         sourceTable.dataSource = self
         sourceTable.delegate = self
         sourceTable.setAccessibilityLabel("専門用語集の分野 (Space で ON/OFF)")
         sourceTable.onSpace = { [weak self] in self?.toggleSelectedSource() }
-        let sourceScroll = NSScrollView()
-        sourceScroll.documentView = sourceTable
-        sourceScroll.hasVerticalScroller = true
-        sourceScroll.translatesAutoresizingMaskIntoConstraints = false
-        sourceScroll.widthAnchor.constraint(equalToConstant: 260).isActive = true
+        let sourceScroll = UI.scroll(sourceTable)
+        sourceScroll.drawsBackground = false
         sourceTable.contextMenu = { [weak self] in self?.sourceMenu() }
-
-        // 左の下: 自作の専門用語集の操作 (新規・取り込み・名前の変更・書き出し・削除)
-        domainActions = NSPopUpButton(frame: .zero, pullsDown: true)
-        domainActions.addItem(withTitle: "自作の専門用語集")
-        for (title, action) in [("新しい専門用語集…", #selector(newDomain(_:))), ("ファイルから取り込む…", #selector(importDomain(_:))), (nil, nil),
-                                ("名前を変更…", #selector(renameDomain(_:))), ("書き出す…", #selector(exportDomain(_:))), ("削除…", #selector(deleteDomain(_:)))] as [(String?, Selector?)] {
-            if let title, let action {
-                domainActions.menu?.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
-            } else {
-                domainActions.menu?.addItem(.separator())
-            }
-        }
-        domainActions.setAccessibilityLabel("自作の専門用語集の操作")
-        domainActions.setAccessibilityHelp("専門用語集を新しく作る・ファイルから取り込む・名前を変える・書き出す・削除する")
-        domainActions.translatesAutoresizingMaskIntoConstraints = false
-        let left = NSStackView(views: [sourceScroll, domainActions])
-        left.orientation = .vertical
-        left.alignment = .leading
-        left.spacing = 8
-        left.translatesAutoresizingMaskIntoConstraints = false
 
         // 右: 語
         let info = infoLabel
         info.stringValue = Self.bundledInfo
-        offLabel.textColor = .systemOrange
+        offLabel.textColor = IceColor.caution
         offLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         offLabel.isHidden = true
 
@@ -131,8 +101,6 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
         searchField.action = #selector(searchChanged(_:))
         searchField.delegate = self
         UI.configure(search: searchField)
-        searchField.translatesAutoresizingMaskIntoConstraints = false
-        searchField.widthAnchor.constraint(greaterThanOrEqualToConstant: 180).isActive = true
         filterPopup.addItems(withTitles: ["すべての語", "使う語だけ", "除外した語だけ"])
         filterPopup.target = self
         filterPopup.action = #selector(filterChanged(_:))
@@ -140,15 +108,14 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
         spinner.style = .spinning
         spinner.controlSize = .small
         spinner.isDisplayedWhenStopped = false
-        countLabel.alignment = .right
 
         tableView.allowsMultipleSelection = true
-        tableView.usesAlternatingRowBackgroundColors = true
-        tableView.style = .fullWidth
-        tableView.addTableColumn(UI.column("reading", title: "読み", width: 200, sortKey: "reading"))
-        tableView.addTableColumn(UI.column("word", title: "語", width: 220, sortKey: "word"))
-        tableView.addTableColumn(UI.column("note", title: "注記", width: 120, sortKey: "note"))
-        tableView.addTableColumn(UI.column("state", title: "状態", width: 70, sortKey: "state"))
+        UI.configure(list: tableView)
+        // 列の幅は、窓がいちばん狭いときの表より小さく作り、表に合わせて伸ばす (分野の一覧の列と同じ)
+        tableView.addTableColumn(UI.column("reading", title: "読み", width: 60, sortKey: "reading"))
+        tableView.addTableColumn(UI.column("word", title: "語", width: 64, sortKey: "word"))
+        tableView.addTableColumn(UI.column("note", title: "注記", width: 50, sortKey: "note"))
+        tableView.addTableColumn(UI.column("state", title: "状態", width: 54, sortKey: "state", fixed: true))
         tableView.dataSource = self
         tableView.delegate = self
         tableView.target = self
@@ -157,68 +124,52 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
         tableView.onDelete = { [weak self] in self?.deleteKey() }
         tableView.onActivate = { [weak self] in self?.editSelected(nil) }
         tableView.contextMenu = { [weak self] in self?.rowMenu() }
-        let scroll = NSScrollView()
-        scroll.documentView = tableView
-        scroll.hasVerticalScroller = true
-        scroll.borderType = .bezelBorder
-        scroll.translatesAutoresizingMaskIntoConstraints = false
+        let scroll = UI.scroll(tableView)
         emptyLabel.alignment = .center
         emptyLabel.translatesAutoresizingMaskIntoConstraints = false
 
-        excludeButton = UI.button("除外する", target: self, action: #selector(excludeSelected(_:)))
-        excludeButton.setAccessibilityHelp("選んだ語を変換に使わないようにします (Delete。元に戻せます)")
-        includeButton = UI.button("除外をやめる", target: self, action: #selector(includeSelected(_:)))
-        includeButton.setAccessibilityHelp("除外した語を、また変換に使うようにします")
-        editButton = UI.button("直してユーザー辞書へ…", target: self, action: #selector(editSelected(_:)))
-        editButton.setAccessibilityHelp("元の語を除外して、直した語をユーザー辞書に登録します (Return)")
-        copyButton = UI.button("ユーザー辞書へ複製", target: self, action: #selector(copyToUserDictionary(_:)))
-        copyButton.setAccessibilityHelp("選んだ語を、そのままユーザー辞書に登録します")
-
-        addTermButton = UI.button("語を追加…", target: self, action: #selector(addTerm(_:)))
-        addTermButton.setAccessibilityHelp("この専門用語集に語を足します")
-        editTermButton = UI.button("編集…", target: self, action: #selector(editSelected(_:)))
-        editTermButton.setAccessibilityHelp("選んだ語を直します (Return)")
-        deleteTermButton = UI.button("削除…", target: self, action: #selector(deleteTerms(_:)))
-        deleteTermButton.setAccessibilityHelp("選んだ語をこの専門用語集から消します (Delete。⌘Z で元に戻せます)")
-        bundledButtons = [excludeButton, includeButton, editButton]
-        userButtons = [addTermButton, editTermButton, deleteTermButton]
-        userButtons.forEach { $0.isHidden = true }
-        let top = NSStackView(views: [searchField, filterPopup, spinner, UI.spacer(), countLabel])
-        let bottom = NSStackView(views: [excludeButton, includeButton, addTermButton, editTermButton, deleteTermButton, UI.spacer(), editButton, copyButton])
+        let top = NSStackView(views: [filterPopup, spinner, UI.spacer()])
+        let bottom = NSStackView(views: [statusLabel, UI.spacer(), countLabel])
         statusLabel.setAccessibilityLabel("状態")
-        let right = NSStackView(views: [info, offLabel, top, scroll, bottom, statusLabel])
-        right.orientation = .vertical
-        right.alignment = .leading
-        right.spacing = 8
-        right.translatesAutoresizingMaskIntoConstraints = false
-        for view in [info, offLabel, top, scroll, bottom, statusLabel] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            view.widthAnchor.constraint(equalTo: right.widthAnchor).isActive = true
-        }
-        scroll.setContentHuggingPriority(.init(1), for: .vertical)
 
         let root = NSView(frame: NSRect(x: 0, y: 0, width: 880, height: 560))
-        root.addSubview(left)
-        root.addSubview(right)
+        root.addSubview(sourceScroll)
+        UI.stack([info, offLabel, top, scroll, bottom], list: scroll, in: root, from: sourceScroll.trailingAnchor)
         // 一覧が空のときの案内は、一覧 (NSScrollView) の外の親に置いて上に重ねる。
         // NSScrollView の直下に足すと、制約の結果が位置と大きさに当てはまらず、作ったときの 4×16 のまま描かれなかった (Q32)
         root.addSubview(emptyLabel)
+        // 分野の名前が切れない幅。窓が狭いときは、表の幅を先に取る。どちらも弱くして、窓と左の一覧の幅を動かさない
+        let sourceWidth = sourceScroll.widthAnchor.constraint(equalToConstant: 250)
+        sourceWidth.priority = .init(UI.fillPriority.rawValue - 10)
+        let tableWidth = scroll.widthAnchor.constraint(greaterThanOrEqualToConstant: 340)
+        tableWidth.priority = .init(UI.fillPriority.rawValue - 5)
         NSLayoutConstraint.activate([
-            left.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 16),
-            left.topAnchor.constraint(equalTo: root.topAnchor, constant: 12),
-            left.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -12),
-            sourceScroll.widthAnchor.constraint(equalTo: left.widthAnchor),
-            domainActions.widthAnchor.constraint(equalTo: left.widthAnchor),
-            right.leadingAnchor.constraint(equalTo: left.trailingAnchor, constant: 12),
-            right.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16),
-            right.topAnchor.constraint(equalTo: root.topAnchor, constant: 12),
-            right.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -12),
-            scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 200),
+            sourceScroll.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 6),
+            // 一覧の中に上の余白があるので、右の説明の文と始まりの高さがそろうように、上に寄せる
+            sourceScroll.topAnchor.constraint(equalTo: root.topAnchor, constant: -1),
+            sourceScroll.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -10),
+            sourceScroll.widthAnchor.constraint(greaterThanOrEqualToConstant: 222),
+            sourceWidth, tableWidth,
             emptyLabel.centerXAnchor.constraint(equalTo: scroll.centerXAnchor),
             emptyLabel.centerYAnchor.constraint(equalTo: scroll.centerYAnchor),
             emptyLabel.widthAnchor.constraint(lessThanOrEqualTo: scroll.widthAnchor, constant: -40),
         ])
         view = root
+    }
+
+    /// 注記のある語が 1 つも無い分野では、注記の列を隠して、読みと語に幅を回す (同梱の分野には、ほとんど注記が無い)。
+    private func showNotes(_ shown: Bool) {
+        let columns = ["reading", "word", "note"].compactMap { tableView.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier($0)) }
+        guard columns.count == 3, columns[2].isHidden == shown, let room = tableView.enclosingScrollView?.contentView.bounds.width else { return }
+        columns[2].isHidden = !shown
+        // 隠す・出すと、ほかの列の幅を表が変えることもあるので、いちばん狭くしてから、見えている幅の残りを同じだけ分ける
+        let stretched = columns.filter { !$0.isHidden }
+        for column in stretched { column.width = column.minWidth }
+        tableView.tile()
+        guard let first = tableView.tableColumns.firstIndex(where: { !$0.isHidden }), let last = tableView.tableColumns.lastIndex(where: { !$0.isHidden }) else { return }
+        // 左右の余白は同じ (表の形 .inset)
+        let spare = room - tableView.rect(ofColumn: first).minX - tableView.rect(ofColumn: last).maxX
+        if spare > 0 { for column in stretched { column.width += (spare / CGFloat(stretched.count)).rounded(.down) } }
     }
 
     override func viewDidLoad() {
@@ -228,8 +179,55 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
         if !sources.isEmpty { sourceTable.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false) }
     }
 
-    func focusSearch() {
-        window?.makeFirstResponder(searchField)
+    // ---- 窓の上の帯 (要件 190 第 4 段) ----
+
+    var paneSearchField: NSSearchField? { searchField }
+
+    private lazy var addMenu = UI.menu([
+        UI.item("語を追加…", target: self, action: #selector(addTerm(_:)), help: "選んでいる自作の専門用語集に語を足します"),
+        .separator(),
+        UI.item("新しい専門用語集…", target: self, action: #selector(newDomain(_:)), help: "専門用語集を新しく作ります"),
+        UI.item("ファイルから取り込む…", target: self, action: #selector(importDomain(_:)), help: "ファイルを、新しい専門用語集として取り込みます"),
+    ])
+
+    var paneAdd: PaneAdd? { .menu(title: "語・専門用語集を追加", addMenu) }
+
+    var paneFocus: NSView? { sourceTable }
+
+    /// 中身は、選んでいる分野が同梱か自作かで変わるので、開くときに作る (menuNeedsUpdate)。
+    private(set) lazy var paneMenu: NSMenu? = {
+        let menu = NSMenu()
+        menu.delegate = self
+        self.menuNeedsUpdate(menu)
+        return menu
+    }()
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        for item in wordItems() { menu.addItem(item) }
+        menu.addItem(.separator())
+        menu.addItem(UI.item("専門用語集の名前を変更…", target: self, action: #selector(renameDomain(_:)), help: "選んでいる自作の専門用語集の名前を変えます"))
+        menu.addItem(UI.item("専門用語集を書き出す…", target: self, action: #selector(exportDomain(_:)), help: "選んでいる自作の専門用語集を、ファイルに書き出します"))
+        menu.addItem(UI.item("専門用語集を削除…", target: self, action: #selector(deleteDomain(_:)), help: "選んでいる自作の専門用語集を削除します (⌘Z で元に戻せます)"))
+    }
+
+    /// 選んだ語の操作 (「…」と右クリックで共通)。
+    private func wordItems() -> [NSMenuItem] {
+        let copyWord = UI.item("ユーザー辞書へ複製", target: self, action: #selector(copyToUserDictionary(_:)), help: "選んだ語を、そのままユーザー辞書に登録します")
+        if selectedUserDomain != nil {
+            return [
+                UI.item("編集…", target: self, action: #selector(editSelected(_:)), help: "選んだ語を直します (Return)"),
+                UI.item("削除…", target: self, action: #selector(deleteTerms(_:)), help: "選んだ語をこの専門用語集から消します (Delete。⌘Z で元に戻せます)"),
+                .separator(), copyWord,
+            ]
+        }
+        return [
+            UI.item("除外する", target: self, action: #selector(excludeSelected(_:)), help: "選んだ語を変換に使わないようにします (Delete。元に戻せます)"),
+            UI.item("除外をやめる", target: self, action: #selector(includeSelected(_:)), help: "除外した語を、また変換に使うようにします"),
+            .separator(),
+            UI.item("直してユーザー辞書へ…", target: self, action: #selector(editSelected(_:)), help: "元の語を除外して、直した語をユーザー辞書に登録します (Return)"),
+            copyWord,
+        ]
     }
 
     /// 「すべての辞書から探す…」(要件 108) の結果から開いたとき: 左でその分野 (domainID が nil なら「除外した語」) を選び、
@@ -294,7 +292,7 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
 
     /// IME などほかのプロセスが分野・除外を変えていたら読み直す。
     func pollChanges() {
-        // 最後に開いたタブから始めると (要件 094 D8)、このタブの view がまだ作られていないことがある。開いたときに viewDidLoad で読む
+        // 最後に開いた所から始めると (要件 094 D8)、この画面の view がまだ作られていないことがある。開いたときに viewDidLoad で読む
         guard isViewLoaded else { return }
         let revision = dictionary.termRevision()
         guard revision != lastRevision else { return }
@@ -352,6 +350,7 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
             }
             // 検索・並べ替えの鍵もここ (裏のスレッド) で作る。メインスレッドでは入れ替えるだけ (要件 110)
             let prepared = RowList<TermWord>.prepare(words ?? [])
+            let hasNotes = words?.contains { !$0.note.isEmpty } ?? false
             DispatchQueue.main.async {
                 guard let self, token == self.loadToken else { return }
                 self.spinner.stopAnimation(nil)
@@ -360,6 +359,7 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
                 let sameSource = self.loadedSource.map { Self.sameSource($0, source) } ?? false
                 self.loadedSource = source
                 self.list.replace(prepared)
+                self.showNotes(hasNotes)
                 self.tableView.reloadData()
                 if keepPosition && sameSource {
                     UI.select(selected, in: self.tableView, rows: self.list.visible.map(\.key))
@@ -390,8 +390,8 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
         return nil
     }
 
-    private static let bundledInfo = "ここにある専門用語集はサンプルです。ご自身の用途に合わせて育てていくための出発点として使ってください (不要な語は「除外」、直したい語は「直す」、使いたい語は「複製」、足したい語はユーザー辞書への登録で、自分の辞書にできます)。同梱の専門用語は書き換えられません。「除外」はその語を変換に使わないこと (元に戻せます)、「直す」は元の語を除外して直した語をユーザー辞書に登録すること、「複製」はそのままユーザー辞書にコピーすることです。ユーザー辞書の語は専門用語集より優先されます。"
-    private static let userInfo = "自分で作った専門用語集です。語は、ユーザー辞書の語と同じように変換で使われます (読みが短くても、日常語と同じ読みでも、英単語でも)。語はここで追加・編集・削除できます。ユーザー辞書のタブで語を選び、「専門用語集へ移す…」で入れることもできます。左のチェックで、専門用語集ごとに使う・使わないを切り替えられます。"
+    private static let bundledInfo = "この専門用語集はサンプルです。ご自身の辞書を育てるための出発点として使ってください。同梱の語は書き換えられませんが、上の「…」から、要らない語は「除外する」(元に戻せます)、直したい語は「直してユーザー辞書へ…」、使いたい語は「ユーザー辞書へ複製」を選べます。ユーザー辞書の語は専門用語集より優先されます。"
+    private static let userInfo = "自分で作った専門用語集です。語は、ユーザー辞書の語と同じように変換で使われます (読みが短くても、日常語と同じ読みでも、英単語でも)。語は上の「＋」で足し、「…」から直したり消したりできます。左のチェックで、専門用語集ごとに使う・使わないを切り替えられます。"
 
     private func updateOffLabel() {
         infoLabel.stringValue = selectedUserDomain == nil ? Self.bundledInfo : Self.userInfo
@@ -416,30 +416,11 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
             emptyLabel.stringValue = list.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "条件に合う語はありません。" : "見つかりません"
         }
         emptyLabel.isHidden = shown > 0
-        let rows = selectedRows()
-        let isUser = selectedUserDomain != nil
-        bundledButtons.forEach { $0.isHidden = isUser }
-        userButtons.forEach { $0.isHidden = !isUser }
-        if isUser, total == 0, !loading { emptyLabel.stringValue = "まだ語がありません。「語を追加…」か、ユーザー辞書のタブの「専門用語集へ移す…」で入れられます。" }
-        excludeButton.isEnabled = rows.contains { !$0.excluded }
-        includeButton.isEnabled = rows.contains { $0.excluded }
-        // 「直す」「複製」はユーザー辞書へ書くので、ユーザー辞書の取り込み中は押せない (要件 110)
-        let userIdle = !isUserImporting()
-        editButton.isEnabled = userIdle && rows.count == 1
-        copyButton.isEnabled = userIdle && !rows.isEmpty
-        addTermButton.isEnabled = isUser
-        editTermButton.isEnabled = rows.count == 1
-        deleteTermButton.isEnabled = !rows.isEmpty
+        if selectedUserDomain != nil, total == 0, !loading { emptyLabel.stringValue = "まだ語がありません。上の「＋」の「語を追加…」か、ユーザー辞書の画面の「専門用語集へ移す…」で入れられます。" }
     }
 
     /// 自作の専門用語集を選んでいるか (メニューの書き出しなどを使えるか)。
     var hasUserDomainSelected: Bool { selectedUserDomain != nil }
-
-    /// ユーザー辞書の取り込みを始めた・終えた (ボタンを合わせる。まだ view が作られていなければ何もしない。作るときに updateState が合わせる)。
-    func userImportingChanged() {
-        guard isViewLoaded else { return }
-        updateState()
-    }
 
     /// ユーザー辞書の取り込み中なら、状態の行にそう出して true (「直す」「複製」を止める。要件 110)。
     private func blockedByUserImport() -> Bool {
@@ -457,7 +438,7 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
     }
 
     /// 選んでいる語。一覧が今の分野のものでなければ空 (前の分野で選んだ語を、新しい分野に対する削除・除外・編集に使わない)。
-    /// ボタン・メニュー・Delete キー・右クリックの操作は、すべてここを通る。
+    /// メニュー・Delete キー・右クリックの操作は、すべてここを通る。
     private func selectedRows() -> [TermWord] {
         guard listMatchesSelection else { return [] }
         return tableView.selectedRowIndexes.compactMap { $0 < list.visible.count ? list.visible[$0] : nil }
@@ -481,26 +462,20 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
         guard let column = tableColumn, row < list.visible.count else { return nil }
         let word = list.visible[row]
         let cell = UI.cell(in: tableView, identifier: column.identifier)
-        guard let text = cell.textField else { return cell }
-        text.textColor = word.excluded ? .secondaryLabelColor : .labelColor
-        text.attributedStringValue = NSAttributedString(string: "")
         switch column.identifier.rawValue {
-        case "reading":
-            text.stringValue = word.reading
-        case "word":
-            // 除外した語は取り消し線 (色だけに頼らない)
-            text.attributedStringValue = NSAttributedString(string: word.word, attributes: word.excluded ? [
-                .strikethroughStyle: NSUnderlineStyle.single.rawValue,
-                .foregroundColor: NSColor.secondaryLabelColor,
-            ] : [.foregroundColor: NSColor.labelColor])
-        case "note":
-            text.stringValue = word.note
-            text.textColor = .secondaryLabelColor
-        default:
-            text.stringValue = word.excluded ? "除外中" : ""
-            text.textColor = .systemOrange
+        case "reading": cell.show(word.reading, quiet: true)
+        // 除外した語は取り消し線 (色だけに頼らない)
+        case "word": cell.show(word.word, quiet: word.excluded, struck: word.excluded)
+        case "note": cell.show(word.note, quiet: true)
+        default: cell.show(word.excluded ? "除外中" : "", color: IceColor.caution)
         }
         return cell
+    }
+
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        let rowView = UI.row(in: tableView) { IceRowView() }
+        rowView.drawsSeparator = tableView === self.tableView
+        return rowView
     }
 
     /// 左の一覧の 1 行: 分野はチェック (ON/OFF) と名称・語数。最後の行は「除外した語 (すべて)」。
@@ -589,23 +564,7 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
     }
 
     private func rowMenu() -> NSMenu? {
-        if selectedUserDomain != nil {
-            let menu = NSMenu()
-            menu.addItem(withTitle: "編集…", action: #selector(editSelected(_:)), keyEquivalent: "").target = self
-            menu.addItem(withTitle: "削除…", action: #selector(deleteTerms(_:)), keyEquivalent: "").target = self
-            menu.addItem(.separator())
-            menu.addItem(withTitle: "ユーザー辞書へ複製", action: #selector(copyToUserDictionary(_:)), keyEquivalent: "").target = self
-            menu.addItem(withTitle: "コピー", action: #selector(copy(_:)), keyEquivalent: "").target = self
-            return menu
-        }
-        let menu = NSMenu()
-        menu.addItem(withTitle: "除外する", action: #selector(excludeSelected(_:)), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "除外をやめる", action: #selector(includeSelected(_:)), keyEquivalent: "").target = self
-        menu.addItem(.separator())
-        menu.addItem(withTitle: "直してユーザー辞書へ…", action: #selector(editSelected(_:)), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "ユーザー辞書へ複製", action: #selector(copyToUserDictionary(_:)), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "コピー", action: #selector(copy(_:)), keyEquivalent: "").target = self
-        return menu
+        UI.menu(wordItems() + [UI.item("コピー", target: self, action: #selector(copy(_:)))])
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
@@ -666,7 +625,7 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
         return nil
     }
 
-    /// 元に戻す操作を積む (UserDictionaryViewController.registerUndo と同じ: タブが隠れていても dictionaryUndoManager に積む)。
+    /// 元に戻す操作を積む (UserDictionaryViewController.registerUndo と同じ: 画面が隠れていても dictionaryUndoManager に積む)。
     private func registerUndo(_ change: DictionaryChange, name: String, on manager: UndoManager? = nil) {
         guard let undoManager = manager ?? dictionaryUndoManager else { return }
         // undoManager は弱く持つ (積んだ操作が undoManager を持ち、undoManager が操作を持つ循環を作らない)
@@ -923,10 +882,15 @@ final class TermDictionaryViewController: NSViewController, NSTableViewDataSourc
 }
 
 /// 左の一覧の行: チェック (分野の ON/OFF) と名称・語数。
-private final class SourceCellView: NSTableCellView {
+private final class SourceCellView: NSTableCellView, IceSelectable {
     private let checkbox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     private let name = NSTextField(labelWithString: "")
     private let detail = NSTextField(labelWithString: "")
+    private var isUser = false
+
+    var rowSelected = false {
+        didSet { if rowSelected != oldValue { paint() } }
+    }
 
     init(identifier: NSUserInterfaceItemIdentifier, target: AnyObject, action: Selector) {
         super.init(frame: .zero)
@@ -934,7 +898,7 @@ private final class SourceCellView: NSTableCellView {
         checkbox.target = target
         checkbox.action = action
         name.lineBreakMode = .byTruncatingTail
-        detail.textColor = .secondaryLabelColor
+        name.allowsExpansionToolTips = true
         detail.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         // 語数 (「1111 語」) は欠けさせない。足りないときは分野の名称のほうを「…」で縮める
         detail.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -956,7 +920,8 @@ private final class SourceCellView: NSTableCellView {
 
     /// checkbox が nil なら、チェックを出さない (除外した語の一覧)。
     func configure(name text: String, detail detailText: String?, checkbox state: Bool?, tag: Int, isUser: Bool = false) {
-        detail.textColor = isUser ? .controlAccentColor : .secondaryLabelColor
+        self.isUser = isUser
+        paint()
         name.stringValue = text
         detail.stringValue = detailText ?? ""
         detail.isHidden = detailText == nil
@@ -965,5 +930,10 @@ private final class SourceCellView: NSTableCellView {
         checkbox.tag = tag
         checkbox.setAccessibilityLabel("\(text) を変換に使う")
         setAccessibilityLabel(detailText.map { "\(text)、\($0)、\(state == true ? "ON" : "OFF")" } ?? text)
+    }
+
+    private func paint() {
+        name.textColor = rowSelected ? IceColor.selectedText : IceColor.text
+        detail.textColor = rowSelected ? IceColor.selectedNumber : isUser ? IceColor.action : IceColor.number
     }
 }

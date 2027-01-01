@@ -3,7 +3,7 @@
 
 import Foundation
 
-/// 設定タブの項目の種類。
+/// 設定の画面の項目の種類。
 public enum SettingKind: String, Decodable {
     case bool
     case choice
@@ -44,7 +44,7 @@ public struct SettingOption: Hashable, Decodable {
     public let label: String
 }
 
-/// 設定タブの項目 1 つ (本体の MacSettingsCatalog が決める)。グループ・要約・例は Mac だけのもの (Windows の設定画面には無い)。
+/// 設定の画面の項目 1 つ (本体の MacSettingsCatalog が決める)。グループ・要約・例は Mac だけのもの (Windows の設定画面には無い)。
 /// 説明は Windows と同じ文を基にしているが、Mac 向けに書き直したもの (MacDescriptions) もある。
 public struct SettingItem: Hashable, Decodable {
     public let key: String
@@ -91,7 +91,7 @@ public struct SettingItem: Hashable, Decodable {
     }
 }
 
-/// 設定タブに出す項目と今の値 (meltype_settings_get の JSON)。並びは本体の決めた画面の並び。
+/// 設定の画面に出す項目と今の値 (meltype_settings_get の JSON)。並びは本体の決めた画面の並び。
 public struct SettingsCatalog: Decodable {
     public let items: [SettingItem]
 
@@ -115,7 +115,7 @@ public struct SettingsCatalog: Decodable {
     }
 }
 
-/// 設定タブの並べ方のうち、本体の一覧 (JSON) に無いもの: 親子の関係と検索。
+/// 設定の画面の並べ方のうち、本体の一覧 (JSON) に無いもの: 親子の関係と検索。
 /// 画面 (AppKit) から切り離して、--self-test で確かめられるようにしてある。
 public enum SettingsLayout {
     /// 子の項目 → 親の項目 (ON / OFF)。親が OFF のあいだ、子は効かないので、画面では字下げして薄くし、操作できなくする。
@@ -134,7 +134,7 @@ public enum SettingsLayout {
     }
 
     /// 検索の文字が、項目の名前・要約・例・説明のどこかに含まれるか。全角英数・大文字・カタカナは SearchText でそろえ、
-    /// 空白 (半角・全角) で区切ったキーワードはすべて含むときだけ一致にする (ほかのタブの検索と同じ)。空なら全部が一致。
+    /// 空白 (半角・全角) で区切ったキーワードはすべて含むときだけ一致にする (ほかの画面の検索と同じ)。空なら全部が一致。
     public static func matches(_ item: SettingItem, query: String) -> Bool {
         let words = searchWords(query)
         guard !words.isEmpty else { return true }
@@ -207,7 +207,7 @@ public enum SettingsLayout {
     }
 }
 
-/// 設定タブの取り消し (⌘Z) で書き戻す値。画面 (AppKit) から切り離して、--self-test で確かめられるようにしてある。
+/// 設定の画面の取り消し (⌘Z) で書き戻す値。画面 (AppKit) から切り離して、--self-test で確かめられるようにしてある。
 /// 設定ファイルの形式は変えない (書き戻しも、ふだんの変更と同じ setSetting を 1 項目ずつ呼ぶ)。
 public enum SettingsUndo {
     /// before (変える前) と after (変えた後) で値が違う項目の、before の値。after を before に戻すときに書き戻す。

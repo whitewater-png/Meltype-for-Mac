@@ -4,7 +4,7 @@
 import Foundation
 
 /// zenzai.json の中身: Zenzai (ニューラル変換) のモデルの取得・使用の状態。保存場所は Application Support/Meltype (update.json と同じ)。
-/// 書くのは IME (モデルを取得するのは IME の側)、読むのは「Meltype 辞書」の設定タブ (状態の文を出すだけ)。別のプロセスなので、ファイルでやり取りする。
+/// 書くのは IME (モデルを取得するのは IME の側)、読むのは「Meltype 辞書」の設定の画面 (状態の文を出すだけ)。別のプロセスなので、ファイルでやり取りする。
 /// Foundation だけに依存させ、IME と辞書アプリの両方から使い、読み方の規則を単体で確かめられるようにしてある。
 public struct ZenzaiStatus: Equatable {
     public enum State: String {
@@ -32,7 +32,7 @@ public struct ZenzaiStatus: Equatable {
         case previousModel
     }
 
-    /// 設定タブが「モデルを取得する」を IME に頼むときに、データフォルダーに置く空のファイル (IME が見つけたら消す)。
+    /// 設定の画面が「モデルを取得する」を IME に頼むときに、データフォルダーに置く空のファイル (IME が見つけたら消す)。
     public static let fetchRequestName = "zenzai-fetch"
 
     /// 「モデルを取得する」を出すか。
@@ -83,7 +83,7 @@ public struct ZenzaiStatus: Equatable {
     /// 「ダウンロード中」のまま、この時間 (秒) 更新が無ければ、IME が止まった (落ちた・終了した) とみなす。IME は進みが変わるたびに 1 秒に 1 回以内で書く。
     public static let staleAfter: TimeInterval = 120
 
-    /// 設定タブに出す 1 行 (Zenzai の項目の下)。出すものが無ければ nil。
+    /// 設定の画面に出す 1 行 (Zenzai の項目の下)。出すものが無ければ nil。
     public func displayText(now: Date = Date()) -> String? {
         switch state {
         case .checking:

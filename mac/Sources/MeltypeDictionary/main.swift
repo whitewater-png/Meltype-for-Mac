@@ -10,9 +10,10 @@ import MeltypeDictionaryKit
 // 辞書の読み書きは、IME と同じ libMeltypeNative.dylib (外側の Meltype.app/Contents/Frameworks) を通す (ファイルの形式・ロック・入力チェックを 1 か所にするため)。
 //
 // `MeltypeDictionary --self-test`: 画面を出さずにロジックを確かめる (環境変数 MELTYPE_DATA_DIR が一時フォルダーなら、本体を通した操作も)。
-// 画面の部品 (AppKit を読める側だけで確かめられること。タブの並び・ツールバーの記号) は appChecks で渡す。
+// 画面の部品 (AppKit を読める側だけで確かめられること。表の形・左の一覧・窓の上の帯) は appChecks と windowChecks で渡す。
 if CommandLine.arguments.dropFirst().first == "--self-test" {
-    let passed = SelfTest.run(libraryPath: NativeDictionary.defaultLibraryPath(), appChecks: MainWindowController.selfTestChecks) { print($0) }
+    let passed = SelfTest.run(libraryPath: NativeDictionary.defaultLibraryPath(), appChecks: MainWindowController.selfTestChecks,
+                              windowChecks: MainWindowController.selfTestWindowChecks) { print($0) }
     exit(passed ? 0 : 1)
 }
 

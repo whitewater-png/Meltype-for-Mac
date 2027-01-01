@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Yukishiro
 
 import AppKit
+import MeltypeLook
 
 /// 格子のマスで「…」で切れた長い候補の全文を、マウスを乗せて少し待ったら、そのマスのすぐ下に出す小さなパネル (要件 102)。
 /// いつ出すか (省略の判定・待ち時間) は GridCandidateView が決め、このパネルは渡された文字を渡された位置に出すだけ。

@@ -4,13 +4,13 @@
 import AppKit
 import MeltypeDictionaryKit
 
-/// 「判定を調べる」のタブ: ローマ字を打つと、今の設定・学習での英語 / 日本語の区間分け (確定する前) と、
+/// 「判定を調べる」の画面: ローマ字を打つと、今の設定・学習での英語 / 日本語の区間分け (確定する前) と、
 /// 「条件を 1 つだけ変えたら結果が変わるか」(学習した語・前後の文字・判定の強さ) を出す。理由の文は作らず、判定し直して比べる (切り分け)。
-/// 調べるだけでは、学習 (languages.json) は変えない。学習した語が原因なら、その場で消せる (「学習した語」タブと同じ削除)。
+/// 調べるだけでは、学習 (languages.json) は変えない。学習した語が原因なら、その場で消せる (「学習した語」の画面と同じ削除)。
 /// 結果の区間は、英語をアクセントカラーの背景、日本語を灰色で出す (文は今までどおり英語を [ ] で囲む = 読み上げ・コピーはそのまま)。
-/// 結果の右の「区間を直す」から、区間の語を「英字のまま / かなにする」で学習した語に足し (「学習した語」タブと同じ setLearned)、その場で判定し直す。
-/// 「設定」タブの作り (スクロールする縦並び) を土台にしている。
-final class JudgeViewController: NSViewController, NSTextFieldDelegate {
+/// 結果の右の「区間を直す」から、区間の語を「英字のまま / かなにする」で学習した語に足し (「学習した語」の画面と同じ setLearned)、その場で判定し直す。
+/// 「設定」の画面の作り (スクロールする縦並び) を土台にしている。
+final class JudgeViewController: NSViewController, Pane, NSTextFieldDelegate {
     private let explainer: DetectionExplainOperations
     private let learned: LearnedWordOperations
     private let settings: NativeDictionary
@@ -111,11 +111,11 @@ final class JudgeViewController: NSViewController, NSTextFieldDelegate {
         let document = FlippedView()
         document.translatesAutoresizingMaskIntoConstraints = false
         document.addSubview(content)
-        // 右端まで広げたいが、窓の大きさは動かさない (UI.fillWidth の説明。強さを高くすると、タブを選んだだけで窓が中身の幅まで縮む)
+        // 右端まで広げたいが、窓の大きさは動かさない (UI.fillWidth の説明。強さを高くすると、画面を選んだだけで窓が中身の幅まで縮む)
         NSLayoutConstraint.activate([
             content.topAnchor.constraint(equalTo: document.topAnchor, constant: 16),
-            content.leadingAnchor.constraint(equalTo: document.leadingAnchor, constant: 24),
-        ] + UI.fillWidth(content, in: document, trailing: 24) + [
+            content.leadingAnchor.constraint(equalTo: document.leadingAnchor, constant: UI.textMargin),
+        ] + UI.fillWidth(content, in: document, trailing: UI.textMargin) + [
             content.widthAnchor.constraint(lessThanOrEqualToConstant: Self.maxContentWidth),
             content.bottomAnchor.constraint(equalTo: document.bottomAnchor, constant: -20),
         ])
@@ -159,7 +159,7 @@ final class JudgeViewController: NSViewController, NSTextFieldDelegate {
     }
 
     /// 判定の強さを今の設定に合わせ (取れなければ標準)、かな入力の設定が ON なら「調べられません」の 1 行を出す。
-    /// 画面を表示するたびに取り直す (設定タブで変えたあとに開いても追う。ここで強さを選び直していても、設定に戻る)。
+    /// 画面を表示するたびに取り直す (設定の画面で変えたあとに開いても追う。ここで強さを選び直していても、設定に戻る)。
     private func syncWithSettings() {
         let items = settings.settings()?.items ?? []
         if case let .string(name)? = items.first(where: { $0.key == "DetectionLevel" })?.value, let strength = DetectionStrength(settingName: name) {
@@ -322,8 +322,8 @@ final class JudgeViewController: NSViewController, NSTextFieldDelegate {
         return popup
     }
 
-    /// 区間の語を学習した語に足す (もうあれば向きを直す)。「学習した語」タブの追加・編集と同じ setLearned。そのあと判定し直す。
-    /// 学習した語に足しただけなので、元に戻すときは、出し直した結果の「この語を消す」か「学習した語」タブで消す。
+    /// 区間の語を学習した語に足す (もうあれば向きを直す)。「学習した語」の画面の追加・編集と同じ setLearned。そのあと判定し直す。
+    /// 学習した語に足しただけなので、元に戻すときは、出し直した結果の「この語を消す」か「学習した語」の画面で消す。
     @objc private func applyFix(_ sender: NSMenuItem) {
         guard let fix = sender.representedObject as? SegmentFix else { return }
         if let error = learned.setLearned(fix.word, english: fix.english, oldWord: fix.oldWord) {
@@ -335,7 +335,7 @@ final class JudgeViewController: NSViewController, NSTextFieldDelegate {
         schedule(after: 0)
     }
 
-    /// 学習した語を消す。「学習した語」タブの削除と同じく、取り消せないので確認を出す (Return で押される先頭はキャンセル)。
+    /// 学習した語を消す。「学習した語」の画面の削除と同じく、取り消せないので確認を出す (Return で押される先頭はキャンセル)。
     @objc private func removeWord(_ sender: NSButton) {
         guard let word = sender.identifier?.rawValue, let window else { return }
         let alert = NSAlert()
@@ -356,7 +356,14 @@ final class JudgeViewController: NSViewController, NSTextFieldDelegate {
         }
     }
 
-    // ---- タブの出入り ----
+    // ---- 窓の上の帯 (要件 190 第 4 段)。足す・直すものが無いので、どれも出さない ----
+
+    var paneSearchField: NSSearchField? { nil }
+    var paneAdd: PaneAdd? { nil }
+    var paneMenu: NSMenu? { nil }
+    var paneFocus: NSView? { typedField }
+
+    // ---- 画面の出入り ----
 
     override func viewWillAppear() {
         super.viewWillAppear()
@@ -368,7 +375,7 @@ final class JudgeViewController: NSViewController, NSTextFieldDelegate {
         if !typedField.stringValue.isEmpty { refresh() }
     }
 
-    /// 「学習した語」タブ・IME で学習が変わったら、出ている結果を出し直す (本体は版を比べるだけなので軽い)。
+    /// 「学習した語」の画面・IME で学習が変わったら、出ている結果を出し直す (本体は版を比べるだけなので軽い)。
     func pollChanges() {
         guard isViewLoaded, hasResult, learned.learnedVersion() != shownLearnedVersion else { return }
         refresh()

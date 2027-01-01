@@ -3,6 +3,7 @@
 
 import AppKit
 import Carbon.HIToolbox
+import MeltypeLook
 
 /// `Meltype --self-test`: IME の Swift 側の純粋な関数を確かめる (辞書の管理画面の `MeltypeDictionary --self-test` と同じ形)。
 /// コマンドライン ツールだけの環境では Swift のテスト (XCTest / swift-testing) が動かないので、実行ファイルに組み込んでおく。
@@ -563,20 +564,7 @@ enum IMESelfTest {
             return image
         }
         func png(_ image: NSBitmapImageRep?) -> Data? { image?.representation(using: .png, properties: [:]) }
-        /// 絵の 1 点の色 (sRGB。左上が 0, 0)。`colorAt` は、画面の色空間のままの値を別の色空間の色として返すので使わない
-        /// (実機の P3 の画面で、アクセントカラーの赤が 0 でなく 0.23〜0.26 と読めた)。色の変換は Core Graphics にさせる。
-        func pixel(_ image: NSBitmapImageRep, x: Int, y: Int) -> PanelColor? {
-            guard let dot = image.cgImage?.cropping(to: CGRect(x: x, y: y, width: 1, height: 1)), let sRGB = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-            var bytes = [UInt8](repeating: 0, count: 4)
-            let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
-                guard let context = CGContext(data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: sRGB,
-                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
-                context.draw(dot, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-                return true
-            }
-            guard drawn else { return nil }
-            return PanelColor(red: Double(bytes[0]) / 255, green: Double(bytes[1]) / 255, blue: Double(bytes[2]) / 255, alpha: Double(bytes[3]) / 255)
-        }
+        func pixel(_ image: NSBitmapImageRep, x: Int, y: Int) -> PanelColor? { PanelColor(image, x: x, y: y) }
         let words = (1...24).map { "候補\($0)" }
         let selected = 6
         for dark in [false, true] {

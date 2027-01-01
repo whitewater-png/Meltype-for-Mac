@@ -4,16 +4,17 @@
 import AppKit
 import MeltypeDictionaryKit
 
-/// 「設定」のタブ: Mac で効く Meltype の設定 (ライブ変換・自動判定の強さ・句読点・予測変換など) を、グループごとのカードで編集する。
+/// 設定の画面: Mac で効く Meltype の設定 (ライブ変換・自動判定の強さ・句読点・予測変換など) を、グループごとのカードで編集する。
 /// 項目・名前・要約・説明・範囲は本体 (libMeltypeNative の MacSettingsCatalog) が決める。変更はすぐ config.json に保存され (OK ボタンは無い)、
 /// 動いている IME の入力欄にも少し待つと反映される。入力メニューの切り替え (別のプロセス) は、定期的に読み直して画面に反映する
-/// (このタブを選んでいる間だけ。config.json の更新時刻・大きさ・ファイルの番号が変わったときだけ中身を読む。要件 100 O17)。
-/// 見た目は Mac の「システム設定」に寄せる: 左に検索とグループの一覧、右にグループごとの見出しと角の丸いカード。
+/// (この画面を選んでいる間だけ。config.json の更新時刻・大きさ・ファイルの番号が変わったときだけ中身を読む。要件 100 O17)。
+/// 見た目は Mac の「システム設定」に寄せる: グループごとの見出しと角の丸いカードを縦に並べる。グループの一覧は窓の左の一覧にあり
+/// (SidebarViewController)、選ぶとその見出しまでスクロールし、スクロールすると左の一覧の選択がついてくる (要件 190 第 4 段)。
 /// 各項目は名前・1 行の要約・例を常に出し、全文の説明は「詳しく」で開く (説明が長い項目が多く、全部を出すと一覧が長くなりすぎるため)。
 /// 変更と「既定値に戻す」は ⌘Z で取り消せる (前の値を setSetting で書き戻す。既定値に戻したときは 1 回の ⌘Z で全部戻す)。
 /// 既定から変えた項目は、名前の左に小さな ● (アクセントカラー) を付け、部品の読み上げの名前に「既定から変更」を足す。
-/// 左の「変更した項目だけ」で、変えた項目だけに絞れる (検索と一緒に効く)。既定値は本体の一覧の defaultValue (要件 105)。
-final class SettingsViewController: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
+/// 上の「変更した項目だけ」で、変えた項目だけに絞れる (検索と一緒に効く)。既定値は本体の一覧の defaultValue (要件 105)。
+final class SettingsViewController: NSViewController, Pane {
     /// 項目 1 つ分の画面の部品。
     private final class Row {
         let item: SettingItem
@@ -82,15 +83,24 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
     private let searchField = NSSearchField()
     /// 既定から変えた項目だけを出す切り替え (検索と一緒に効く)。名前に変えた項目の数を添える。
     private let changedOnlyButton = NSButton(checkboxWithTitle: SettingsLayout.changedOnlyTitle(count: 0), target: nil, action: nil)
-    private let groupTable = NSTableView()
-    /// グループの一覧の選択を、画面のスクロールに合わせて変えている最中か (そのときは選択でスクロールし直さない)。
-    private var syncingSelection = false
+    /// 今見ているグループが変わった (スクロールした・絞り込みで隠れた)。
+    var groupDidChange: ((String) -> Void)?
+    /// グループの並びか、検索で一致が無いグループが変わった。
+    var groupsDidChange: (([String], Set<String>) -> Void)?
+    /// 検索・「変更した項目だけ」で、出すものが無いグループ。
+    var unmatchedGroups: Set<String> { Set(sections.filter { !$0.hasMatch }.map(\.name)) }
+    /// 今見ているグループ。
+    private var current: String?
+    /// 窓に出る前に開いたグループ (位置が決まってからスクロールする)。
+    private var pending: String?
+    /// 自分でスクロールしている最中か (そのときは、今見ているグループを決め直さない)。
+    private var scrolling = false
     private var resetButton: NSButton!
-    /// このタブを入れているウインドウ (タブを切り替えると view.window が nil になるので、シートはこちらを使う)。
+    /// この画面を入れているウインドウ (ほかの画面に切り替えると view.window が nil になるので、シートはこちらを使う)。
     weak var hostWindow: NSWindow?
     private var window: NSWindow? { view.window ?? hostWindow }
-    /// 設定の変更の取り消しを積む undoManager (MainWindowController が設定のタブ用のものを渡す。このタブを選んでいる間の ⌘Z がこれを使う)。
-    /// window.undoManager は選んでいるタブで変わるので経由しない。
+    /// 設定の変更の取り消しを積む undoManager (MainWindowController が設定用のものを渡す。この画面を選んでいる間の ⌘Z がこれを使う)。
+    /// window.undoManager は選んでいる画面で変わるので経由しない。
     var settingsUndoManager: UndoManager?
     /// config.json の印 (変わったときだけ、定期的な読み直しで中身を読む)。
     private var configWatch = FileChangeWatch()
@@ -163,9 +173,8 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         zenzaiStatusLabel.isHidden = false
     }
 
-    /// 右のカードの最大の幅 (広い窓で行が横に間延びしないように)。
+    /// カードの最大の幅 (広い窓で行が横に間延びしないように)。
     private static let maxContentWidth: CGFloat = 680
-    private static let sidebarWidth: CGFloat = 180
     /// カードの中の余白と、子の項目 (親が OFF なら効かない項目) の字下げ。
     private static let rowInset: CGFloat = 12
     private static let childIndent: CGFloat = 20
@@ -189,8 +198,17 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         let note = UI.label("変更はすぐに反映されます", secondary: true)
         note.setAccessibilityLabel("変更はすぐに反映されます")
         resetButton = UI.button("既定値に戻す…", target: self, action: #selector(confirmReset(_:)))
-        resetButton.setAccessibilityHelp("このタブの設定をすべて既定値に戻します")
-        let header = NSStackView(views: [note, UI.spacer(), resetButton])
+        resetButton.setAccessibilityHelp("すべての設定を既定値に戻します")
+        changedOnlyButton.target = self
+        changedOnlyButton.action = #selector(changedOnlyChanged(_:))
+        changedOnlyButton.setAccessibilityHelp("既定から変えた設定だけを出します。検索と一緒に使えます")
+        searchField.placeholderString = "設定を検索"
+        searchField.setAccessibilityLabel("設定を検索")
+        UI.configure(search: searchField)
+        searchField.target = self
+        searchField.action = #selector(searchChanged(_:))
+        let header = NSStackView(views: [note, UI.spacer(), changedOnlyButton, resetButton])
+        header.setCustomSpacing(16, after: changedOnlyButton)
         header.orientation = .horizontal
         header.translatesAutoresizingMaskIntoConstraints = false
 
@@ -198,12 +216,7 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         problemLabel.isHidden = true
         problemLabel.translatesAutoresizingMaskIntoConstraints = false
 
-        let sidebar = makeSidebar()
-        let divider = NSBox()
-        divider.boxType = .separator
-        divider.translatesAutoresizingMaskIntoConstraints = false
-
-        // 右: グループごとの見出しとカード (スクロールする。窓が低いときも最後まで見られる)
+        // グループごとの見出しとカード (スクロールする。窓が低いときも最後まで見られる)
         content.orientation = .vertical
         content.alignment = .leading
         content.spacing = 22
@@ -212,11 +225,11 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         content.addArrangedSubview(noMatchLabel)
         document.translatesAutoresizingMaskIntoConstraints = false
         document.addSubview(content)
-        // 右端まで広げたいが、窓の大きさは動かさない (UI.fillWidth の説明。強さを高くすると、タブを選んだだけで窓が中身の幅まで縮む)
+        // 右端まで広げたいが、窓の大きさは動かさない (UI.fillWidth の説明。強さを高くすると、画面を選んだだけで窓が中身の幅まで縮む)
         NSLayoutConstraint.activate([
             content.topAnchor.constraint(equalTo: document.topAnchor, constant: 14),
-            content.leadingAnchor.constraint(equalTo: document.leadingAnchor, constant: 20),
-        ] + UI.fillWidth(content, in: document, trailing: 20) + [
+            content.leadingAnchor.constraint(equalTo: document.leadingAnchor, constant: UI.textMargin),
+        ] + UI.fillWidth(content, in: document, trailing: UI.textMargin) + [
             content.widthAnchor.constraint(lessThanOrEqualToConstant: Self.maxContentWidth),
             content.bottomAnchor.constraint(equalTo: document.bottomAnchor, constant: -20),
         ])
@@ -226,32 +239,24 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         scrollView.borderType = .noBorder
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         document.widthAnchor.constraint(equalTo: scrollView.contentView.widthAnchor).isActive = true
-        // スクロールに合わせて、左の一覧で今見ているグループを選ぶ
+        // スクロールに合わせて、窓の左の一覧で今見ているグループを選ぶ
         scrollView.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(contentScrolled(_:)), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
 
         let root = NSView()
-        for part in [header, problemLabel, sidebar, divider, scrollView] { root.addSubview(part) }
+        for part in [header, problemLabel, scrollView] { root.addSubview(part) }
         // 理由の文 (赤) は出ているときだけ場所を取る
         let belowHeader = scrollView.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 8)
         belowHeader.priority = .defaultLow
         NSLayoutConstraint.activate([
             header.topAnchor.constraint(equalTo: root.topAnchor, constant: 12),
-            header.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 24),
-            header.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -24),
+            header.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: UI.textMargin),
+            header.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -UI.textMargin),
             problemLabel.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 8),
-            problemLabel.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 24),
-            problemLabel.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -24),
+            problemLabel.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: UI.textMargin),
+            problemLabel.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -UI.textMargin),
             belowHeader,
-            sidebar.topAnchor.constraint(equalTo: scrollView.topAnchor),
-            sidebar.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 12),
-            sidebar.widthAnchor.constraint(equalToConstant: Self.sidebarWidth),
-            sidebar.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -12),
-            divider.topAnchor.constraint(equalTo: scrollView.topAnchor),
-            divider.bottomAnchor.constraint(equalTo: root.bottomAnchor),
-            divider.leadingAnchor.constraint(equalTo: sidebar.trailingAnchor, constant: 8),
-            divider.widthAnchor.constraint(equalToConstant: 1),
-            scrollView.leadingAnchor.constraint(equalTo: divider.trailingAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: root.bottomAnchor),
         ])
@@ -271,85 +276,31 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         problemTop?.isActive = text != nil
     }
 
-    /// 左の列: 検索欄と、グループの一覧 (選ぶと右をそのグループまでスクロールする)。
-    private func makeSidebar() -> NSView {
-        searchField.placeholderString = "設定を検索"
-        searchField.setAccessibilityLabel("設定を検索")
-        UI.configure(search: searchField)
-        searchField.target = self
-        searchField.action = #selector(searchChanged(_:))
-        searchField.translatesAutoresizingMaskIntoConstraints = false
-
-        changedOnlyButton.target = self
-        changedOnlyButton.action = #selector(changedOnlyChanged(_:))
-        changedOnlyButton.controlSize = .small
-        changedOnlyButton.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        changedOnlyButton.setAccessibilityHelp("既定から変えた設定だけを出します。検索と一緒に使えます")
-        changedOnlyButton.translatesAutoresizingMaskIntoConstraints = false
-
-        let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("group"))
-        column.resizingMask = .autoresizingMask
-        groupTable.addTableColumn(column)
-        groupTable.headerView = nil
-        groupTable.style = .sourceList
-        groupTable.backgroundColor = .clear
-        groupTable.rowSizeStyle = .medium
-        groupTable.allowsEmptySelection = true
-        groupTable.dataSource = self
-        groupTable.delegate = self
-        // 選んであるグループをもう一度押しても、そのグループの先頭へ戻す (選択が変わらないと tableViewSelectionDidChange は来ない)
-        groupTable.target = self
-        groupTable.action = #selector(groupClicked(_:))
-        groupTable.setAccessibilityLabel("設定のグループ")
-        let tableScroll = NSScrollView()
-        tableScroll.documentView = groupTable
-        tableScroll.drawsBackground = false
-        tableScroll.borderType = .noBorder
-        tableScroll.hasVerticalScroller = true
-        tableScroll.autohidesScrollers = true
-        tableScroll.translatesAutoresizingMaskIntoConstraints = false
-
-        let sidebar = NSView()
-        sidebar.translatesAutoresizingMaskIntoConstraints = false
-        sidebar.addSubview(searchField)
-        sidebar.addSubview(changedOnlyButton)
-        sidebar.addSubview(tableScroll)
-        NSLayoutConstraint.activate([
-            searchField.topAnchor.constraint(equalTo: sidebar.topAnchor, constant: 10),
-            searchField.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor),
-            searchField.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor),
-            changedOnlyButton.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: 8),
-            changedOnlyButton.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor, constant: 2),
-            changedOnlyButton.trailingAnchor.constraint(lessThanOrEqualTo: sidebar.trailingAnchor),
-            tableScroll.topAnchor.constraint(equalTo: changedOnlyButton.bottomAnchor, constant: 8),
-            tableScroll.leadingAnchor.constraint(equalTo: sidebar.leadingAnchor),
-            tableScroll.trailingAnchor.constraint(equalTo: sidebar.trailingAnchor),
-            tableScroll.bottomAnchor.constraint(equalTo: sidebar.bottomAnchor),
-        ])
-        return sidebar
-    }
-
     private final class FlippedView: NSView {
         override var isFlipped: Bool { true }
     }
 
     override func viewDidAppear() {
         super.viewDidAppear()
-        // 窓に入って位置が決まってから、左の一覧の選択を今見えているグループに合わせる
-        syncSelectionToScroll()
+        // 窓に入って位置が決まってから、開いたグループまでスクロールする。無ければ、左の一覧の選択を今見えているグループに合わせる
+        let group = pending
+        pending = nil
+        if let section = sections.first(where: { $0.name == group }) { scroll(to: section) } else { syncCurrentToScroll() }
     }
 
-    /// 検索欄に移る (編集メニューの「検索」⌘F)。
-    func focusSearch() {
-        view.window?.makeFirstResponder(searchField)
-    }
+    // ---- 窓の上の帯 (要件 190 第 4 段) ----
+
+    var paneSearchField: NSSearchField? { searchField }
+    var paneAdd: PaneAdd? { nil }
+    var paneMenu: NSMenu? { nil }
+    var paneFocus: NSView? { nil }   // 左の一覧で、上下キーで見出しを移れるように
 
     // ---- 項目の組み立て ----
 
     private func build(_ catalog: SettingsCatalog) {
         let labels = Dictionary(catalog.items.map { ($0.key, $0.label) }, uniquingKeysWith: { first, _ in first })
         for (group, items) in catalog.groups {
-            let heading = NSTextField(labelWithString: group)
+            let heading = NSTextField(labelWithString: Sidebar.settingTitle(group))
             heading.font = .boldSystemFont(ofSize: 13)
             heading.setAccessibilityRole(.staticText)
 
@@ -404,7 +355,6 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         // 既定値を返さない本体 (古い版) では、変えた項目を見分けられないので、切り替えを使えなくする
         changedOnlyButton.isEnabled = SettingsLayout.knowsDefaults(catalog.items)
         if !changedOnlyButton.isEnabled { changedOnlyButton.state = .off }
-        groupTable.reloadData()
         applySearch()
     }
 
@@ -451,12 +401,12 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
             description.isHidden = true
             description.setAccessibilityLabel("「\(item.label)」の説明")
             description.cell?.setAccessibilityLabel("「\(item.label)」の説明")
-            let details = NSButton(title: "詳しく", target: self, action: #selector(toggleDetails(_:)))
+            let details = FlushButton(title: "詳しく", target: self, action: #selector(toggleDetails(_:)))
             details.identifier = NSUserInterfaceItemIdentifier(Self.detailsPrefix + item.key)
             details.isBordered = false
             details.controlSize = .small
             details.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-            details.contentTintColor = .controlAccentColor
+            details.contentTintColor = IceColor.action
             details.setAccessibilityLabel(Self.detailsAccessibilityLabel(item.label, open: false))
             details.setAccessibilityExpanded(false)
             lines.append(details)
@@ -661,7 +611,7 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         scrollView.reflectScrolledClipView(scrollView.contentView)
     }
 
-    /// 検索の文字で行を絞る。一致しない行・その区切り線・一致の無いグループ (見出しとカード) を隠し、左の一覧では薄くする。
+    /// 検索の文字で行を絞る。一致しない行・その区切り線・一致の無いグループ (見出しとカード) を隠し、窓の左の一覧では薄くする。
     /// 子が一致したら親も出す (薄くした子だけが、何の子か分からないまま出ないように)。
     /// 隠れている全文の説明でだけ一致した行は、説明を開いて一致した理由を見せる (検索を消すと、利用者が開いていた / 閉じていた状態に戻す)。
     /// 「変更した項目だけ」のときは、既定から変えた項目 (と、その子の親) に限る。絞り込みを決めるのは、検索を変えたとき・切り替えたときだけ
@@ -697,8 +647,8 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         noMatchLabel.isHidden = anyMatch || sections.isEmpty
         // 読み上げは、一致があった状態から無くなったときだけ (一致の無いまま打ち続けても、1 文字ごとに読ませない)
         if !noMatchLabel.isHidden && !wasNoMatch { UI.announce(noMatchLabel.stringValue, in: window) }
-        groupTable.reloadData()
-        syncSelectionToScroll()
+        groupsDidChange?(sections.map(\.name), unmatchedGroups)
+        syncCurrentToScroll()
     }
 
     /// 「変更した項目だけ」を切り替えた。検索と同じく絞り込み直して、先頭から見せる。
@@ -708,91 +658,57 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         scrollView.reflectScrolledClipView(scrollView.contentView)
     }
 
-    // ---- 左のグループの一覧 ----
+    // ---- グループ (窓の左の一覧で選ぶ) ----
 
-    func numberOfRows(in tableView: NSTableView) -> Int { sections.count }
-
-    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
-        let cell = UI.cell(in: tableView, identifier: NSUserInterfaceItemIdentifier("groupCell"))
-        let section = sections[row]
-        cell.textField?.stringValue = section.name
-        // 検索で一致が無いグループは薄くする (選べない)
-        cell.textField?.textColor = section.hasMatch ? .labelColor : .tertiaryLabelColor
-        // 名前は、行の要素 (AXCell = NSTableCellView) と、その中の文字 (AXStaticText = 文字の欄のセル) の両方に付ける
-        // (どちらを読むかは読み上げの辿り方で変わる。AXCell の名前を外すと、行の名前が空になった)
-        let accessibilityName = section.hasMatch ? section.name : "\(section.name) (一致なし)"
-        cell.setAccessibilityLabel(accessibilityName)
-        cell.textField?.cell?.setAccessibilityLabel(accessibilityName)
-        return cell
+    /// そのグループの先頭を見せる。検索・「変更した項目だけ」で隠れていたら、どちらも外す。
+    func show(group: String) {
+        guard let section = sections.first(where: { $0.name == group }) else { return }
+        pending = group
+        if !section.hasMatch {
+            searchField.stringValue = ""
+            changedOnlyButton.state = .off
+            applySearch()
+        }
+        current = group
+        // まだ窓に出ていないと位置が決まっていないので、出たとき (viewDidAppear) にスクロールする
+        guard let window = view.window, window.isVisible else { return }
+        pending = nil
+        window.layoutIfNeeded()
+        scroll(to: section)
     }
 
-    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
-        sections.indices.contains(row) && sections[row].hasMatch
-    }
-
-    func tableViewSelectionDidChange(_ notification: Notification) {
-        guard !syncingSelection, sections.indices.contains(groupTable.selectedRow) else { return }
-        scroll(to: sections[groupTable.selectedRow])
-    }
-
-    /// 一覧を押すたび (選んであるグループをもう一度押したときも) そのグループの先頭へスクロールする。
-    @objc private func groupClicked(_ sender: NSTableView) {
-        let index = sender.clickedRow
-        guard !syncingSelection, sections.indices.contains(index), sections[index].hasMatch else { return }
-        scroll(to: sections[index])
-    }
-
-    /// そのグループの見出しが右の一番上に来るまでスクロールする (最後のほうのグループは、下端までで止まる)。
+    /// そのグループの見出しが一番上に来るまでスクロールする (最後のほうのグループは、下端までで止まる)。
     private func scroll(to section: Section) {
         document.layoutSubtreeIfNeeded()
         let clip = scrollView.contentView
         let frame = section.view.convert(section.view.bounds, to: document)
         let maxY = max(0, document.bounds.height - clip.bounds.height)
         let y = min(max(0, frame.minY - 10), maxY)
-        syncingSelection = true
+        scrolling = true
         clip.scroll(to: NSPoint(x: 0, y: y))
         scrollView.reflectScrolledClipView(clip)
-        syncingSelection = false
+        scrolling = false
     }
 
     @objc private func contentScrolled(_ notification: Notification) {
-        guard !syncingSelection else { return }
-        syncSelectionToScroll()
+        guard !scrolling else { return }
+        syncCurrentToScroll()
     }
 
-    /// 右で今一番上に見えているグループを、左の一覧で選ぶ。
-    private func syncSelectionToScroll() {
+    /// 今一番上に見えているグループを、今見ているグループにする。窓に出る前は位置が決まっていないので、何もしない。
+    private func syncCurrentToScroll() {
         let visible = sections.filter(\.hasMatch)
-        guard !visible.isEmpty else {
-            syncingSelection = true
-            groupTable.deselectAll(nil)
-            syncingSelection = false
-            return
-        }
-        // まだ窓に入っていない (タブを開く前) と位置が決まっていないので、先頭のグループを選んでおく
-        guard view.window != nil else {
-            select(sections.firstIndex { $0 === visible[0] })
-            return
-        }
+        guard pending == nil, !visible.isEmpty, view.window != nil else { return }
         document.layoutSubtreeIfNeeded()
         let clip = scrollView.contentView.bounds
         let frames = visible.map { $0.view.convert($0.view.bounds, to: document) }
-        var current = visible[0]
-        for (section, frame) in zip(visible, frames) where frame.minY <= clip.minY + 24 { current = section }
-        // 下端まで来たら (最後のほうのグループを選んでスクロールした直後など)、選んでいるグループが見えているなら選び直さない
-        if clip.maxY >= document.bounds.height - 2, sections.indices.contains(groupTable.selectedRow) {
-            let selected = sections[groupTable.selectedRow]
-            if let index = visible.firstIndex(where: { $0 === selected }), frames[index].intersects(clip) { current = selected }
-        }
-        select(sections.firstIndex { $0 === current })
-    }
-
-    /// 左の一覧の選択を変える (スクロールはし直さない)。
-    private func select(_ index: Int?) {
-        guard let index, groupTable.selectedRow != index else { return }
-        syncingSelection = true
-        groupTable.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
-        syncingSelection = false
+        var top = visible[0]
+        for (section, frame) in zip(visible, frames) where frame.minY <= clip.minY + 24 { top = section }
+        // 下端まで来たら (最後のほうのグループを選んでスクロールした直後など)、今のグループが見えているなら変えない
+        if clip.maxY >= document.bounds.height - 2, let index = visible.firstIndex(where: { $0.name == current }), frames[index].intersects(clip) { top = visible[index] }
+        guard top.name != current else { return }
+        current = top.name
+        groupDidChange?(top.name)
     }
 
     // ---- 読み込み ----
@@ -853,7 +769,7 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
             else if !available, let parentLabel = row.parentLabel { help = "「\(parentLabel)」が OFF のため変更できません。\n" + help }
             for control in row.controls where control.accessibilityHelp() != help { control.setAccessibilityHelp(help) }
             row.unavailableNote?.isHidden = !controlsEnabled || available
-            row.detailsButton?.contentTintColor = available ? .controlAccentColor : .tertiaryLabelColor
+            row.detailsButton?.contentTintColor = available ? IceColor.action : .tertiaryLabelColor
         }
         // 値が変わったときに呼ばれるので、既定から変えた印もここで合わせる (変更・⌘Z・既定値に戻す・読み直し)
         updateChangedMarks()
@@ -876,11 +792,11 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         if changedOnlyButton.title != title { changedOnlyButton.title = title }
     }
 
-    /// ほかのプロセス (入力メニュー) の変更を拾う (このタブを選んでいる間の 1.5 秒ごと・選ばれる直前・アプリが前に出たとき)。
+    /// ほかのプロセス (入力メニュー) の変更を拾う (この画面を選んでいる間の 1.5 秒ごと・選ばれる直前・アプリが前に出たとき)。
     /// config.json は印が変わったときだけ読む (約 28 項目の JSON を毎回作って読まない)。自分で書いたときも印が変わるので 1 回読むが、値が同じなら画面は変えない。
     /// Zenzai の状態は時間で文が変わる (止まったダウンロード) ので毎回出し直す (小さいファイルを読むだけ)。
     func pollChanges() {
-        // タブの画面は、初めて開くまで作られない (作る前に組み立てると、loadView で順番が崩れる)
+        // 画面は、初めて開くまで作られない (作る前に組み立てると、loadView で順番が崩れる)
         guard isViewLoaded else { return }
         if configNeedsReload(), !reload() {
             configWatch.invalidate()
@@ -999,7 +915,7 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "設定を既定値に戻しますか?"
-        alert.informativeText = "このタブにある設定をすべて、初めの状態に戻します。ユーザー辞書・専門用語集・ほかの設定は変わりません。「編集」→「取り消す」(⌘Z) で、戻す前の設定にまとめて戻せます。"
+        alert.informativeText = "ここにある設定をすべて、初めの状態に戻します。ユーザー辞書・専門用語集・ほかの設定は変わりません。「編集」→「取り消す」(⌘Z) で、戻す前の設定にまとめて戻せます。"
         // 多くの項目を一度に変えるので、Return で押される先頭のボタンはキャンセルにする (入力メニューの「学習データをすべて消去」と同じ方針)。
         alert.addButton(withTitle: "キャンセル")
         let reset = alert.addButton(withTitle: "既定値に戻す")

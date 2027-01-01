@@ -3,6 +3,7 @@
 
 import Cocoa
 import InputMethodKit
+import MeltypeLook
 
 /// ユーザー辞書への登録提案ができたことを知らせる 1 行のヒント。
 /// 候補ウィンドウの横の意味のパネル (AnnotationPanel) と取り合わないよう、別の小さなパネルを入力位置の下に数秒だけ出す。

@@ -9,11 +9,13 @@ import Foundation
 ///   1. ロジック: FFI の文字列の形式・検索のそろえ方・一覧の検索と並べ替え・元に戻す (偽の操作で)
 ///   2. 本体 (libMeltypeNative.dylib) を通した操作: 環境変数 MELTYPE_DATA_DIR が一時フォルダー (の中の空のフォルダー) を指すときだけ。
 ///      実際の ~/Library/Application Support/Meltype には書かない (保存場所が一時フォルダーでなければ、本体の確認は飛ばす)。
-///   画面の部品: AppKit を読める側 (MeltypeDictionary の main.swift) が appChecks で渡す確認 (このモジュールは AppKit を読まない)。
+///   画面の部品: AppKit を読める側 (MeltypeDictionary の main.swift) が appChecks (本体なし) と windowChecks (2 と同じ条件で、本体を渡す) で渡す確認
+///   (このモジュールは AppKit を読まない)。
 public enum SelfTest {
     /// 失敗の一覧 (空なら成功) と、出力した行。appChecks は、画面の側から渡す確認 (渡されなければ 0 件で、その行は出さない)。
     public static func run(libraryPath: String?, environment: [String: String] = ProcessInfo.processInfo.environment,
-                           appChecks: ((Bool, String) -> Void) -> Void = { _ in }, log: (String) -> Void) -> Bool {
+                           appChecks: ((Bool, String) -> Void) -> Void = { _ in },
+                           windowChecks: (NativeDictionary, (Bool, String) -> Void) -> Void = { _, _ in }, log: (String) -> Void) -> Bool {
         var failures: [String] = []
         var checks = 0
         func check(_ condition: Bool, _ message: String) {
@@ -26,7 +28,7 @@ public enum SelfTest {
         checkWindowAndUndoLogic(check)
         checkPasteAndPollingLogic(check)
         checkChangedSettingsLogic(check)
-        checkToolbarLogic(check)
+        checkSidebarLogic(check)
         checkRowFlashLogic(check)
         checkGlobalSearchLogic(check)
         checkExportFormatLogic(check)
@@ -46,6 +48,9 @@ public enum SelfTest {
                 checkNativeLearned(native, directory: directory, check)
                 checkNativeExplain(native, directory: directory, check)
                 log("本体を通した操作: \(checks - before) 件 (保存場所 \(directory))")
+                let beforeWindow = checks
+                windowChecks(native, check)
+                if checks > beforeWindow { log("窓 (AppKit。画面には出さない): \(checks - beforeWindow) 件") }
             } catch {
                 failures.append("本体を読み込めない: \(error)")
             }
@@ -73,7 +78,7 @@ public enum SelfTest {
         // FFI の形式
         let keys = [WordKey(reading: "きごう", word: "記号"), WordKey(reading: "めるたいぷ", word: "Meltype")]
         check(FfiFormat.parseKeys(FfiFormat.formatKeys(keys)) == keys, "読み Tab 語 の往復")
-        // 設定タブの JSON
+        // 設定の画面の JSON
         let settingsJson = """
         {"items":[{"key":"LiveConversion","label":"ライブ変換","description":"説明","group":"入力","kind":"bool","value":true},
         {"key":"DetectionLevel","label":"自動判定の強さ","description":"説明","group":"入力","kind":"choice","value":"Balanced","options":[{"value":"Balanced","label":"標準 (Balanced)"},{"value":"Manual","label":"手動 (提案のみ)"}]},
@@ -85,7 +90,7 @@ public enum SelfTest {
         check(catalog?.items[1].options?.map(\.label) == ["標準 (Balanced)", "手動 (提案のみ)"] && catalog?.items[2].min == 1 && catalog?.items[2].max == 5, "選択肢・範囲")
         check(catalog?.groups.map(\.name) == ["入力", "変換・候補"] && catalog?.groups[0].items.count == 2, "グループは出てきた順")
         check(SettingsCatalog.parse("{ 壊れた") == nil, "壊れた JSON は nil")
-        // 要約・例 (summary / example) は省略できる。無ければ説明の最初の文を要約にする (古い本体の JSON でも設定タブを出せるように)
+        // 要約・例 (summary / example) は省略できる。無ければ説明の最初の文を要約にする (古い本体の JSON でも設定の画面を出せるように)
         let summaryJson = """
         {"items":[{"key":"A","label":"名前","description":"一文目です。二文目です。","group":"g","kind":"bool","value":true},
         {"key":"B","label":"Tab で変換","description":"全文の説明","summary":"要約だけの語","example":"例だけの語 → 結果","group":"g","kind":"bool","value":false},
@@ -131,7 +136,7 @@ public enum SelfTest {
               && SettingsLayout.isAvailable("PredictionMinLength", values: [:])
               && SettingsLayout.isAvailable("Prediction", values: ["Prediction": .bool(false)]), "親が OFF の子だけ操作できない")
         check(SettingValue.bool(false).jsonLiteral == "false" && SettingValue.int(3).jsonLiteral == "3" && SettingValue.string("a\"b").jsonLiteral == "\"a\\\"b\"", "本体に渡す JSON の値")
-        // Zenzai の状態ファイル (zenzai.json。IME が書き、設定タブが読む)
+        // Zenzai の状態ファイル (zenzai.json。IME が書き、設定の画面が読む)
         let now = Date()
         let zenzaiDownloading = ZenzaiStatus(state: .downloading, progress: 42, updatedAt: now)
         check(zenzaiDownloading.encoded().flatMap { ZenzaiStatus(data: $0) }?.state == .downloading, "Zenzai の状態の往復")
@@ -428,7 +433,7 @@ public enum SelfTest {
         check(switched.failures.map { $0.word } == ["nothere"] && bulk.words["nothere"] == nil, "まとめて切り替え: 一覧に無い語は理由を返し、残りは続ける (語は足さない)")
     }
 
-    /// 設定タブの取り消しで書き戻す値 (要件 094 D3) と、窓・タブを覚える決まり (要件 094 D8)。
+    /// 設定の画面の取り消しで書き戻す値 (要件 094 D3) と、窓・開いた所を覚える決まり (要件 094 D8)。
     static func checkWindowAndUndoLogic(_ check: (Bool, String) -> Void) {
         let before: [String: SettingValue] = ["A": .bool(true), "B": .int(2), "C": .string("Balanced"), "Gone": .bool(true)]
         let after: [String: SettingValue] = ["A": .bool(false), "B": .int(2), "C": .string("Manual"), "New": .int(1)]
@@ -445,10 +450,6 @@ public enum SelfTest {
                                              after: ["PredictionMinLength": .int(2), "Prediction": .bool(false), "Zz": .bool(false)])
         check(parents.map { $0.key } == ["Prediction", "Zz", "PredictionMinLength"], "設定の取り消し: 親を子より先に書き戻す \(parents.map { $0.key })")
 
-        let tabs = ["user", "term", "learned", "judge", "settings"]
-        check(WindowState.tabIndex(saved: "learned", identifiers: tabs) == 2 && WindowState.tabIndex(saved: "settings", identifiers: tabs) == 4, "窓: 覚えていたタブを開く")
-        check(WindowState.tabIndex(saved: nil, identifiers: tabs) == 0 && WindowState.tabIndex(saved: "removed", identifiers: tabs) == 0 && WindowState.tabIndex(saved: "user", identifiers: []) == 0,
-              "窓: 覚えていない・今は無いタブなら最初のタブ")
         let screen = CGRect(x: 0, y: 0, width: 1440, height: 875)
         let right = CGRect(x: 1440, y: 0, width: 1920, height: 1055)
         check(WindowState.isReachable(frame: CGRect(x: 270, y: 127, width: 900, height: 620), screens: [screen]), "窓: 画面の中の位置はそのまま")
@@ -459,7 +460,7 @@ public enum SelfTest {
         check(!WindowState.isReachable(frame: .zero, screens: [screen]) && !WindowState.isReachable(frame: CGRect(x: 0, y: 0, width: 900, height: 620), screens: []), "窓: 大きさ 0・画面が無いときは使わない")
     }
 
-    /// 設定タブの「既定から変えた」印と「変更した項目だけ」の絞り込み (要件 105 D9)。
+    /// 設定の画面の「既定から変えた」印と「変更した項目だけ」の絞り込み (要件 105 D9)。
     static func checkChangedSettingsLogic(_ check: (Bool, String) -> Void) {
         let json = """
         {"items":[{"key":"Prediction","label":"予測変換","description":"予測を出す。","group":"g","kind":"bool","value":false,"defaultValue":true},
@@ -506,7 +507,7 @@ public enum SelfTest {
               "変更の印: 読み上げの名前に「既定から変更」を足す")
     }
 
-    /// ユーザー辞書の貼り付け・ドロップ (要件 100 D5) と、読み直しを選んでいるタブ・設定ファイルの変更に絞る決まり (要件 100 O17)。
+    /// ユーザー辞書の貼り付け・ドロップ (要件 100 D5) と、読み直しを選んでいる画面・設定ファイルの変更に絞る決まり (要件 100 O17)。
     static func checkPasteAndPollingLogic(_ check: (Bool, String) -> Void) {
         let parsed = PastedWords.parse("きごう\t記号\t名詞\nめるたいぷ\tMeltype\n")
         check(parsed.keys == [WordKey(reading: "きごう", word: "記号"), WordKey(reading: "めるたいぷ", word: "Meltype")] && parsed.skippedLines == 0,
@@ -549,9 +550,9 @@ public enum SelfTest {
         check(PastedWords.importableFile([URL(fileURLWithPath: "/tmp/words.txt", isDirectory: true)]) == nil && PastedWords.importableFile([URL(fileURLWithPath: "/tmp/words.txt/")]) == nil,
               "ドロップ: 名前が .txt のフォルダーは受けない")
 
-        check(TabPolling.tabsToPoll(selected: 2, count: 5, windowVisible: true) == [2], "読み直し: 選んでいるタブだけ")
+        check(TabPolling.tabsToPoll(selected: 2, count: 5, windowVisible: true) == [2], "読み直し: 選んでいる画面だけ")
         check(TabPolling.tabsToPoll(selected: 2, count: 5, windowVisible: false).isEmpty && TabPolling.tabsToPoll(selected: 5, count: 5, windowVisible: true).isEmpty
-              && TabPolling.tabsToPoll(selected: -1, count: 5, windowVisible: true).isEmpty, "読み直し: 窓が見えない・選んでいるタブが無いときは読まない")
+              && TabPolling.tabsToPoll(selected: -1, count: 5, windowVisible: true).isEmpty, "読み直し: 窓が見えない・選んでいる画面が無いときは読まない")
         let stampA = FileStamp(modified: Date(timeIntervalSince1970: 100), size: 10, fileNumber: 1)
         let stampB = FileStamp(modified: Date(timeIntervalSince1970: 101), size: 10, fileNumber: 1)
         var watch = FileChangeWatch()
@@ -592,16 +593,38 @@ public enum SelfTest {
         }
     }
 
-    /// 辞書アプリのタブをアイコン付きのツールバーにする (要件 106): タブ→記号の表と、窓の大きさをタブで変えない決まり。
-    static func checkToolbarLogic(_ check: (Bool, String) -> Void) {
-        let symbols = ToolbarTabs.identifiers.map { ToolbarTabs.symbolName(for: $0) }
-        check(ToolbarTabs.identifiers.count == 5 && symbols.allSatisfy { $0?.isEmpty == false }, "ツールバー: 全タブに記号がある \(symbols)")
-        check(Set(symbols.compactMap { $0 }).count == ToolbarTabs.identifiers.count, "ツールバー: タブの記号が重ならない")
-        check(ToolbarTabs.symbolName(for: "removed") == nil && ToolbarTabs.symbolName(for: "") == nil, "ツールバー: 知らないタブは記号なし (文字だけで出す)")
-        // 並び (⌘1〜⌘5・画面の Tab の順) は、画面の側の確認 (MainWindowController.selfTestChecks) で見る。ここは覚えたタブとしての往復だけ
-        check(Set(ToolbarTabs.identifiers).count == ToolbarTabs.identifiers.count && !ToolbarTabs.identifiers.contains("")
-              && ToolbarTabs.identifiers.indices.allSatisfy { WindowState.tabIndex(saved: ToolbarTabs.identifiers[$0], identifiers: ToolbarTabs.identifiers) == $0 },
-              "ツールバー: タブの識別子は重ならず、どれも覚えたタブとして同じ位置に戻る")
+    /// 左の一覧 (要件 190 第 4 段): 行の並び・記号・最後に開いた所と、窓の大きさを画面の切り替えで変えない決まり (要件 106)。
+    static func checkSidebarLogic(_ check: (Bool, String) -> Void) {
+        let groups = ["変換の基本", "英語と日本語の判定", "キー操作", "記号・句読点", "候補に出すもの", "辞書", "ログ"]
+        let sections = Sidebar.sections(groups: groups)
+        check(sections.map(\.title) == ["辞書", "設定", "困ったとき"], "左の一覧: 区切りは辞書・設定・困ったときの 3 つ")
+        check(sections.map { $0.places.map(\.title) } == [
+            ["ユーザー辞書", "専門用語集(サンプル)", "学習した語"],
+            ["変換の基本", "英語と日本語の判定", "キー操作", "記号・句読点", "候補に出すもの", "辞書の登録提案"],
+            ["判定を調べる", "ログ"],
+        ], "左の一覧: 行の並び (ログは困ったときに置く) \(sections.map { $0.places.map(\.title) })")
+        let places = sections.flatMap(\.places)
+        check(Set(places.map(\.symbolName)).count == places.count && places.allSatisfy { $0.symbolName != "gearshape" }, "左の一覧: 記号は重ならず、設定の見出しは全部に専用の記号がある")
+        // 本体に見出しが増えても落とさない (歯車で出す)
+        let grown = Sidebar.sections(groups: groups + ["新しい見出し"])
+        check(grown[1].places.last == .setting("新しい見出し") && SidebarPlace.setting("新しい見出し").symbolName == "gearshape", "左の一覧: 知らない見出しも設定に出す")
+        let empty = Sidebar.sections(groups: [])
+        check(empty[1].places == [.setting("")] && empty[1].places[0].title == "設定" && empty[2].places == [.judge], "左の一覧: 設定ファイルを読めないときは「設定」の 1 行だけ")
+
+        // 前の版が覚えた「最後のタブ」(識別子だけ。設定の見出しは覚えていない) から、同じ画面が開く
+        let old = ["user", "term", "learned", "judge", "settings"]
+        check(SidebarPane.allCases.map(\.rawValue) == old, "最後に開いた所: 識別子と並び (⌘1〜⌘5) は前の版のタブと同じ")
+        check(old.map { WindowState.place(tab: $0, setting: nil, groups: groups) } == [.user, .term, .learned, .judge, .setting("変換の基本")],
+              "最後に開いた所: 前の版のタブから同じ画面が開く (設定はいちばん上の見出し)")
+        check(places.allSatisfy { place in
+            var setting: String?
+            if case let .setting(group) = place { setting = group }
+            return WindowState.place(tab: place.pane.rawValue, setting: setting, groups: groups) == place
+        }, "最後に開いた所: どの行も、覚えて開き直すと同じ行に戻る")
+        check(WindowState.place(tab: nil, setting: "キー操作", groups: groups) == .user && WindowState.place(tab: "removed", setting: nil, groups: groups) == .user
+              && WindowState.place(tab: "settings", setting: "無くなった見出し", groups: groups) == .setting("変換の基本")
+              && WindowState.place(tab: "settings", setting: "キー操作", groups: []) == .setting(""),
+              "最後に開いた所: 覚えていない・今は無い画面ならユーザー辞書、無い見出しなら設定のいちばん上")
 
         let minimum = CGSize(width: 780, height: 532)
         let before = CGRect(x: 270, y: 127, width: 900, height: 700)
@@ -609,7 +632,7 @@ public enum SelfTest {
               && WindowState.frameToKeep(expected: before, actual: CGRect(x: 270, y: 127, width: 900.3, height: 699.8), minimum: minimum) == nil,
               "窓の大きさ: 変わっていない・0.5pt 未満の差なら何もしない")
         check(WindowState.frameToKeep(expected: before, actual: CGRect(x: 270, y: 127, width: 768, height: 700), minimum: minimum) == before,
-              "窓の大きさ: タブを選んで窓が縮んだら、前の大きさに戻す")
+              "窓の大きさ: 画面を切り替えて窓が縮んだら、前の大きさに戻す")
         check(WindowState.frameToKeep(expected: before, actual: CGRect(x: 270, y: 75, width: 900, height: 752), minimum: minimum) == before,
               "窓の大きさ: ツールバーの分だけ下へ伸びたら、前の枠に戻す (開くたびに伸びない)")
         // 前の版で最小 (枠 780×480) にして覚えた枠: ツールバーの付いた今の最小より小さいので、最小まで広げる (広げた後はそのまま)
@@ -686,7 +709,7 @@ public enum SelfTest {
         check(!empty.isWaiting && empty.isFinished(at: 0) && empty.level(at: 0, reduceMotion: false) == 0, "状態: 光らせる語が無ければ時計を動かさない")
     }
 
-    /// すべての辞書から探す (要件 108 D11): 出どころの文字・開くタブ・探す・並べる・件数の上限。
+    /// すべての辞書から探す (要件 108 D11): 出どころの文字・開く画面・探す・並べる・件数の上限。
     static func checkGlobalSearchLogic(_ check: (Bool, String) -> Void) {
         let it = TermDomainInfo(id: "it", name: "IT・情報処理", count: 3, enabled: true)
         let medical = TermDomainInfo(id: "medical", name: "医療", count: 1, enabled: false)
@@ -705,9 +728,8 @@ public enum SelfTest {
         check(labels == ["ユーザー辞書", "専門用語: IT・情報処理", "専門用語: IT・情報処理 (分野が OFF・除外中)", "自作の専門用語: 仕事", "専門用語: noname (除外中)",
                          "除外中 (今の分野には無い語)", "学習: 英字のまま", "学習: かなにする (2 回目待ち)"],
               "すべての辞書から探す: 出どころの文字 (分野の名前・OFF・除外中・自作・学習の扱い・2 回目待ち) \(labels)")
-        check(origins.map(\.tabIdentifier) == ["user", "term", "term", "term", "term", "term", "learned", "learned"]
-              && origins.allSatisfy { ToolbarTabs.identifiers.contains($0.tabIdentifier) },
-              "すべての辞書から探す: 行を開くタブは、ユーザー辞書・専門用語集 (除外した語も)・学習した語のどれか")
+        check(origins.map(\.pane) == [.user, .term, .term, .term, .term, .term, .learned, .learned],
+              "すべての辞書から探す: 行を開く画面は、ユーザー辞書・専門用語集 (除外した語も)・学習した語のどれか")
 
         let index = GlobalSearchIndex(
             user: [UserEntry(key: WordKey(reading: "ぎっとはぶ", word: "GitHub"), order: 0), UserEntry(key: WordKey(reading: "ぎっと", word: "Git"), order: 1),
@@ -732,7 +754,7 @@ public enum SelfTest {
               "すべての辞書から探す: ユーザー辞書と専門用語集の同じ語は 2 行で並び、除外中が分かる (「登録したのに出ない」の原因)")
         check(git.rows.contains { $0.origin.label == "専門用語: 医療 (分野が OFF)" }, "すべての辞書から探す: OFF の分野の語も探す (OFF と分かる)")
         check(index.search("ギット") == git,
-              "すべての辞書から探す: カタカナで探してもひらがなの読みに当たる (各タブの検索と同じそろえ方)")
+              "すべての辞書から探す: カタカナで探してもひらがなの読みに当たる (各画面の検索と同じそろえ方)")
         let letters = index.search("ＧＩＴ")
         check(letters.rows.first?.word == "Git" && letters.rows.first?.match == .exact && letters.rows.contains { $0.origin == .learned(english: true, active: true) },
               "すべての辞書から探す: 全角・大文字の英字でも、語・学習した語 (小文字) に当たる \(letters.rows.map(\.word))")
@@ -753,7 +775,7 @@ public enum SelfTest {
         check(index.search("置き場").rows.map(\.word) == ["リポジトリ"] && index.search("置き場").rows.first?.match == .note,
               "すべての辞書から探す: 専門用語の注記だけに含む語は、いちばん下 (注記だけの一致)")
         check(index.search("ぎっと はぶ").rows.map(\.word) == ["GitHub", "GitHub"] && index.search("ぎっと ない").total == 0,
-              "すべての辞書から探す: 空白で区切ると、すべてを含む語だけ (各タブの検索と同じ)")
+              "すべての辞書から探す: 空白で区切ると、すべてを含む語だけ (各画面の検索と同じ)")
         check(index.search("").total == 0 && index.search(" \u{3000} ").rows.isEmpty, "すべての辞書から探す: 検索の文字が空なら何も出さない")
 
         // 件数の上限: 何万語でも上から 200 件まで出し、残りは数だけ。完全一致の行は、出どころの順で後ろ (学習した語) にあっても先頭に来る
@@ -1272,12 +1294,19 @@ public enum SelfTest {
         if let importedId = domainImport.summary?.id { _ = dictionary.deleteDomain(id: importedId) }
         _ = dictionary.deleteDomain(id: domainId)
 
-        // 設定タブ
+        // 設定の画面
         guard let catalog = dictionary.settings() else {
             check(false, "設定の一覧を取れる")
             return
         }
         check(catalog.items.count >= 15 && catalog.groups.map(\.name) == ["変換の基本", "英語と日本語の判定", "キー操作", "記号・句読点", "候補に出すもの", "辞書", "ログ"], "設定のグループ (\(catalog.groups.map(\.name)))")
+        // 左の一覧 (要件 190 第 4 段): 設定の全項目が、どれか 1 つの見出しにあり、見出しは一覧に 1 回だけ出る
+        let headings = Sidebar.sections(groups: catalog.groups.map(\.name)).flatMap(\.places).compactMap { place -> String? in
+            if case let .setting(group) = place { return group } else { return nil }
+        }
+        let lost = catalog.items.filter { item in headings.filter { $0 == item.group }.count != 1 }.map(\.key)
+        check(lost.isEmpty && Set(headings).count == catalog.groups.count, "左の一覧: 設定の全項目が、どれか 1 つの見出しにある (無い項目 \(lost))")
+        check(headings.allSatisfy { SidebarPlace.setting($0).symbolName != "gearshape" }, "左の一覧: 本体の見出しは全部に専用の記号がある")
         func item(_ key: String) -> SettingItem? { dictionary.settings()?.items.first { $0.key == key } }
         // 親子の関係 (SettingsLayout.parents) は Swift に鍵を直に書いているので、本体の一覧にあり、親が真偽の項目であることを確かめる
         let byKey = Dictionary(catalog.items.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
@@ -1396,7 +1425,7 @@ public enum SelfTest {
         check(lines.contains { $0.text == "  学習した語「sushi」を外す → きょうはすしです" && $0.removableWord == "sushi" && !$0.foldable }, "学習した語を外して変わる行には、消す語が付く")
         check(!lines.contains { $0.text.contains("「kyouha」") }, "外しても変わらない語の行は出さない")
         check(lines.contains(ExplainLine("  前の文字が日本語 → 変わりません")), "変わらない条件は「変わりません」")
-        check(lines.contains { $0.text == "  判定の強さを「慎重」に → きょうはすしです" && $0.removableWord == nil && !$0.foldable }, "判定の強さは設定タブの呼び方")
+        check(lines.contains { $0.text == "  判定の強さを「慎重」に → きょうはすしです" && $0.removableWord == nil && !$0.foldable }, "判定の強さは設定の画面の呼び方")
         check(!lines.contains { $0.text.contains("Unknown") || $0.text.contains("あ") }, "知らない条件の名前は出さない")
         check(lines.last?.text.hasPrefix("まだ効いていない学習") == true && lines.last?.text.contains("「go」") == true, "2 回目待ちの語")
         check(explanation?.displayText.contains("きょうはすしです   [この語を消す]") == true, "表示文には [この語を消す] が付く")
@@ -1488,7 +1517,7 @@ public enum SelfTest {
         check(DetectionExplainInput.clipBefore("") == "" && DetectionExplainInput.clipAfter("短い") == "短い", "短い・空はそのまま")
         check(DetectionStrength.allCases.map(\.rawValue) == [0, 1, 2, 3] && DetectionStrength(settingName: "Manual") == .manual && DetectionStrength(settingName: "x") == nil, "判定の強さの並びと設定の名前")
 
-        // 偽の操作で、タブが渡す引数
+        // 偽の操作で、画面が渡す引数
         let fake = FakeDetectionExplain(response: tsv)
         let result = fake.explainDetection(typed: "kyouhasushidesu", before: "", after: "", level: .conservative)
         check(result == tsv && fake.calls.count == 1 && fake.calls[0].level == .conservative, "偽の操作: 引数をそのまま受ける")
