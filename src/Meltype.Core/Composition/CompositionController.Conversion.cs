@@ -495,6 +495,8 @@ public sealed partial class CompositionController
     private string CommitBeforeEnglish(string kana)
     {
         if (ShowsLiveConversion(kana)) return ConvertByClauses(kana);
+        // 表示と Enter が漢字にする短い形は、Space でも同じ字にする (要件 197)
+        if (ShortSuffix(kana) is { } suffix) return suffix;
         var plain = ConvertBeforeEnglish(kana);
         // 数字は、読みの中 (3まい) か、すぐ前 (iphone3|まい、3 を確定してから まい)
         return plain == kana || kana.Any(char.IsDigit) || TextBeforeConverting is [.., var last] && char.IsDigit(last) ? plain : ConvertByClauses(kana);
@@ -540,7 +542,22 @@ public sealed partial class CompositionController
     /// </summary>
     private string LiveConvert(string kana) =>
         // な～～～ など、記号だけで文字数が 4 に達しても漢字にしない (本家 PR #632 / #505)。ー・数字・英字は数える (らーめん・12がつ を止めない)。
-        ShowsLiveConversion(kana) ? ConvertByClauses(kana) : kana;
+        ShowsLiveConversion(kana) ? ConvertByClauses(kana) : ShortSuffix(kana) ?? kana;
+
+    /// <summary>
+    /// 英字で終わる語のすぐ後ろの、4 文字に届かない 用・版・付き・側・中 (iphone|ようで・PDF|ばんを) を漢字にした字。それ以外は null で、かなのまま (要件 197)。
+    /// Space と同じ答えを調べ、決めた字 (<see cref="SuffixAfterWord.ShortForm"/>) とちょうど同じときだけ使う。短い読みの答えは外れやすい (ようと → 用途、覚えた 番が) ので、ほかの字は出さない。
+    /// 使わなかった答えの文節は、使った回数などに数えないよう、確定のための控え (<see cref="_liveClauseSink"/>) に入れない。
+    /// </summary>
+    private string? ShortSuffix(string kana)
+    {
+        if (!_text.ConvertingAfterEnglish || SuffixAfterWord.ShortForm(kana) is not { } expected || TextBeforeConverting is not [.., var last] || !char.IsAsciiLetter(last)) return null;
+        var sink = _liveClauseSink;
+        var before = sink?.Count ?? 0;
+        if (ConvertByClauses(kana) == expected) return expected;
+        sink?.RemoveRange(before, sink.Count - before);
+        return null;
+    }
 
     /// <summary>日本語の区間 1 つを、文節ごとに変換した第 1 候補 (<see cref="LiveConvert"/> と <see cref="CommitBeforeEnglish"/>)。</summary>
     private string ConvertByClauses(string kana)

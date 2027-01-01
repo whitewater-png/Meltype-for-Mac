@@ -38,6 +38,9 @@ internal sealed partial record SuffixAfterWord(string Reading, string Answer, Re
     /// <summary>Zenzai が ON のとき、登録した語の後ろでだけ、<see cref="WrongWithZenzai"/> に足して見る答え。英単語の後ろでは正しいことがあるもの (downloadしも、・AKB志田)。</summary>
     private Regex? WrongAfterNameWithZenzai { get; init; }
 
+    /// <summary>Zenzai が ON のとき、英字で終わる語 (iphone・100ml) の後ろでだけ、<see cref="WrongWithZenzai"/> に足して見る答え (要件 197)。</summary>
+    private Regex? WrongAfterLettersWithZenzai { get; init; }
+
     /// <summary>頼み直すときに、読みの頭に付ける語の読みと字。</summary>
     public (string Reading, string Text) HeadFor(bool zenzai) => zenzai && HeadWithZenzai is { } head ? head : Head;
 
@@ -60,7 +63,7 @@ internal sealed partial record SuffixAfterWord(string Reading, string Answer, Re
         // A を付けて頼むと 誌について になる。人の名字なら 氏
         new("し", "氏", InsteadOfShi()) { Head = ("たなか", "田中"), HeadWithZenzai = ("たなか", "田中"), WrongWithZenzai = InsteadOfShiWithZenzai(), WrongAfterNameWithZenzai = InsteadOfShiAfterName() },
         new("ばん", "版", InsteadOfBan()) { KeptAfter = Duty(), OnlyAfterLetters = true, HeadWithZenzai = ("にほんご", "日本語") },
-        new("よう", "用", InsteadOfYou()) { HeadWithZenzai = ("かいぎ", "会議"), WrongWithZenzai = InsteadOfYouWithZenzai() },
+        new("よう", "用", InsteadOfYou()) { HeadWithZenzai = ("かいぎ", "会議"), WrongWithZenzai = InsteadOfYouWithZenzai(), WrongAfterLettersWithZenzai = InsteadOfYouAfterLetters() },
         new("ちゅう", "中", InsteadOfChuu()),
         new("つき", "付き", InsteadOfTsuki()) { KeptAfter = Month(), OnlyAfterLetters = true, KeptAfterTyped = MonthlyAmount(), HeadWithZenzai = ("がめん", "画面") },
         new("たち", "たち", InsteadOfTachi()) { HeadWithZenzai = ("たなか", "田中"), WrongWithZenzai = InsteadOfTachiWithZenzai() },
@@ -72,18 +75,20 @@ internal sealed partial record SuffixAfterWord(string Reading, string Answer, Re
     /// <summary>この読み (reading) の今の答え (shown) を頼み直すなら、その決まり。無ければ null。registered は、すぐ前の登録語 (無ければ null)。before は、そのときのすぐ前の文字。</summary>
     public static SuffixAfterWord? Find(string reading, string shown, RegisteredWord? registered, string before, bool zenzai = false)
     {
+        var afterLetters = registered is null && before is [.., var last] && char.IsAsciiLetter(last);
         foreach (var suffix in All)
         {
-            if (!reading.StartsWith(suffix.Reading, StringComparison.Ordinal) || !suffix.IsWrong(shown, zenzai, registered is not null)) continue;
+            if (!reading.StartsWith(suffix.Reading, StringComparison.Ordinal) || !suffix.IsWrong(shown, zenzai, registered is not null, afterLetters)) continue;
             return (registered is null ? suffix.AppliesAfterTyped(TypedWordFollower.LastWord(before), shown) : suffix.KeptAfter?.IsMatch(registered.Text) != true) ? suffix : null;
         }
         return null;
     }
 
-    private bool IsWrong(string shown, bool zenzai, bool afterRegistered)
+    private bool IsWrong(string shown, bool zenzai, bool afterRegistered, bool afterLetters)
     {
         if (!zenzai) return Wrong?.IsMatch(shown) == true;
-        return HeadWithZenzai is not null && ((WrongWithZenzai ?? Wrong)?.IsMatch(shown) == true || (afterRegistered && WrongAfterNameWithZenzai?.IsMatch(shown) == true));
+        return HeadWithZenzai is not null && ((WrongWithZenzai ?? Wrong)?.IsMatch(shown) == true || (afterRegistered && WrongAfterNameWithZenzai?.IsMatch(shown) == true)
+            || (afterLetters && WrongAfterLettersWithZenzai?.IsMatch(shown) == true));
     }
 
     /// <summary>英数字の語 (word) の後ろで直すか。英字の無い数字 (3.5・12/25) の後ろでは何もしない (要件 149)。</summary>
@@ -93,6 +98,20 @@ internal sealed partial record SuffixAfterWord(string Reading, string Answer, Re
     /// <summary>頼み直した答え (text) を採用するか。産後の → さん後の のような答えは使わない。</summary>
     public bool Accepts(string text, bool zenzai = false) =>
         text.StartsWith(Answer, StringComparison.Ordinal) && (Following().IsMatch(text[Answer.Length..]) || (zenzai && Katakana().IsMatch(text[Answer.Length..])));
+
+    /// <summary>
+    /// 読み (kana) が、よう・ばん・つき・がわ・ちゅう だけか、助詞 1 つ・句読点が付いた形なら、用・版・付き・側・中 にした字 (ようで → 用で)。違えば null (要件 197)。
+    /// 的・店 などは、Space の答えが 敵・点 になることが多いので入れない。
+    /// </summary>
+    public static string? ShortForm(string kana)
+    {
+        if (ShortReading().Match(kana) is not { Success: true } match) return null;
+        var word = match.Groups[1].Value switch { "よう" => "用", "ばん" => "版", "つき" => "付き", "がわ" => "側", _ => "中" };
+        return word + kana[match.Groups[1].Length..];
+    }
+
+    [GeneratedRegex("^(よう|ばん|つき|がわ|ちゅう)[はがをにでとものへや]?[、。！？!?,.]*$", RegexOptions.CultureInvariant)]
+    private static partial Regex ShortReading();
 
     /// <summary>
     /// 登録した語の読みごと頼んだ答え (whole) が、山・川の名前か (<see cref="MayBePlaceName"/>)。登録した字のすぐ後ろが今の答えの頭の字 (筑波|山) なら、後ろの文の字が違ってもよい
@@ -163,6 +182,13 @@ internal sealed partial record SuffixAfterWord(string Reading, string Answer, Re
     /// </summary>
     [GeneratedRegex("^(葉" + End + "|要は|妖魔で|よう(?=$|[はがをへ、。ァ-ヶ]|や(?!っと|く)|だけ(?!ど|れ)|から|まで|より|なら|って|という)|洋(?=$|[はをにのともでへや、。]|だけ|から|まで|です|なら|より))", RegexOptions.CultureInvariant)]
     private static partial Regex InsteadOfYouWithZenzai();
+
+    /// <summary>
+    /// ようで使う・ようも は、用で使う・用も (Zenzai が OFF の答えと同じ)。ようです・ようでした・ようでしょう・ようでして は、用 と見分けられないので入れない。
+    /// 損: 「の」を省いた readyようで も 用で になる。
+    /// </summary>
+    [GeneratedRegex("^よう(も|で(?!す|し[たてょ]))", RegexOptions.CultureInvariant)]
+    private static partial Regex InsteadOfYouAfterLetters();
 
     /// <summary>立ちはだかる は、そのまま。</summary>
     [GeneratedRegex("^(質|立ち(?!はだか))" + End, RegexOptions.CultureInvariant)]
