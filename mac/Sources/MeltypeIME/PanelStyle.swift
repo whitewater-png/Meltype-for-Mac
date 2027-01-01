@@ -141,7 +141,6 @@ struct PanelPalette: Equatable {
         if increaseContrast {
             palette.number = palette.text
             palette.note = palette.text
-            palette.action = palette.text
             palette.selectedNumber = palette.selectedText
             palette.hover.alpha = 0.22
             palette.ringWidth = 2

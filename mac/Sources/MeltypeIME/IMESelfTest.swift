@@ -738,10 +738,12 @@ enum IMESelfTest {
             check(acceptFaces.count == 3 && acceptFaces.dropFirst().allSatisfy { $0 != nil && !near($0, from: palette.strongFace, to: palette.strongFace) }, "ほかの行の「登録」は、強いボタンの面ではない (\(name)): \(acceptFaces)")
             let guide = SuggestionHint(above: true).prepare("もしかして: ブレスレット　<Tab>で修正")
             check((guide as? NSVisualEffectView)?.maskImage?.capInsets.left == 8 && (content as? NSVisualEffectView)?.maskImage?.capInsets.left == 12, "案内と登録提案の角は maskImage で丸める")
-            let veil = PanelColor(red: palette.veil.red, green: palette.veil.green, blue: palette.veil.blue)
-            let guideFace = face(drawn(guide), guide.bounds, in: guide)
-            let nearVeil = guideFace.map { max(abs($0.red - veil.red), abs($0.green - veil.green), abs($0.blue - veil.blue)) < 0.2 } ?? false
-            check(nearVeil, "案内は氷の幕の上に出る (\(name)): \(String(describing: guideFace))")
+            // 幕の青み (青 − 赤)。すりガラスだけなら灰色で 0、幕があれば、うしろがどの灰色でもライト 0.034・ダーク 0.072
+            for (part, color) in [("案内", face(drawn(guide), guide.bounds, in: guide)), ("登録提案", face(image, content.bounds, in: content))] {
+                check(color.map { $0.blue - $0.red > 0.02 } ?? false, "\(part)は氷の幕の上に出る (\(name)): \(String(describing: color))")
+            }
+            let lines = content.subviews.flatMap(\.subviews).flatMap(\.subviews).compactMap { $0 as? NSBox }
+            check(lines.count == 3 && lines.allSatisfy { $0.titlePosition == .noTitle }, "行の区切り線に、箱の題を出さない")
         }
 
         // 一覧の大きさ: 候補 2〜60 件・設定の ON と OFF・意味の有無と長さと改行・注釈・色見本を混ぜ、選択・ホイール・後から届いた意味で変わらない
@@ -945,13 +947,18 @@ enum IMESelfTest {
             ("更新を確認する", "toggleUpdateCheck:"), ("今すぐ更新を確認する", "checkUpdateNow:"), ("補助アプリとの連携", "toggleCompanion:"), ("不具合の報告・提案…", "openReport:"),
         ]
         let groups = InputMenuItem.groups(supportsLearningPause: true), items = groups.flatMap { $0 }
-        check(groups.map(\.count) == [3, 2, 3, 2] && items.count == before.count && Set(items) == Set(InputMenuItem.allCases), "メニューは 4 つのまとまりで、前と同じ 10 項目が 1 回ずつ")
+        check(groups.map { $0.map(\.title) } == [
+            ["設定・辞書…", "選択中の文字をユーザー辞書に登録…", "絵文字と記号…"],
+            ["学習を一時停止", "補助アプリとの連携"],
+            ["更新を確認する", "今すぐ更新を確認する", "不具合の報告・提案…"],
+            ["辞書の登録提案の履歴を消去…", "学習データをすべて消去…"],
+        ], "メニューは、使うもの・切り替え・更新と報告・消去の 4 つのまとまり")
+        check(items.count == before.count && Set(items) == Set(InputMenuItem.allCases), "前と同じ 10 項目が 1 回ずつ")
         for (title, action) in before {
             let item = items.first { $0.title == title }
             check(item.map { NSStringFromSelector(MeltypeInputController.menuAction($0)) } == action, "「\(title)」の働きは前と同じ")
         }
         check(items.allSatisfy { MeltypeInputController.instancesRespond(to: MeltypeInputController.menuAction($0)) }, "どの項目も、選ぶと働く")
-        check(groups.last == [.clearSuggestions, .clearLearning], "消去の 2 つは、いちばん下のまとまり")
         check(InputMenuItem.groups(supportsLearningPause: false).flatMap { $0 } == items.filter { $0 != .pauseLearning }, "学習の一時停止が使えないときは、その項目だけが消える")
         let all: [S.Zenzai] = [.off, .preparing, .ready, .slow, .loadFailed, .needsModel, .previousModel]
         let titles = all.flatMap { S.lines(zenzai: $0, learningPaused: false) }.map(\.title)

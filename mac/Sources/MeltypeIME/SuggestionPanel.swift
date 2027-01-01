@@ -645,6 +645,7 @@ private final class SuggestionRowView: SuggestionFlippedView {
         addSubview(rejectButton)
 
         divider.boxType = .custom
+        divider.titlePosition = .noTitle
         divider.borderWidth = 0
         divider.fillColor = PanelPalette.labelColor(\.edge)
         addSubview(divider)
