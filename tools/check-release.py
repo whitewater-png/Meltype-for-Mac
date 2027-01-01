@@ -581,6 +581,7 @@ def check_app(app, label, signed):
 
 MODEL_DIR = os.path.join("Contents", "Resources", "zenzai")
 MODEL_SOURCE = "mac/Sources/MeltypeIME/ZenzaiModel.swift"
+LIGHT_MODEL_SOURCE = "mac/Sources/MeltypeIME/ZenzaiLightModel.swift"
 UPDATE_ZIP_LIMIT = 100 * 1024 * 1024  # 更新を受ける側の上限 (Updater.swift の maxZipBytes・UpdateCheck.cs の MaxAssetSize)
 
 
@@ -614,6 +615,25 @@ def check_model(app, bundled, model):
     check(name in notice and digest in notice and "creativecommons.org/licenses/by-sa/4.0" in notice, "モデルの著作者・ライセンスの表示が、今のモデルのもの", "そのとおり", "違うモデルの表示になっている")
 
 
+def check_light_model(app, ref):
+    """同梱の軽いモデル (要件 201) と表示が、どの配布物にも入っていること。入っていない版では見ない。"""
+    src = git_show(ref, LIGHT_MODEL_SOURCE)
+    if src is None:
+        return
+    found = [re.search(p, text(src)) for p in (r'static let fileName = "([^"/]+)"', r"static let size: Int64 = ([0-9_]+)", r'static let sha256 = "([0-9a-f]{64})"')]
+    if not all(found):
+        fail("軽いモデルの値を %s から読める" % LIGHT_MODEL_SOURCE, "読めない (書き方が変わったなら、check_light_model を直す)")
+        return
+    name, size, digest = found[0].group(1), int(found[1].group(1).replace("_", "")), found[2].group(1)
+    folder = os.path.join(app, "Contents", "Resources", "zenzai-light")
+    path, notice = os.path.join(folder, name), os.path.join(folder, "NOTICE.txt")
+    if not check(os.path.isfile(path) and os.path.isfile(notice), "軽いモデルと表示が入っている (要件 201)", name, "無い (IME は黙ってモデルなしの変換になる)"):
+        return
+    check(os.path.getsize(path) == size and sha256(path) == digest, "軽いモデルのサイズと SHA-256 が、アプリに固定した値と同じ", "一致", "違う (入れても IME が使わない)")
+    with open(notice, encoding="utf-8") as f:
+        check(digest in f.read(), "軽いモデルの著作者・ライセンスの表示が、今のモデルのもの", "そのとおり", "違うモデルの表示になっている")
+
+
 def unsigned_sha256(path):
     """署名を外した Mach-O の SHA-256。モデル入りの Meltype.app は外側を署名し直すので、同じビルドでも実行ファイルの中の署名だけが違う。"""
     copy = os.path.join(tempfile.mkdtemp(prefix="unsigned-", dir=TMP.get()), "exe")
@@ -623,7 +643,7 @@ def unsigned_sha256(path):
 
 
 # --- zip ----------------------------------------------------------------------------------------------------------
-def check_zip(path, digest, signed, model=None):
+def check_zip(path, digest, signed, model=None, ref=None):
     name = os.path.basename(path)
     R.section("zip: " + name)
     R.masks.append(os.path.abspath(path))
@@ -683,6 +703,8 @@ def check_zip(path, digest, signed, model=None):
         check_model(os.path.join(top, "Meltype.app"), with_model, model)
         if not with_model:
             check(os.path.getsize(path) <= UPDATE_ZIP_LIMIT, "更新用の zip が 100 MiB 以下 (要件 195)", "%.1f MB" % (os.path.getsize(path) / 1e6), "%.1f MB" % (os.path.getsize(path) / 1e6))
+    if ref is not None:
+        check_light_model(os.path.join(top, "Meltype.app"), ref)
     return check_app(os.path.join(top, "Meltype.app"), "zip の中 (%s)" % name, signed)
 
 
@@ -872,6 +894,7 @@ def check_pkg(path, digest, signed, ref, app_min):
     model = pinned_model(ref)
     if model is not None:
         check_model(os.path.join(comp, "Payload", "Meltype.app"), True, model)
+    check_light_model(os.path.join(comp, "Payload", "Meltype.app"), ref)
     out_info["app_result"] = check_app(os.path.join(comp, "Payload", "Meltype.app"), "pkg のペイロード (%s)" % name, signed)
     return out_info
 
@@ -1084,7 +1107,7 @@ def main():
     for z in zips:
         # モデル入りの zip の digest は、更新用の zip とは別に受け取る
         with_model = os.path.basename(z).startswith("Meltype-mac-with-model-")
-        res = check_zip(z, args.model_zip_digest if with_model else zip_digest, args.signed, model)
+        res = check_zip(z, args.model_zip_digest if with_model else zip_digest, args.signed, model, args.ref)
         results.append(("zip", res))
         if res:
             sources["%s の中の Info.plist" % os.path.basename(z)] = res["version"]

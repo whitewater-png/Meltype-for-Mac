@@ -18,8 +18,9 @@ final class ZenzaiLightModel {
     static let slowSeconds = 0.1
 
     static let shared = ZenzaiLightModel(url: bundledURL, isBlocked: {
-        // Zenzai が遅くて休んでいるあいだは、使わない: モデルを載せ替えると、戻すときにまた読み込みで待たせる
-        NativeCore.shared.zenzaiEnabled && ZenzaiModel.shared.suspension == .slow
+        // Zenzai が遅くて休んでいるあいだは、使わない: モデルを載せ替えると、戻すときにまた読み込みで待たせる。
+        // Zenzai の速さを確かめているあいだ (要件 195) も使わない: 載せ替えの時間が混ざると、速い Mac でも遅いと決まる
+        ZenzaiModel.shared.isTrying || NativeCore.shared.zenzaiEnabled && ZenzaiModel.shared.suspension == .slow
     })
 
     static var bundledURL: URL? {
@@ -32,14 +33,16 @@ final class ZenzaiLightModel {
     private let isBlocked: () -> Bool
     /// 使う・使わないが変わったとき (本体に知らせる)。
     var onActiveChange: ((Bool) -> Void)?
-    var overload = ZenzaiOverloadGuard(limit: slowSeconds)
+    var overload: ZenzaiOverloadGuard
     /// 今の変換に使うか。refresh だけが変える (本体に知らせた値と、変換エンジンが使う値をそろえるため)。
     private(set) var isActive = false
     private var isReady = false
     private var isStopped = false
     private var restUntil: DispatchTime?
 
-    init(url: URL?, isBlocked: @escaping () -> Bool = { false }) {
+    /// slowSeconds: 計測では、休ませない値 (.infinity) を渡す。
+    init(url: URL?, slowSeconds: TimeInterval = ZenzaiLightModel.slowSeconds, isBlocked: @escaping () -> Bool = { false }) {
+        overload = ZenzaiOverloadGuard(limit: slowSeconds)
         self.url = url
         self.isBlocked = isBlocked
     }

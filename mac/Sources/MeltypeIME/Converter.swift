@@ -236,8 +236,10 @@ final class MeltypeConverter {
             return inSession(for: reading) { converter.requestCandidates(composing, options: request) }
         }
         request.zenzaiMode = zenzaiMode(weight: weight, context: context, rightContext: rightContext)
-        if zenzaiActive { onZenzaiInferring?(true) }
-        defer { if zenzaiActive { onZenzaiInferring?(false) } }
+        // 終わりの知らせは、この要求のあとで Zenzai が休みに入っても必ず送る
+        let inferring = zenzaiActive
+        if inferring { onZenzaiInferring?(true) }
+        defer { if inferring { onZenzaiInferring?(false) } }
         let start = Date()
         let result = inSession(for: reading) { converter.requestCandidates(composing, options: request) }
         noteZenzaiRequest(from: start, weight: weight)

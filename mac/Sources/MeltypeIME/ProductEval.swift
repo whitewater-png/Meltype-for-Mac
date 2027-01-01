@@ -119,8 +119,8 @@ enum ProductEval {
             return false
         }
         defer { try? FileManager.default.removeItem(at: zenzai.modelsDirectory.deletingLastPathComponent()) }
-        // --light <GGUF>: 軽いモデル (要件 201) を使う。検査は製品と同じ
-        let light = value(arguments, "--light").map { ZenzaiLightModel(url: URL(fileURLWithPath: $0)) }
+        // --light <GGUF>: 軽いモデル (要件 201) を使う。検査は製品と同じ。遅くても休ませず (途中からモデルなしの数字が混ざらないように)、遅いキーの数を最後に出す
+        let light = value(arguments, "--light").map { ZenzaiLightModel(url: URL(fileURLWithPath: $0), slowSeconds: .infinity) }
         MeltypeConverter.measurementShared = MeltypeConverter(
             dictionaryURL: MeltypeConverter.resource("Dictionary"), emojiDictionaryURL: MeltypeConverter.emojiDictionary(),
             memoryDirectory: memoryDirectory, incremental: true, zenzai: zenzai, zenzaiEnabled: { ProductEval.zenzaiSetting }, light: light)
@@ -269,6 +269,11 @@ enum ProductEval {
             let wordsShown = !row.words.isEmpty && row.words.allSatisfy { top.contains($0.word) }
             print("\(row.id)\t\(hit ? 1 : 0)\t\(top.replacingOccurrences(of: "\t", with: " "))\t\(String(format: "%.1f", ms))\t\(wordsShown ? 1 : 0)")
         }
+        let keys = keyMilliseconds.sorted()
+        if !keys.isEmpty {
+            print(String(format: "# summary 1 キーの時間 (ms) 中央 %.1f、95%% %.1f、最大 %.1f、0.1 秒を超えたキー %d / %d。軽いモデル %@", keys[keys.count / 2], keys[keys.count * 95 / 100],
+                         keys[keys.count - 1], keys.filter { $0 > ZenzaiLightModel.slowSeconds * 1000 }.count, keys.count, light.map { $0.isActive ? "使った" : "途中で止まった" } ?? "なし"))
+        }
         // 要件 061: 組版を捨てた回数と、終わりに Zenzai が使える状態か (止めたら戻らないので、true なら全部の行で使えた)
         print("# summary 組版を捨てた回数 \(MeltypeConverter.shared.measurementEndCompositionCount)、終わりに Zenzai が使える状態 \(zenzai.isUsable)")
         return true
@@ -279,8 +284,13 @@ enum ProductEval {
     private static let vkReturn: Int32 = 0x0D, vkEscape: Int32 = 0x1B, vkSpace: Int32 = 0x20, vkRight: Int32 = 0x27, vkF6: Int32 = 0x75
     private static let shiftModifier: Int32 = 1
 
+    /// 1 キーごとの時間 (ミリ秒)。
+    private static var keyMilliseconds: [Double] = []
+
     private static func press(_ core: NativeCore, _ session: UnsafeMutableRawPointer, vk: Int32, character: Int32 = 0, modifiers: Int32 = 0, before: String? = nil) -> SessionResult? {
-        core.handleKey(session, vk: vk, character: character, modifiers: modifiers, before: before, after: nil)
+        let start = Date()
+        defer { keyMilliseconds.append(Date().timeIntervalSince(start) * 1000) }
+        return core.handleKey(session, vk: vk, character: character, modifiers: modifiers, before: before, after: nil)
     }
 
     /// ローマ字の 1 文字を、製品のキーの値 (vk と文字) にする。
