@@ -140,11 +140,11 @@ public struct PanelPalette: Equatable {
     public func ground(behind gray: Double) -> PanelColor { veil.over(PanelColor(red: gray, green: gray, blue: gray)) }
 
     /// 登録提案のボタンの面と字 (要件 190 第 3 段)。面は幕の上に重ねる。強いボタンの色は、アクセントカラーでは変わらない。
-    /// 強くないボタンの面は、押せる字との差が 4.5 を割らない薄さにする。押している間は、マウスを乗せた行と同じ面と字。
+    /// 強くないボタンの面は、押せる字との差が 4.5 を割らない薄さにする。押している間は、面を見て分かるまで濃くし、字を読みやすい色にする。
     public func button(_ kind: PanelButtonKind, pressed: Bool) -> (face: PanelColor, text: PanelColor) {
         if kind == .strong { return (pressed ? strongFace.mixed(with: PanelColor(0x000000), 0.15) : strongFace, strongText) }
-        if pressed { return (hover, text) }
-        return (PanelColor(red: text.red, green: text.green, blue: text.blue, alpha: 0.05), kind == .action ? action : text)
+        let face = PanelColor(red: text.red, green: text.green, blue: text.blue, alpha: pressed ? max(0.16, hover.alpha) : 0.05)
+        return (face, kind == .action && !pressed ? action : text)
     }
 
     /// 選択の面とふちだけを、利用者が選んだ色から作る。面は字が読めるまで幕の色に寄せ、ふちは地から見分けられるまで字の色に寄せる。

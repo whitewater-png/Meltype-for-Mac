@@ -435,6 +435,7 @@ enum IMESelfTest {
                     let button = p.button(kind, pressed: pressed)
                     need("ボタンの字 (\(kind)・押している \(pressed))", button.text, button.face.over(ground), PanelPalette.minimumTextContrast, gray)
                 }
+                need("押している間の面 (\(kind))", p.button(kind, pressed: true).face.over(ground), p.button(kind, pressed: false).face.over(ground), 1.2, gray)
             }
         }
         for face in [p.selectionTop, p.selectionBottom] {
@@ -499,6 +500,8 @@ enum IMESelfTest {
                     check(unreadable(plain).isEmpty, "氷の色が読める (\(name)): \(unreadable(plain))")
                     check((plain.veil.alpha == 1) == (increaseContrast || reduceTransparency), "幕が不透明になるのは、コントラストを上げるか透明度を下げるとき (\(name))")
                     check(plain.ringWidth == (increaseContrast ? 2 : 1), "選択のふちの太さ (\(name))")
+                    check(plain.action == PanelPalette.ice(dark: dark, increaseContrast: false, reduceTransparency: false, accent: nil).action && plain.action != plain.text,
+                          "押せる字の色は、コントラストを上げても、ほかの字と見分けられる (\(name))")
                     for (colorName, color) in systemColors {
                         guard let accent = appearance.flatMap({ PanelColor(color, appearance: $0) }) else {
                             check(false, "\(colorName) を読めない (\(name))")

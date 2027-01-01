@@ -287,7 +287,7 @@ final class SuggestionPanel {
         let title = NSTextField(labelWithString: "辞書の登録提案")
         title.font = .systemFont(ofSize: 13, weight: .semibold)
         title.textColor = PanelPalette.labelColor(\.text)
-        title.frame = NSRect(x: Self.padding, y: y + 6, width: Self.panelWidth - Self.padding * 2 - 64, height: 20)
+        title.frame = NSRect(x: Self.padding, y: y + 8, width: Self.panelWidth - Self.padding * 2 - 64, height: 20)
         container.addSubview(title)
 
         let closeButton = SuggestionButton("閉じる", target: self, action: #selector(closeClicked(_:)))
@@ -649,6 +649,8 @@ private final class SuggestionRowView: SuggestionFlippedView {
         divider.titlePosition = .noTitle
         divider.borderWidth = 0
         divider.fillColor = PanelPalette.labelColor(\.edge)
+        // ただの線なので、VoiceOver を行の間で止めない
+        divider.setAccessibilityElement(false)
         addSubview(divider)
     }
 
