@@ -25,7 +25,7 @@ import Carbon.HIToolbox
 ///  13. 縦の候補一覧の見えている先頭 (CandidateListTop): 範囲の中の移動・下へ出る・上へ出る・1 つずつ動かしたときと同じ (要件 119)
 ///  14. 格子の置き場所 (GridPlacement): 縦の一覧と同じ側の、入力の行のすぐ隣・行を覆わない・画面からはみ出さない・行の位置が分からないとき (要件 131)
 ///  15. Zenzai の遅さの休み (ZenzaiOverloadGuard): 休むまでの回数・休む長さの段と上限・落ち着いたら最初に戻る (要件 164)
-///  16. 入力メニューの状態の行 (InputMenuStatus)・登録できたときの知らせ (QuickAddWord) (要件 164)
+///  16. 入力メニューの状態の行 (InputMenuStatus)・登録できたときの知らせ (QuickAddWord) (要件 164)・いつも出す項目のまとまり (InputMenuItem。要件 190)
 ///  17. 自前の候補一覧 (OwnCandidateList・OwnCandidatePanel): 切り替え・どの窓を出すか・見える 1 行目と番号・置き直し・置き場所・キーを取らない (要件 173)・行の中の意味と下の帯の大きさ (要件 190)
 ///  18. Zenzai の速さの確認 (ZenzaiTrial): 遅い文をいくつまで許すか・最初の読み込みを数えない (要件 195)
 ///  19. 氷の見た目 (PanelLook・PanelPalette・OwnCandidateList.positionMark): 今までの値が変わらない・字とふちの読みやすさ・アクセントカラー・角の丸み・続きの印・同じ窓の使い回し・意味の帯・登録提案と案内 (要件 190。
@@ -938,6 +938,21 @@ enum IMESelfTest {
             let lines = S.lines(zenzai: state, learningPaused: false, megabytes: 74)
             check(lines.map(\.action) == [.fetchModel] && lines[0].title.contains("約 74 MB"), "選ぶと取得する行に、大きさを出す")
         }
+        // いつも出す項目 (要件 190 第 3 段): 前の並びと同じ 10 項目が、同じ働きで 1 回ずつ。消去はいちばん下
+        let before: [(title: String, action: String)] = [
+            ("設定・辞書…", "openDictionaryManager:"), ("選択中の文字をユーザー辞書に登録…", "registerWord:"), ("絵文字と記号…", "openCharacterPalette:"),
+            ("学習を一時停止", "toggleLearningPause:"), ("辞書の登録提案の履歴を消去…", "clearSuggestions:"), ("学習データをすべて消去…", "clearLearningData:"),
+            ("更新を確認する", "toggleUpdateCheck:"), ("今すぐ更新を確認する", "checkUpdateNow:"), ("補助アプリとの連携", "toggleCompanion:"), ("不具合の報告・提案…", "openReport:"),
+        ]
+        let groups = InputMenuItem.groups(supportsLearningPause: true), items = groups.flatMap { $0 }
+        check(groups.map(\.count) == [3, 2, 3, 2] && items.count == before.count && Set(items) == Set(InputMenuItem.allCases), "メニューは 4 つのまとまりで、前と同じ 10 項目が 1 回ずつ")
+        for (title, action) in before {
+            let item = items.first { $0.title == title }
+            check(item.map { NSStringFromSelector(MeltypeInputController.menuAction($0)) } == action, "「\(title)」の働きは前と同じ")
+        }
+        check(items.allSatisfy { MeltypeInputController.instancesRespond(to: MeltypeInputController.menuAction($0)) }, "どの項目も、選ぶと働く")
+        check(groups.last == [.clearSuggestions, .clearLearning], "消去の 2 つは、いちばん下のまとまり")
+        check(InputMenuItem.groups(supportsLearningPause: false).flatMap { $0 } == items.filter { $0 != .pauseLearning }, "学習の一時停止が使えないときは、その項目だけが消える")
         let all: [S.Zenzai] = [.off, .preparing, .ready, .slow, .loadFailed, .needsModel, .previousModel]
         let titles = all.flatMap { S.lines(zenzai: $0, learningPaused: false) }.map(\.title)
         check(Set(titles).count == all.count - 1 && titles.allSatisfy { !$0.isEmpty }, "状態ごとに違う文を出す")

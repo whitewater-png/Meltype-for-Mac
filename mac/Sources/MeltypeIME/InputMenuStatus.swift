@@ -3,6 +3,37 @@
 
 import Foundation
 
+/// 入力メニューにいつも出す項目 (要件 190 第 3 段)。まとまりと並びを決めるだけで、働きは InputController が持つ。
+enum InputMenuItem: CaseIterable {
+    case openDictionary, registerWord, characterPalette
+    case pauseLearning, companion
+    case updateCheck, checkUpdateNow, report
+    case clearSuggestions, clearLearning
+
+    var title: String {
+        switch self {
+        case .openDictionary: return "設定・辞書…"
+        case .registerWord: return "選択中の文字をユーザー辞書に登録…"
+        case .characterPalette: return "絵文字と記号…"
+        case .pauseLearning: return "学習を一時停止"
+        case .companion: return "補助アプリとの連携"
+        case .updateCheck: return "更新を確認する"
+        case .checkUpdateNow: return "今すぐ更新を確認する"
+        case .report: return "不具合の報告・提案…"
+        case .clearSuggestions: return "辞書の登録提案の履歴を消去…"
+        case .clearLearning: return "学習データをすべて消去…"
+        }
+    }
+
+    /// 使うもの・切り替え・更新と報告・消去。まとまりの間に区切り線を入れる。取り消せない消去は、いちばん下。
+    static func groups(supportsLearningPause: Bool) -> [[InputMenuItem]] {
+        [[.openDictionary, .registerWord, .characterPalette],
+         supportsLearningPause ? [.pauseLearning, .companion] : [.companion],
+         [.updateCheck, .checkUpdateNow, .report],
+         [.clearSuggestions, .clearLearning]]
+    }
+}
+
 /// 入力メニューの先頭に出す、今の状態の行 (要件 164)。文を決めるだけで、画面にも設定にも触れない (`--self-test` で確かめる)。
 enum InputMenuStatus {
     /// 行を選んだときにすること。none は押せない行 (知らせるだけ)。

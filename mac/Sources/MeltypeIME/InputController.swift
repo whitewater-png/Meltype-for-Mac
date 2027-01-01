@@ -471,22 +471,39 @@ final class MeltypeInputController: IMKInputController {
         }
         // 設定 (変換後も続けて入力・Shift+Enter など)・専門用語集の分野の ON/OFF・データフォルダは「設定・辞書」の画面にまとめた (メニューの項目を減らす)。
         // 画面は別のアプリ「Meltype 辞書」で開く。ユーザー辞書・専門用語集の一覧・登録・編集・削除もそこで行う
-        menu.addItem(withTitle: "設定・辞書…", action: #selector(openDictionaryManager(_:)), keyEquivalent: "")
-        menu.addItem(withTitle: "選択中の文字をユーザー辞書に登録…", action: #selector(registerWord(_:)), keyEquivalent: "")
-        menu.addItem(withTitle: "絵文字と記号…", action: #selector(openCharacterPalette(_:)), keyEquivalent: "")
-        if NativeCore.shared.supportsLearningPause {
-            let pauseToggle = menu.addItem(withTitle: "学習を一時停止", action: #selector(toggleLearningPause(_:)), keyEquivalent: "")
-            pauseToggle.state = NativeCore.shared.learningPaused ? .on : .off
+        for (index, group) in InputMenuItem.groups(supportsLearningPause: NativeCore.shared.supportsLearningPause).enumerated() {
+            if index > 0 { menu.addItem(.separator()) }
+            for item in group {
+                menu.addItem(withTitle: item.title, action: Self.menuAction(item), keyEquivalent: "").state = Self.isMenuItemOn(item) ? .on : .off
+            }
         }
-        menu.addItem(withTitle: "辞書の登録提案の履歴を消去…", action: #selector(clearSuggestions(_:)), keyEquivalent: "")
-        menu.addItem(withTitle: "学習データをすべて消去…", action: #selector(clearLearningData(_:)), keyEquivalent: "")
-        let updateToggle = menu.addItem(withTitle: "更新を確認する", action: #selector(toggleUpdateCheck(_:)), keyEquivalent: "")
-        updateToggle.state = UpdateManager.shared.isEnabled ? .on : .off
-        menu.addItem(withTitle: "今すぐ更新を確認する", action: #selector(checkUpdateNow(_:)), keyEquivalent: "")
-        let companionToggle = menu.addItem(withTitle: "補助アプリとの連携", action: #selector(toggleCompanion(_:)), keyEquivalent: "")
-        companionToggle.state = CompanionBridge.shared.isEnabled ? .on : .off
-        menu.addItem(withTitle: "不具合の報告・提案…", action: #selector(openReport(_:)), keyEquivalent: "")
         return menu
+    }
+
+    /// 入力メニューの項目を選んだときにすること。
+    static func menuAction(_ item: InputMenuItem) -> Selector {
+        switch item {
+        case .openDictionary: return #selector(openDictionaryManager(_:))
+        case .registerWord: return #selector(registerWord(_:))
+        case .characterPalette: return #selector(openCharacterPalette(_:))
+        case .pauseLearning: return #selector(toggleLearningPause(_:))
+        case .companion: return #selector(toggleCompanion(_:))
+        case .updateCheck: return #selector(toggleUpdateCheck(_:))
+        case .checkUpdateNow: return #selector(checkUpdateNow(_:))
+        case .report: return #selector(openReport(_:))
+        case .clearSuggestions: return #selector(clearSuggestions(_:))
+        case .clearLearning: return #selector(clearLearningData(_:))
+        }
+    }
+
+    /// 入力メニューの項目に、ON の印を付けるか。
+    private static func isMenuItemOn(_ item: InputMenuItem) -> Bool {
+        switch item {
+        case .pauseLearning: return NativeCore.shared.learningPaused
+        case .companion: return CompanionBridge.shared.isEnabled
+        case .updateCheck: return UpdateManager.shared.isEnabled
+        default: return false
+        }
     }
 
     /// 「設定・辞書…」: 辞書の管理画面 (別のふつうのアプリ) を開いて前に出す。変更は画面がすぐ保存し、この IME はファイルの版を見て読み直す。
