@@ -16,6 +16,7 @@ struct SuggestionItem: Equatable {
 /// 1 件処理するたびに上端の位置を固定したまま、処理した行だけを短く畳んで消し (要件 114)、0 件になったら自動で閉じる。
 /// 残りの行は作り直さない。「視差効果を減らす」が ON なら畳む動きを付けずにすぐ消す。
 /// 提案が 4 件以上たまっていれば、次の提案を下から入れる。処理した直後の 0.3 秒は次の処理を受けない (要件 132)。
+/// 見た目は「氷」(要件 190)。強いボタンは、いちばん上の行の「登録」だけ。
 final class SuggestionPanel {
     static let shared = SuggestionPanel()
 
@@ -24,7 +25,7 @@ final class SuggestionPanel {
     static let rowHeight: CGFloat = 50
     static let errorHeight: CGFloat = 24
     static let padding: CGFloat = 12
-    static let cornerRadius: CGFloat = 10
+    static let cornerRadius = PanelLook.ice.windowRadius
     static let maxDisplayWordLength = 20
     /// 処理した行を畳む長さ (要件 114)。目で追えて、続けて押すのを待たせない短さ。
     static let collapseBaseDuration: TimeInterval = 0.2
@@ -34,7 +35,7 @@ final class SuggestionPanel {
     static let clickGuardInterval: TimeInterval = 0.3
 
     private var panel: NonActivatingPanel?
-    private let maskImage = SuggestionPanel.roundedMask()
+    private let maskImage = GridCandidatePanel.roundedMask(radius: SuggestionPanel.cornerRadius)
     private var items: [SuggestionItem] = []
     private var errorMessage: String?
     private var anchor: NSPoint = .zero
@@ -55,7 +56,7 @@ final class SuggestionPanel {
     /// 畳む動きの世代。閉じた・作り直したら進め、古い動きの後始末を取り消す。
     private var layoutGeneration = 0
 
-    private init() {}
+    init() {}
 
     /// パネルを表示する (すでに表示中なら内容を差し替える)。提案が空なら閉じる。
     func show(
@@ -244,17 +245,37 @@ final class SuggestionPanel {
         return frame
     }
 
-    /// 中身を全部作る (初めて出すとき・処理の後の並びが「行を抜いて末尾に足しただけ」でないとき)。
+    /// 中身を全部作って出す (初めて出すとき・処理の後の並びが「行を抜いて末尾に足しただけ」でないとき)。
     private func rebuildContent() {
         layoutGeneration &+= 1
         let frame = nextFrame()
-        let size = frame.size
+        let content = makeContent(size: frame.size)
+        let panel = self.panel ?? makePanel(frame: frame)
+        panel.contentView = content
+        panel.setFrame(frame, display: true)
+        panel.invalidateShadow()
+        panel.orderFrontRegardless()
+        self.panel = panel
+    }
 
+    /// 窓を出さずに、中身だけを作る (`Meltype --self-test` 用)。
+    func prepare(items: [SuggestionItem], error: String? = nil) -> NSView {
+        self.items = items
+        errorMessage = error
+        return makeContent(size: NSSize(width: Self.panelWidth, height: Self.panelHeight(itemCount: items.count, hasError: error != nil)))
+    }
+
+    /// 今の items と errorMessage の中身。
+    private func makeContent(size: NSSize) -> NSView {
         let effect = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
         effect.material = .popover
         effect.blendingMode = .behindWindow
         effect.state = .active
         effect.maskImage = maskImage
+        let backdrop = GridBackdropView(frame: effect.bounds)
+        backdrop.autoresizingMask = [.width, .height]
+        backdrop.apply(.ice, radius: Self.cornerRadius)
+        effect.addSubview(backdrop)
 
         // パネルの高さが変わっても、上端からの位置を保つ (反転した座標なので、行は上から並んだまま)。
         let container = SuggestionFlippedView(frame: NSRect(origin: .zero, size: size))
@@ -264,14 +285,11 @@ final class SuggestionPanel {
         let y = Self.padding
         let title = NSTextField(labelWithString: "辞書の登録提案")
         title.font = .systemFont(ofSize: 13, weight: .semibold)
-        title.textColor = .labelColor
+        title.textColor = PanelPalette.labelColor(\.text)
         title.frame = NSRect(x: Self.padding, y: y + 6, width: Self.panelWidth - Self.padding * 2 - 64, height: 20)
         container.addSubview(title)
 
-        let closeButton = ClickThroughButton(title: "閉じる", target: self, action: #selector(closeClicked(_:)))
-        closeButton.bezelStyle = .rounded
-        closeButton.controlSize = .small
-        closeButton.font = .systemFont(ofSize: 11)
+        let closeButton = SuggestionButton("閉じる", target: self, action: #selector(closeClicked(_:)))
         closeButton.frame = NSRect(x: Self.panelWidth - Self.padding - 58, y: y + 4, width: 58, height: 24)
         container.addSubview(closeButton)
 
@@ -290,15 +308,8 @@ final class SuggestionPanel {
         self.rows = rows
         self.errorLabel = nil
         updateErrorLabel(placeAtTarget: true)
-        updateDividers()
-        updateKeyViewLoop()
-
-        let panel = self.panel ?? makePanel(frame: frame)
-        panel.contentView = effect
-        panel.setFrame(frame, display: true)
-        panel.invalidateShadow()
-        panel.orderFrontRegardless()
-        self.panel = panel
+        updateRowOrder()
+        return effect
     }
 
     private func makeRow(_ item: SuggestionItem) -> SuggestionRowView {
@@ -328,7 +339,7 @@ final class SuggestionPanel {
         let label = errorLabel ?? {
             let label = NSTextField(labelWithString: "")
             label.font = .systemFont(ofSize: 11)
-            label.textColor = .systemRed
+            label.textColor = PanelPalette.labelColor(\.error)
             label.lineBreakMode = .byTruncatingTail
             container.addSubview(label)
             return label
@@ -339,15 +350,13 @@ final class SuggestionPanel {
         errorLabel = label
     }
 
-    /// 最後の行だけ区切り線を隠す。
-    private func updateDividers() {
+    /// 今の行の並びに合わせる: 最後の行だけ区切り線を隠し、いちばん上の行の「登録」だけを強いボタンにし、
+    /// キーボードで移る順番 (閉じる → 各行の「登録」→「登録しない」→ 閉じる) をつなぎ直す。
+    private func updateRowOrder() {
         for (index, row) in rows.enumerated() {
             row.divider.isHidden = index == rows.count - 1
+            row.acceptButton.kind = index == 0 ? .strong : .action
         }
-    }
-
-    /// キーボードで移る順番 (閉じる → 各行の「登録」→「登録しない」→ 閉じる) を、今の行に合わせてつなぎ直す。
-    private func updateKeyViewLoop() {
         guard let closeButton else { return }
         var previous: NSView = closeButton
         for row in rows {
@@ -373,7 +382,7 @@ final class SuggestionPanel {
             announce(message, element: NSApp as Any)
             return
         }
-        guard let panel, let container, panel.isVisible, rows.count == old.count,
+        guard let panel, panel.isVisible, rows.count == old.count,
               let (removed, appended) = Self.rowChange(old: old, new: remaining) else {
             rebuildContent()
             lastAppliedAt = ProcessInfo.processInfo.systemUptime
@@ -385,7 +394,7 @@ final class SuggestionPanel {
         layoutGeneration &+= 1
         let generation = layoutGeneration
         let removedSet = Set(removed)
-        let removedRows = removed.map { rows[$0] }
+        let removedRows = removed.map { rows[$0] }   // 画面からは、畳み終わってから消す
         var keptBefore = 0
         var collapseTops: [CGFloat] = []   // 抜く行が縮んでいく先 (次に残る行の上端)
         for index in old.indices {
@@ -395,19 +404,7 @@ final class SuggestionPanel {
                 keptBefore += 1
             }
         }
-        rows = rows.enumerated().filter { !removedSet.contains($0.offset) }.map { $0.element }
-        for row in removedRows { row.setButtonsEnabled(false) }   // 畳んでいる間に押せない・VoiceOver で選べないように
-        // 末尾に入った次の提案 (要件 132)。パネルの下端の外に置いてから、残りの行といっしょに上げる。
-        // 半透明にはしない (行を半透明にすると、語と読みの文字が見えなくなる)。
-        for (offset, item) in remaining.suffix(appended).enumerated() {
-            let row = makeRow(item)
-            row.frame = NSRect(x: 0, y: Self.appendedRowStartTop(offset: offset, oldCount: old.count, hadError: hadError),
-                               width: Self.panelWidth, height: Self.rowHeight + 1)
-            container.addSubview(row)
-            rows.append(row)
-        }
-        updateDividers()
-        updateKeyViewLoop()
+        changeRows(removed: removed, added: Array(remaining.suffix(appended)), hadError: hadError)
         // エラーの文: 無くなったならすぐ消す。出ている文はパネルの下端といっしょに動かし、新しい文は行き先に置く。
         updateErrorLabel(placeAtTarget: false)
 
@@ -457,6 +454,32 @@ final class SuggestionPanel {
         }
     }
 
+    /// 抜く行を並びから外し、足す行をパネルの下端の外に作る (動かす前の形)。抜いた行は、まだ画面に残っている。
+    func changeRows(removed: [Int], added: [SuggestionItem], hadError: Bool) {
+        guard let container else { return }
+        let oldCount = rows.count
+        for index in removed { rows[index].retire() }
+        rows = rows.enumerated().filter { !removed.contains($0.offset) }.map { $0.element }
+        // 末尾に入った次の提案 (要件 132)。パネルの下端の外に置いてから、残りの行といっしょに上げる。
+        // 半透明にはしない (行を半透明にすると、語と読みの文字が見えなくなる)。
+        for (offset, item) in added.enumerated() {
+            let row = makeRow(item)
+            row.frame = NSRect(x: 0, y: Self.appendedRowStartTop(offset: offset, oldCount: oldCount, hadError: hadError),
+                               width: Self.panelWidth, height: Self.rowHeight + 1)
+            container.addSubview(row)
+            rows.append(row)
+        }
+        updateRowOrder()
+    }
+
+    /// 今の並びの、行ごとの「登録」と「登録しない」(`Meltype --self-test` 用)。
+    var rowButtons: [[SuggestionButton]] { rows.map { [$0.acceptButton, $0.rejectButton] } }
+
+    /// いま画面にある強いボタン (畳んでいる途中の行も見る。`Meltype --self-test` 用)。
+    var strongButtons: [SuggestionButton] {
+        (container?.subviews ?? []).compactMap { ($0 as? SuggestionRowView)?.acceptButton }.filter { $0.kind == .strong }
+    }
+
     /// 次に選ぶ行へフォーカスを移し、VoiceOver に消えたことと残りの件数を知らせる。
     private func moveFocus(clickedIndex: Int, removed: [Int], focusReject: Bool, message: String) {
         guard let panel,
@@ -500,19 +523,6 @@ final class SuggestionPanel {
         panel.level = .popUpMenu
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         return panel
-    }
-
-    /// 角丸の画像 (NSVisualEffectView.maskImage 用。角だけ固定して中は引き伸ばす)。
-    private static func roundedMask() -> NSImage {
-        let edge = cornerRadius * 2 + 1
-        let image = NSImage(size: NSSize(width: edge, height: edge), flipped: false) { rect in
-            NSColor.black.setFill()
-            NSBezierPath(roundedRect: rect, xRadius: cornerRadius, yRadius: cornerRadius).fill()
-            return true
-        }
-        image.capInsets = NSEdgeInsets(top: cornerRadius, left: cornerRadius, bottom: cornerRadius, right: cornerRadius)
-        image.resizingMode = .stretch
-        return image
     }
 
     // ---- アクション ----
@@ -583,8 +593,8 @@ final class SuggestionPanel {
 /// 提案の 1 行 (語・読み・「登録」「登録しない」・下端の区切り線)。処理するまで作り直さない。
 /// 畳むときに中身が行の外へはみ出さないよう、レイヤーで切り抜く。
 private final class SuggestionRowView: SuggestionFlippedView {
-    let acceptButton: NSButton
-    let rejectButton: NSButton
+    let acceptButton: SuggestionButton
+    let rejectButton: SuggestionButton
     let divider: NSBox
 
     init(item: SuggestionItem, target: AnyObject, accept: Selector, reject: Selector) {
@@ -599,8 +609,8 @@ private final class SuggestionRowView: SuggestionFlippedView {
         let textWidth = acceptX - padding - 8
         let shown = SuggestionPanel.displayWord(item.word)
 
-        acceptButton = ClickThroughButton(title: "登録", target: target, action: accept)
-        rejectButton = ClickThroughButton(title: "登録しない", target: target, action: reject)
+        acceptButton = SuggestionButton("登録", target: target, action: accept)
+        rejectButton = SuggestionButton("登録しない", target: target, action: reject)
         divider = NSBox(frame: NSRect(x: padding, y: SuggestionPanel.rowHeight, width: width - padding * 2, height: 1))
         super.init(frame: NSRect(x: 0, y: 0, width: width, height: SuggestionPanel.rowHeight + 1))
         // 畳む途中の行の文字が、繰り上がる下の行に重ならないよう切り抜く。macOS 14 以降の SDK では NSView は既定で切り抜かないので clipsToBounds を立てる (13.x は既定で切り抜く)。レイヤーの切り抜きは保険
@@ -610,7 +620,7 @@ private final class SuggestionRowView: SuggestionFlippedView {
 
         let wordLabel = NSTextField(labelWithString: shown)
         wordLabel.font = .systemFont(ofSize: 13, weight: .medium)
-        wordLabel.textColor = .labelColor
+        wordLabel.textColor = PanelPalette.labelColor(\.text)
         wordLabel.lineBreakMode = .byTruncatingTail
         wordLabel.toolTip = item.word
         wordLabel.frame = NSRect(x: padding, y: 8, width: textWidth, height: 18)
@@ -618,27 +628,25 @@ private final class SuggestionRowView: SuggestionFlippedView {
 
         let readingLabel = NSTextField(labelWithString: item.reading)
         readingLabel.font = .systemFont(ofSize: 11)
-        readingLabel.textColor = .secondaryLabelColor
+        readingLabel.textColor = PanelPalette.labelColor(\.number)
         readingLabel.lineBreakMode = .byTruncatingTail
         readingLabel.toolTip = item.reading
         readingLabel.frame = NSRect(x: padding, y: 27, width: textWidth, height: 15)
         addSubview(readingLabel)
 
-        acceptButton.bezelStyle = .rounded
-        acceptButton.controlSize = .small
-        acceptButton.bezelColor = .controlAccentColor
+        acceptButton.kind = .action
         acceptButton.frame = NSRect(x: acceptX, y: 13, width: acceptWidth, height: 24)
         // 「登録」がどの語のボタンかを VoiceOver で分かるようにする (見た目の文字は変えない)。
         acceptButton.setAccessibilityLabel("「\(shown)」を登録")
         addSubview(acceptButton)
 
-        rejectButton.bezelStyle = .rounded
-        rejectButton.controlSize = .small
         rejectButton.frame = NSRect(x: rejectX, y: 13, width: rejectWidth, height: 24)
         rejectButton.setAccessibilityLabel("「\(shown)」を登録しない")
         addSubview(rejectButton)
 
-        divider.boxType = .separator
+        divider.boxType = .custom
+        divider.borderWidth = 0
+        divider.fillColor = PanelPalette.labelColor(\.edge)
         addSubview(divider)
     }
 
@@ -647,9 +655,11 @@ private final class SuggestionRowView: SuggestionFlippedView {
         fatalError("init(coder:) is not used")
     }
 
-    func setButtonsEnabled(_ enabled: Bool) {
-        acceptButton.isEnabled = enabled
-        rejectButton.isEnabled = enabled
+    /// 処理した行を畳む前に呼ぶ。畳んでいる間に押せない・VoiceOver で選べないようにし、強いボタンは次の行に渡す。
+    func retire() {
+        acceptButton.isEnabled = false
+        rejectButton.isEnabled = false
+        acceptButton.kind = .action
     }
 }
 
@@ -658,8 +668,63 @@ private final class NonActivatingPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-private final class ClickThroughButton: NSButton {
+/// 登録提案のボタン。働き・読み上げ・キーボードでの操作は NSButton のまま、形と色だけを描く (要件 190)。
+final class SuggestionButton: NSButton {
+    private static let titleFont = NSFont.systemFont(ofSize: 12)
+    private static let strongFont = NSFont.systemFont(ofSize: 12, weight: .semibold)
+
+    var kind = PanelButtonKind.plain {
+        didSet { needsDisplay = true }
+    }
+
+    convenience init(_ title: String, target: AnyObject, action: Selector) {
+        self.init(frame: .zero)
+        self.title = title
+        self.target = target
+        self.action = action
+        setButtonType(.momentaryPushIn)
+        isBordered = false
+    }
+
+    /// 面とフォーカスの輪の形。枠の上下 1pt は空ける (押せる範囲は枠の全体)。
+    private var shape: NSBezierPath { Self.shape(bounds.insetBy(dx: 0, dy: 1)) }
+
+    private static func shape(_ rect: NSRect, shrunkBy inset: CGFloat = 0) -> NSBezierPath {
+        let radius = PanelLook.ice.rowRadius - inset
+        return NSBezierPath(roundedRect: rect.insetBy(dx: inset, dy: inset), xRadius: radius, yRadius: radius)
+    }
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var allowsVibrancy: Bool { false }
+    override var wantsUpdateLayer: Bool { false }   // いつも draw で描く
+
+    override func draw(_ dirtyRect: NSRect) {
+        let palette = PanelPalette.current(effectiveAppearance)
+        let (face, text) = palette.button(kind, pressed: isHighlighted)
+        face.nsColor.setFill()
+        shape.fill()
+        // ふちは窓のふちと同じ線 (「コントラストを上げる」なら字の色の 1pt)
+        let width = CGFloat(palette.edgeWidth)
+        let border = Self.shape(bounds.insetBy(dx: 0, dy: 1), shrunkBy: width / 2)
+        border.lineWidth = width
+        palette.edge.nsColor.setStroke()
+        border.stroke()
+
+        let words = NSAttributedString(string: title, attributes: [
+            .font: kind == .strong ? Self.strongFont : Self.titleFont,
+            .foregroundColor: text.nsColor.withAlphaComponent(isEnabled ? 1 : 0.5),
+        ])
+        let size = words.size()
+        words.draw(at: NSPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2))
+    }
+
+    override var focusRingMaskBounds: NSRect { bounds.insetBy(dx: 0, dy: 1) }
+    override func drawFocusRingMask() { shape.fill() }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
 }
 
 private class SuggestionFlippedView: NSView {
