@@ -90,7 +90,7 @@ public struct PanelPalette: Equatable {
     /// 窓のふち。
     public var edge: PanelColor
     public var edgeWidth: Double
-    /// 押せる字 (登録提案の 2 行目からの「登録」)。
+    /// 押せる字 (登録提案の 2 行目からの「登録」と、辞書アプリの「詳しく」)。
     public var action: PanelColor
     /// 強いボタン (登録提案のいちばん上の「登録」)。
     public var strongFace: PanelColor

@@ -141,7 +141,7 @@ import MeltypeLook
             let tables = window.contentView.map { Self.tables(in: $0) } ?? []
             let lists = tables.filter { $0.headerView != nil }
             check(lists.count == 1, "窓: 「\(place.title)」の表は 1 つ (\(lists.count))")
-            check(lists.allSatisfy { $0.headerView is IceHeaderView }, "窓: 「\(place.title)」の見出しは、地と同じ色で描く")
+            check(lists.allSatisfy { $0.headerView is IceHeaderView }, "窓: 「\(place.title)」の見出しは、自分で描く")
             for list in lists {
                 checkShape(list, scroll: list.enclosingScrollView, rowHeight: 36, name: "「\(place.title)」の表", check)
                 let room = list.enclosingScrollView?.contentView.bounds.width ?? 0
