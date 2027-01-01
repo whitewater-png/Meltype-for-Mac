@@ -77,8 +77,9 @@ final class ZenzaiModel {
     private(set) var isMissing = false
     /// 今の版のモデルを取得するまで使い続ける、前の版のモデル (検査ずみ)。
     private var previousWeightURL: URL?
-    /// 速さを確かめている途中 (ZenzaiSetup)。設定タブの文だけに使う。
-    var isTrying = false
+    /// 速さを確かめている途中 (ZenzaiSetup)。設定タブの文と、軽いモデルを使わないでおくこと (要件 201) に使う。
+    var isTrying = false { didSet { if isTrying != oldValue { onTryingChange?() } } }
+    var onTryingChange: (() -> Void)?
     /// 長い休みが続いた (Converter が呼ぶ)。自動で ON になった人では、設定を OFF に戻す (ZenzaiSetup が入れる)。
     var whenTooSlow: (() -> Void)?
     /// 使える・使えないが変わったとき。本体に知らせるのに使う (使えないあいだは、本体も OFF と同じに変換する)。
@@ -176,7 +177,7 @@ final class ZenzaiModel {
         lastEnabled = Self.wanted()
         poll(enabled: lastEnabled)
         takeFetchRequest()
-        // 準備ができたら、入力の無いときにモデルを先に読み込む (最初のキーで止まらないように)。OFF のあいだは変換エンジンを作らない
+        // 準備ができたら、入力の無いときにモデルを先に読み込む (最初のキーで止まらないように)。OFF のあいだは Zenzai を読まない (軽いモデルを使うなら、そちらを読む。要件 201)
         if isUsable { MeltypeConverter.shared.warmUpZenzaiIfIdle() }
         reschedule()
     }

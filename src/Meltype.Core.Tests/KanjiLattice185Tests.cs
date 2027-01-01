@@ -277,11 +277,20 @@ internal static class KanjiLattice185Tests
             ZenzaiUse.Available = true;
             Assert.Equal("封筒に切ってを貼った", Commit(), "使えるようになれば、また Zenzai の答えのまま");
             Assert.True(ZenzaiUse.IsOn(true) && !ZenzaiUse.IsOn(false), "使えるときは、設定で決まる");
+            // 要件 201: 軽いモデルを使う間は、設定が OFF でも、ON で休んでいても、変換エンジンの答えのまま
+            ZenzaiUse.Light = true;
+            settings.Zenzai = false;
+            Assert.Equal("封筒に切ってを貼った", Commit(), "軽いモデルを使う間は、OFF でも選び直さない");
+            ZenzaiUse.Available = false;
+            Assert.True(ZenzaiUse.IsOn(true) && ZenzaiUse.IsOn(false), "軽いモデルを使う間は、設定とモデルの有無によらない");
+            ZenzaiUse.Light = false;
+            Assert.Equal("封筒に切手を貼った", Commit(), "軽いモデルをやめたら、OFF の選び直しに戻る");
         }
         finally
         {
             settings.Zenzai = before;
             ZenzaiUse.Available = true;
+            ZenzaiUse.Light = false;
         }
     }
 }

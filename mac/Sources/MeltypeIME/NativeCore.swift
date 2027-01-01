@@ -282,6 +282,7 @@ final class NativeCore {
     private let getZenzaiFunction: GetFlagFunction?
     /// Zenzai のモデルが今使えるかを本体に知らせる (要件 195)。古い本体には無い (無ければ、本体は設定だけを見る)。
     private let setZenzaiAvailableFunction: SetFlagFunction?
+    private let setLightModelActiveFunction: SetFlagFunction?
     /// 「学習を一時停止」(要件 164)。ABI 版数は上げていない (古い本体には無い)。無ければメニューに項目を出さない。
     private let getLearningPausedFunction: GetFlagFunction?
     private let setLearningPausedFunction: SetFlagFunction?
@@ -370,6 +371,7 @@ final class NativeCore {
         getKanaInputFunction = symbol("meltype_get_kana_input", as: GetFlagFunction.self)
         getZenzaiFunction = symbol("meltype_get_zenzai", as: GetFlagFunction.self)
         setZenzaiAvailableFunction = symbol("meltype_set_zenzai_available", as: SetFlagFunction.self)
+        setLightModelActiveFunction = symbol("meltype_set_light_model_active", as: SetFlagFunction.self)
         getLearningPausedFunction = symbol("meltype_get_learning_paused", as: GetFlagFunction.self)
         setLearningPausedFunction = symbol("meltype_set_learning_paused", as: SetFlagFunction.self)
         settingsGetFunction = symbol("meltype_settings_get", as: SettingsGetFunction.self)
@@ -621,6 +623,12 @@ final class NativeCore {
     func setZenzaiAvailable(_ available: Bool) {
         guard isCompatible else { return }
         _ = setZenzaiAvailableFunction?(available ? 1 : 0)
+    }
+
+    /// 軽いモデルを使うかを、本体に知らせる (要件 201)。使うあいだは、設定の Zenzai が OFF でも、本体は前後の文脈を渡す。
+    func setLightModelActive(_ active: Bool) {
+        guard isCompatible else { return }
+        _ = setLightModelActiveFunction?(active ? 1 : 0)
     }
 
     /// 「学習を一時停止」を切り替えられる本体か (古い本体には無い)。

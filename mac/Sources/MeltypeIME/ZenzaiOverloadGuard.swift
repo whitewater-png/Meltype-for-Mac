@@ -19,6 +19,9 @@ struct ZenzaiOverloadGuard {
     /// 戻ったあと、遅くないキーがこの数だけ続いたら、休む長さを最初に戻す。
     static let healthyKeysToForget = 50
 
+    /// 遅いキーと数える時間 (秒)。軽いモデル (要件 201) は、頼まれずに動くので短くする。
+    let limit: TimeInterval
+
     /// 次に休むときの段 (pauses の添字。上限で止まる)。
     private(set) var level = 0
     /// 上限の長さで続けて休んだ回数。落ち着いたら 0 に戻す。
@@ -52,18 +55,19 @@ struct ZenzaiOverloadGuard {
             keyIsSlow = false
         }
         keyTotal += seconds
-        guard keyTotal > Self.slowSeconds, !keyIsSlow else { return nil }
+        guard keyTotal > limit, !keyIsSlow else { return nil }
         keyIsSlow = true
         slowStreak += 1
         guard slowStreak >= (level == 0 ? Self.streakLimit : Self.streakLimitAfterPause) else { return nil }
         let last = Self.pauses.count - 1
         let pause = Self.pauses[min(level, last)]
-        self = ZenzaiOverloadGuard(level: min(level + 1, last), longPauses: level >= last ? longPauses + 1 : 0)
+        self = ZenzaiOverloadGuard(level: min(level + 1, last), longPauses: level >= last ? longPauses + 1 : 0, limit: limit)
         return pause
     }
 
-    init() {}
-    private init(level: Int, longPauses: Int) {
+    init(limit: TimeInterval = ZenzaiOverloadGuard.slowSeconds) { self.limit = limit }
+    private init(level: Int, longPauses: Int, limit: TimeInterval) {
+        self.limit = limit
         self.level = level
         self.longPauses = longPauses
     }

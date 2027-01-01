@@ -15,6 +15,11 @@ internal static class ZenzaiUse
     /// <summary>モデルが使えるか。知らせがあるまでは true (設定だけで決まる)。</summary>
     public static bool Available { get => !s_unavailable; set => s_unavailable = !value; }
 
-    /// <summary>設定が ON で、モデルも使える。</summary>
-    public static bool IsOn(bool setting) => setting && !s_unavailable;
+    private static volatile bool s_light;
+
+    /// <summary>軽いモデル (要件 201) を今の変換に使うか。設定が OFF でも、前後の文脈を見て答えるので、本体は Zenzai が ON のときと同じに動かす。知らせない OS・古い Swift では false。</summary>
+    public static bool Light { get => s_light; set => s_light = value; }
+
+    /// <summary>設定が ON でモデルも使える、または軽いモデルを使う。</summary>
+    public static bool IsOn(bool setting) => s_light || (setting && !s_unavailable);
 }

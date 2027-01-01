@@ -1,0 +1,12 @@
+Meltype.app に同梱している、かな漢字変換の軽いニューラルモデルの表示
+
+モデル: zenz-v3.2-xsmall (ファイル zenz-v3.2-xsmall-Q5_K_M.gguf。中身は変えず、名前だけ変えています)
+著作者: Miwa Keita (Keita Miwa)
+配布元: https://huggingface.co/Miwa-Keita/zenz-v3.2-xsmall-gguf (リビジョン 42cab8392a3727d1cf80932cf2275b7d523fbb9f の ggml-model-Q5_K_M.gguf)
+SHA-256: 00c64b3d318045a708d0cad5434faccab10f5481a49e6362864551fd0995fa58
+ライセンス: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+  https://creativecommons.org/licenses/by-sa/4.0/
+  https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+著作者が Meltype を推奨しているわけではありません。
+このモデルは Meltype の本体 (GPL-3.0-or-later) とは別の著作物で、上のライセンスで配布しています。無保証です。
