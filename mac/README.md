@@ -12,6 +12,7 @@ Mac の正式な IME の仕組み (Input Method Kit) で動く Meltype です。
 | --- | --- |
 | IME 本体 (`Sources/MeltypeIME`, Swift) | Input Method Kit でキーを受け取り、変換中の文字 (下線付き)・候補の一覧・確定を入力欄に反映する |
 | 辞書の管理画面「Meltype 辞書」(`Sources/MeltypeDictionary` + `Sources/MeltypeDictionaryKit`, Swift・AppKit) | ユーザー辞書と専門用語集の一覧・登録・編集・削除。IME とは別のふつうのアプリで、`Meltype.app/Contents/Helpers/MeltypeDictionary.app` に入っている (下の「辞書の管理」) |
+| 「氷」の色 (`Sources/MeltypeLook`, Swift・AppKit) | 候補の一覧などの自前のパネルと「Meltype 辞書」が共通で使う色と、選択の形 (要件 190) |
 | 判定の本体 (`src/Meltype.Mac.Native` → `libMeltypeNative.dylib`) | Windows 版と共通の C# の部分 (`src/Meltype.Core`: 英語 / 日本語の判定・ローマ字・変換の流れ・学習・辞書) を NativeAOT で Mac 用のライブラリにしたもの |
 | 漢字変換 | [azooKey](https://github.com/azooKey/AzooKeyKanaKanjiConverter) の変換エンジン (MIT License、辞書付き) |
 | 英単語の判定 | macOS のスペルチェッカー (英語) |

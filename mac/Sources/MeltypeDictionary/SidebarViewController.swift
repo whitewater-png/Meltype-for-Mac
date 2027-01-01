@@ -85,6 +85,9 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         tableView.scrollRowToVisible(row)
     }
 
+    /// キーボードの操作先を、この一覧にする。
+    func focus() { view.window?.makeFirstResponder(tableView) }
+
     private func setRows(_ groups: [String]) {
         self.groups = groups
         rows = Sidebar.sections(groups: groups).flatMap { section in [.caption(section.title)] + section.places.map(Row.place) }
@@ -109,7 +112,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
     }
 
     @objc private func clicked(_ sender: NSTableView) {
-        guard let place = place(at: sender.clickedRow), place == current else { return }
+        guard let place = place(at: sender.clickedRow), place == current, !isUnmatched(place) else { return }
         onSelect?(place)
     }
 

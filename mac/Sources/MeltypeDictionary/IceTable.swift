@@ -13,6 +13,8 @@ enum IceColor {
     static let number = PanelPalette.labelColor(\.number)
     /// アイコン。
     static let action = PanelPalette.labelColor(\.action)
+    /// 注意の字。システムのオレンジは、ライトの窓の地の上では読みにくい (差 2 ほど)。
+    static let caution = NSColor(name: nil) { PanelColor(PanelPalette.isDark($0) ? 0xFFB454 : 0x9A4700).nsColor }
     static let selectedText = PanelPalette.labelColor(\.selectedText)
     static let selectedNumber = PanelPalette.labelColor(\.selectedNumber)
 }

@@ -14,6 +14,8 @@ import MeltypeDictionaryKit
     var paneAdd: PaneAdd? { get }
     /// 「…」のメニュー (無い画面は nil)。
     var paneMenu: NSMenu? { get }
+    /// メニュー (⌘1〜⌘5) で開いたときに、キーボードの操作先にする部品。nil なら左の一覧にする。
+    var paneFocus: NSView? { get }
 }
 
 /// 「＋」の動き: 1 つなら押してすぐ、2 つ以上ならメニューから選ぶ。

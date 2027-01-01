@@ -58,16 +58,17 @@ import MeltypeLook
             check(on.cell.textField?.textColor == IceColor.text, "選択を外すと、字の色が戻る (\(name))")
             // 表の色と、窓の地の差。読めない組み合わせを作らない
             if let ground = PanelColor(NSColor.windowBackgroundColor, appearance: appearance) {
-                let low = [palette.text, palette.number].map { $0.contrast(ground) }.min() ?? 0
+                let caution = PanelColor(IceColor.caution, appearance: appearance)
+                let low = [palette.text, palette.number, caution].map { $0?.contrast(ground) ?? 0 }.min() ?? 0
                 check(low >= PanelPalette.minimumTextContrast, "表の字は、窓の地の上で読める (\(name)。いちばん低い比 \(low))")
             }
         }
 
         let orange = UI.cell(in: table, identifier: NSUserInterfaceItemIdentifier("sample"))
-        orange.show("除外中", color: .systemOrange)
+        orange.show("除外中", color: IceColor.caution)
         let before = orange.textField?.textColor
         orange.rowSelected = true
-        check(before == .systemOrange && orange.textField?.textColor == IceColor.selectedText, "注意の色の字も、選んだ行では読める色になる")
+        check(before == IceColor.caution && orange.textField?.textColor == IceColor.selectedText, "注意の色の字も、選んだ行では読める色になる")
         orange.show("語", struck: true)
         let strike = orange.textField?.attributedStringValue.attribute(.strikethroughStyle, at: 0, effectiveRange: nil) as? Int
         orange.show("語")
@@ -83,10 +84,15 @@ import MeltypeLook
         }
         check(controller.place == .user && window.title == "ユーザー辞書", "窓: 覚えが無ければユーザー辞書から始まる (\(window.title))")
         let places = Sidebar.sections(groups: dictionary.settings()?.groups.map(\.name) ?? []).flatMap(\.places)
-        // いちばん狭くして、どの画面を開いても広がらないことと、表の列が右にはみ出さないことを見る
+        // いちばん狭くして、左の一覧をいちばん広げ、どの画面を開いても広がらないことと、表の列が右にはみ出さないことを見る
         window.setContentSize(window.contentMinSize)
         window.layoutIfNeeded()
         let size = window.frame.size
+        let split = (window.contentViewController as? NSSplitViewController)?.splitView
+        split?.setPosition(MainWindowController.sidebarMaximumWidth, ofDividerAt: 0)
+        window.layoutIfNeeded()
+        let side = split?.arrangedSubviews.first?.frame.width ?? 0
+        check(abs(side - MainWindowController.sidebarMaximumWidth) <= 1 && window.frame.size == size, "窓: いちばん狭い窓でも、左の一覧をいちばん広げられる (\(side)・\(window.frame.size))")
         for place in places {
             controller.go(to: place)
             window.layoutIfNeeded()
@@ -104,6 +110,17 @@ import MeltypeLook
                 SidebarPane.allCases.contains { $0 != place.pane && id.hasPrefix("\($0.rawValue).") }
             }
             check(others.isEmpty, "窓: 「\(place.title)」の上の帯に、前の画面のものが残らない \(others)")
+        }
+        // ⌘1〜⌘5 で画面を替えたら、キーボードの操作先も、その画面の中 (設定は左の一覧) に移る
+        let menus: [(SidebarPane, (Any?) -> Void)] = [(.learned, controller.showLearnedWords), (.term, controller.showTermDictionary), (.judge, controller.showJudge),
+                                                      (.settings, controller.showSettings), (.user, controller.showUserDictionary)]
+        let sideTables = split?.arrangedSubviews.first.map { Self.tables(in: $0) } ?? []
+        for (pane, open) in menus {
+            open(nil)
+            let responder = window.firstResponder
+            let inSidebar = sideTables.contains { $0 === responder }
+            let isPart = responder is NSTableView || (responder as? NSText)?.delegate is NSTextField || responder is NSTextField
+            check(controller.place.pane == pane && isPart && inSidebar == (pane == .settings), "窓: ⌘ キーで開いた画面 (\(pane.rawValue)) に、キーボードの操作先が移る (\(String(describing: responder)))")
         }
         for place in [SidebarPlace.user, .term, .learned] {
             controller.go(to: place)

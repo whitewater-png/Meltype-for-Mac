@@ -50,7 +50,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         judgeController = JudgeViewController(dictionary: dictionary)
         groups = dictionary.settings()?.groups.map(\.name) ?? []
         sidebar = SidebarViewController(groups: groups)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 620),
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: Self.defaultSize),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         // 保存場所を小さく出す (MELTYPE_DATA_DIR で別の場所を使っているときに分かるように)
         if let directory = dictionary.dataDirectory {
@@ -59,7 +59,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         // 最小の大きさは、いちばん場所の要る画面 (専門用語集) に合わせる。中身は窓の上の帯の下まである (.fullSizeContentView) ので、帯の高さ (約 52pt) を含む。
         // 窓の最小より狭い中身の画面があると、その画面を選んだだけで窓が広がり、ほかの画面に戻っても広いままになる。
         // 前の版の最小 (枠で約 780×532) より小さくして、前の版が覚えた枠をそのまま使えるようにする
-        window.contentMinSize = NSSize(width: 780, height: 500)
+        window.contentMinSize = NSSize(width: 780, height: 530)
         // ウインドウの状態を ~/Library/Saved Application State に残さない
         window.isRestorable = false
         window.toolbarStyle = .unified
@@ -69,7 +69,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebar)
         sidebarItem.canCollapse = false
         sidebarItem.minimumThickness = 190
-        sidebarItem.maximumThickness = 280
+        // 窓がいちばん狭いとき、専門用語集の列が入りきる幅まで
+        sidebarItem.maximumThickness = Self.sidebarMaximumWidth
         let contentItem = NSSplitViewItem(viewController: container)
         contentItem.minimumThickness = 500
         split.addSplitViewItem(sidebarItem)
@@ -77,7 +78,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         window.contentViewController = split
         // 選んでいない間は読み直していないので、出す直前に読み直す (古い一覧を一瞬でも見せない)
         container.willShow = { ($0 as? Pane)?.pollChanges() }
-        window.setContentSize(NSSize(width: 900, height: 620))
+        window.setContentSize(Self.defaultSize)
         split.view.layoutSubtreeIfNeeded()
         split.splitView.setPosition(Self.sidebarWidth, ofDividerAt: 0)
         sidebar.onSelect = { [weak self] place in self?.go(to: place) }
@@ -94,11 +95,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         go(to: WindowState.place(tab: defaults?.string(forKey: WindowState.selectedTabKey), setting: defaults?.string(forKey: WindowState.selectedSettingKey), groups: groups))
         toolbar.attach(to: window)
         // 窓の位置・大きさを覚える (UserDefaults の「NSWindow Frame …」。動かす・大きさを変えるたびに AppKit が保存する)。
-        // 覚えた位置が、外した画面の上などで見えないときは使わず、今までどおり 900×620 で真ん中に出す
+        // 覚えた位置が、外した画面の上などで見えないときは使わず、初めて開いたときの大きさで真ん中に出す
         var restored = defaults != nil && window.setFrameUsingName(WindowState.frameAutosaveName)
         if restored, !WindowState.isReachable(frame: window.frame, screens: NSScreen.screens.map(\.visibleFrame)) {
             NSWindow.removeFrame(usingName: WindowState.frameAutosaveName)
-            window.setContentSize(NSSize(width: 900, height: 620))
+            window.setContentSize(Self.defaultSize)
             restored = false
         }
         if defaults != nil { window.setFrameAutosaveName(WindowState.frameAutosaveName) }
@@ -130,6 +131,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     private static let sidebarWidth: CGFloat = 208
+    static let sidebarMaximumWidth: CGFloat = 260
+    /// 初めて開いたときの大きさ。窓の上の帯を含む (前の版の、帯を除いて 900×620 と、だいたい同じ枠になる)。
+    private static let defaultSize = NSSize(width: 900, height: 700)
 
     // ---- 画面の切り替え ----
 
@@ -151,8 +155,19 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             toolbar.show(pane, identifier: place.pane.rawValue)
             updateUnmatched(settingsController.unmatchedGroups)
         }
+        // 設定ファイルが読めるようになって見出しがそろったら (出す直前の読み直し)、読めないあいだの行はもう無いので、いちばん上にする
+        var place = place
+        if case let .setting(group) = place, !groups.isEmpty, !groups.contains(group) { place = Sidebar.firstSetting(groups: groups) }
         moved(to: place)
         if case let .setting(group) = place { settingsController.show(group: group) }
+    }
+
+    /// メニュー (⌘1〜⌘5) から開く。画面が替わったら、キーボードの操作先も移す (すぐに上下キーや文字の入力ができるように)。
+    private func open(_ place: SidebarPlace) {
+        let old = container.shown
+        go(to: place)
+        guard container.shown !== old else { return }
+        if let view = controller(for: self.place.pane).paneFocus { window?.makeFirstResponder(view) } else { sidebar.focus() }
     }
 
     /// 今いる所が変わった: 左の一覧・窓のタイトルを合わせ、覚える (アプリが落ちても、最後に開いた所は残る)。
@@ -311,16 +326,19 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         termController.exportDomain(sender)
     }
 
-    @objc func showUserDictionary(_ sender: Any?) { go(to: .user) }
+    @objc func showUserDictionary(_ sender: Any?) { open(.user) }
 
-    @objc func showTermDictionary(_ sender: Any?) { go(to: .term) }
+    @objc func showTermDictionary(_ sender: Any?) { open(.term) }
 
-    @objc func showLearnedWords(_ sender: Any?) { go(to: .learned) }
+    @objc func showLearnedWords(_ sender: Any?) { open(.learned) }
 
-    /// ⌘5: 設定のいちばん上の見出し。
-    @objc func showSettings(_ sender: Any?) { go(to: Sidebar.firstSetting(groups: groups)) }
+    /// ⌘5: 設定のいちばん上の見出し。検索しているときは、一致のある見出しのうちいちばん上 (一致の無い見出しを開くと、検索が外れる)。
+    @objc func showSettings(_ sender: Any?) {
+        let matched = groups.filter { !settingsController.unmatchedGroups.contains($0) }
+        open(Sidebar.firstSetting(groups: matched.isEmpty ? groups : matched))
+    }
 
-    @objc func showJudge(_ sender: Any?) { go(to: .judge) }
+    @objc func showJudge(_ sender: Any?) { open(.judge) }
 
     @objc func openDataFolder(_ sender: Any?) {
         guard let directory = dictionary.dataDirectory else { return }

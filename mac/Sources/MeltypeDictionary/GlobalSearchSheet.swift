@@ -93,7 +93,7 @@ final class GlobalSearchSheet: NSObject, NSTableViewDataSource, NSTableViewDeleg
         scroll.heightAnchor.constraint(greaterThanOrEqualToConstant: 180).isActive = true
         scroll.setContentHuggingPriority(.defaultLow, for: .vertical)
 
-        noticeLabel.textColor = .systemOrange
+        noticeLabel.textColor = IceColor.caution
         noticeLabel.isHidden = true
 
         let close = UI.button("閉じる", target: self, action: #selector(closeSheet(_:)))

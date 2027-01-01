@@ -91,7 +91,7 @@ final class TermDictionaryViewController: NSViewController, Pane, NSTableViewDat
         // 右: 語
         let info = infoLabel
         info.stringValue = Self.bundledInfo
-        offLabel.textColor = .systemOrange
+        offLabel.textColor = IceColor.caution
         offLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         offLabel.isHidden = true
 
@@ -168,6 +168,8 @@ final class TermDictionaryViewController: NSViewController, Pane, NSTableViewDat
     ])
 
     var paneAdd: PaneAdd? { .menu(title: "語・専門用語集を追加", addMenu) }
+
+    var paneFocus: NSView? { sourceTable }
 
     /// 中身は、選んでいる分野が同梱か自作かで変わるので、開くときに作る (menuNeedsUpdate)。
     private(set) lazy var paneMenu: NSMenu? = {
@@ -440,7 +442,7 @@ final class TermDictionaryViewController: NSViewController, Pane, NSTableViewDat
         // 除外した語は取り消し線 (色だけに頼らない)
         case "word": cell.show(word.word, quiet: word.excluded, struck: word.excluded)
         case "note": cell.show(word.note, quiet: true)
-        default: cell.show(word.excluded ? "除外中" : "", color: .systemOrange)
+        default: cell.show(word.excluded ? "除外中" : "", color: IceColor.caution)
         }
         return cell
     }

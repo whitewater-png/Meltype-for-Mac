@@ -10,7 +10,7 @@ import Foundation
 public enum RowFlash {
     /// 光ってから透明になるまでの長さ。
     public static let duration: TimeInterval = 0.6
-    /// いちばん濃いときの色の不透明度 (アクセントカラーに掛ける。濃さ 1 のときこの値)。
+    /// いちばん濃いときの色の不透明度 (選択のふちの色に掛ける。濃さ 1 のときこの値)。
     public static let peakOpacity: Double = 0.3
 
     /// 経過時間 → 濃さ (1 = いちばん濃い、0 = 透明)。視差効果を減らすなら常に 0 (光らせない)。

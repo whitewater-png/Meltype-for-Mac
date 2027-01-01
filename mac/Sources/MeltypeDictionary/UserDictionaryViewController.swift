@@ -106,7 +106,7 @@ final class UserDictionaryViewController: NSViewController, Pane, NSTableViewDat
         let bottom = NSStackView(views: [statusLabel, UI.spacer(), importSpinner, importLabel, countLabel])
         statusLabel.setAccessibilityLabel("状態")
         // userdict.txt を読めない (文字コード・権限)・大きすぎて読み込んでいないときの警告 (ふだんは隠す)
-        problemLabel.textColor = .systemOrange
+        problemLabel.textColor = IceColor.caution
         problemLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         problemLabel.setAccessibilityLabel("ユーザー辞書の警告")
         problemLabel.isHidden = true
@@ -150,6 +150,8 @@ final class UserDictionaryViewController: NSViewController, Pane, NSTableViewDat
     var paneAdd: PaneAdd? {
         .action(title: "単語を登録", help: "新しい単語をユーザー辞書に登録します (⌘N)", target: self, action: #selector(addWord(_:)))
     }
+
+    var paneFocus: NSView? { tableView }
 
     private(set) lazy var paneMenu: NSMenu? = UI.menu([
         UI.item("編集…", target: self, action: #selector(editSelected(_:)), help: "選んだ単語を直します (Return)"),

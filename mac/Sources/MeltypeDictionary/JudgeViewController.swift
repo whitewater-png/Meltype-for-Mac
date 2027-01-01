@@ -361,6 +361,7 @@ final class JudgeViewController: NSViewController, Pane, NSTextFieldDelegate {
     var paneSearchField: NSSearchField? { nil }
     var paneAdd: PaneAdd? { nil }
     var paneMenu: NSMenu? { nil }
+    var paneFocus: NSView? { typedField }
 
     // ---- 画面の出入り ----
 

@@ -293,6 +293,7 @@ final class SettingsViewController: NSViewController, Pane {
     var paneSearchField: NSSearchField? { searchField }
     var paneAdd: PaneAdd? { nil }
     var paneMenu: NSMenu? { nil }
+    var paneFocus: NSView? { nil }   // 左の一覧で、上下キーで見出しを移れるように
 
     // ---- 項目の組み立て ----
 

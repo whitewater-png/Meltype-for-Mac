@@ -110,6 +110,8 @@ final class LearnedWordsViewController: NSViewController, Pane, NSTableViewDataS
         .action(title: "学習した語を追加", help: "英字のまま / かなにする語を、自分で足します", target: self, action: #selector(addWord(_:)))
     }
 
+    var paneFocus: NSView? { tableView }
+
     private(set) lazy var paneMenu: NSMenu? = UI.menu(wordItems())
 
     /// 選んだ語の操作 (「…」と右クリックで共通)。
