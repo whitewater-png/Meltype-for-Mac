@@ -111,8 +111,9 @@ final class TermDictionaryViewController: NSViewController, Pane, NSTableViewDat
 
         tableView.allowsMultipleSelection = true
         UI.configure(list: tableView)
-        tableView.addTableColumn(UI.column("reading", title: "読み", width: 80, sortKey: "reading"))
-        tableView.addTableColumn(UI.column("word", title: "語", width: 90, sortKey: "word"))
+        // 列の幅は、窓がいちばん狭いときの表より小さく作り、表に合わせて伸ばす (分野の一覧の列と同じ)
+        tableView.addTableColumn(UI.column("reading", title: "読み", width: 60, sortKey: "reading"))
+        tableView.addTableColumn(UI.column("word", title: "語", width: 64, sortKey: "word"))
         tableView.addTableColumn(UI.column("note", title: "注記", width: 50, sortKey: "note"))
         tableView.addTableColumn(UI.column("state", title: "状態", width: 54, sortKey: "state", fixed: true))
         tableView.dataSource = self

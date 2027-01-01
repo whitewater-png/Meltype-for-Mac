@@ -131,7 +131,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     private static let sidebarWidth: CGFloat = 208
-    static let sidebarMaximumWidth: CGFloat = 260
+    static let sidebarMaximumWidth: CGFloat = 240
     /// 初めて開いたときの大きさ。窓の上の帯を含む (前の版の、帯を除いて 900×620 と、だいたい同じ枠になる)。
     private static let defaultSize = NSSize(width: 900, height: 700)
 

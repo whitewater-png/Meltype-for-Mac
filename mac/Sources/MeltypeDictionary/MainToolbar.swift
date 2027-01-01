@@ -26,7 +26,7 @@ enum PaneAdd {
 
 /// 窓の上の帯 (要件 190 第 4 段)。画面を切り替えるたびに、その画面の検索・「＋」・「…」に入れ替える。
 /// 項目の識別子は画面ごとに分ける (同じ識別子だと、入れ替えたときに前の画面の項目が残りうる)。
-final class MainToolbar: NSObject, NSToolbarDelegate {
+@MainActor final class MainToolbar: NSObject, NSToolbarDelegate {
     private enum Kind: String, CaseIterable { case search, add, more }
     private static let addSymbol = "plus", moreSymbol = "ellipsis.circle"
     static let symbols = [addSymbol, moreSymbol]

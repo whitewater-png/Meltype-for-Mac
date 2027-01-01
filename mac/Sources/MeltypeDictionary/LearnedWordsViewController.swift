@@ -60,11 +60,12 @@ final class LearnedWordsViewController: NSViewController, Pane, NSTableViewDataS
 
         tableView.allowsMultipleSelection = true
         UI.configure(list: tableView)
-        tableView.addTableColumn(UI.column("word", title: "語 (英字)", width: 130, sortKey: "word"))
+        // 列の幅は、窓がいちばん狭いときの表より小さく作り、表に合わせて伸ばす (枠より広く作ると、縮まずに右へはみ出す。要件 106)
+        tableView.addTableColumn(UI.column("word", title: "語 (英字)", width: 110, sortKey: "word"))
         tableView.addTableColumn(UI.column("english", title: "扱い", width: 54, sortKey: "english", fixed: true))
         tableView.addTableColumn(UI.column("count", title: "回数", width: 54, sortKey: "count", ascending: false, fixed: true))
-        tableView.addTableColumn(UI.column("used", title: "最後に使った日", width: 120, sortKey: "used", ascending: false))
-        tableView.addTableColumn(UI.column("state", title: "状態", width: 126, sortKey: "state"))
+        tableView.addTableColumn(UI.column("used", title: "最後に使った日", width: 112, sortKey: "used", ascending: false))
+        tableView.addTableColumn(UI.column("state", title: "状態", width: 114, sortKey: "state"))
         tableView.dataSource = self
         tableView.delegate = self
         tableView.target = self
