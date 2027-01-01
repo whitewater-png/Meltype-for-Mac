@@ -1,6 +1,6 @@
 ---
 title: 英単語のすぐ後ろの 用・版・付き などを、短いときも Enter で漢字にする (iphoneようで → iphone用で)
-status: draft   # draft | approved | done。approved にするのは人
+status: approved   # 2027-01-01 リョウさん「案 B で承認」
 source: 2027-01-01 リョウさんの実機の報告 (Claude の入力欄で `iphoneyoude` + Enter → iphoneようで)
 scope: core     # core (C#) | dictionary | swift (実機必須) | docs
 ---
