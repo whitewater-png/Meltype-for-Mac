@@ -39,6 +39,9 @@ let candidatesServer: IMKServer = server
 /// 常に 1 行で描くため、IMKCandidates ではなく自前の NSPanel (GridCandidatePanel) で出す。
 var candidatesWindow: IMKCandidates? = IMKCandidates(server: candidatesServer, panelType: kIMKSingleColumnScrollingCandidatePanel)
 
+// 新しく入れた人か (データがまだ何も無いか) を、本体が何かを書く前に見る (要件 195)。
+ZenzaiSetup.shared.prepare()
+
 // 本体 (libMeltypeNative.dylib) を読み込み、漢字変換・英単語の判定の関数を登録しておく。
 NativeCore.shared.initialize()
 
@@ -46,6 +49,9 @@ NativeCore.shared.initialize()
 LearningFlush.start()
 
 // Zenzai (ニューラル変換) のモデル。設定が ON のときだけ、必要なら取得する (既定 OFF のあいだは通信しない)。
+// 新しく入れた人では、同梱のモデルで速さを確かめてから ON にする。モデルが使えるかは、変わるたびに本体へ知らせる (要件 195)。
+ZenzaiModel.shared.onUsableChange = { NativeCore.shared.setZenzaiAvailable($0) }
+ZenzaiSetup.shared.attach(to: ZenzaiModel.shared)
 ZenzaiModel.shared.start()
 
 // 変換エンジンの辞書を、最初のキーより先に読んでおく (要件 167)。起動の処理が落ち着いてから 1 回だけ。先に打ち始めていれば何もしない。

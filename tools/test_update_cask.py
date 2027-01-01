@@ -19,9 +19,11 @@ with tempfile.TemporaryDirectory() as tmp:
     updated = copy.read_text(encoding="utf-8")
     assert 'version "9.8.7"' in updated
     assert f'sha256 "{NEW_SHA}"' in updated
-    # 2 行以外は変わらない
+    # モデル入りの zip を指す (要件 195)
+    assert '/Meltype-mac-with-model-#{version}.zip"' in updated
+    # version・sha256・url の 3 行以外は変わらない
     diff = [(a, b) for a, b in zip(original.splitlines(), updated.splitlines()) if a != b]
-    assert len(diff) == 2, diff
+    assert len(diff) == (2 if 'with-model' in original else 3), diff
     assert len(original.splitlines()) == len(updated.splitlines())
 
     # 不正な値は拒否し、ファイルを変えない

@@ -22,16 +22,33 @@ public struct ZenzaiStatus: Equatable {
         case loadFailed
         /// 設定を OFF にした (取得は中止し、使わない)。
         case off
+        /// 新しく入れた人の Mac で、速さを確かめている (設定はまだ OFF。要件 195)。
+        case trial
+        /// 遅いので、自動で OFF にしている (要件 195)。
+        case tooSlow
+        /// 今の版のモデルが手元に無い。頼まれるまで取得しない (要件 195)。
+        case needsModel
+        /// 同じく頼まれるまで取得しないが、前の版のモデルを使い続けている。
+        case previousModel
     }
+
+    /// 設定タブが「モデルを取得する」を IME に頼むときに、データフォルダーに置く空のファイル (IME が見つけたら消す)。
+    public static let fetchRequestName = "zenzai-fetch"
+
+    /// 「モデルを取得する」を出すか。
+    public var offersFetch: Bool { megabytes != nil }
 
     public var state: State
     /// downloading のときの百分率 (0〜100)。
     public var progress: Int?
     /// failed・slow・loadFailed のときの理由 (画面にそのまま出す。打った内容は入れない)。
     public var error: String?
+    /// 「モデルを取得する」を出すときの大きさ (MB)。出さないときは nil。
+    public var megabytes: Int?
     public var updatedAt: Date
 
-    public init(state: State, progress: Int? = nil, error: String? = nil, updatedAt: Date = Date()) {
+    public init(state: State, progress: Int? = nil, error: String? = nil, megabytes: Int? = nil, updatedAt: Date = Date()) {
+        self.megabytes = megabytes
         self.state = state
         self.progress = progress
         self.error = error
@@ -44,6 +61,7 @@ public struct ZenzaiStatus: Equatable {
               let name = object["state"] as? String, let state = State(rawValue: name) else { return nil }
         self.state = state
         if let value = object["progress"] as? Int { progress = min(max(value, 0), 100) }
+        if let value = object["megabytes"] as? Int { megabytes = max(value, 0) }
         if let value = object["error"] as? String { error = String(value.prefix(200)) }
         if let text = object["updatedAt"] as? String, let date = Self.formatter.date(from: text) { updatedAt = date } else { updatedAt = Date(timeIntervalSince1970: 0) }
     }
@@ -58,6 +76,7 @@ public struct ZenzaiStatus: Equatable {
         var object: [String: Any] = ["state": state.rawValue, "updatedAt": Self.formatter.string(from: updatedAt)]
         if let progress { object["progress"] = progress }
         if let error { object["error"] = error }
+        if let megabytes { object["megabytes"] = megabytes }
         return try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys])
     }
 
@@ -81,6 +100,14 @@ public struct ZenzaiStatus: Equatable {
             return "失敗: \(error ?? "理由は分かりません")"
         case .slow:
             return "変換が遅いため休止中 (しばらくすると自動で戻ります。入力メニューからすぐ戻すこともできます)"
+        case .trial:
+            return "この Mac での速さを確認中 (間に合えば、自動で ON になります)"
+        case .tooSlow:
+            return "この Mac では変換が遅くなるため OFF にしています (自分で ON にすることはできます)"
+        case .needsModel:
+            return "この版のモデルがまだありません (取得するまで、OFF のときと同じ変換です)"
+        case .previousModel:
+            return "前の版のモデルを使っています (新しいモデルを取得できます)"
         case .loadFailed:
             return "モデルを読み込めなかったため一時的に OFF (Meltype を起動し直すと戻ります)"
         }

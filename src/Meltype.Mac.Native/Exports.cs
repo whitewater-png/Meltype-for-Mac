@@ -135,6 +135,24 @@ public static unsafe class Exports
     }
 
     /// <summary>
+    /// Zenzai のモデルが今使えるか (0 以外で使える) を、Swift が変わるたびに知らせる (要件 195)。使えない間は、設定が ON でも OFF と同じに変換する。
+    /// 関数を足しただけなので、ABI 版数は変えない (呼ばれなければ、今までどおり設定だけで決まる)。知らせたら 1。
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "meltype_set_zenzai_available")]
+    public static int SetZenzaiAvailable(int available)
+    {
+        try
+        {
+            ZenzaiUse.Available = available != 0;
+            return 1;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>
     /// 専門用語集の分野の一覧。1 行 1 分野で「ID\t名称\t語数\t有効なら 1・そうでなければ 0」を改行でつないだ文字列 (meltype_free で解放する)。
     /// 分野が無い・取れないときは NULL。
     /// </summary>
@@ -1386,8 +1404,8 @@ public static unsafe class Exports
 
     private sealed class CallbackConverter : IKanjiConverter, ILearningConverter, IRightContextConverter, IContextOptionalConverter
     {
-        /// <summary>Swift 側 (MeltypeConverter) が文脈を使うのは Zenzai のときだけ。設定が OFF なら必ず使わない (ON でも準備中なら使わないが、そのときは今までどおり頼む)。</summary>
-        public bool UsesContext => Config.SharedSettings.Shared.Current.Zenzai;
+        /// <summary>Swift 側 (MeltypeConverter) が文脈を使うのは Zenzai のときだけ。設定が OFF のときと、モデルが使えないと Swift が知らせたとき (要件 195) は使わない。</summary>
+        public bool UsesContext => ZenzaiUse.IsOn(Config.SharedSettings.Shared.Current.Zenzai);
 
         /// <summary>確定した文節を Swift 側に渡す。Core の確定処理から ThreadPool 経由で呼ばれる (メインスレッドではない)。</summary>
         public void Learn(string? context, IReadOnlyList<ConversionClause> clauses)

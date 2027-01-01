@@ -106,11 +106,37 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
     private static let zenzaiKey = "Zenzai"
     /// Zenzai のモデルの状態 (「● ダウンロード中 (xx%)」「● 失敗: …」「● 準備できました」)。状態が無いときは隠す。長い文は折り返す。
     private let zenzaiStatusLabel = UI.wrapping("")
+    /// 今の版のモデルが無いとき (自動で ON になった人) に出す「モデルを取得する」。取得は IME がする (要件 195)。
+    private lazy var zenzaiFetchButton: NSButton = {
+        let button = NSButton(title: "", target: self, action: #selector(fetchZenzaiModel(_:)))
+        button.controlSize = .small
+        button.bezelStyle = .rounded
+        button.isHidden = true
+        return button
+    }()
+
+    @objc private func fetchZenzaiModel(_ sender: Any?) {
+        guard let directory = dictionary.dataDirectory else { return }
+        let file = URL(fileURLWithPath: directory, isDirectory: true).appendingPathComponent(ZenzaiStatus.fetchRequestName)
+        zenzaiFetchButton.isEnabled = !FileManager.default.createFile(atPath: file.path, contents: Data(), attributes: [.posixPermissions: 0o600])
+    }
+
+    private func updateZenzaiFetchButton(_ status: ZenzaiStatus?) {
+        guard let megabytes = status?.megabytes, let directory = dictionary.dataDirectory else {
+            zenzaiFetchButton.isHidden = true
+            return
+        }
+        zenzaiFetchButton.title = "モデルを取得する (約 \(megabytes) MB)"
+        // 頼んだあと、IME が受け取るまでは押せなくする
+        zenzaiFetchButton.isEnabled = !FileManager.default.fileExists(atPath: directory + "/" + ZenzaiStatus.fetchRequestName)
+        zenzaiFetchButton.isHidden = false
+    }
 
     /// IME が書く zenzai.json を読んで、状態の文を色の点つきで出す。壊れていれば (OFF 扱いで) 何も出さない。
     private func updateZenzaiStatus() {
         let now = Date()
         let status = dictionary.dataDirectory.flatMap { ZenzaiStatus.read(dataDirectory: $0) }
+        updateZenzaiFetchButton(status)
         guard let status, let text = status.displayText(now: now) else {
             zenzaiStatusLabel.stringValue = ""
             zenzaiStatusLabel.isHidden = true
@@ -121,10 +147,10 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         case .ready: color = .systemGreen
         // 更新が止まったダウンロードは、進んでいないことが分かるよう注意の色にする
         case .downloading: color = now.timeIntervalSince(status.updatedAt) > ZenzaiStatus.staleAfter ? .systemOrange : .systemBlue
-        case .checking: color = .systemBlue
-        case .slow: color = .systemOrange
+        case .checking, .trial: color = .systemBlue
+        case .slow, .needsModel, .previousModel: color = .systemOrange
         case .failed, .loadFailed: color = .systemRed
-        case .off: color = .systemGray
+        case .off, .tooSlow: color = .systemGray
         }
         let font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
         let attributed = NSMutableAttributedString(string: "● ", attributes: [.foregroundColor: color, .font: font])
@@ -416,6 +442,7 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         // Zenzai は、モデルの取得 (IME が行う) の状態を、要約の下に出す (zenzai.json。ダウンロード中・失敗・準備できました)
         if item.key == Self.zenzaiKey {
             lines.append(zenzaiStatusLabel)
+            lines.append(zenzaiFetchButton)
             updateZenzaiStatus()
         }
         // 全文の説明は「詳しく」で開く (開いたときは読み上げでも読める。閉じているあいだは隠れているので読まれない)
@@ -452,7 +479,7 @@ final class SettingsViewController: NSViewController, NSTableViewDataSource, NST
         if let details = row.detailsButton, let index = lines.firstIndex(of: details) {
             for line in lines[..<index].reversed() {
                 left.setCustomSpacing(4, after: line)
-                if line !== row.unavailableNote && line !== zenzaiStatusLabel { break }
+                if line !== row.unavailableNote && line !== zenzaiStatusLabel && line !== zenzaiFetchButton { break }
             }
         }
 

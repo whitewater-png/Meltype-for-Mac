@@ -75,11 +75,19 @@ final class MeltypeConverter {
 
     /// Zenzai の推論の上限。実験 (docs/ZENZAI_EXPERIMENT_2026-10.md) で 3 で頭打ち (5 でも増えない) だった。
     private static let zenzaiInferenceLimit = 3
-    private var zenzaiWarmedUp = false
+    /// 読み込みずみのモデル (最初の 1 回は読み込みを含むので、遅さに数えない)。モデルが替わったら、また最初から。
+    private var warmedWeight: URL?
+    private var zenzaiWarmedUp: Bool { warmedWeight != nil && warmedWeight == zenzai?.activeWeightURL }
     /// 利用者の操作 (キー・候補のクリックなど) の番号。操作ごとに NativeCore が進める。1 回の操作の中の変換の時間を合わせて数えるために使う (要件 164)。
     /// 番号だけを static に置くのは、ここを触っても変換エンジン (shared) を作らないようにするため。メインスレッドだけ。
     private(set) static var keySerial = 0
-    static func noteKeyStart() { keySerial &+= 1 }
+    static func noteKeyStart() {
+        keySerial &+= 1
+        noteInput()
+    }
+    /// 最後にキーを押した・操作した時刻 (要件 195)。英数モードのキーや候補の移動のように、変換を頼まない操作も含む。文字は残さない。
+    private static var lastInputAt = Date.distantPast
+    static func noteInput() { lastInputAt = Date() }
     /// 遅い変換が続いたら、しばらく休ませる (要件 164)。
     private var zenzaiOverload = ZenzaiOverloadGuard()
 
@@ -203,13 +211,17 @@ final class MeltypeConverter {
         // azooKey は Zenzai の変換で作った lattice を session に残し、次の Zenzai なしの要求で入力が同じだと、
         // 差分変換 (kana2lattice_no_change) がそれを読んで落ちる (docs/CONVERTER_CRASH_2026-11-30.md)。
         // 遅さの安全弁・設定の OFF / ON・モデルの状態の変化のどれで変わっても効く。プロセスで初めての要求 (前が無い) では捨てない。
-        let useZenzai = zenzaiActive
-        if let previous = lastRequestUsedZenzai, previous != useZenzai { endComposition() }
-        lastRequestUsedZenzai = useZenzai
-        guard useZenzai, let zenzai else {
+        // 途中でモデルが替わったとき (前の版のモデル → 取得した今の版。要件 195) も、同じように捨てる。
+        let weight = zenzaiActive ? zenzai?.activeWeightURL : nil
+        if let previous = lastRequestWeight, previous != weight {
+            endComposition()
+            if previous != nil, weight != nil { clearCaches() }
+        }
+        lastRequestWeight = .some(weight)
+        guard let weight else {
             return inSession(for: reading) { converter.requestCandidates(composing, options: request) }
         }
-        request.zenzaiMode = zenzaiMode(weight: zenzai.weightURL, context: context, rightContext: rightContext)
+        request.zenzaiMode = zenzaiMode(weight: weight, context: context, rightContext: rightContext)
         onZenzaiInferring?(true)
         defer { onZenzaiInferring?(false) }
         let start = Date()
@@ -230,8 +242,8 @@ final class MeltypeConverter {
                                                                       rightSideContext: rightContext ?? "")))
     }
 
-    /// 前の azooKey への要求で Zenzai を使ったか (要件 061)。まだ要求していなければ nil。
-    private var lastRequestUsedZenzai: Bool?
+    /// 前の azooKey への要求で使った Zenzai のモデル (要件 061)。使わなかったら .some(nil)、まだ要求していなければ nil。
+    private var lastRequestWeight: URL??
 
     /// 直近の変換要求の時刻 (Zenzai の先読みが、入力中を避けるのに使う)。
     private var lastRequestAt = Date.distantPast
@@ -258,14 +270,35 @@ final class MeltypeConverter {
     func warmUpZenzaiIfIdle() {
         guard !zenzaiWarmedUp, zenzaiActive, let zenzai,
               Date().timeIntervalSince(lastRequestAt) >= Self.zenzaiIdleSeconds else { return }
-        var composing = ComposingText()
-        composing.insertAtCursorPosition("あ", inputStyle: .direct)
-        var request = options
-        request.zenzaiMode = zenzaiMode(weight: zenzai.weightURL, context: nil)
         let start = Date()
+        requestOutsideSessions("あ", weight: zenzai.activeWeightURL)
+        noteZenzaiRequest(from: start)
+    }
+
+    /// 既定のセッション (入力には使わない) で、Zenzai ありの変換を 1 回する。
+    private func requestOutsideSessions(_ reading: String, weight: URL) {
+        var composing = ComposingText()
+        composing.insertAtCursorPosition(reading, inputStyle: .direct)
+        var request = options
+        request.zenzaiMode = zenzaiMode(weight: weight, context: nil)
         _ = converter.requestCandidates(composing, options: request)
         converter.stopComposition()
-        noteZenzaiRequest(from: start)
+    }
+
+    /// 新しく入れた人の、速さの確認 (要件 195)。設定が OFF でも、決めた文を 1 つ、Zenzai ありで変換して、かかった時間 (ミリ秒) を返す。
+    /// 打っている途中 (最後の変換・操作から間が無い)・モデルが使えないときは、何もせず nil。遅さの安全弁には数えない。
+    func measureZenzaiIfIdle(_ reading: String) -> Double? {
+        guard let zenzai, zenzai.isUsable,
+              Date().timeIntervalSince(max(lastRequestAt, Self.lastInputAt)) >= Self.zenzaiIdleSeconds else { return nil }
+        // azooKey は、同じ文の推論の結果を覚えていて、2 回目は推論せずに答える。覚えたままだと、試し直しで遅い Mac が速く見える
+        converter.purgeZenzaiMemoizationCache()
+        let weight = zenzai.activeWeightURL
+        let start = Date()
+        requestOutsideSessions(reading, weight: weight)
+        let seconds = Date().timeIntervalSince(start)
+        guard !suspendIfLoadFailed(zenzai) else { return nil }
+        warmedWeight = weight
+        return seconds * 1000
     }
 
     /// 遅さで休んでいる Zenzai を、待たずに戻す (入力メニューから)。利用者が選んだので、休む長さの段も最初からにする。
@@ -285,18 +318,22 @@ final class MeltypeConverter {
         // 読み込みに失敗すると、azooKey は zenzStatus に理由を足す ("load <URL>    <理由>")。成功のときは足さない。
         // これは azooKey の内部の文字列 (空白 4 つ) に頼った判定で、公開された API ではない。
         // azooKey の版 (Package.swift の revision) を上げたときは、azooKey の KanaKanjiConverter.swift の zenzStatus の組み立て ("load <URL>    <理由>" の行) を見て、今も合うか確かめること。
-        if converter.zenzStatus.contains("    ") {
-            zenzai.suspend(reason: "モデルを読み込めなかったため一時的に OFF", loadFailed: true)
-            return
-        }
+        if suspendIfLoadFailed(zenzai) { return }
         // 最初の 1 回はモデルの読み込み (数百 ms〜数秒、1 回だけ) を含むので、遅さの数には入れない
         guard zenzaiWarmedUp else {
-            zenzaiWarmedUp = true
+            warmedWeight = zenzai.activeWeightURL
             return
         }
         if let pause = zenzaiOverload.note(key: Self.keySerial, seconds: seconds) {
             zenzai.suspend(reason: "変換が遅いため一時的に OFF", resumeAfter: pause)
+            if zenzaiOverload.isHopeless { zenzai.whenTooSlow?() }
         }
+    }
+
+    private func suspendIfLoadFailed(_ zenzai: ZenzaiModel) -> Bool {
+        guard converter.zenzStatus.contains("    ") else { return false }
+        zenzai.suspend(reason: "モデルを読み込めなかったため一時的に OFF", loadFailed: true)
+        return true
     }
 
     /// 予測変換専用のセッションで body を実行する。従来モードは既定セッションで実行し都度 stopComposition する。
