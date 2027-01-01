@@ -406,7 +406,7 @@ final class SettingsViewController: NSViewController, Pane {
             details.isBordered = false
             details.controlSize = .small
             details.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-            details.contentTintColor = .controlAccentColor
+            details.contentTintColor = IceColor.action
             details.setAccessibilityLabel(Self.detailsAccessibilityLabel(item.label, open: false))
             details.setAccessibilityExpanded(false)
             lines.append(details)
@@ -769,7 +769,7 @@ final class SettingsViewController: NSViewController, Pane {
             else if !available, let parentLabel = row.parentLabel { help = "「\(parentLabel)」が OFF のため変更できません。\n" + help }
             for control in row.controls where control.accessibilityHelp() != help { control.setAccessibilityHelp(help) }
             row.unavailableNote?.isHidden = !controlsEnabled || available
-            row.detailsButton?.contentTintColor = available ? .controlAccentColor : .tertiaryLabelColor
+            row.detailsButton?.contentTintColor = available ? IceColor.action : .tertiaryLabelColor
         }
         // 値が変わったときに呼ばれるので、既定から変えた印もここで合わせる (変更・⌘Z・既定値に戻す・読み直し)
         updateChangedMarks()

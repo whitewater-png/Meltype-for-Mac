@@ -11,7 +11,7 @@ enum IceColor {
     static let text = PanelPalette.labelColor(\.text)
     /// 控えめな字 (登録順・回数・注記など)。
     static let number = PanelPalette.labelColor(\.number)
-    /// アイコン。
+    /// アイコンと、押せる字。
     static let action = PanelPalette.labelColor(\.action)
     /// 注意の字。システムのオレンジは、ライトの窓の地の上では読みにくい (差 2 ほど)。
     static let caution = NSColor(name: nil) { PanelColor(PanelPalette.isDark($0) ? 0xFFB454 : 0x9A4700).nsColor }
@@ -49,9 +49,6 @@ class IceRowView: NSTableRowView {
         didSet { if isEmphasized != oldValue { needsDisplay = true } }
     }
 
-    /// 選んだ行でも、字やチェックの色をシステムに替えさせない (選択の面の色は自分で決めているため)。
-    override var interiorBackgroundStyle: NSView.BackgroundStyle { .normal }
-
     override func didAddSubview(_ subview: NSView) {
         super.didAddSubview(subview)
         (subview as? IceSelectable)?.rowSelected = isSelected
@@ -76,10 +73,25 @@ class IceRowView: NSTableRowView {
     }
 }
 
-/// 表の見出し。システムの見出しは、地と違う色の板になって浮いて見えるので、地の色で塗って字だけを描き、下に行と同じ細い線を引く。
+/// 表の見出し。システムの見出しは、地と違う色の板になって浮いて見えるので、字だけを描き、下に行と同じ細い線を引く。
+/// 地の色で塗っても、地には macOS が壁紙の色を混ぜるので、同じ色にならない。塗るのは、行が下にもぐって字が重なるときだけにする。
 final class IceHeaderView: NSTableHeaderView {
-    /// 見出しの帯の混ぜ方で、塗った色が地と変わらないように。
+    private var painted = false
+
+    override var isOpaque: Bool { false }
+    /// 字と塗りを、後ろと混ぜずに、決めた色のまま描く。
     override var allowsVibrancy: Bool { false }
+
+    /// いちばん上の行が、見出しの下にもぐっているか。
+    private var coversRows: Bool {
+        guard let tableView, tableView.numberOfRows > 0 else { return false }
+        return tableView.convert(bounds, from: self).maxY > tableView.rect(ofRow: 0).minY + 0.5
+    }
+
+    /// 表がスクロールしたとき (IceScrollView から呼ぶ)。塗るかどうかが変わるときだけ描き直す。
+    func tableScrolled() {
+        if coversRows != painted { needsDisplay = true }
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         // 列を動かしている間は、システムの絵に任せる (動いている列を描くため)
@@ -89,8 +101,11 @@ final class IceHeaderView: NSTableHeaderView {
     }
 
     private func paint(_ tableView: NSTableView) {
-        tableView.backgroundColor.setFill()
-        bounds.fill()
+        painted = coversRows
+        if painted {
+            tableView.backgroundColor.setFill()
+            bounds.fill()
+        }
         let sort = tableView.sortDescriptors.first
         for (index, column) in tableView.tableColumns.enumerated() where !column.isHidden {
             let frame = headerRect(ofColumn: index)
@@ -104,6 +119,14 @@ final class IceHeaderView: NSTableHeaderView {
         }
         PanelPalette.current(tableView.effectiveAppearance).edge.nsColor.setFill()
         NSRect(x: bounds.minX, y: isFlipped ? bounds.maxY - 0.5 : bounds.minY, width: bounds.width, height: 0.5).fill(using: .sourceOver)
+    }
+}
+
+/// 表を入れるスクロール。スクロールしたことを、見出しに伝える。
+final class IceScrollView: NSScrollView {
+    override func reflectScrolledClipView(_ clipView: NSClipView) {
+        super.reflectScrolledClipView(clipView)
+        ((documentView as? NSTableView)?.headerView as? IceHeaderView)?.tableScrolled()
     }
 }
 
@@ -165,7 +188,7 @@ extension UI {
 
     /// 表を入れる、枠の無いスクロール。
     static func scroll(_ tableView: NSTableView) -> NSScrollView {
-        let scroll = NSScrollView()
+        let scroll = IceScrollView()
         scroll.documentView = tableView
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true

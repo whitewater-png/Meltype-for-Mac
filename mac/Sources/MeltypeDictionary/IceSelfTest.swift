@@ -60,7 +60,7 @@ import MeltypeLook
             // 表の色と、窓の地の差。読めない組み合わせを作らない
             if let ground = PanelColor(NSColor.windowBackgroundColor, appearance: appearance) {
                 let caution = PanelColor(IceColor.caution, appearance: appearance)
-                let low = [palette.text, palette.number, caution].map { $0?.contrast(ground) ?? 0 }.min() ?? 0
+                let low = [palette.text, palette.number, palette.action, caution].map { $0?.contrast(ground) ?? 0 }.min() ?? 0
                 check(low >= PanelPalette.minimumTextContrast, "表の字は、窓の地の上で読める (\(name)。いちばん低い比 \(low))")
             }
         }
@@ -165,6 +165,17 @@ import MeltypeLook
             // 注記の列を隠した後も、残りの列が幅を分け合う (20 は、縦のスクロールバーの分)
             let spare = room - list.rect(ofColumn: first).minX - list.rect(ofColumn: last).maxX
             check(spare <= 20, "窓: 「\(place.title)」の列が、右を空けずに幅を使う (空き \(spare))")
+            // 見出しは、いちばん上では塗らず (地がそのまま見える)、行が下にもぐったら塗る (字が重ならない)
+            guard let header = list.headerView, let scroll = list.enclosingScrollView else { continue }
+            func alpha(scrolledTo y: CGFloat) -> Double? {
+                scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
+                scroll.reflectScrolledClipView(scroll.contentView)
+                guard let image = header.bitmapImageRepForCachingDisplay(in: header.bounds) else { return nil }
+                header.cacheDisplay(in: header.bounds, to: image)
+                return PanelColor(image, x: 2, y: 4)?.alpha
+            }
+            let moved = alpha(scrolledTo: 50), top = alpha(scrolledTo: -scroll.contentView.contentInsets.top)
+            check(moved == 1 && top == 0, "窓: 表の見出しは、行が下にもぐったときだけ塗る (もぐったとき \(String(describing: moved))・いちばん上 \(String(describing: top)))")
         }
     }
 
