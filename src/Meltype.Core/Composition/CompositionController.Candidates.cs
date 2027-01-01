@@ -449,9 +449,15 @@ public sealed partial class CompositionController
         return Distinct(preferred, raw, _detector.ProperNouns.Canonical(lower), capitalized, raw.ToUpperInvariant(), CompositionText.ToFullWidth(raw));
     }
 
-    /// <summary>選んでいる候補の意味: 日本語の意味 (ウィクショナリー)、無ければ英訳 (JMdict)。</summary>
-    private string? CandidateMeaning(Clause clause) =>
-        _options.Meanings?.Lookup(clause.Text, clause.IsEnglish ? null : clause.Reading) ?? _options.Translations?.Meaning(clause.Text);
+    /// <summary>文節の候補ごとの意味 (候補と同じ長さ・同じ順。要件 190): 日本語の意味 (ウィクショナリー)、無ければ英訳 (JMdict)、どちらも無ければ null。</summary>
+    private string?[] CandidateMeanings(Clause clause)
+    {
+        var reading = clause.IsEnglish ? null : clause.Reading;
+        var meanings = new string?[clause.Candidates.Count];
+        for (var i = 0; i < meanings.Length; i++)
+            meanings[i] = _options.Meanings?.Lookup(clause.Candidates[i], reading) ?? _options.Translations?.Meaning(clause.Candidates[i]);
+        return meanings;
+    }
 
     /// <summary>
     /// 候補の右に小さく出す注記: 英訳 (complex)、半角 / 全角 (同じ記号・英数字の半角と全角が両方候補にあるとき。# と ＃ は見分けにくい)。

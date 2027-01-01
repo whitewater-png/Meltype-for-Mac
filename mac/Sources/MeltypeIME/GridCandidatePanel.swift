@@ -623,7 +623,7 @@ final class GridCellAccessibilityElement: NSAccessibilityElement {
     }
 }
 
-/// すりガラスの上に重ねる背景。角はすりガラスの角丸にそろえる。自前の候補一覧 (要件 173) と意味のパネルでも使う。
+/// すりガラスの上に重ねる背景。角はすりガラスの角丸にそろえる。自前の候補一覧 (要件 173) でも使う。
 /// 今までの見た目では、「透明度を下げる」が ON のときだけ、不透明な窓の背景色で覆う。「氷」(要件 190) では、いつも幕と窓のふちを塗る。
 final class GridBackdropView: NSView {
     private var look = PanelLook.classic

@@ -76,6 +76,8 @@ enum OwnCandidateList {
         var candidates: [String]
         /// 候補ごとの注釈 (英訳・全角・半角)。candidates と同じ順で、無い候補は nil。短ければ、足りない分は注釈なし (予測では空)。
         var notes: [String?] = []
+        /// 候補ごとの意味 (要件 190)。candidates と同じ順で、無い候補は nil。並びごと nil なら、設定「候補の意味を表示」が OFF か予測で、行の中の意味も下の帯も無い。
+        var meanings: [String?]? = nil
         /// 選んでいる文節 (予測では 0)。
         var clause: Int
         /// 選んでいる候補の位置。予測で Tab で入る前は -1。
@@ -85,18 +87,31 @@ enum OwnCandidateList {
 
         /// 行の右に出す注釈。無い・空・空白だけなら nil。
         func note(_ index: Int) -> String? { AnnotationContent.selectedNote(notes: notes, selectedIndex: index) }
+
+        /// 行の中に出す意味。1 行に出すので、意味が 2 つあって改行が入るものは、空白に替えてつなぐ。無ければ nil。
+        func rowMeaning(_ index: Int) -> String? {
+            AnnotationContent.selectedNote(notes: meanings, selectedIndex: index)?
+                .split(whereSeparator: \.isNewline).joined(separator: " ")
+        }
+
+        /// 下の帯に出す、選んでいる候補の意味。lookedUp: macOS の辞書から後で届いた意味 (Core に意味が無いときだけ使う)。無ければ nil (帯は空けておく)。
+        func bandMeaning(lookedUp: String?) -> String? {
+            guard meanings != nil else { return nil }
+            return AnnotationContent.selectedNote(notes: meanings, selectedIndex: selected) ?? AnnotationContent.normalized(lookedUp)
+        }
     }
 
-    /// 一覧を置き直す (行の位置を聞き直す) か。出していない・候補か注釈か文節が変わったとき。選択だけが動いたときは置き直さない。
-    static func needsPlacement(_ previous: State?, predicting: Bool, candidates: [String], notes: [String?] = [], clause: Int) -> Bool {
+    /// 一覧を置き直す (行の位置を聞き直す) か。出していない・候補か注釈か意味か文節が変わったとき。選択だけが動いたときは置き直さない。
+    static func needsPlacement(_ previous: State?, predicting: Bool, candidates: [String], notes: [String?] = [], meanings: [String?]? = nil, clause: Int) -> Bool {
         guard let previous else { return true }
-        return previous.predicting != predicting || previous.candidates != candidates || previous.notes != notes || previous.clause != clause
+        return previous.predicting != predicting || previous.candidates != candidates || previous.notes != notes || previous.meanings != meanings
+            || previous.clause != clause
     }
 
     /// 本体の表示を受けて、次の状態を決める。見えている 1 行目は、今の縦の一覧の数え方 (InputController.updateCandidates と CandidateListTop) と同じ:
     /// 候補が変われば先頭から、選択が大きく戻るとき (target < 前の選択 - target) は一覧を読み直して先頭から数え直す。
     /// ホイールで回した後は、次に本体の表示が来たら (キーを押したら) 選んだ行が見えるようにずらす。
-    static func next(_ previous: State?, predicting: Bool, candidates: [String], notes: [String?] = [], clause: Int, selected: Int) -> State {
+    static func next(_ previous: State?, predicting: Bool, candidates: [String], notes: [String?] = [], meanings: [String?]? = nil, clause: Int, selected: Int) -> State {
         let last = candidates.count - 1
         let target = predicting ? (selected >= 0 ? min(selected, last) : -1) : min(max(selected, 0), last)
         let kept = previous.flatMap { $0.predicting == predicting && $0.candidates == candidates ? $0 : nil }
@@ -107,7 +122,7 @@ enum OwnCandidateList {
         } else if (kept?.selected ?? -1) >= 0 {
             top = 0   // 予測の選択から抜けた
         }
-        return State(predicting: predicting, candidates: candidates, notes: notes, clause: clause, selected: target, top: top)
+        return State(predicting: predicting, candidates: candidates, notes: notes, meanings: meanings, clause: clause, selected: target, top: top)
     }
 
     struct Row: Equatable {
@@ -187,12 +202,15 @@ enum OwnCandidateList {
 
     struct RowLayout: Equatable {
         var text: NSRect
+        var meaning: NSRect?
         var note: NSRect?
         var swatch: NSRect?
     }
 
     /// 1 行の中の置き場所。候補の文字は左、注釈はその右、色見本はいちばん右 (右端にそろえる)。入らなければ候補の文字の方を縮める (「…」)。
-    static func rowLayout(_ row: NSRect, leading: CGFloat, noteWidth: CGFloat?, swatch: Bool) -> RowLayout {
+    /// meaningAfter: 行の中に意味を出すときの、候補の文字の幅 (要件 190)。意味は候補の文字と注釈のあいだの残りに置き、minMeaningWidth 取れなければ置かない
+    /// (候補の文字は、意味のためには縮めない)。
+    static func rowLayout(_ row: NSRect, leading: CGFloat, noteWidth: CGFloat?, swatch: Bool, meaningAfter textWidth: CGFloat? = nil) -> RowLayout {
         let tail = tailWidth(noteWidth: noteWidth, swatch: swatch)
         var right = row.maxX - (tail > 0 ? trailing : 2)
         var layout = RowLayout(text: .zero)
@@ -206,7 +224,39 @@ enum OwnCandidateList {
             right -= width + tailGap
         }
         layout.text = NSRect(x: row.minX + leading, y: row.minY, width: max(0, right - row.minX - leading), height: row.height)
+        if let textWidth {
+            let end = min(right, row.maxX - trailing)
+            let start = layout.text.minX + max(ceil(textWidth), meaningColumn) + meaningGap
+            if end - start >= minMeaningWidth {
+                layout.meaning = NSRect(x: start, y: row.minY, width: end - start, height: row.height)
+                layout.text.size.width = start - meaningGap - layout.text.minX
+            }
+        }
         return layout
+    }
+
+    // ---- 意味 (要件 190 の第 2 段) ----
+
+    static let meaningFont = NSFont.systemFont(ofSize: 12)
+    /// 候補の文字と意味のあいだ。
+    static let meaningGap: CGFloat = 12
+    /// 短い候補 (漢字 2 字まで) では、意味の始まりを縦にそろえる。候補の文字の欄の、いちばん狭い幅。
+    static let meaningColumn: CGFloat = 30
+    /// これだけ取れない行には、意味を出さない。
+    static let minMeaningWidth: CGFloat = 60
+    /// 意味を出す一覧の、いちばん狭い幅。
+    static let meaningListWidth: CGFloat = 320
+    /// 選んだ候補の意味を出す、下の帯の高さ (3 行分)。意味の有無・長さ・届く時期では変えない (候補を動かすたびに窓の高さが変わらないように)。
+    static let bandHeight: CGFloat = 65
+    /// 帯の字の、上と左右の余白。上は、3 行 (45pt) を出したときに下の余白とつり合う値。左は番号の左端にそろえる。
+    static let bandTop: CGFloat = 10
+    static let bandLeading: CGFloat = inset + 7
+    static let bandTrailing: CGFloat = inset + trailing
+
+    /// 窓の中の、一覧と帯の枠 (左下が原点)。
+    static func parts(_ size: NSSize, meanings: Bool) -> (list: NSRect, band: NSRect?) {
+        guard meanings else { return (NSRect(origin: .zero, size: size), nil) }
+        return (NSRect(x: 0, y: bandHeight, width: size.width, height: size.height - bandHeight), NSRect(x: 0, y: 0, width: size.width, height: bandHeight))
     }
 
     // ---- 続きの印 (要件 190) ----
@@ -219,7 +269,7 @@ enum OwnCandidateList {
     static let markInset: CGFloat = 11
     static let markMinHeight: CGFloat = 20
 
-    /// 一覧の右の端に出す、続きと今いる所の印 (窓の左上が原点)。全部見えていれば (9 件以下) nil。
+    /// 一覧の右の端に出す、続きと今いる所の印 (window の左上が原点。下に意味の帯があれば、帯を除いた一覧の部分)。全部見えていれば (9 件以下) nil。
     static func positionMark(count: Int, top: Int, window: NSSize) -> NSRect? {
         let hidden = count - CandidateListTop.visibleRows
         let track = window.height - markInset * 2
@@ -234,10 +284,12 @@ enum OwnCandidateList {
     static func leading(predicting: Bool, metrics: Metrics = .classic) -> CGFloat { predicting ? plainLeading : metrics.numberGutter }
 
     /// 中身の大きさ。高さは行の数 (9 まで)、幅はいちばん広い行 (候補の文字 + 右の注釈と色見本。widestText) に合わせる。
-    static func size(count: Int, widestText: CGFloat, predicting: Bool, metrics: Metrics = .classic) -> NSSize {
+    /// meanings: 意味を出す (要件 190)。幅は meaningListWidth から、高さは帯の分だけ増える。意味の中身は見ない。
+    static func size(count: Int, widestText: CGFloat, predicting: Bool, metrics: Metrics = .classic, meanings: Bool = false) -> NSSize {
         let rows = min(max(count, 1), CandidateListTop.visibleRows)
         let width = ceil(widestText) + leading(predicting: predicting, metrics: metrics) + trailing + inset * 2
-        return NSSize(width: min(max(width, minWidth), maxWidth), height: CGFloat(rows) * metrics.rowHeight + inset * 2)
+        return NSSize(width: min(max(width, meanings ? meaningListWidth : minWidth), maxWidth),
+                      height: CGFloat(rows) * metrics.rowHeight + inset * 2 + (meanings ? bandHeight : 0))
     }
 
     /// 一覧の枠。行のすぐ下、入らなければすぐ上 (GridPlacement と同じ決め方)。候補の文字は、行の文字の左端にそろえる。
