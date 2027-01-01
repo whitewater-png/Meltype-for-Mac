@@ -111,8 +111,8 @@ shasum -a 256 ~/Downloads/Meltype-mac.zip   # ファイル名は実際のもの�
 
 1. `codesign --verify --deep --strict` で Meltype.app が壊れていないか確かめる (壊れていたら何も入れずに中止)。入れ直しのときは、入れ替える前に今のものを退避し、入れ替えか入れ替え後の署名の検査に失敗したら元に戻す
 2. 実行ファイル (IME と辞書の管理画面) と `libMeltypeNative.dylib` の SHA-256 を表示する (リリースページの値と見比べる)
-3. `~/Library/Input Methods/Meltype.app` に入れる (入れ直しのときは `rsync -a --delete` で中身だけ入れ替え、動いている Meltype を `killall Meltype` で止める。
-   開いている辞書の管理画面も `pkill -f …/Meltype.app/Contents/Helpers/MeltypeDictionary.app/` で閉じる。辞書の変更はその都度保存済みなので失われない)
+3. `~/Library/Input Methods/Meltype.app` に入れる (入れ直しのときは `rsync -a --delete` で中身だけ入れ替え、動いている Meltype を `killall Meltype` で止める。終わるのを待ってから、
+   開いている辞書の管理画面を `pkill -f …/Meltype.app/Contents/Helpers/MeltypeDictionary.app/` で閉じる。辞書の変更はその都度保存済みなので失われない)
 4. 隔離属性 `com.apple.quarantine` を外す。**macOS の Gatekeeper の検査をこの Meltype.app について回避する**操作なので、端末では `[y/N]` を聞きます (`--yes` で省略。端末でなく `--yes` も無いときは外さない)
 5. 入力ソースとして登録し、`killall imklaunchagent TextInputMenuAgent` で入力メニューと IME の起動役を起動し直す
 6. 登録できなかったときだけ `defaults write com.apple.HIToolbox AppleEnabledInputSources -array-add …` で入力ソースの一覧に書き込む
@@ -341,7 +341,7 @@ cd .. && python3 tools/check-mac-aot-settings.py
   ```
 
 - 止まってしまった: `pkill -x Meltype` (次にキーを打つと macOS が起動し直します)。
-  止めた直後は、最初の 1 文字が英字のまま入ることがあります。いちど別のアプリに切り替えて戻ってから打つと、起きにくくなります
+  止めた直後は、最初の 1 文字が英字のまま入ることがあります。いちど別のアプリに切り替えて戻ってから打つと、避けられることがあります
 - 「設定・辞書…」で何も開かない・「見つかりません」と出る: `~/Library/Input Methods/Meltype.app/Contents/Helpers/MeltypeDictionary.app` があるか確かめ、無ければ入れ直す。
   「本体の版が合いません」と出るときは、Meltype.app の中身が古い版と混ざっているので入れ直す
 - 画面で「ほかの画面 (またはプロセス) が … を保存中」と出る: IME などが同じファイルを書いている途中 (3 秒待っても終わらなかった)。少し待ってからやり直す (変更はしていない)
