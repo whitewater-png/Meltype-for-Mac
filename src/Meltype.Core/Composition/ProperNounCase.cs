@@ -180,6 +180,8 @@ internal static class ProperNounCase
         // 直前の . はドメイン・メンバーアクセス・ドットファイル (.github / foo().github / docs.github) のため保護。
         // 三点リーダー (...github) のように . が連続する場合のみ許容する。
         if (prevChar == '.' && prevPrevChar != '.') return true;
+        // user=google・repo:github のような値・タグ (記号の両側が英数字)
+        if (prevChar is ':' or '=' && char.IsAsciiLetterOrDigit(prevPrevChar)) return true;
         return false;
     }
 
@@ -187,7 +189,7 @@ internal static class ProperNounCase
     {
         if (char.IsAsciiLetterOrDigit(nextChar)) return true;
         if (nextChar is '_' or '-' or '/' or '\\' or '@') return true;
-        if (nextChar == '.' && char.IsAsciiLetterOrDigit(nextNextChar)) return true;
+        if (nextChar is '.' or ':' or '=' && char.IsAsciiLetterOrDigit(nextNextChar)) return true;
         return false;
     }
 }
