@@ -254,7 +254,7 @@ public sealed class MeltypeSession
             HiddenConversions = HiddenConversions.Shared,
             UserDictionary = UserDictionary.Shared(AppPaths.UserDictionaryFile),
             MoreCandidates = moreCandidates,
-            Reorder = ReorderProvider(converter, moreCandidates, () => shared.Current.Zenzai),
+            Reorder = ReorderProvider(converter, moreCandidates, () => ZenzaiUse.IsOn(shared.Current.Zenzai)),
             Predictions = predictions,
             Prediction = () => shared.Current.Prediction,
             PredictionMinLength = () => shared.Current.PredictionMinLength,
@@ -271,7 +271,7 @@ public sealed class MeltypeSession
             LaughterAfterKana = () => shared.Current.LaughterAfterKana,
             ClipboardCandidates = () => shared.Current.ClipboardCandidates,
             // Zenzai が ON のとき、前の文 (最大 20 文字) も変換エンジンに渡す (要件 017)。Mozc・Windows は今までどおり。
-            WideConversionContext = WideContextProvider(converter, () => shared.Current.Zenzai),
+            WideConversionContext = WideContextProvider(converter, () => ZenzaiUse.IsOn(shared.Current.Zenzai)),
             ForgetPrediction = forgetPrediction,
             ForgetConversion = forgetConversion,
             Meanings = MeaningDictionary.Load(),

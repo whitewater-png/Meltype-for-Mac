@@ -27,7 +27,8 @@ import Carbon.HIToolbox
 ///  15. Zenzai の遅さの休み (ZenzaiOverloadGuard): 休むまでの回数・休む長さの段と上限・落ち着いたら最初に戻る (要件 164)
 ///  16. 入力メニューの状態の行 (InputMenuStatus)・登録できたときの知らせ (QuickAddWord) (要件 164)
 ///  17. 自前の候補一覧 (OwnCandidateList・OwnCandidatePanel): 切り替え・どの窓を出すか・見える 1 行目と番号・置き直し・置き場所・キーを取らない (要件 173)・行の中の意味と下の帯の大きさ (要件 190)
-///  18. 氷の見た目 (PanelLook・PanelPalette・OwnCandidateList.positionMark): 今までの値が変わらない・字とふちの読みやすさ・アクセントカラー・角の丸み・続きの印・同じ窓の使い回し・意味の帯 (要件 190。
+///  18. Zenzai の速さの確認 (ZenzaiTrial): 遅い文をいくつまで許すか・最初の読み込みを数えない (要件 195)
+///  19. 氷の見た目 (PanelLook・PanelPalette・OwnCandidateList.positionMark): 今までの値が変わらない・字とふちの読みやすさ・アクセントカラー・角の丸み・続きの印・同じ窓の使い回し・意味の帯 (要件 190。
 ///      窓を描いて比べるので、macOS の全体の設定 AppleAccentColor だけは読む)
 enum IMESelfTest {
     /// すべて通れば true。出力は辞書の管理画面の self-test と同じ (群ごとの件数・FAIL の行・最後に合計)。
@@ -55,6 +56,7 @@ enum IMESelfTest {
             ("格子の置き場所", checkGridPlacement),
             ("補助アプリとの連携", checkCompanionBridge),
             ("Zenzai の遅さの休み", checkZenzaiOverload),
+            ("Zenzai の速さの確認", checkZenzaiTrial),
             ("入力メニューの状態の行", checkInputMenuStatus),
             ("自前の候補一覧", checkOwnCandidateList),
             ("氷の見た目", checkIceLook),
@@ -796,6 +798,22 @@ enum IMESelfTest {
         }
         check(lengths == [5, 30, 120, 120, 120, 120], "休む長さは 5 → 30 → 120 秒で、上限のまま続く: \(lengths)")
 
+        // 要件 195: 上限の長さの休みが続けて 2 回で「間に合わない」。遅くないキーが続けば数え直す
+        var hopeless = G()
+        _ = pauses(&hopeless, [0.4, 0.4, 0.4])
+        var marks: [Bool] = []
+        for round in 1...3 {
+            _ = pauses(&hopeless, from: 1000 * round, [0.4, 0.4])
+            marks.append(hopeless.isHopeless)
+        }
+        check(marks == [false, false, true], "5 → 30 → 120 → 120 秒の、2 回目の 120 秒で間に合わないとみなす: \(marks)")
+        var recovered = G()
+        _ = pauses(&recovered, [0.4, 0.4, 0.4])
+        for round in 1...2 { _ = pauses(&recovered, from: 1000 * round, [0.4, 0.4]) }
+        check(recovered.longPauses == 1, "120 秒の休みが 1 回")
+        _ = pauses(&recovered, from: 5000, Array(repeating: 0.05, count: G.healthyKeysToForget + 1))
+        check(recovered.longPauses == 0 && !recovered.isHopeless, "遅くないキーが \(G.healthyKeysToForget) 回続いたら、数え直す")
+
         // 落ち着いたら最初の段に戻る。それより少なければ戻らない
         var healed = G()
         _ = pauses(&healed, [0.4, 0.4, 0.4])
@@ -805,6 +823,31 @@ enum IMESelfTest {
         _ = pauses(&notYet, [0.4, 0.4, 0.4])
         _ = pauses(&notYet, from: 1000, Array(repeating: 0.05, count: G.healthyKeysToForget - 1) + [0.4, 0.05, 0.05])
         check(notYet.level == 1, "続く前に遅いキーが入れば、段はそのまま")
+    }
+
+    // ---- 18. Zenzai の速さの確認 (要件 195) ----
+
+    private static func checkZenzaiTrial(_ check: (Bool, String) -> Void) {
+        typealias T = ZenzaiTrial
+        /// 最初の 1 回 (読み込み) のあとに durations を渡し、決まった結果と、決まるまでの回数を返す。
+        func run(_ durations: [Double]) -> (T.Result?, Int) {
+            var trial = T()
+            _ = trial.note(5000)
+            for (index, value) in durations.enumerated() {
+                if let result = trial.note(value) { return (result, index + 1) }
+            }
+            return (nil, durations.count)
+        }
+        let count = T.readings.count
+        check(count == 20 && Set(T.readings).count == count && T.allowedSlow == 1, "20 文のうち、遅くてもよいのは 1 文 (95%)")
+        check(run(Array(repeating: T.limit, count: count)) == (.fast, count), "全部が線引きちょうどなら速い (最初の読み込みは数えない)")
+        check(run([T.limit + 1] + Array(repeating: 10, count: count - 1)) == (.fast, count), "1 文だけ遅いのは許す")
+        check(run([10, T.limit + 1, 10, T.limit + 1]) == (.slow, 4), "2 文目が遅いと分かった時点でやめる")
+        check(run(Array(repeating: 10, count: count - 1)).0 == nil, "全部の文を試すまで決めない")
+        var order = T()
+        var asked: [String] = []
+        for _ in 0...count { asked.append(order.nextReading); _ = order.note(1) }
+        check(asked.first == T.loadingReading && !T.readings.contains(T.loadingReading) && Array(asked.dropFirst()) == T.readings, "読み込みのあと、全部の文を 1 回ずつ試す")
     }
 
     // ---- 16. 入力メニューの状態の行・登録の知らせ (要件 164) ----
@@ -822,7 +865,16 @@ enum IMESelfTest {
         check(S.lines(zenzai: .slow, learningPaused: false).map(\.action) == [.resumeZenzai], "遅さで休んでいる行は、選ぶとすぐ戻す")
         check(S.lines(zenzai: .loadFailed, learningPaused: false).map(\.action) == [.none], "読み込めないときは、戻す操作を出さない (待っても直らない)")
         check(S.lines(zenzai: .ready, learningPaused: true).map(\.action) == [.resumeLearning, .none], "学習の一時停止は、いちばん上に出し、選ぶと再開する")
-        let all: [S.Zenzai] = [.off, .preparing, .ready, .slow, .loadFailed]
+        // 要件 195: 今の版のモデルが無く、頼まれるまで取得しない
+        check(S.zenzai(enabled: true, suspension: nil, ready: false, busy: false, missing: true) == .needsModel, "モデルが無い")
+        check(S.zenzai(enabled: true, suspension: nil, ready: true, busy: false, missing: true) == .previousModel, "前の版のモデルを使用中")
+        check(S.zenzai(enabled: true, suspension: nil, ready: false, busy: true, missing: true) == .preparing, "選んで取得している途中")
+        check(S.zenzai(enabled: false, suspension: nil, ready: false, busy: false, missing: true) == .off, "設定が OFF なら、取得を勧めない")
+        for state in [S.Zenzai.needsModel, .previousModel] {
+            let lines = S.lines(zenzai: state, learningPaused: false, megabytes: 74)
+            check(lines.map(\.action) == [.fetchModel] && lines[0].title.contains("約 74 MB"), "選ぶと取得する行に、大きさを出す")
+        }
+        let all: [S.Zenzai] = [.off, .preparing, .ready, .slow, .loadFailed, .needsModel, .previousModel]
         let titles = all.flatMap { S.lines(zenzai: $0, learningPaused: false) }.map(\.title)
         check(Set(titles).count == all.count - 1 && titles.allSatisfy { !$0.isEmpty }, "状態ごとに違う文を出す")
 
@@ -1651,7 +1703,7 @@ enum IMESelfTest {
               "実効モード名の分類")
 
         // 要件 159 (P4・P6): 導入元の判別 (Homebrew / 通常 / 外部) と更新ダイアログ文面・パーサー
-        let home = "/Users/tester"
+        let home = "/home/tester"  // 架空の場所。/Users/ で始めると、公開前の検査 (check-release.py) がビルド時のパスと間違える
         let inMethods = "\(home)/Library/Input Methods/Meltype.app"
         check(InstallOrigin.detect(bundlePath: inMethods, resolvedBundlePath: inMethods, resolvedExpectedPath: inMethods, hasCaskEntries: { _ in false }) == .inPlace,
               "Caskroom が無ければ通常導入 (.inPlace)")

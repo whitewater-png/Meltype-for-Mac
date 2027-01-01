@@ -9,9 +9,10 @@
 
 リリースの前に、`docs/COMPARISON_UPSTREAM.md` (本家 main との比較表) を更新する (手順は同文書の §3。数字が下がっていてもそのまま書く)。
 
-`mac/build.sh --no-install` → `make-zip.sh` → `make-pkg.sh` のあと、`gh release create` の前に `python3 tools/check-release.py mac/dist/Meltype-mac-<版>.zip mac/dist/Meltype-mac-<版>.pkg --expect-version <版>` を実行する (署名・ビルド時の絶対パス・arch・版の一致・zip と pkg の中身。何も書き換えず、ネットワークも使わない)。FAIL が 1 つでもあれば公開しない。
+`mac/build.sh --no-install` → `bundle-model.sh <モデルの .gguf>` → `make-zip.sh` → `make-zip.sh --with-model` → `make-pkg.sh` のあと、`gh release create` の前に `python3 tools/check-release.py mac/dist/Meltype-mac-<版>.zip mac/dist/Meltype-mac-with-model-<版>.zip mac/dist/Meltype-mac-<版>.pkg --expect-version <版>` を実行する (署名・ビルド時の絶対パス・arch・版の一致・zip と pkg の中身。何も書き換えず、ネットワークも使わない)。FAIL が 1 つでもあれば公開しない。
 `mac/install.sh` を触ったときと公開の前には `python3 tools/check-install-stop-ime.py` も実行する (この 1 つだけは読み取り専用ではない: 更新機能から起動された `install.sh` が、動いている IME を止められるかを、一時フォルダーに作る身代わりのプロセスで確かめる。C のコンパイラ (Command Line Tools) が要る。本物の Meltype・リポジトリ・成果物には触らない。終了コードが 0 以外 (FAIL=1、確かめられなかった=2) なら公開しない。zip を作ったあとで `install.sh` を直したときは、展開した zip の `Meltype-mac/install.sh` を引数に渡す。経緯は計画書の Q13)。
 公開したあとは、`gh release view v<版>-mac --json assets` の digest を `--zip-digest`・`--pkg-digest` に渡して、配った zip と pkg が手元と同じか確かめる。通っても実機での確認の代わりにはならない。項目は `docs/PKG_REVIEW_2026-10.md` の §7、`--help` で選択肢が見られる。
+配るファイルは 3 種類 (要件 195)。`Meltype-mac-<版>.dmg` (中身は pkg。Zenzai のモデル入り) と `Meltype-mac-with-model-<版>.zip` (モデル入り。zip で入れる人と Homebrew 用) は新しく入れる人のもの、`Meltype-mac-<版>.zip` (モデルなし) は**アプリの中の更新だけが使う**。更新用の zip は名前を変えず、必ず添付する (無いと更新の案内が出ない)。モデルは入れない (100 MiB を超えると、今使われている版で案内が出なくなる)。モデル入りの zip の digest は `--model-zip-digest` に渡す。
 リポジトリ側の検査 (postinstall・pkg の Resources・Distribution・版・案内文) は、作業ツリーではなく `--ref` (既定は HEAD) の**コミットの内容**と比べる。**コミットしてから実行する** (未コミットの変更は見ない)。公開済みの版と比べるときは `--ref v<版>-mac`。`--ref` に存在しない名前を渡すと、検査を始めずに終了コード 2 で止まる。
 pkg は、Scripts が postinstall の 1 つだけであること (root で走る)、Resources が `mac/pkg/resources` とバイト一致であること、Payload の生のモード (setuid など) も見る。Payload を読む `bsdtar` などが無い環境では、その 1 項目だけ SKIP になる。
 
@@ -19,11 +20,11 @@ pkg は、Scripts が postinstall の 1 つだけであること (root で走る
 
 ## Mac 版: cask の更新 (Homebrew)
 
-`make-zip.sh` で zip を作ったあと、リリースを公開する前後で行う (cask は zip の URL と SHA-256 を指すので、zip が決まってからでないと書けない)。
+`make-zip.sh --with-model` で zip を作ったあと、リリースを公開する前後で行う (cask は zip の URL と SHA-256 を指すので、zip が決まってからでないと書けない)。
 
 **同じ版の ZIP を差し替えない。** 作り直した ZIP を同じタグ・同じ URL のまま公開すると、Homebrew のキャッシュと食い違い、SHA-256 不一致が再発する。作り直すときは版を上げる (`tools/update-cask.py` は同じ版の sha256 の書き換えを拒否する。どうしても同じ版で直すときだけ `--force` を付ける)。
 
-1. `python3 tools/update-cask.py <版> <zip の sha256>` (`shasum -a 256 mac/dist/Meltype-mac-<版>.zip`)。`mac/homebrew/Casks/meltype-for-mac.rb` の `version` と `sha256` が変わる
+1. `python3 tools/update-cask.py <版> <zip の sha256>` (`shasum -a 256 mac/dist/Meltype-mac-with-model-<版>.zip`。**モデル入りの zip** のもの)。`mac/homebrew/Casks/meltype-for-mac.rb` の `version` と `sha256` が変わる (初めてのときは `url` もモデル入りの zip に変わる)
 2. 本体リポジトリにコミットする。`python3 tools/check-release.py` が、cask の `version` と `sha256` が built app・zip と一致するかを見る
 3. tap リポジトリ (`/opt/homebrew/Library/Taps/whitewater-png/homebrew-meltype-for-mac`、または clone) の `Casks/` に同じファイルを写してコミットし、push する。tap で commit するときの `git config user.email` は本体リポジトリと同じ noreply にする
 4. **この push は公開行為で、Release の公開と同時に行う。** Release を公開する前に push すると、cask の URL が 404 になる (逆に Release だけ公開して push しなければ、`brew upgrade` は古い版のまま)

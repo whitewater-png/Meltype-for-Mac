@@ -143,6 +143,13 @@ public enum SelfTest {
         check(ZenzaiStatus(state: .loadFailed, error: "読み込めない", updatedAt: now).displayText(now: now)?.hasPrefix("モデルを読み込めなかったため一時的に OFF") == true, "読み込み失敗は遅いと分けて出す")
         check(ZenzaiStatus(state: .checking, updatedAt: now).displayText(now: now) == "確認中", "起動時の検査は確認中")
         check(ZenzaiStatus(state: .checking, updatedAt: now).displayText(now: now.addingTimeInterval(ZenzaiStatus.staleAfter + 1)) == nil, "古い確認中は出さない")
+        // 要件 195: 新しく入れた人の速さの確認・遅いので OFF・モデルを頼まれるまで取得しない
+        for state in [ZenzaiStatus.State.trial, .tooSlow, .needsModel, .previousModel] {
+            let restored = ZenzaiStatus(state: state, megabytes: 74, updatedAt: now).encoded().flatMap { ZenzaiStatus(data: $0) }
+            check(restored?.state == state && restored?.megabytes == 74 && restored?.offersFetch == true && restored?.displayText(now: now)?.isEmpty == false, "Zenzai の状態の往復 (\(state.rawValue))")
+        }
+        check(ZenzaiStatus(state: .tooSlow, updatedAt: now).displayText(now: now)?.hasPrefix("この Mac では変換が遅くなるため OFF にしています") == true, "遅いので OFF にしたことを出す")
+        check(!ZenzaiStatus(state: .ready, updatedAt: now).offersFetch, "ふつうは「モデルを取得する」を出さない")
         check(ZenzaiStatus(state: .off, updatedAt: now).displayText(now: now) == "OFF" && ZenzaiStatus(data: ZenzaiStatus(state: .off).encoded()!)?.state == .off, "OFF の状態")
         check(ZenzaiStatus(data: Data("{ 壊れた".utf8)) == nil && ZenzaiStatus(data: Data("{\"state\":\"unknown\"}".utf8)) == nil && ZenzaiStatus(data: Data("[]".utf8)) == nil, "壊れた・知らない状態は nil (OFF 扱い)")
         check(ZenzaiStatus(data: Data("{\"state\":\"downloading\",\"progress\":900,\"error\":1}".utf8))?.progress == 100, "百分率は 0〜100 に収める・型の違う項目は捨てる")

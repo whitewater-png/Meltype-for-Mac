@@ -2,14 +2,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Yukishiro
 #
-# ダブルクリックでインストールできる Meltype-mac-<version>.pkg を作る (先に ./build.sh で build/Meltype.app を作っておく)。
+# ダブルクリックでインストールできる Meltype-mac-<version>.pkg を作る (先に ./build.sh と ./bundle-model.sh で、モデル入りの build/with-model/Meltype.app を作っておく。要件 195)。
 #   cd mac && ./make-pkg.sh
 # 署名していない (ad-hoc 署名の Meltype.app をそのまま入れる) ので、開くときに許可が必要 (macOS 15 以降は システム設定 → プライバシーとセキュリティ →「このまま開く」。macOS 14 以前は右クリック →「開く」)。
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP=build/Meltype.app
-[[ -d "$APP" ]] || { echo "build/Meltype.app がありません。先に ./build.sh を実行してください。" >&2; exit 1; }
+# pkg (dmg の中身) は新しく入れる人が使うので、Zenzai のモデルを入れる。更新用の zip には入れない (make-zip.sh)
+APP=build/with-model/Meltype.app
+./check-model-app.sh
 VERSION="$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT

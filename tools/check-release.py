@@ -61,6 +61,7 @@ PKG_COMP_EXPECTED = {"Bom", "PackageInfo", "Payload", "Scripts"}
 REPO_PKG_RESOURCES = "mac/pkg/resources"
 REPO_PKG_SCRIPTS = "mac/pkg/scripts"
 REPO_CASK = "mac/homebrew/Casks/meltype-for-mac.rb"
+MAIN_EXE = "Contents/MacOS/Meltype"
 MAIN_MACHOS = [  # app の中に必ず要る Mach-O (件数ではなく名前で見る。Swift の互換 dylib などは、ツールチェーンによって有無が変わる)
     "Contents/MacOS/Meltype",
     "Contents/Helpers/MeltypeDictionary.app/Contents/MacOS/MeltypeDictionary",
@@ -414,7 +415,7 @@ def check_app(app, label, signed):
     helper = os.path.join(app, "Contents", "Helpers", "MeltypeDictionary.app")
     helper_plist = plist_of(os.path.join(helper, "Contents", "Info.plist"))
     frameworks = os.path.join(app, "Contents", "Frameworks")
-    result = {"version": None, "exe": {}}
+    result = {"version": None, "exe": {}, "unsigned": unsigned_sha256(os.path.join(app, MAIN_EXE)) if os.path.isfile(os.path.join(app, MAIN_EXE)) else None}
 
     # §7-6 構造
     need = [
@@ -578,8 +579,51 @@ def check_app(app, label, signed):
     return result
 
 
+MODEL_DIR = os.path.join("Contents", "Resources", "zenzai")
+MODEL_SOURCE = "mac/Sources/MeltypeIME/ZenzaiModel.swift"
+UPDATE_ZIP_LIMIT = 100 * 1024 * 1024  # 更新を受ける側の上限 (Updater.swift の maxZipBytes・UpdateCheck.cs の MaxAssetSize)
+
+
+def pinned_model(ref):
+    """ref の時点でアプリに固定したモデルの (名前, サイズ, SHA-256)。モデルを同梱しない版 (要件 195 より前) なら None、同梱する版なのに読めなければ ()。"""
+    if git_show(ref, "mac/bundle-model.sh") is None:
+        return None
+    src = git_show(ref, MODEL_SOURCE)
+    body = text(src).split("static let production = Source(", 1)[-1] if src is not None else ""
+    found = [re.search(p, body) for p in (r'(?m)^\s*fileName: "([^"/]+)"', r"(?m)^\s*size: ([0-9_]+)", r'(?m)^\s*sha256: "([0-9a-f]{64})"')]
+    return (found[0].group(1), int(found[1].group(1).replace("_", "")), found[2].group(1)) if all(found) else ()
+
+
+def check_model(app, bundled, model):
+    """新しく入れる人のファイル (pkg・モデル入りの zip) にはモデルが入り、更新用の zip には入っていないこと (要件 195)。model は pinned_model の値。"""
+    folder = os.path.join(app, MODEL_DIR)
+    if not bundled:
+        check(not os.path.exists(folder), "更新用のファイルに Zenzai のモデルが入っていない (要件 195)", "無い", "入っている (今使われている版で更新の案内が出なくなる)")
+        return
+    if not model:
+        fail("アプリに固定したモデルの値を %s から読める" % MODEL_SOURCE, "読めない (書き方が変わったなら、pinned_model を直す)")
+        return
+    name, size, digest = model
+    names = sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+    if not check(names == sorted(["NOTICE.txt", name]), "Zenzai のモデルと表示が入っている (要件 195)", name, "中身: " + (", ".join(names) or "無い")):
+        return
+    path = os.path.join(folder, name)
+    check(os.path.getsize(path) == size and sha256(path) == digest, "モデルのサイズと SHA-256 が、アプリに固定した値と同じ", "一致", "違う (入れても IME が使わない)")
+    with open(os.path.join(folder, "NOTICE.txt"), encoding="utf-8") as f:
+        notice = f.read()
+    check(name in notice and digest in notice and "creativecommons.org/licenses/by-sa/4.0" in notice, "モデルの著作者・ライセンスの表示が、今のモデルのもの", "そのとおり", "違うモデルの表示になっている")
+
+
+def unsigned_sha256(path):
+    """署名を外した Mach-O の SHA-256。モデル入りの Meltype.app は外側を署名し直すので、同じビルドでも実行ファイルの中の署名だけが違う。"""
+    copy = os.path.join(tempfile.mkdtemp(prefix="unsigned-", dir=TMP.get()), "exe")
+    shutil.copyfile(path, copy)
+    rc, _, _ = run(["codesign", "--remove-signature", copy])
+    return sha256(copy) if rc == 0 else None
+
+
 # --- zip ----------------------------------------------------------------------------------------------------------
-def check_zip(path, digest, signed):
+def check_zip(path, digest, signed, model=None):
     name = os.path.basename(path)
     R.section("zip: " + name)
     R.masks.append(os.path.abspath(path))
@@ -634,6 +678,11 @@ def check_zip(path, digest, signed):
             check("このまま開く" in f.read(), "INSTALL.txt に「このまま開く」がある (§7-9)", "ある", "無い")
     except OSError:
         skip("INSTALL.txt の案内 (§7-9)", "読めない")
+    if model is not None:
+        with_model = name.startswith("Meltype-mac-with-model-")
+        check_model(os.path.join(top, "Meltype.app"), with_model, model)
+        if not with_model:
+            check(os.path.getsize(path) <= UPDATE_ZIP_LIMIT, "更新用の zip が 100 MiB 以下 (要件 195)", "%.1f MB" % (os.path.getsize(path) / 1e6), "%.1f MB" % (os.path.getsize(path) / 1e6))
     return check_app(os.path.join(top, "Meltype.app"), "zip の中 (%s)" % name, signed)
 
 
@@ -820,6 +869,9 @@ def check_pkg(path, digest, signed, ref, app_min):
     payload_plist = plist_of(os.path.join(comp, "Payload", "Meltype.app", "Contents", "Info.plist")) or {}
     if app_min is None and payload_plist.get("LSMinimumSystemVersion") and dist_min:
         check(vtuple(dist_min) == vtuple(payload_plist["LSMinimumSystemVersion"]), "Distribution の os-version min がペイロードの LSMinimumSystemVersion と同じ (§7-4)", str(dist_min), "pkg は %s、ペイロードは %s" % (dist_min, payload_plist["LSMinimumSystemVersion"]))
+    model = pinned_model(ref)
+    if model is not None:
+        check_model(os.path.join(comp, "Payload", "Meltype.app"), True, model)
     out_info["app_result"] = check_app(os.path.join(comp, "Payload", "Meltype.app"), "pkg のペイロード (%s)" % name, signed)
     return out_info
 
@@ -903,12 +955,15 @@ def check_cask(ref, app_versions):
         skip("cask の version が built app と同じ", "built app の版を読めていない (app の検査を省いた)")
     else:
         check(shorts == [cask_ver], "cask の version が built app の CFBundleShortVersionString と同じ", cask_ver, "cask は %s、app は %s" % (cask_ver, ", ".join(shorts)))
-    zpath = os.path.join(REPO, "mac", "dist", "Meltype-mac-%s.zip" % cask_ver)
+    # url の zip (モデル入りか、それより前の版の Meltype-mac-<版>.zip) と比べる
+    mu = re.search(r'(?m)^\s*url\s+"[^"]*/([^"/]+\.zip)"', body)
+    zname = mu.group(1).replace("#{version}", cask_ver) if mu else "Meltype-mac-%s.zip" % cask_ver
+    zpath = os.path.join(REPO, "mac", "dist", zname)
     if not os.path.isfile(zpath):
-        skip("cask の sha256 が mac/dist/Meltype-mac-%s.zip と同じ" % cask_ver, "zip が無い (make-zip.sh のあとに実行する)")
+        skip("cask の sha256 が mac/dist/%s と同じ" % zname, "zip が無い (make-zip.sh のあとに実行する)")
     else:
         h = sha256(zpath)
-        check(h == cask_sha, "cask の sha256 が mac/dist/Meltype-mac-%s.zip と同じ" % cask_ver, "一致", "cask は %s…、zip は %s… (版を上げるか、同じ版で直すなら python3 tools/update-cask.py <版> <zip の sha256> --force)" % (cask_sha[:12], h[:12]))
+        check(h == cask_sha, "cask の sha256 が mac/dist/%s と同じ" % zname, "一致", "cask は %s…、zip は %s… (版を上げるか、同じ版で直すなら python3 tools/update-cask.py <版> <zip の sha256> --force)" % (cask_sha[:12], h[:12]))
 
 
 def check_open_text(ref):
@@ -964,6 +1019,7 @@ def main():
     ap.add_argument("files", nargs="*", help="検査する .zip / .pkg / .app (複数可)。省略すると mac/build/Meltype.app だけ")
     ap.add_argument("--no-app", action="store_true", help="既定の mac/build/Meltype.app を検査しない (zip・pkg だけを調べるとき)")
     ap.add_argument("--zip-digest", metavar="SHA256", help="zip の SHA-256 (公開済みの Release の digest。gh release view v<版>-mac --json assets で読み、ここへ渡す)")
+    ap.add_argument("--model-zip-digest", metavar="SHA256", help="モデル入りの zip (Meltype-mac-with-model-<版>.zip) の SHA-256 (同上)")
     ap.add_argument("--pkg-digest", metavar="SHA256", help="pkg の SHA-256 (同上)")
     ap.add_argument("--digest", metavar="SHA256", help="zip・pkg のどちらか 1 つだけを渡したときの SHA-256 (--zip-digest / --pkg-digest の短縮)")
     ap.add_argument("--ref", default=None, metavar="REF", help="リポジトリ側の基準 (既定 HEAD。公開済みの版は v<版>-mac)。postinstall・Resources・Distribution・版・案内文を git で読み、作業ツリーの未コミットの変更は見ない (コミットしてから実行する)。明示した REF を読めなければ終了コード 2")
@@ -994,7 +1050,7 @@ def main():
         return 2
     zip_digest = args.zip_digest or (args.digest if zips and not pkgs else None)
     pkg_digest = args.pkg_digest or (args.digest if pkgs and not zips else None)
-    for d in (zip_digest, pkg_digest, args.digest):
+    for d in (zip_digest, pkg_digest, args.digest, args.model_zip_digest):
         if d and not re.fullmatch(r"[0-9a-fA-F]{64}", d):
             print("SHA-256 は 64 桁の 16 進数で渡してください", file=sys.stderr)
             return 2
@@ -1009,7 +1065,8 @@ def main():
     print("Meltype リリース前の検査 (読み取り専用・Mac 専用)")
     sources = {}
     results = []
-    exe_hashes = []  # (表示名, {相対パス: sha256})
+    exe_hashes = []  # (表示名, {相対パス: sha256}, 署名を外した実行ファイルの sha256)
+    model = pinned_model(args.ref)
 
     for a in apps:
         label = "mac/build/Meltype.app" if os.path.abspath(a) == DEFAULT_APP else os.path.basename(a.rstrip("/"))
@@ -1017,7 +1074,7 @@ def main():
         results.append((label, res))
         if res:
             sources["Meltype.app の Info.plist (%s)" % label] = res["version"]
-            exe_hashes.append((label, res["exe"]))
+            exe_hashes.append((label, res["exe"], res["unsigned"]))
     app_min = None
     for a in apps:
         p = plist_of(os.path.join(a, "Contents", "Info.plist"))
@@ -1025,21 +1082,23 @@ def main():
             app_min = p["LSMinimumSystemVersion"]
             break
     for z in zips:
-        res = check_zip(z, zip_digest, args.signed)
+        # モデル入りの zip の digest は、更新用の zip とは別に受け取る
+        with_model = os.path.basename(z).startswith("Meltype-mac-with-model-")
+        res = check_zip(z, args.model_zip_digest if with_model else zip_digest, args.signed, model)
         results.append(("zip", res))
         if res:
-            sources["zip の中の Info.plist"] = res["version"]
-            exe_hashes.append(("zip の中", res["exe"]))
-        m = re.match(r"Meltype-mac-(\d+\.\d+\.\d+)\.zip$", os.path.basename(z))
+            sources["%s の中の Info.plist" % os.path.basename(z)] = res["version"]
+            exe_hashes.append((os.path.basename(z) + " の中", res["exe"], res["unsigned"]))
+        m = re.match(r"Meltype-mac-(?:with-model-)?(\d+\.\d+\.\d+)\.zip$", os.path.basename(z))
         if m:
-            sources["zip のファイル名"] = (m.group(1), None)
+            sources["%s のファイル名" % os.path.basename(z)] = (m.group(1), None)
     for pk in pkgs:
         info_out = check_pkg(pk, pkg_digest, args.signed, args.ref, app_min)
         res = info_out.get("app_result")
         results.append(("pkg", res))
         if res:
             sources["pkg のペイロードの Info.plist"] = res["version"]
-            exe_hashes.append(("pkg の中", res["exe"]))
+            exe_hashes.append(("pkg の中", res["exe"], res["unsigned"]))
         for k, v in (info_out.get("versions") or {}).items():
             sources["pkg の " + k] = v
         m = re.match(r"Meltype-mac-(\d+\.\d+\.\d+)\.pkg$", os.path.basename(pk))
@@ -1049,11 +1108,14 @@ def main():
     # 同じビルドか (zip・pkg・app を同時に渡したとき)
     if len(exe_hashes) >= 2:
         R.section("同じビルドか (§7-6 の補足)")
-        base_label, base = exe_hashes[0]
-        for label, h in exe_hashes[1:]:
+        base_label, base, base_unsigned = exe_hashes[0]
+        for label, h, unsigned in exe_hashes[1:]:
             diff = [k for k in base if k in h and base[k] != h[k]]
+            # モデル入りは外側を署名し直すので、Meltype だけは署名を外して比べる (要件 195)
+            if diff == [MAIN_EXE] and model and unsigned is not None and unsigned == base_unsigned:
+                diff = []
             only = [k for k in set(base) ^ set(h)]
-            check(not diff and not only, "%s と %s の Mach-O が同一" % (base_label, label), "%d 本とも SHA-256 が同じ" % len(base), "違うもの %d 本 / 片方にしか無いもの %d 本 (別のビルドの成果物が混ざっている)" % (len(diff), len(only)))
+            check(not diff and not only, "%s と %s の Mach-O が同一" % (base_label, label), "%d 本とも同じ" % len(base), "違うもの %d 本 / 片方にしか無いもの %d 本 (別のビルドの成果物が混ざっている)" % (len(diff), len(only)))
 
     rv = repo_versions(args.ref)
     if rv is None:
