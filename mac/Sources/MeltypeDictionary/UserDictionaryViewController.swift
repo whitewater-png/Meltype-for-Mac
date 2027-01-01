@@ -272,13 +272,13 @@ final class UserDictionaryViewController: NSViewController, Pane, NSTableViewDat
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         guard let column = tableColumn, row < list.visible.count else { return nil }
         let entry = list.visible[row]
-        let cell = UI.cell(in: tableView, identifier: column.identifier)
+        let isOrder = column.identifier.rawValue == "order"
+        let cell = UI.cell(in: tableView, identifier: column.identifier, numberUnder: isOrder ? column : nil)
         switch column.identifier.rawValue {
         case "reading": cell.show(entry.reading, quiet: true)
         case "word": cell.show(entry.word)
         default:
             cell.show("\(entry.order + 1)", quiet: true)
-            cell.textField?.alignment = .right
             cell.textField?.setAccessibilityLabel("登録順 \(entry.order + 1)")
         }
         return cell

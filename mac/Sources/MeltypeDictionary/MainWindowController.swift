@@ -132,8 +132,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     private static let sidebarWidth: CGFloat = 208
     static let sidebarMaximumWidth: CGFloat = 240
-    /// 初めて開いたときの大きさ。窓の上の帯を含む (前の版の、帯を除いて 900×620 と、だいたい同じ枠になる)。
-    private static let defaultSize = NSSize(width: 900, height: 700)
+    /// 初めて開いたときの大きさ。窓の上の帯を含む (高さは、前の版の、帯を除いて 620 とだいたい同じ枠になる)。幅は、左の一覧が増えた分だけ広げる。
+    private static let defaultSize = NSSize(width: 980, height: 700)
 
     // ---- 画面の切り替え ----
 

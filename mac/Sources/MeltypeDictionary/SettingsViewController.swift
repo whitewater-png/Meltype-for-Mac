@@ -228,8 +228,8 @@ final class SettingsViewController: NSViewController, Pane {
         // 右端まで広げたいが、窓の大きさは動かさない (UI.fillWidth の説明。強さを高くすると、画面を選んだだけで窓が中身の幅まで縮む)
         NSLayoutConstraint.activate([
             content.topAnchor.constraint(equalTo: document.topAnchor, constant: 14),
-            content.leadingAnchor.constraint(equalTo: document.leadingAnchor, constant: 20),
-        ] + UI.fillWidth(content, in: document, trailing: 20) + [
+            content.leadingAnchor.constraint(equalTo: document.leadingAnchor, constant: UI.textMargin),
+        ] + UI.fillWidth(content, in: document, trailing: UI.textMargin) + [
             content.widthAnchor.constraint(lessThanOrEqualToConstant: Self.maxContentWidth),
             content.bottomAnchor.constraint(equalTo: document.bottomAnchor, constant: -20),
         ])
@@ -250,11 +250,11 @@ final class SettingsViewController: NSViewController, Pane {
         belowHeader.priority = .defaultLow
         NSLayoutConstraint.activate([
             header.topAnchor.constraint(equalTo: root.topAnchor, constant: 12),
-            header.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
-            header.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -20),
+            header.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: UI.textMargin),
+            header.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -UI.textMargin),
             problemLabel.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 8),
-            problemLabel.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
-            problemLabel.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -20),
+            problemLabel.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: UI.textMargin),
+            problemLabel.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -UI.textMargin),
             belowHeader,
             scrollView.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: root.trailingAnchor),
@@ -401,7 +401,7 @@ final class SettingsViewController: NSViewController, Pane {
             description.isHidden = true
             description.setAccessibilityLabel("「\(item.label)」の説明")
             description.cell?.setAccessibilityLabel("「\(item.label)」の説明")
-            let details = NSButton(title: "詳しく", target: self, action: #selector(toggleDetails(_:)))
+            let details = FlushButton(title: "詳しく", target: self, action: #selector(toggleDetails(_:)))
             details.identifier = NSUserInterfaceItemIdentifier(Self.detailsPrefix + item.key)
             details.isBordered = false
             details.controlSize = .small

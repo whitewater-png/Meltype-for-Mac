@@ -225,9 +225,9 @@ final class LearnedWordsViewController: NSViewController, Pane, NSTableViewDataS
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         guard let column = tableColumn, row < list.visible.count else { return nil }
         let entry = list.visible[row]
-        let cell = UI.cell(in: tableView, identifier: column.identifier)
+        let isCount = column.identifier.rawValue == "count"
+        let cell = UI.cell(in: tableView, identifier: column.identifier, numberUnder: isCount ? column : nil)
         let text = cell.textField
-        text?.alignment = .left
         switch column.identifier.rawValue {
         case "word":
             cell.show(entry.word)
@@ -236,7 +236,6 @@ final class LearnedWordsViewController: NSViewController, Pane, NSTableViewDataS
             text?.setAccessibilityLabel(Self.kind(entry.english))
         case "count":
             cell.show("\(entry.count)", quiet: true)
-            text?.alignment = .right
             text?.setAccessibilityLabel("\(entry.count) 回")
         case "used":
             cell.show(entry.used == .distantPast ? "不明" : dateFormatter.string(from: entry.used), quiet: true)

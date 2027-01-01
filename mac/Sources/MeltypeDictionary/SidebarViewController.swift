@@ -43,7 +43,6 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         // 選択は IceRowView が描く (style が変えるので、後に置く)
         tableView.selectionHighlightStyle = .none
         tableView.backgroundColor = .clear
-        tableView.floatsGroupRows = false
         tableView.intercellSpacing = NSSize(width: 0, height: 2)
         tableView.dataSource = self
         tableView.delegate = self
@@ -122,8 +121,6 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
 
     func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat { 30 }
 
-    func tableView(_ tableView: NSTableView, isGroupRow row: Int) -> Bool { place(at: row) == nil }
-
     func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
         place(at: row).map { !isUnmatched($0) } ?? false
     }
@@ -179,6 +176,7 @@ private final class SidebarCellView: NSTableCellView, IceSelectable {
         super.init(frame: .zero)
         self.identifier = identifier
         icon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 14, weight: .regular)
+        icon.imageScaling = .scaleProportionallyDown
         // 名前を読めば足りるので、絵は読み上げない
         icon.setAccessibilityElement(false)
         name.lineBreakMode = .byTruncatingTail
@@ -190,8 +188,11 @@ private final class SidebarCellView: NSTableCellView, IceSelectable {
         }
         textField = name
         NSLayoutConstraint.activate([
-            icon.centerXAnchor.constraint(equalTo: leadingAnchor, constant: 11),
+            icon.centerXAnchor.constraint(equalTo: leadingAnchor, constant: 12),
             icon.centerYAnchor.constraint(equalTo: centerYAnchor),
+            // 幅の広い記号が、左で欠けたり名前に近づいたりしないように、同じ四角に収める
+            icon.widthAnchor.constraint(equalToConstant: 20),
+            icon.heightAnchor.constraint(equalToConstant: 20),
             name.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 28),
             name.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2),
             name.centerYAnchor.constraint(equalTo: centerYAnchor),

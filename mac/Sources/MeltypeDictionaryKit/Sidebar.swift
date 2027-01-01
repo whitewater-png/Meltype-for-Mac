@@ -57,7 +57,7 @@ public enum Sidebar {
 
     public static let settingSymbols = [
         "変換の基本": "slider.horizontal.3",
-        "英語と日本語の判定": "textformat.abc",
+        "英語と日本語の判定": "arrow.left.arrow.right",
         "キー操作": "keyboard",
         "記号・句読点": "textformat.123",
         "候補に出すもの": "list.bullet.rectangle",

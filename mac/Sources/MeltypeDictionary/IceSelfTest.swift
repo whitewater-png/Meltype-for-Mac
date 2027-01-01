@@ -53,6 +53,7 @@ import MeltypeLook
             check(face(off.image).map { $0.alpha < 0.02 } == true, "選んでいない行には、しまも面も無い (\(name)): \(String(describing: face(off.image)))")
             check(on.image?.tiffRepresentation != nil && on.image?.tiffRepresentation != row(selected: true, emphasized: false).image?.tiffRepresentation,
                   "キーボードの操作先でない表は、選択のふちがうすい (\(name))")
+            check(on.view.interiorBackgroundStyle == .normal, "選んだ行でも、字やチェックの色をシステムに替えさせない (\(name))")
             check(on.cell.textField?.textColor == IceColor.selectedText && off.cell.textField?.textColor == IceColor.text, "選んだ行だけ、字も選択の色 (\(name))")
             on.view.isSelected = false
             check(on.cell.textField?.textColor == IceColor.text, "選択を外すと、字の色が戻る (\(name))")
@@ -128,6 +129,7 @@ import MeltypeLook
             let tables = window.contentView.map { Self.tables(in: $0) } ?? []
             let lists = tables.filter { $0.headerView != nil }
             check(lists.count == 1, "窓: 「\(place.title)」の表は 1 つ (\(lists.count))")
+            check(lists.allSatisfy { $0.headerView is IceHeaderView }, "窓: 「\(place.title)」の見出しは、地と同じ色で描く")
             for list in lists {
                 checkShape(list, scroll: list.enclosingScrollView, rowHeight: 36, name: "「\(place.title)」の表", check)
                 let room = list.enclosingScrollView?.contentView.bounds.width ?? 0

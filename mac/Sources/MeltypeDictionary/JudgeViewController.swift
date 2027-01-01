@@ -114,8 +114,8 @@ final class JudgeViewController: NSViewController, Pane, NSTextFieldDelegate {
         // 右端まで広げたいが、窓の大きさは動かさない (UI.fillWidth の説明。強さを高くすると、画面を選んだだけで窓が中身の幅まで縮む)
         NSLayoutConstraint.activate([
             content.topAnchor.constraint(equalTo: document.topAnchor, constant: 16),
-            content.leadingAnchor.constraint(equalTo: document.leadingAnchor, constant: 24),
-        ] + UI.fillWidth(content, in: document, trailing: 24) + [
+            content.leadingAnchor.constraint(equalTo: document.leadingAnchor, constant: UI.textMargin),
+        ] + UI.fillWidth(content, in: document, trailing: UI.textMargin) + [
             content.widthAnchor.constraint(lessThanOrEqualToConstant: Self.maxContentWidth),
             content.bottomAnchor.constraint(equalTo: document.bottomAnchor, constant: -20),
         ])

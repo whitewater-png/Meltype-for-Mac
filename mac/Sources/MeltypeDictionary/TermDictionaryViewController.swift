@@ -138,16 +138,40 @@ final class TermDictionaryViewController: NSViewController, Pane, NSTableViewDat
         // 一覧が空のときの案内は、一覧 (NSScrollView) の外の親に置いて上に重ねる。
         // NSScrollView の直下に足すと、制約の結果が位置と大きさに当てはまらず、作ったときの 4×16 のまま描かれなかった (Q32)
         root.addSubview(emptyLabel)
+        // 分野の名前が切れない幅。窓が狭いときは、表の幅を先に取る。どちらも、窓の大きさを保つ強さ (500) より弱くして、窓を広げない
+        let sourceWidth = sourceScroll.widthAnchor.constraint(equalToConstant: 250)
+        sourceWidth.priority = .init(NSLayoutConstraint.Priority.windowSizeStayPut.rawValue - 20)
+        let tableWidth = scroll.widthAnchor.constraint(greaterThanOrEqualToConstant: 340)
+        tableWidth.priority = .init(NSLayoutConstraint.Priority.windowSizeStayPut.rawValue - 10)
         NSLayoutConstraint.activate([
             sourceScroll.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 6),
-            sourceScroll.topAnchor.constraint(equalTo: root.topAnchor, constant: 8),
+            // 一覧の中に上の余白があるので、右の説明の文と始まりの高さがそろうように、上に寄せる
+            sourceScroll.topAnchor.constraint(equalTo: root.topAnchor, constant: -1),
             sourceScroll.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -10),
-            sourceScroll.widthAnchor.constraint(equalToConstant: 222),
+            sourceScroll.widthAnchor.constraint(greaterThanOrEqualToConstant: 222),
+            sourceWidth, tableWidth,
             emptyLabel.centerXAnchor.constraint(equalTo: scroll.centerXAnchor),
             emptyLabel.centerYAnchor.constraint(equalTo: scroll.centerYAnchor),
             emptyLabel.widthAnchor.constraint(lessThanOrEqualTo: scroll.widthAnchor, constant: -40),
         ])
         view = root
+    }
+
+    /// 注記のある語が 1 つも無い分野では、注記の列を隠して、読みと語に幅を回す (同梱の分野には、ほとんど注記が無い)。
+    private func showNotes(_ shown: Bool) {
+        let columns = ["reading", "word", "note"].compactMap { tableView.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier($0)) }
+        guard columns.count == 3, columns[2].isHidden == shown else { return }
+        let gap = tableView.intercellSpacing.width
+        if shown {
+            // 隠しているあいだに窓の幅が変わっていることもあるので、今の幅を 3 つに分け直す
+            let width = (columns[0].width + columns[1].width - gap) / 3
+            columns[2].isHidden = false
+            for column in columns { column.width = width }
+        } else {
+            let extra = (columns[2].width + gap) / 2
+            columns[2].isHidden = true
+            for column in columns.prefix(2) { column.width += extra }
+        }
     }
 
     override func viewDidLoad() {
@@ -328,6 +352,7 @@ final class TermDictionaryViewController: NSViewController, Pane, NSTableViewDat
             }
             // 検索・並べ替えの鍵もここ (裏のスレッド) で作る。メインスレッドでは入れ替えるだけ (要件 110)
             let prepared = RowList<TermWord>.prepare(words ?? [])
+            let hasNotes = words?.contains { !$0.note.isEmpty } ?? false
             DispatchQueue.main.async {
                 guard let self, token == self.loadToken else { return }
                 self.spinner.stopAnimation(nil)
@@ -336,6 +361,7 @@ final class TermDictionaryViewController: NSViewController, Pane, NSTableViewDat
                 let sameSource = self.loadedSource.map { Self.sameSource($0, source) } ?? false
                 self.loadedSource = source
                 self.list.replace(prepared)
+                self.showNotes(hasNotes)
                 self.tableView.reloadData()
                 if keepPosition && sameSource {
                     UI.select(selected, in: self.tableView, rows: self.list.visible.map(\.key))

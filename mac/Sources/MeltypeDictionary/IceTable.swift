@@ -76,6 +76,26 @@ class IceRowView: NSTableRowView {
     }
 }
 
+/// 表の見出し。システムの見出しは、地と違う色の板になって浮いて見えるので、地の色で塗って字だけを描き、下に行と同じ細い線を引く。
+final class IceHeaderView: NSTableHeaderView {
+    override func draw(_ dirtyRect: NSRect) {
+        // 列を動かしている間は、システムの絵に任せる (動いている列を描くため)
+        guard let tableView, draggedColumn < 0 else { return super.draw(dirtyRect) }
+        NSColor.windowBackgroundColor.setFill()
+        bounds.fill()
+        let sort = tableView.sortDescriptors.first
+        for (index, column) in tableView.tableColumns.enumerated() where !column.isHidden {
+            let frame = headerRect(ofColumn: index)
+            column.headerCell.drawInterior(withFrame: frame, in: self)
+            if let sort, sort.key == column.sortDescriptorPrototype?.key {
+                column.headerCell.drawSortIndicator(withFrame: frame, in: self, ascending: sort.ascending, priority: 0)
+            }
+        }
+        PanelPalette.current(effectiveAppearance).edge.nsColor.setFill()
+        NSRect(x: bounds.minX, y: isFlipped ? bounds.maxY - 0.5 : bounds.minY, width: bounds.width, height: 0.5).fill(using: .sourceOver)
+    }
+}
+
 /// 表のセル (文字 1 つ)。選んだ行では、字を選択の面の上で読める色に替える。
 final class IceCellView: NSTableCellView, IceSelectable {
     private var string = ""
@@ -126,6 +146,7 @@ extension UI {
         // 下に見出しがかぶさる版の macOS で、透けて字が重ならないように、窓と同じ色で塗る (.clear にしない)
         tableView.backgroundColor = .windowBackgroundColor
         tableView.rowHeight = rowHeight
+        tableView.headerView = IceHeaderView(frame: tableView.headerView?.frame ?? .zero)
         tableView.intercellSpacing = NSSize(width: 8, height: 0)
         // 窓の幅に合わせて、数字の列 (fixed) 以外を同じだけ伸び縮みさせる
         tableView.columnAutoresizingStyle = .uniformColumnAutoresizingStyle

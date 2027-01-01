@@ -41,6 +41,11 @@ final class KeyTableView: NSTableView {
     }
 }
 
+/// 枠の無いボタン。字の左端を、上の行の字とそろえる (枠の無いボタンは、字の左に 2pt の余白を持つ)。
+final class FlushButton: NSButton {
+    override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsets(top: 0, left: 2, bottom: 0, right: 0) }
+}
+
 /// ファイルを落とせる画面の地 (ユーザー辞書の一覧へ .txt を落として取り込む。要件 100 D5)。
 /// 一覧 (NSTableView) ではなく、画面全体の地で受ける (一覧が空のときの案内は一覧の上に重ねてあり、一覧で受けると案内の上に落とせないため)。
 /// 一覧・案内は落とし先として登録しないので、その上に落としたファイルも、親のこの view に届く。
@@ -136,7 +141,8 @@ enum UI {
     }
 
     /// 一覧のセル (文字 1 つ)。作り直さずに使い回す。
-    @MainActor static func cell(in tableView: NSTableView, identifier: NSUserInterfaceItemIdentifier) -> IceCellView {
+    /// numberUnder: 数字の列。右にそろえ、見出しの字の右端に合わせる (列の右端に寄せると、次の列の字とくっついて見える)。
+    @MainActor static func cell(in tableView: NSTableView, identifier: NSUserInterfaceItemIdentifier, numberUnder column: NSTableColumn? = nil) -> IceCellView {
         if let reused = tableView.makeView(withIdentifier: identifier, owner: nil) as? IceCellView { return reused }
         let cell = IceCellView()
         cell.identifier = identifier
@@ -148,9 +154,21 @@ enum UI {
         cell.textField = text
         NSLayoutConstraint.activate([
             text.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 2),
-            text.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -2),
+            text.trailingAnchor.constraint(lessThanOrEqualTo: cell.trailingAnchor, constant: -2),
             text.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
         ])
+        let edge: NSLayoutConstraint
+        if let column {
+            text.alignment = .right
+            // 見出しより長い数字は、右へ伸ばす (切らない)
+            text.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
+            let title = (column.title as NSString).size(withAttributes: [.font: column.headerCell.font ?? .systemFont(ofSize: NSFont.smallSystemFontSize)])
+            edge = text.trailingAnchor.constraint(equalTo: cell.leadingAnchor, constant: title.width.rounded(.up) + 4)
+        } else {
+            edge = text.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -2)
+        }
+        edge.priority = .init(600)
+        edge.isActive = true
         return cell
     }
 
@@ -320,7 +338,8 @@ enum UI {
     }
 
     private static let listMargin: CGFloat = 6
-    private static let textMargin: CGFloat = 20
+    /// 表の字の左端とそろう余白 (設定と、判定を調べるも同じ)。
+    static let textMargin: CGFloat = 24
 
     static func spacer() -> NSView {
         let view = NSView()
