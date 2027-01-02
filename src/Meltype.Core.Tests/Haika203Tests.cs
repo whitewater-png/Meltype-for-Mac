@@ -3,8 +3,9 @@ using Meltype.Composition;
 namespace Meltype.Tests;
 
 /// <summary>
-/// 要件 203: はいか・でぃれくとりはいか の変換の候補に 配下・ディレクトリ配下 を出す (本家 #3812)。
-/// 補助辞書 (candidates.txt) に足す。最初の候補と Enter の確定は変えない。
+/// 要件 203: でぃれくとりはいか の変換の候補に ディレクトリ配下 を出す (本家 #3812)。
+/// 補助辞書 (candidates.txt) に足す。学習が無ければ、最初の候補と、選ばずに確定した字は変わらない。
+/// はいか → 配下 は入れない: 読み全体が辞書にあると 1 文節にまとまり、いか で覚えた語が はいか・READMEはいか で使われなくなる。
 /// 同梱の語句 (phrases.txt) には入れない: 読みの途中にも当たるので、ディレクトリは以下の通り が ディレクトリ配下の通り になる。
 /// </summary>
 public static class Haika203Tests
@@ -33,25 +34,6 @@ public static class Haika203Tests
     {
         keyboard.Type(keys);
         return [.. keyboard.Host.View?.Candidates ?? []];
-    }
-
-    [Test]
-    public static void Req203_Haika_OffersHaika()
-    {
-        // 変換エンジンなし: 候補に出る。最初の候補は今までどおり かな
-        var plain = Candidates(new CompositionTests.Keyboard(), "haika ");
-        Assert.True(plain.Contains("配下") && plain[0] == "はいか", $"haika + Space の候補: {string.Join("|", plain)}");
-
-        foreach (var live in new[] { true, false })
-        {
-            // エンジンが は|以下 に分けても出る。最初の候補はエンジンの答えのまま
-            var split = Candidates(WithEngine(live), "haika ");
-            Assert.True(split.Contains("配下") && split[0] == "は以下", $"live={live} haika + Space の候補: {string.Join("|", split)}");
-
-            // 助詞つきの文節 (はいかに) でも選べる
-            var particle = Candidates(WithEngine(live), "haikanioku ");
-            Assert.True(particle.Contains("配下に") && particle[0] == "排架に", $"live={live} haikanioku + Space の候補: {string.Join("|", particle)}");
-        }
     }
 
     [Test]
@@ -99,6 +81,40 @@ public static class Haika203Tests
                 keyboard.Type(keys + end);
                 Assert.Equal(expected, keyboard.Host.Document, $"live={live} {keys}{(end == "\n" ? "" : " + Space")} + Enter");
             }
+        }
+    }
+
+    [Test]
+    public static void Req203_Haika_IsNotMerged_LearnedWordsAreKept()
+    {
+        Assert.True(!CandidateDictionary.Load(null).Contains("はいか"), "補助辞書に はいか を入れない");
+        foreach (var live in new[] { true, false })
+        {
+            foreach (var (keys, expected) in new[] { ("haika", "はイカ"), ("readmehaika", "readmeはイカ") })
+            {
+                var history = new ConversionHistory(null);
+                history.Remember("いか", "イカ");
+                var keyboard = new CompositionTests.Keyboard(live: live, converter: new Converter(), userDictionary: new UserDictionary(null), history: history);
+                keyboard.Type(keys + " \n");
+                Assert.Equal(expected, keyboard.Host.Document, $"live={live} いか → イカ を覚えた後の {keys} + Space + Enter");
+            }
+        }
+    }
+
+    [Test]
+    public static void Req203_AfterChoosing_LongerSentencesAreKept()
+    {
+        foreach (var live in new[] { true, false })
+        {
+            var history = new ConversionHistory(null);
+            CompositionTests.Keyboard New() => new(live: live, converter: new Converter(), userDictionary: new UserDictionary(null), history: history);
+            var index = Candidates(New(), "dhirekutorihaika ").ToList().IndexOf("ディレクトリ配下");
+            var chosen = New();
+            chosen.Type("dhirekutorihaika" + new string(' ', index + 1) + "\n");
+            Assert.Equal("ディレクトリ配下", chosen.Host.Document, $"live={live} 選んで確定");
+            var next = New();
+            next.Type("dhirekutorihaikanotoori \n");
+            Assert.Equal("ディレクトリは以下の通り", next.Host.Document, $"live={live} 選んだ後の は以下の通り");
         }
     }
 }
