@@ -1,6 +1,6 @@
 ---
 title: 変換と予測の候補一覧を、macOS 任せの窓 (IMKCandidates) から自前のパネルに置き換える
-status: approved   # 第 0〜2 段。2026-12-29 リョウさん「おすすめで作業を進めて」(第 0・1 段をおすすめの形で承認してよいか、への返事)。第 2 段も同じ日に「進めて」。第 3・4 段は別の承認
+status: approved   # 第 0〜2 段。2026-12-29 リョウさん「おすすめで作業を進めて」(第 0・1 段をおすすめの形で承認してよいか、への返事)。第 2 段も同じ日に「進めて」。第 3 段は 2027-01-02 に選択カードで「自前の一覧も全員 ON で 1.7.0」。第 4 段は別の承認
 source: 2026-12-28 の引き継ぎ書 (Phase D / T3-2) と改善提案書 / docs/UX_IMPROVEMENTS_2026-12-16.md の O3・O4 / docs/KNOWN_LIMITS.md の K80・K108 (3)
 scope: swift    # 実機必須。第 1 段では Core (C#)・辞書・FFI を変えない
 ---
@@ -192,7 +192,7 @@ Core の場所は `src/Meltype.Core/Composition/CompositionController.cs`。
 - [x] self-test: 注釈が、ON では行の中だけ、OFF では要件 161 の形だけに出る。
 
 ### 第 3 段・第 4 段
-- [ ] 第 3 段: 値が無いときの答えが自前に変わり、OFF の指定で今の窓に戻る self-test。
+- [x] 第 3 段: 値が無いときの答えが自前に変わり、OFF の指定で今の窓に戻る self-test。
 - [ ] 第 4 段: `mac/Sources` に `IMKUIPanel` と `IMKCandidates(` が 0 件。
 - [ ] 文書: `docs/KNOWN_LIMITS.md` (K80・K108 (3))、`mac/README.md`、コードの「1 行のバー」という注釈を、実物に合わせる。
 
@@ -318,3 +318,4 @@ Core の場所は `src/Meltype.Core/Composition/CompositionController.cs`。
   - OK: `hex(ff8800)`・`hex(ffffff)`・`hex(000000)` + Shift+Space で、`#` の形の行に橙・白・黒の色見本。選んだ行でも、選んでいない行でも縁が見える (黒は候補が 1 つなので、選んだ行だけ)。
   - OK: 自前の一覧を OFF にすると今の窓に戻り、横のパネルが「英訳」と意味の 2 行に戻る。IME の起動し直しは要らない。確認の後、ON に戻した。
   - 未確認: ダークモードの注釈と色見本。透明の色は、`hex(ff880040)` が 8 桁を受けず候補に出ないので、見られなかった。
+- 2027-01-02 第 3 段。リョウさんが選択カードで「自前の一覧も全員 ON で 1.7.0」を選んだ (判断 8 の「2 週間使ってから」を早めた。使い始めて数日で、VoiceOver が未確認なことはカードに書いた)。値が無ければ ON、`MeltypeOwnCandidateList` を false にすると macOS の窓に戻る。変えたのは既定の読み方だけ (PR #234)。上のチェックリストの残りは未確認のまま。

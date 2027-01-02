@@ -152,7 +152,7 @@ internal static class MacSettingsCatalog
     /// <summary>要約の下に出す例 (打つもの → 結果)。例を出せる項目だけ。説明文の例・実機で確かめた例だけを書く。</summary>
     private static readonly Dictionary<string, string> MacExamples = new()
     {
-        [nameof(Settings.LiveConversion)] = "kyouhagoogledekensaku → 今日はgoogleで検索 (Space なし)",
+        [nameof(Settings.LiveConversion)] = "kyouhagoogledekensaku → 今日はGoogleで検索 (Space なし)",
         [nameof(Settings.Zenzai)] = "いしをひろった → 石を拾った",
         [nameof(Settings.InputStyle)] = "かな入力: Shift+E → ぃ、Shift+Z → っ",
         [nameof(Settings.CustomRomajiTable)] = "表に ry[タブ]らい と書くと ry → らい",

@@ -6,7 +6,7 @@ import AppKit
 /// 自前の候補一覧 (要件 173) の純粋な計算。どの窓を出すか・見えている 1 行目と選択・番号・ホイール・大きさ・置き場所。
 /// 窓も画面も設定も直接は見ない (`Meltype --self-test` で確かめる)。
 enum OwnCandidateList {
-    /// 隠し設定のキー。`defaults write io.github.yksr-melt.inputmethod.Meltype MeltypeOwnCandidateList -bool true` で ON (MeltypeTraceIMK と同じ読み方)。
+    /// 隠し設定のキー。値が無ければ ON (第 3 段)。`defaults write io.github.yksr-melt.inputmethod.Meltype MeltypeOwnCandidateList -bool false` で macOS の窓に戻る。
     /// 読むのは変換ボックスを開いた最初の表示のとき (InputController.updateCandidates)。
     static let defaultsKey = "MeltypeOwnCandidateList"
 
@@ -29,8 +29,8 @@ enum OwnCandidateList {
         static let ice = Metrics(rowHeight: 25, numberGutter: 20)
     }
 
-    static func isEnabled(read: (String) -> Bool = { UserDefaults.standard.bool(forKey: $0) }) -> Bool {
-        read(defaultsKey)
+    static func isEnabled(read: (String) -> Bool? = { UserDefaults.standard.object(forKey: $0) == nil ? nil : UserDefaults.standard.bool(forKey: $0) }) -> Bool {
+        read(defaultsKey) ?? true
     }
 
     // ---- いつ隠すか・誰のものか ----
