@@ -62,7 +62,8 @@ cd mac
 
 ## 候補の意味
 
-- 変換中に同じ候補で約 1.5 秒止まると、候補の意味を候補ウィンドウの横に小さく出す (設定の「候補の意味を表示」。既定 ON)。意味は同梱のウィクショナリー・JMdict の英訳で、どちらにも無い英字の語 (`meeting` など) は macOS の辞書を端末内で引いて、国語辞典の外来語・英和の形に合う項目だけ 1 文を出す (確認した範囲では通信しない。辞書に無い・形が合わないときは何も出さない)。
+- 変換と予測の候補の一覧は、1.7.0 から自前の窓で出す (要件 173・190)。macOS の窓に戻すには、ターミナルで `defaults write io.github.yksr-melt.inputmethod.Meltype MeltypeOwnCandidateList -bool false` (元に戻すときは `defaults delete io.github.yksr-melt.inputmethod.Meltype MeltypeOwnCandidateList`)。次の変換から効く。VoiceOver での読み上げは未確認
+- 変換中に候補で止まると、候補の意味を候補の一覧の中に小さく出す (設定の「候補の意味を表示」。既定 ON)。意味は同梱のウィクショナリー・JMdict の英訳で、どちらにも無い英字の語 (`meeting` など) は macOS の辞書を端末内で引いて、国語辞典の外来語・英和の形に合う項目だけ 1 文を出す (確認した範囲では通信しない。辞書に無い・形が合わないときは何も出さない)。
 
 ## Zenzai (ニューラル変換、実験的) とモデルの取得 (通信)
 

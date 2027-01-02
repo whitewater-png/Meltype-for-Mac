@@ -78,10 +78,11 @@ enum IMESelfTest {
     private static func checkOwnCandidateList(_ check: (Bool, String) -> Void) {
         typealias L = OwnCandidateList
 
-        // 切り替え: 値が無い・OFF → 今の窓。ON → 自前
+        // 切り替え: 値が無い・ON → 自前 (第 3 段)。OFF → macOS の窓
         var keys: [String] = []
-        check(!L.isEnabled(read: { keys.append($0); return false }) && L.isEnabled(read: { keys.append($0); return true }), "切り替えは、読んだ値のとおり (無い・OFF なら false)")
-        check(keys == ["MeltypeOwnCandidateList", "MeltypeOwnCandidateList"], "読むキーは MeltypeOwnCandidateList")
+        check(L.isEnabled(read: { keys.append($0); return nil }), "切り替えの値が無ければ、自前の一覧")
+        check(!L.isEnabled(read: { keys.append($0); return false }) && L.isEnabled(read: { keys.append($0); return true }), "切り替えの値があれば、そのとおり (OFF なら macOS の窓)")
+        check(keys == Array(repeating: "MeltypeOwnCandidateList", count: 3), "読むキーは MeltypeOwnCandidateList")
 
         // どの窓を出すか: 今の updateCandidates の分かれ方を書き写したものと、全組み合わせで比べる
         var wrongOff = 0, wrongOn = 0
